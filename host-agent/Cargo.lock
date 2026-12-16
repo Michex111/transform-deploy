@@ -1684,6 +1684,7 @@ name = "transform-agent"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "bollard",
  "clap",
  "futures",
@@ -1691,6 +1692,7 @@ dependencies = [
  "prost",
  "protoc-bin-vendored",
  "serde",
+ "serde_json",
  "thiserror",
  "tokio",
  "tokio-stream",

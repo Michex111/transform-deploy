@@ -66,15 +66,37 @@ async fn connect(agent: &Agent) -> anyhow::Result<Channel> {
     Ok(endpoint.connect().await?)
 }
 
-fn hello(agent: &Agent) -> AgentMessage {
+/// What this host is running, for the control plane to reconcile against.
+/// Docker is the truth for what exists; the state file adds apps we deployed
+/// whose container has vanished (reported as "missing").
+async fn managed_apps(agent: &Agent) -> Vec<ManagedApp> {
+    let mut apps: Vec<ManagedApp> = match agent.docker.list_managed().await {
+        Ok(list) => list
+            .into_iter()
+            .map(|c| ManagedApp { app: c.app, container_id: c.id, image: c.image, state: c.state })
+            .collect(),
+        Err(e) => {
+            tracing::warn!(error = %e, "could not list containers for Hello");
+            Vec::new()
+        }
+    };
+    for (app, rec) in agent.state.all().await {
+        if !apps.iter().any(|a| a.app == app) {
+            apps.push(ManagedApp { app, container_id: rec.container_id, image: rec.image, state: "missing".into() });
+        }
+    }
+    apps
+}
+
+async fn hello(agent: &Agent) -> AgentMessage {
     message(
         "",
         Out::Hello(Hello {
             agent_id: agent.cfg.agent_id.clone(),
             agent_version: env!("CARGO_PKG_VERSION").to_string(),
             hostname: hostname::get().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default(),
-            capabilities: vec![],
-            apps: vec![], // filled in by Phase 2 from list_managed + state
+            capabilities: vec!["container".into()],
+            apps: managed_apps(agent).await,
         }),
     )
 }
@@ -86,7 +108,7 @@ async fn session(agent: &Arc<Agent>, shutdown: &CancellationToken) -> anyhow::Re
     let mut client = ControlPlaneClient::new(channel);
 
     let (tx, rx) = mpsc::channel(OUTBOUND_CAPACITY);
-    tx.send(hello(agent)).await?; // queued before the stream opens, so it goes first
+    tx.send(hello(agent).await).await?; // queued before the stream opens, so it goes first
     let mut inbound = client.session(ReceiverStream::new(rx)).await?.into_inner();
     tracing::info!(agent_id = %agent.cfg.agent_id, "connected to control plane");
 

@@ -1,24 +1,36 @@
 pub mod config;
 pub mod conn;
+pub mod deploy;
 pub mod dispatch;
 pub mod docker;
 pub mod error;
+pub mod state;
 
 pub mod pb {
     tonic::include_proto!("deployer.v1");
 }
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 /// Shared agent state handed to every session and command.
 pub struct Agent {
     pub cfg: config::Config,
     pub docker: docker::Engine,
+    pub state: state::StateStore,
+    app_locks: std::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 impl Agent {
     pub fn new(cfg: config::Config) -> anyhow::Result<Arc<Self>> {
         let docker = docker::Engine::connect(cfg.docker_socket.as_deref())?;
-        Ok(Arc::new(Self { cfg, docker }))
+        let state = state::StateStore::open(&cfg.state_dir)?;
+        Ok(Arc::new(Self { cfg, docker, state, app_locks: Default::default() }))
+    }
+
+    /// Commands that change one app run one at a time. Hold the returned guard
+    /// for the whole operation.
+    pub async fn lock_app(&self, app: &str) -> tokio::sync::OwnedMutexGuard<()> {
+        let lock = self.app_locks.lock().unwrap().entry(app.to_string()).or_default().clone();
+        lock.lock_owned().await
     }
 }

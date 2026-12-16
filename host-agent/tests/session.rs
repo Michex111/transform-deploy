@@ -66,7 +66,7 @@ async fn unimplemented_command_is_accepted_then_rejected() {
     let shutdown = spawn_agent(&cp);
     cp.recv_where(5, |p| matches!(p, Out::Hello(_))).await;
 
-    cp.send(command("r1", Some(In::StopContainer(StopContainer { app: "a".into(), remove: false })))).await;
+    cp.send(command("r1", Some(In::StreamLogs(StreamLogs { app: "a".into(), ..Default::default() })))).await;
     let accepted = cp.recv_where(5, |p| matches!(p, Out::Accepted(_))).await;
     assert_eq!(accepted.request_id, "r1");
     let err = cp.recv_where(5, |p| matches!(p, Out::Error(_))).await;
@@ -93,5 +93,30 @@ async fn malformed_commands_get_errors() {
     let err = cp.recv_where(5, |p| matches!(p, Out::Error(_))).await;
     assert_eq!(err.request_id, "r3");
     assert_eq!(error_code(&err), ErrorCode::NotFound);
+    shutdown.cancel();
+}
+
+#[tokio::test]
+async fn invalid_container_arguments_are_rejected_before_touching_docker() {
+    let mut cp = FakeCp::start(None).await;
+    let shutdown = spawn_agent(&cp);
+    cp.recv_where(5, |p| matches!(p, Out::Hello(_))).await;
+
+    let bad_app = DeployContainer { app: "Bad App".into(), image: "busybox".into(), ..Default::default() };
+    cp.send(command("v1", Some(In::DeployContainer(bad_app)))).await;
+    assert_eq!(error_code(&cp.recv_where(5, |p| matches!(p, Out::Error(_))).await), ErrorCode::InvalidArgument);
+
+    let no_image = DeployContainer { app: "web".into(), ..Default::default() };
+    cp.send(command("v2", Some(In::DeployContainer(no_image)))).await;
+    assert_eq!(error_code(&cp.recv_where(5, |p| matches!(p, Out::Error(_))).await), ErrorCode::InvalidArgument);
+
+    let bad_port = DeployContainer {
+        app: "web".into(),
+        image: "busybox".into(),
+        ports: vec![PortMapping { host_port: 0, container_port: 80 }],
+        ..Default::default()
+    };
+    cp.send(command("v3", Some(In::DeployContainer(bad_port)))).await;
+    assert_eq!(error_code(&cp.recv_where(5, |p| matches!(p, Out::Error(_))).await), ErrorCode::InvalidArgument);
     shutdown.cancel();
 }

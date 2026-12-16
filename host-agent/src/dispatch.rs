@@ -1,4 +1,5 @@
 use crate::{
+    deploy,
     error::AgentError,
     pb::{agent_message::Payload as Out, control_message::Payload as In, *},
     Agent,
@@ -129,12 +130,12 @@ impl Ctx {
     }
 }
 
-/// Later phases replace each arm with a real handler in its own module.
-async fn execute(_ctx: Ctx, command: In) -> Result<CommandResult, AgentError> {
+/// Later phases replace each remaining arm with a real handler in its own module.
+async fn execute(ctx: Ctx, command: In) -> Result<CommandResult, AgentError> {
     match command {
-        In::DeployContainer(_) => Err(AgentError::Unimplemented("deploy_container")),
-        In::StopContainer(_) => Err(AgentError::Unimplemented("stop_container")),
-        In::ContainerStatus(_) => Err(AgentError::Unimplemented("container_status")),
+        In::DeployContainer(r) => deploy::deploy_container(&ctx, r).await,
+        In::StopContainer(r) => deploy::stop_container(&ctx, r).await,
+        In::ContainerStatus(r) => deploy::container_status(&ctx, r).await,
         In::StreamLogs(_) => Err(AgentError::Unimplemented("stream_logs")),
         In::DeployStaticSite(_) => Err(AgentError::Unimplemented("deploy_static_site")),
         In::Cancel(_) | In::Ack(_) => unreachable!("handled in Dispatcher::handle"),

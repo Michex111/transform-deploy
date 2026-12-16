@@ -1,8 +1,10 @@
 use bollard::{
-    models::{ContainerCreateBody, HostConfig, PortBinding},
+    auth::DockerCredentials,
+    models::{ContainerCreateBody, HostConfig, PortBinding, RestartPolicy, RestartPolicyNameEnum},
     query_parameters::{
         CreateContainerOptionsBuilder, CreateImageOptionsBuilder, InspectContainerOptions,
-        LogsOptionsBuilder, RemoveContainerOptionsBuilder, StopContainerOptions,
+        ListContainersOptionsBuilder, LogsOptionsBuilder, RemoveContainerOptionsBuilder,
+        StopContainerOptions,
     },
     Docker,
 };
@@ -17,10 +19,25 @@ pub enum DockerError {
     Api(#[from] bollard::errors::Error),
 }
 
+pub const LABEL_MANAGED: &str = "transform.managed";
+pub const LABEL_APP: &str = "transform.app";
+pub const LABEL_DEPLOY_ID: &str = "transform.deploy_id";
+
 pub struct Container {
     pub id: String,
     pub state: String,
     pub image: String,
+    /// Carries our `transform.managed=true` label. Anything else on the host
+    /// is not ours to touch.
+    pub managed: bool,
+}
+
+/// A container this agent manages, found by label.
+pub struct ManagedContainer {
+    pub app: String,
+    pub id: String,
+    pub image: String,
+    pub state: String,
 }
 
 pub struct DeploySpec {
@@ -28,6 +45,7 @@ pub struct DeploySpec {
     pub image: String,
     pub env: HashMap<String, String>,
     pub ports: Vec<(u16, u16)>, // (host, container)
+    pub labels: HashMap<String, String>,
 }
 
 #[derive(Clone)]
@@ -44,20 +62,27 @@ impl Engine {
         Ok(Self { docker })
     }
 
-    pub async fn deploy(&self, spec: DeploySpec) -> Result<String, DockerError> {
-        let (repo, tag) = split_image(&spec.image);
+    pub async fn pull(&self, image: &str, creds: Option<DockerCredentials>) -> Result<(), DockerError> {
+        let (repo, tag) = split_image(image);
         let opts = CreateImageOptionsBuilder::default().from_image(repo).tag(tag).build();
-        let mut pull = self.docker.create_image(Some(opts), None, None);
+        let mut pull = self.docker.create_image(Some(opts), None, creds);
         while let Some(item) = pull.next().await {
             item?;
         }
+        Ok(())
+    }
 
-        // Replace any existing container with the same name.
-        self.stop(&spec.name, true).await.or_else(|e| match e {
-            DockerError::NotFound(_) => Ok(()),
-            e => Err(e),
-        })?;
+    /// Stops and removes `name` if it exists; a missing container is fine.
+    pub async fn remove_if_exists(&self, name: &str) -> Result<(), DockerError> {
+        match self.stop(name, true).await {
+            Err(DockerError::NotFound(_)) => Ok(()),
+            other => other,
+        }
+    }
 
+    /// Creates and starts a container. The caller has already pulled the image
+    /// and cleared the name.
+    pub async fn create_and_start(&self, spec: DeploySpec) -> Result<String, DockerError> {
         let mut bindings = HashMap::new();
         let mut exposed = Vec::new();
         for (host, cont) in &spec.ports {
@@ -72,7 +97,16 @@ impl Engine {
             image: Some(spec.image.clone()),
             env: Some(spec.env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
             exposed_ports: Some(exposed),
-            host_config: Some(HostConfig { port_bindings: Some(bindings), ..Default::default() }),
+            labels: Some(spec.labels),
+            host_config: Some(HostConfig {
+                port_bindings: Some(bindings),
+                // Containers should survive agent and host restarts.
+                restart_policy: Some(RestartPolicy {
+                    name: Some(RestartPolicyNameEnum::UNLESS_STOPPED),
+                    maximum_retry_count: None,
+                }),
+                ..Default::default()
+            }),
             ..Default::default()
         };
         let create = self
@@ -82,8 +116,31 @@ impl Engine {
                 body,
             )
             .await?;
-        self.docker.start_container(&create.id, None).await?;
+        if let Err(e) = self.docker.start_container(&create.id, None).await {
+            // Don't leave a created-but-dead container holding the name.
+            let _ = self.remove_if_exists(&spec.name).await;
+            return Err(e.into());
+        }
         Ok(create.id)
+    }
+
+    /// Every container carrying our managed label, running or not.
+    pub async fn list_managed(&self) -> Result<Vec<ManagedContainer>, DockerError> {
+        let filters = HashMap::from([("label".to_string(), vec![format!("{LABEL_MANAGED}=true")])]);
+        let opts = ListContainersOptionsBuilder::default().all(true).filters(&filters).build();
+        let list = self.docker.list_containers(Some(opts)).await?;
+        Ok(list
+            .into_iter()
+            .filter_map(|c| {
+                let labels = c.labels.unwrap_or_default();
+                Some(ManagedContainer {
+                    app: labels.get(LABEL_APP)?.clone(),
+                    id: c.id.unwrap_or_default(),
+                    image: c.image.unwrap_or_default(),
+                    state: c.state.map(|s| s.to_string()).unwrap_or_default(),
+                })
+            })
+            .collect())
     }
 
     pub async fn stop(&self, name: &str, remove: bool) -> Result<(), DockerError> {
@@ -117,6 +174,12 @@ impl Engine {
                     .and_then(|s| s.status)
                     .map(|s| s.to_string())
                     .unwrap_or_default(),
+                managed: r
+                    .config
+                    .as_ref()
+                    .and_then(|c| c.labels.as_ref())
+                    .and_then(|l| l.get(LABEL_MANAGED))
+                    .is_some_and(|v| v == "true"),
                 image: r.config.and_then(|c| c.image).unwrap_or_default(),
             }),
             Err(bollard::errors::Error::DockerResponseServerError { status_code: 404, .. }) => {

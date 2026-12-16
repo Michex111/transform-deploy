@@ -103,13 +103,17 @@ impl FakeCp {
     }
 }
 
+static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Each call gets its own state directory so parallel tests don't share files.
 pub fn test_config(addr: SocketAddr) -> Config {
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     Config {
         control_plane_url: format!("http://{addr}"),
         agent_id: "test-agent".into(),
         tls: None,
         docker_socket: None,
-        state_dir: std::env::temp_dir().join("transform-agent-test"),
+        state_dir: std::env::temp_dir().join(format!("transform-agent-test-{}-{n}", std::process::id())),
         heartbeat: Duration::from_millis(100),
     }
 }
