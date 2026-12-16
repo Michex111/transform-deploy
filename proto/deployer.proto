@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package deployer.v1;
+
+service Deployer {
+  rpc Ping(PingRequest) returns (PingResponse);
+  // Pull the image if needed, replace any container with the same name, start it.
+  rpc Deploy(DeployRequest) returns (DeployResponse);
+  rpc Stop(StopRequest) returns (StopResponse);
+  rpc Status(StatusRequest) returns (StatusResponse);
+  rpc StreamLogs(LogsRequest) returns (stream LogLine);
+}
+
+message PingRequest {}
+message PingResponse { string agent_version = 1; }
+
+message PortMapping {
+  uint32 host_port = 1;
+  uint32 container_port = 2;
+}
+
+message DeployRequest {
+  string name = 1;                  // container name, unique per app
+  string image = 2;                 // e.g. registry/app:tag
+  map<string, string> env = 3;
+  repeated PortMapping ports = 4;
+}
+message DeployResponse { string container_id = 1; }
+
+message StopRequest {
+  string name = 1;
+  bool remove = 2;
+}
+message StopResponse {}
+
+message StatusRequest { string name = 1; }
+message StatusResponse {
+  bool exists = 1;
+  string state = 2;                 // running, exited, ...
+  string image = 3;
+  string container_id = 4;
+}
+
+message LogsRequest {
+  string name = 1;
+  bool follow = 2;
+  uint32 tail = 3;                  // 0 = all
+}
+message LogLine {
+  enum Stream { STDOUT = 0; STDERR = 1; }
+  Stream stream = 1;
+  bytes line = 2;
+}
