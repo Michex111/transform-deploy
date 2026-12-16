@@ -17,7 +17,9 @@ use transform_agent::{
 struct Cleanup(String);
 impl Drop for Cleanup {
     fn drop(&mut self) {
-        let _ = std::process::Command::new("docker").args(["rm", "-f", &format!("transform-{}", self.0)]).output();
+        for name in [format!("transform-{}", self.0), format!("transform-{}-PREV", self.0)] {
+            let _ = std::process::Command::new("docker").args(["rm", "-f", &name]).output();
+        }
     }
 }
 
@@ -176,4 +178,188 @@ async fn unmanaged_container_with_our_name_is_left_alone() {
     assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "true", "foreign container was disturbed");
     shutdown.cancel();
     std::fs::remove_dir_all(state_dir).ok();
+}
+
+// ---------------------------------------------------------------- Phase 3
+
+struct Env {
+    cp: FakeCp,
+    app: String,
+    state_dir: std::path::PathBuf,
+    shutdown: CancellationToken,
+    _cleanup: Cleanup,
+}
+
+impl Env {
+    async fn start(tag: &str) -> Self {
+        let app = format!("agent-it-{tag}-{}", std::process::id());
+        let _cleanup = Cleanup(app.clone());
+        let mut cp = FakeCp::start(None).await;
+        let cfg = test_config(cp.addr);
+        let state_dir = cfg.state_dir.clone();
+        let shutdown = CancellationToken::new();
+        tokio::spawn(conn::run(Agent::new(cfg).unwrap(), shutdown.clone()));
+        cp.recv_where(10, |p| matches!(p, Out::Hello(_))).await;
+        Self { cp, app, state_dir, shutdown, _cleanup }
+    }
+
+    fn deploy(&self, image: &str, host_port: u16, health: Option<HealthCheck>) -> In {
+        In::DeployContainer(DeployContainer {
+            app: self.app.clone(),
+            image: image.into(),
+            env: [("SECRET".to_string(), "s3cr3t-value".to_string())].into(),
+            secret_keys: vec!["SECRET".into()],
+            ports: vec![PortMapping { host_port: host_port as u32, container_port: 80 }],
+            health,
+            ..Default::default()
+        })
+    }
+
+    async fn deployed(&mut self, id: &str, p: In) -> DeployResult {
+        let reply = run(&mut self.cp, id, p).await;
+        match reply.payload {
+            Some(Out::Result(CommandResult { detail: Some(Detail::Deploy(d)), .. })) => d,
+            other => panic!("deploy {id} failed: {other:?}"),
+        }
+    }
+
+    async fn failed(&mut self, id: &str, p: In) -> CommandError {
+        match run(&mut self.cp, id, p).await.payload {
+            Some(Out::Error(e)) => e,
+            other => panic!("deploy {id} should have failed: {other:?}"),
+        }
+    }
+
+    async fn status(&mut self, id: &str) -> StatusResult {
+        let app = self.app.clone();
+        status_of(&run(&mut self.cp, id, In::ContainerStatus(ContainerStatus { app })).await)
+    }
+
+    fn state(&self) -> String {
+        std::fs::read_to_string(self.state_dir.join("state.json")).unwrap_or_default()
+    }
+}
+
+impl Drop for Env {
+    fn drop(&mut self) {
+        self.shutdown.cancel();
+        std::fs::remove_dir_all(&self.state_dir).ok();
+    }
+}
+
+fn http_check(path: &str, timeout: u32) -> HealthCheck {
+    HealthCheck {
+        check: Some(health_check::Check::Http(HttpCheck { port: 0, path: path.into(), expect_status: 200 })),
+        timeout_secs: timeout,
+        interval_secs: 1,
+    }
+}
+
+fn container_exists(name: &str) -> bool {
+    std::process::Command::new("docker").args(["inspect", name]).output().unwrap().status.success()
+}
+
+fn code(e: &CommandError) -> ErrorCode {
+    ErrorCode::try_from(e.code).unwrap()
+}
+
+#[tokio::test]
+#[ignore = "needs Docker and network; set DOCKER_TESTS=1"]
+async fn failed_health_check_restores_previous_container() {
+    if !enabled() {
+        return;
+    }
+    let mut env = Env::start("rollback").await;
+    let port = free_port();
+    let v1 = env.deployed("d1", env.deploy("nginx:alpine", port, Some(http_check("/", 20)))).await;
+
+    let err = env.failed("d2", env.deploy("nginx:alpine", port, Some(http_check("/nope", 5)))).await;
+    assert_eq!(code(&err), ErrorCode::HealthCheckFailed, "{err:?}");
+    assert!(err.message.contains("rolled back"), "{}", err.message);
+    assert!(err.detail.contains("/nope"), "expected nginx access log in detail, got: {:?}", err.detail);
+    assert!(!err.detail.contains("s3cr3t-value"));
+
+    // The very same container is back, running, and serving on the port.
+    let st = env.status("s1").await;
+    assert!(st.exists);
+    assert_eq!(st.state, "running");
+    assert_eq!(st.container_id, v1.container_id);
+    assert!(!container_exists(&format!("transform-{}-PREV", env.app)));
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(tokio::net::TcpStream::connect(("127.0.0.1", port)).await.is_ok());
+    // State still describes the last good deploy.
+    // Compare the exact field: bare "d2" can occur inside a hex container id.
+    assert!(env.state().contains(r#""deploy_id": "d1""#) && !env.state().contains(r#""deploy_id": "d2""#), "{}", env.state());
+}
+
+#[tokio::test]
+#[ignore = "needs Docker and network; set DOCKER_TESTS=1"]
+async fn healthy_deploy_replaces_and_cleans_up() {
+    if !enabled() {
+        return;
+    }
+    let mut env = Env::start("swap").await;
+    let port = free_port();
+    let v1 = env.deployed("d1", env.deploy("nginx:alpine", port, None)).await;
+    let v2 = env.deployed("d2", env.deploy("nginx:alpine", port, Some(http_check("/", 20)))).await;
+    assert_ne!(v1.container_id, v2.container_id);
+    assert!(!container_exists(&format!("transform-{}-PREV", env.app)));
+    assert_eq!(env.status("s1").await.container_id, v2.container_id);
+    assert!(env.state().contains(r#""deploy_id": "d2""#));
+}
+
+#[tokio::test]
+#[ignore = "needs Docker and network; set DOCKER_TESTS=1"]
+async fn failed_first_deploy_leaves_nothing_behind() {
+    if !enabled() {
+        return;
+    }
+    let mut env = Env::start("first").await;
+    let port = free_port();
+
+    // busybox's default command exits at once (and the restart policy makes it
+    // flap): caught without waiting out the budget.
+    let started = std::time::Instant::now();
+    let err = env.failed("d1", env.deploy("busybox", port, Some(http_check("/", 30)))).await;
+    assert_eq!(code(&err), ErrorCode::HealthCheckFailed);
+    assert!(
+        (err.message.contains("exited") || err.message.contains("restarting")) && err.message.contains("no previous container"),
+        "{}",
+        err.message
+    );
+    assert!(started.elapsed() < Duration::from_secs(20));
+    assert!(!env.status("s1").await.exists);
+    assert!(!env.state().contains(&env.app));
+
+    // An image with no HEALTHCHECK can't satisfy a docker health probe.
+    let docker_health = HealthCheck { check: Some(health_check::Check::Docker(DockerHealthCheck {})), timeout_secs: 10, interval_secs: 1 };
+    let err = env.failed("d2", env.deploy("nginx:alpine", port, Some(docker_health))).await;
+    assert!(err.message.contains("no HEALTHCHECK"), "{}", err.message);
+    assert!(!env.status("s2").await.exists);
+}
+
+#[tokio::test]
+#[ignore = "needs Docker and network; set DOCKER_TESTS=1"]
+async fn cancel_during_health_check_rolls_back() {
+    if !enabled() {
+        return;
+    }
+    let mut env = Env::start("cancel").await;
+    let port = free_port();
+    let v1 = env.deployed("d1", env.deploy("nginx:alpine", port, None)).await;
+
+    env.cp.send(cmd("d2", env.deploy("nginx:alpine", port, Some(http_check("/nope", 60))))).await;
+    env.cp.recv_where(60, |p| matches!(p, Out::Progress(pr) if pr.phase == "health_check")).await;
+    env.cp.send(cmd("c1", In::Cancel(Cancel { target_request_id: "d2".into() }))).await;
+
+    let ack = env.cp.recv_where(30, |p| matches!(p, Out::Result(_))).await;
+    assert_eq!(ack.request_id, "c1");
+    let err = env.cp.recv_where(60, |p| matches!(p, Out::Error(_))).await;
+    assert_eq!(err.request_id, "d2");
+    let Some(Out::Error(e)) = err.payload else { unreachable!() };
+    assert_eq!(code(&e), ErrorCode::Cancelled);
+
+    let st = env.status("s1").await;
+    assert_eq!((st.exists, st.state.as_str(), st.container_id.as_str()), (true, "running", v1.container_id.as_str()));
+    assert!(!container_exists(&format!("transform-{}-PREV", env.app)));
 }

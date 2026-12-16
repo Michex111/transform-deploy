@@ -4,7 +4,7 @@ use bollard::{
     query_parameters::{
         CreateContainerOptionsBuilder, CreateImageOptionsBuilder, InspectContainerOptions,
         ListContainersOptionsBuilder, LogsOptionsBuilder, RemoveContainerOptionsBuilder,
-        StopContainerOptions,
+        RenameContainerOptionsBuilder, StartContainerOptions, StopContainerOptions,
     },
     Docker,
 };
@@ -19,6 +19,9 @@ pub enum DockerError {
     Api(#[from] bollard::errors::Error),
 }
 
+/// Held-aside name suffix during a deploy. App names are lowercase-only, so an
+/// uppercase suffix can never collide with another app's container.
+pub const PREV_SUFFIX: &str = "-PREV";
 pub const LABEL_MANAGED: &str = "transform.managed";
 pub const LABEL_APP: &str = "transform.app";
 pub const LABEL_DEPLOY_ID: &str = "transform.deploy_id";
@@ -124,6 +127,50 @@ impl Engine {
         Ok(create.id)
     }
 
+    pub async fn rename(&self, from: &str, to: &str) -> Result<(), DockerError> {
+        let opts = RenameContainerOptionsBuilder::default().name(to).build();
+        Ok(self.docker.rename_container(from, opts).await?)
+    }
+
+    pub async fn start(&self, name: &str) -> Result<(), DockerError> {
+        self.docker.start_container(name, None::<StartContainerOptions>).await?;
+        Ok(())
+    }
+
+    /// The image's HEALTHCHECK verdict: "healthy", "unhealthy", "starting",
+    /// or `None` when the image defines no healthcheck.
+    pub async fn health_status(&self, name: &str) -> Result<Option<String>, DockerError> {
+        let r = self.docker.inspect_container(name, None::<InspectContainerOptions>).await?;
+        Ok(r.state
+            .and_then(|s| s.health)
+            .and_then(|h| h.status)
+            .map(|s| s.to_string())
+            .filter(|s| s != "none" && !s.is_empty()))
+    }
+
+    /// Last `lines` log lines, stdout and stderr merged, capped at ~8 KiB.
+    pub async fn tail_logs(&self, name: &str, lines: u32) -> Result<String, DockerError> {
+        let mut stream = std::pin::pin!(self.logs(name, false, lines));
+        let mut out = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            out.extend_from_slice(&chunk?.1);
+            if out.len() > 64 * 1024 {
+                break;
+            }
+        }
+        let text = String::from_utf8_lossy(&out).into_owned();
+        let keep = 8 * 1024;
+        Ok(if text.len() > keep {
+            let mut cut = text.len() - keep;
+            while !text.is_char_boundary(cut) {
+                cut += 1;
+            }
+            text[cut..].to_string()
+        } else {
+            text
+        })
+    }
+
     /// Every container carrying our managed label, running or not.
     pub async fn list_managed(&self) -> Result<Vec<ManagedContainer>, DockerError> {
         let filters = HashMap::from([("label".to_string(), vec![format!("{LABEL_MANAGED}=true")])]);
@@ -132,6 +179,10 @@ impl Engine {
         Ok(list
             .into_iter()
             .filter_map(|c| {
+                // A container held aside during a deploy is not the live app.
+                if c.names.iter().flatten().any(|n| n.ends_with(PREV_SUFFIX)) {
+                    return None;
+                }
                 let labels = c.labels.unwrap_or_default();
                 Some(ManagedContainer {
                     app: labels.get(LABEL_APP)?.clone(),
