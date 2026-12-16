@@ -89,6 +89,16 @@ impl FakeCp {
         tx.send(Ok(msg)).await.unwrap();
     }
 
+    /// Everything the agent sends during the next `millis`, in order.
+    pub async fn drain(&mut self, millis: u64) -> Vec<AgentMessage> {
+        let mut seen = Vec::new();
+        let end = tokio::time::Instant::now() + Duration::from_millis(millis);
+        while let Ok(Some(m)) = tokio::time::timeout_at(end, self.seen.recv()).await {
+            seen.push(m);
+        }
+        seen
+    }
+
     /// Next agent message matching `pred`; earlier non-matching ones are discarded.
     pub async fn recv_where(&mut self, secs: u64, pred: impl Fn(&Out) -> bool) -> AgentMessage {
         let wait = async {
@@ -115,5 +125,7 @@ pub fn test_config(addr: SocketAddr) -> Config {
         docker_socket: None,
         state_dir: std::env::temp_dir().join(format!("transform-agent-test-{}-{n}", std::process::id())),
         heartbeat: Duration::from_millis(100),
+        // Off unless a test asks for metrics, to keep other tests quiet.
+        metrics_interval: Duration::ZERO,
     }
 }

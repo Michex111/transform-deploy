@@ -5,6 +5,7 @@ pub mod dispatch;
 pub mod docker;
 pub mod error;
 pub mod logs;
+pub mod metrics;
 pub mod redact;
 pub mod state;
 pub mod static_site;

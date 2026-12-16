@@ -4,7 +4,7 @@ use bollard::{
     query_parameters::{
         CreateContainerOptionsBuilder, CreateImageOptionsBuilder, InspectContainerOptions,
         ListContainersOptionsBuilder, LogsOptionsBuilder, RemoveContainerOptionsBuilder,
-        RenameContainerOptionsBuilder, StartContainerOptions, StopContainerOptions,
+        RenameContainerOptionsBuilder, StartContainerOptions, StatsOptionsBuilder, StopContainerOptions,
     },
     Docker,
 };
@@ -33,6 +33,8 @@ pub struct Container {
     /// Carries our `transform.managed=true` label. Anything else on the host
     /// is not ours to touch.
     pub managed: bool,
+    /// Times Docker's restart policy has restarted it.
+    pub restarts: u32,
 }
 
 /// A container this agent manages, found by label.
@@ -144,6 +146,18 @@ impl Engine {
             .collect())
     }
 
+    /// One resource sample. Not `one_shot`: that mode leaves `precpu_stats`
+    /// empty, and the previous-sample fields are what make a CPU% possible.
+    /// Docker takes about a second to fill them in.
+    pub async fn stats_once(&self, name: &str) -> Result<bollard::models::ContainerStatsResponse, DockerError> {
+        let opts = StatsOptionsBuilder::default().stream(false).one_shot(false).build();
+        let mut stream = self.docker.stats(name, Some(opts));
+        match stream.next().await {
+            Some(sample) => Ok(sample?),
+            None => Err(DockerError::NotFound(name.to_string())),
+        }
+    }
+
     pub async fn rename(&self, from: &str, to: &str) -> Result<(), DockerError> {
         let opts = RenameContainerOptionsBuilder::default().name(to).build();
         Ok(self.docker.rename_container(from, opts).await?)
@@ -248,6 +262,7 @@ impl Engine {
                     .and_then(|c| c.labels.as_ref())
                     .and_then(|l| l.get(LABEL_MANAGED))
                     .is_some_and(|v| v == "true"),
+                restarts: r.restart_count.unwrap_or(0).max(0) as u32,
                 image: r.config.and_then(|c| c.image).unwrap_or_default(),
             }),
             Err(bollard::errors::Error::DockerResponseServerError { status_code: 404, .. }) => {

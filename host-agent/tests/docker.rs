@@ -192,10 +192,15 @@ struct Env {
 
 impl Env {
     async fn start(tag: &str) -> Self {
+        Self::start_with(tag, |_| {}).await
+    }
+
+    async fn start_with(tag: &str, tweak: impl FnOnce(&mut transform_agent::config::Config)) -> Self {
         let app = format!("agent-it-{tag}-{}", std::process::id());
         let _cleanup = Cleanup(app.clone());
         let mut cp = FakeCp::start(None).await;
-        let cfg = test_config(cp.addr);
+        let mut cfg = test_config(cp.addr);
+        tweak(&mut cfg);
         let state_dir = cfg.state_dir.clone();
         let shutdown = CancellationToken::new();
         tokio::spawn(conn::run(Agent::new(cfg).unwrap(), shutdown.clone()));
@@ -484,4 +489,35 @@ async fn logs_for_unknown_app_is_not_found() {
         Some(Out::Error(e)) => assert_eq!(code(&e), ErrorCode::NotFound),
         other => panic!("expected NOT_FOUND, got {other:?}"),
     }
+}
+
+// ---------------------------------------------------------------- Phase 6
+
+#[tokio::test]
+#[ignore = "needs Docker and network; set DOCKER_TESTS=1"]
+async fn metrics_report_the_deployed_container_and_only_ours() {
+    if !enabled() {
+        return;
+    }
+    let mut env = Env::start_with("metrics", |c| c.metrics_interval = Duration::from_millis(500)).await;
+    let port = free_port();
+    env.deployed("d1", env.deploy("nginx:alpine", port, None)).await;
+    hit(port, "/warm-up").await;
+
+    let app = env.app.clone();
+    let m = env
+        .cp
+        .recv_where(60, move |p| matches!(p, Out::Metrics(m) if m.containers.iter().any(|c| c.app == app && c.mem_bytes > 0)))
+        .await;
+    let Some(Out::Metrics(metrics)) = m.payload else { unreachable!() };
+    let ours = metrics.containers.iter().find(|c| c.app == env.app).unwrap();
+    assert!(ours.cpu_pct >= 0.0 && ours.cpu_pct.is_finite(), "{ours:?}");
+    assert_eq!(ours.restarts, 0);
+    assert!(ours.net_rx > 0, "the warm-up request should show up as received bytes: {ours:?}");
+    // The host runs other containers; only ones carrying our label may be reported.
+    assert!(
+        metrics.containers.iter().all(|c| c.app.starts_with("agent-it-")),
+        "foreign containers leaked into metrics: {:?}",
+        metrics.containers.iter().map(|c| &c.app).collect::<Vec<_>>()
+    );
 }

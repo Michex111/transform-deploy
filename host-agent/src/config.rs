@@ -38,6 +38,9 @@ struct Cli {
     /// Heartbeat interval in seconds.
     #[arg(long, env = "AGENT_HEARTBEAT_SECS")]
     heartbeat_secs: Option<u64>,
+    /// Seconds between metrics reports; 0 turns them off. Default 30.
+    #[arg(long, env = "AGENT_METRICS_INTERVAL_SECS")]
+    metrics_interval_secs: Option<u64>,
 }
 
 #[derive(Deserialize, Default)]
@@ -51,6 +54,7 @@ struct File {
     docker_socket: Option<String>,
     state_dir: Option<PathBuf>,
     heartbeat_secs: Option<u64>,
+    metrics_interval_secs: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -69,6 +73,8 @@ pub struct Config {
     pub docker_socket: Option<String>,
     pub state_dir: PathBuf,
     pub heartbeat: Duration,
+    /// `Duration::ZERO` disables metrics.
+    pub metrics_interval: Duration,
 }
 
 impl Config {
@@ -116,6 +122,7 @@ impl Config {
                 .or(file.state_dir)
                 .unwrap_or_else(|| PathBuf::from("/var/lib/transform-agent")),
             heartbeat: Duration::from_secs(cli.heartbeat_secs.or(file.heartbeat_secs).unwrap_or(15)),
+            metrics_interval: Duration::from_secs(cli.metrics_interval_secs.or(file.metrics_interval_secs).unwrap_or(30)),
         })
     }
 }

@@ -3,6 +3,7 @@ mod deploy;
 mod fetch;
 mod hash;
 mod mem_store;
+mod metrics;
 mod redact;
 mod state;
 mod sync;

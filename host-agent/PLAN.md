@@ -108,10 +108,12 @@ Modules: `fetch.rs` (download + sha256 + defensive untar), `hash.rs` (blake3 man
 - Known limit: a file deleted from the bucket by hand but still listed in the manifest is not re-uploaded.
 - Integration test: `S3_TESTS=1 cargo test --test static_site -- --ignored` runs `adobe/s3mock` in Docker (`minio/minio` is gone from Docker Hub and Quay refuses anonymous pulls).
 
-### Phase 6 — Host metrics (`metrics.rs`)
-- Add `sysinfo` for host CPU/mem/disk/load; per-container via bollard `stats` (one-shot, `stream=false`) for managed containers.
-- Push `Metrics` every `metrics_interval` (default 30s) while connected; never blocks the command path (drop if outbound channel full).
-- **Tests:** unit for CPU% calculation from docker stats deltas.
+### Phase 6 — Host metrics (`metrics.rs`) — DONE
+- `Collector` (sysinfo 0.40: `System::new()`, `Disks::new_with_refreshed_list()` and `load_average()` return `Result` in this version) reports host CPU%, memory, the root filesystem (or the largest disk if `/` is not listed) and 1-minute load. Per container (managed label only, so foreign containers never appear): CPU%, working-set memory (usage minus inactive file/cache), network rx/tx summed over interfaces, and the restart count.
+- CPU% uses Docker's own `precpu_stats` from a non-`one_shot` sample (about 1 s per container, so containers are sampled 8 at a time with an 8 s timeout). A stopped or restarting container still reports its restart count, with zeros for the rest.
+- Pushed once right after connecting and then every `metrics_interval` (default 30 s; `--metrics-interval-secs` / `AGENT_METRICS_INTERVAL_SECS`; `0` turns it off). The loop is per session and cancelled with it. Reports use `try_send`, so a full outbound queue drops a report instead of delaying commands.
+- Hello capabilities now include `metrics`.
+- Tests: pure maths and bollard parsing in `tests/unit/metrics.rs`; push behavior in `tests/session.rs`; the real-container check in `tests/docker.rs`. The shared test config leaves metrics off.
 
 ### Phase 7 — Packaging + ops
 - `deploy/transform-agent.service` (systemd: `Restart=always`, runs as user in `docker` group, `EnvironmentFile=/etc/transform-agent/env`), example `/etc/transform-agent/config.toml`.
