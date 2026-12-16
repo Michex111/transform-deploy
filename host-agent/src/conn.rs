@@ -95,7 +95,7 @@ async fn hello(agent: &Agent) -> AgentMessage {
             agent_id: agent.cfg.agent_id.clone(),
             agent_version: env!("CARGO_PKG_VERSION").to_string(),
             hostname: hostname::get().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default(),
-            capabilities: vec!["container".into(), "logs".into()],
+            capabilities: vec!["container".into(), "logs".into(), "static_site".into()],
             apps: managed_apps(agent).await,
         }),
     )

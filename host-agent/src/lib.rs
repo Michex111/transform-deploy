@@ -7,6 +7,7 @@ pub mod error;
 pub mod logs;
 pub mod redact;
 pub mod state;
+pub mod static_site;
 
 pub mod pb {
     tonic::include_proto!("deployer.v1");

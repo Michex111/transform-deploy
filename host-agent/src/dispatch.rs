@@ -1,6 +1,7 @@
 use crate::{
     deploy,
     logs,
+    static_site,
     error::AgentError,
     pb::{agent_message::Payload as Out, control_message::Payload as In, *},
     Agent,
@@ -138,7 +139,7 @@ async fn execute(ctx: Ctx, command: In) -> Result<CommandResult, AgentError> {
         In::StopContainer(r) => deploy::stop_container(&ctx, r).await,
         In::ContainerStatus(r) => deploy::container_status(&ctx, r).await,
         In::StreamLogs(r) => logs::stream_logs(&ctx, r).await,
-        In::DeployStaticSite(_) => Err(AgentError::Unimplemented("deploy_static_site")),
+        In::DeployStaticSite(r) => static_site::deploy_static_site(&ctx, r).await,
         In::Cancel(_) | In::Ack(_) => unreachable!("handled in Dispatcher::handle"),
     }
 }

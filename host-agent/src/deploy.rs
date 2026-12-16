@@ -47,14 +47,14 @@ fn port(n: u32, what: &str) -> Result<u16, AgentError> {
     }
 }
 
-fn parse_ports(ports: &[PortMapping]) -> Result<Vec<(u16, u16)>, AgentError> {
+pub fn parse_ports(ports: &[PortMapping]) -> Result<Vec<(u16, u16)>, AgentError> {
     ports
         .iter()
         .map(|p| Ok((port(p.host_port, "host_port")?, port(p.container_port, "container_port")?)))
         .collect()
 }
 
-fn parse_registry_auth(b64: &str) -> Result<Option<DockerCredentials>, AgentError> {
+pub fn parse_registry_auth(b64: &str) -> Result<Option<DockerCredentials>, AgentError> {
     if b64.is_empty() {
         return Ok(None);
     }
@@ -84,7 +84,7 @@ pub fn prev_name(name: &str) -> String {
 const DEFAULT_TIMEOUT_SECS: u64 = 60;
 const DEFAULT_INTERVAL_SECS: u64 = 2;
 /// With no health check configured, the container must still be running after this.
-const SETTLE: Duration = Duration::from_secs(5);
+pub const SETTLE: Duration = Duration::from_secs(5);
 
 pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<CommandResult, AgentError> {
     validate_app(&req.app)?;
@@ -249,7 +249,7 @@ async fn roll_back(ctx: &Ctx, name: &str, prev: &str, had_old: bool) -> Result<(
 // ------------------------------------------------------------------ health
 
 #[derive(Debug, PartialEq)]
-enum Probe {
+pub enum Probe {
     /// Still running after `SETTLE`.
     Settle,
     Http { port: u16, path: String, expect_status: u16 },
@@ -258,14 +258,14 @@ enum Probe {
 }
 
 #[derive(Debug, PartialEq)]
-struct HealthPlan {
-    probe: Probe,
-    timeout: Duration,
-    interval: Duration,
+pub struct HealthPlan {
+    pub probe: Probe,
+    pub timeout: Duration,
+    pub interval: Duration,
 }
 
 impl HealthPlan {
-    fn from_request(h: Option<&HealthCheck>, ports: &[(u16, u16)]) -> Result<Self, AgentError> {
+    pub fn from_request(h: Option<&HealthCheck>, ports: &[(u16, u16)]) -> Result<Self, AgentError> {
         let Some(h) = h else {
             return Ok(Self { probe: Probe::Settle, timeout: SETTLE, interval: Duration::from_secs(1) });
         };
@@ -315,7 +315,7 @@ fn host_port(port: u32, ports: &[(u16, u16)]) -> Result<u16, AgentError> {
 }
 
 /// 0 means any 2xx.
-fn status_matches(expect: u16, got: u16) -> bool {
+pub fn status_matches(expect: u16, got: u16) -> bool {
     if expect == 0 {
         (200..300).contains(&got)
     } else {
@@ -388,7 +388,7 @@ async fn wait_healthy(ctx: &Ctx, name: &str, plan: &HealthPlan) -> Result<(), Fa
 }
 
 /// Masks secret values in text bound for the control plane.
-fn mask_secrets(text: &str, env: &HashMap<String, String>, secret_keys: &[String]) -> String {
+pub fn mask_secrets(text: &str, env: &HashMap<String, String>, secret_keys: &[String]) -> String {
     let redactor = Redactor::new(secret_values(env, secret_keys));
     String::from_utf8_lossy(&redactor.redact_all(text.as_bytes())).into_owned()
 }
@@ -421,99 +421,4 @@ pub async fn container_status(ctx: &Ctx, req: ContainerStatus) -> Result<Command
         None => StatusResult::default(),
     };
     Ok(CommandResult { summary: if status.exists { status.state.clone() } else { "not found".into() }, detail: Some(Detail::Status(status)) })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn app_names() {
-        for ok in ["web", "a", "my-app_2.0", "0day"] {
-            assert!(validate_app(ok).is_ok(), "{ok}");
-        }
-        for bad in ["", "-x", ".x", "Web", "a b", "a/b", "a:b", &"x".repeat(64)] {
-            assert!(validate_app(bad).is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn container_names_are_prefixed() {
-        assert_eq!(container_name("web"), "transform-web");
-    }
-
-    #[test]
-    fn ports_reject_zero_and_overflow() {
-        let pm = |h, c| PortMapping { host_port: h, container_port: c };
-        assert_eq!(parse_ports(&[pm(8080, 80)]).unwrap(), vec![(8080, 80)]);
-        assert!(parse_ports(&[pm(0, 80)]).is_err());
-        assert!(parse_ports(&[pm(8080, 70000)]).is_err());
-    }
-
-    fn http(port: u32, path: &str, status: u32, timeout: u32) -> HealthCheck {
-        HealthCheck {
-            check: Some(health_check::Check::Http(HttpCheck { port, path: path.into(), expect_status: status })),
-            timeout_secs: timeout,
-            interval_secs: 0,
-        }
-    }
-
-    #[test]
-    fn health_plan_defaults() {
-        let p = HealthPlan::from_request(None, &[]).unwrap();
-        assert_eq!(p.probe, Probe::Settle);
-        assert_eq!(p.timeout, SETTLE);
-
-        let p = HealthPlan::from_request(Some(&http(0, "", 0, 0)), &[(8080, 80)]).unwrap();
-        assert_eq!(p.probe, Probe::Http { port: 8080, path: "/".into(), expect_status: 0 });
-        assert_eq!(p.timeout, Duration::from_secs(60));
-        assert_eq!(p.interval, Duration::from_secs(2));
-
-        let p = HealthPlan::from_request(Some(&http(9000, "/up", 204, 10)), &[(8080, 80)]).unwrap();
-        assert_eq!(p.probe, Probe::Http { port: 9000, path: "/up".into(), expect_status: 204 });
-        assert_eq!(p.timeout, Duration::from_secs(10));
-    }
-
-    #[test]
-    fn health_plan_rejects_bad_input() {
-        assert!(HealthPlan::from_request(Some(&http(0, "/", 0, 0)), &[]).is_err(), "no port to default to");
-        assert!(HealthPlan::from_request(Some(&http(80, "up", 0, 0)), &[]).is_err(), "path without slash");
-        assert!(HealthPlan::from_request(Some(&http(80, "/", 99, 0)), &[]).is_err());
-        assert!(HealthPlan::from_request(Some(&http(80, "/", 700, 0)), &[]).is_err());
-        assert!(HealthPlan::from_request(Some(&http(70000, "/", 0, 0)), &[]).is_err());
-    }
-
-    #[test]
-    fn status_matching() {
-        assert!(status_matches(0, 200) && status_matches(0, 299));
-        assert!(!status_matches(0, 301) && !status_matches(0, 404) && !status_matches(0, 500));
-        assert!(status_matches(404, 404) && !status_matches(404, 200));
-    }
-
-    #[test]
-    fn prev_name_cannot_collide_with_an_app_container() {
-        let prev = prev_name(&container_name("web"));
-        assert_eq!(prev, "transform-web-PREV");
-        // Apps are lowercase-only, so no app container can be named like this.
-        assert!(validate_app("web-PREV").is_err());
-    }
-
-    #[test]
-    fn secrets_are_masked_in_failure_logs() {
-        let env = HashMap::from([("TOKEN".to_string(), "hunter2hunter2".to_string()), ("PORT".to_string(), "80".to_string())]);
-        let keys = vec!["TOKEN".to_string(), "PORT".to_string()];
-        let out = mask_secrets("boot hunter2hunter2 on 80 ok hunter2hunter2", &env, &keys);
-        assert_eq!(out, "boot **** on 80 ok ****", "short values are left alone to avoid shredding logs");
-    }
-
-    #[test]
-    fn registry_auth_parsing() {
-        assert!(parse_registry_auth("").unwrap().is_none());
-        let b64 = base64::engine::general_purpose::STANDARD
-            .encode(r#"{"username":"u","password":"p","serveraddress":"r.example.com"}"#);
-        let c = parse_registry_auth(&b64).unwrap().unwrap();
-        assert_eq!(c.username.as_deref(), Some("u"));
-        assert!(parse_registry_auth("%%%").is_err());
-        assert!(parse_registry_auth(&base64::engine::general_purpose::STANDARD.encode("nope")).is_err());
-    }
 }

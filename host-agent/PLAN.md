@@ -97,10 +97,16 @@ Flow: pull → rename existing `transform-<app>` to `transform-<app>-prev` and s
 - Batch: flush `LogChunk` every 64 KiB or 200 ms. Cancel stops the docker stream.
 - **Tests:** unit tests for redaction across chunk boundaries, overlapping secrets, no-secret fast path; property test optional (`proptest`).
 
-### Phase 5 — Static site deploys (`static_site/`)
-- Enable `blake3`, `rayon`, `aws-sdk-s3` + `aws-config` (credentials from env/instance profile; optional `endpoint` for MinIO/R2 with path-style), `reqwest`, `tar` + `flate2`, `walkdir`, `mime_guess`, `tempfile`, `serde_json`.
-- Flow: download `artifact_url` (tar.gz) to tempdir, verify `sha256` → extract (reject `..`/absolute paths and symlinks) → hash all files with blake3 via rayon inside `spawn_blocking` → fetch `<prefix>/.transform-manifest.json` (path → hash) → upload changed/new files (concurrency 16, `Content-Type` from `mime_guess`, `Cache-Control` immutable for hashed asset names, `no-cache` for `*.html`) → upload new manifest **last** → delete removed files. `Progress` every 10 files.
-- **Tests:** unit for hash/diff/path sanitizing; integration with MinIO container gated by `S3_TESTS=1`.
+### Phase 5 — Static site deploys (`static_site/`) — DONE
+Modules: `fetch.rs` (download + sha256 + defensive untar), `hash.rs` (blake3 manifest, diff, content-type, cache-control), `store.rs` (`Store` trait, `S3Store`), `mod.rs` (`Plan` validation, `sync`, `deploy_static_site`).
+- Flow: download -> verify sha256 -> extract (only regular files and dirs; no `..`, absolute paths, links, duplicates; size and entry limits) -> hash with rayon in `spawn_blocking` -> read `<prefix>/.transform-manifest.json` -> upload new/changed files (concurrency 16, **assets first, HTML last**) -> delete removed files -> write manifest **last**.
+- Deviation from the original order: deletes happen **before** the manifest write, so a failed delete leaves the old manifest and the next deploy retries it.
+- Headers: `Content-Type` from `mime_guess` (+ charset for text-like); `Cache-Control: public, max-age=31536000, immutable` only for names carrying a hex content hash (not HTML), `no-cache` for everything else.
+- Safety: an artifact with no files is refused (would wipe the site); an artifact may not contain the manifest name; an unreadable remote manifest means "upload everything, skip deletes".
+- Credentials come from the standard AWS chain (env, profile, instance role); `S3Target.endpoint` switches to path-style for self-hosted/R2.
+- Gotcha: `.map(|x| async move {..}).buffer_unordered(..)` inside a spawned future triggers rustc "Send is not general enough"; `sync` builds the futures into a `Vec` first.
+- Known limit: a file deleted from the bucket by hand but still listed in the manifest is not re-uploaded.
+- Integration test: `S3_TESTS=1 cargo test --test static_site -- --ignored` runs `adobe/s3mock` in Docker (`minio/minio` is gone from Docker Hub and Quay refuses anonymous pulls).
 
 ### Phase 6 — Host metrics (`metrics.rs`)
 - Add `sysinfo` for host CPU/mem/disk/load; per-container via bollard `stats` (one-shot, `stream=false`) for managed containers.
@@ -113,6 +119,9 @@ Flow: pull → rename existing `transform-<app>` to `transform-<app>-prev` and s
 - `README.md`: config reference, dev run with fake control plane, test flags.
 - Release profile: `lto = "thin"`, `strip = true`.
 
+## Test layout (project rule)
+**All tests live under `tests/`, never inline in `src/`.** Unit-level tests are in `tests/unit/<module>.rs` (one target, registered in `tests/unit/main.rs`); end-to-end tests are top-level files (`session.rs`, `docker.rs`, `static_site.rs`); shared helpers are in `tests/support/`. If a test needs a private item, make it `pub`; test doubles like `MemStore` live in `tests/unit/`.
+
 ## Delegation notes for Sonnet sessions
 - One session per phase; brief = "Implement Phase N of `host-agent/PLAN.md`". Each session reads PLAN.md and the current source first, keeps existing APIs, and stops to ask if the proto must change beyond what PLAN.md specifies.
 - Check crate APIs against the versions in `Cargo.lock` (bollard 0.22 and tonic 0.14 APIs differ from older docs); verify by compiling, not from memory.
@@ -121,6 +130,6 @@ Flow: pull → rename existing `transform-<app>` to `transform-<app>-prev` and s
 ## Verification (end to end)
 1. `cargo build && cargo clippy -- -D warnings && cargo test` (unit + fake control plane).
 2. `DOCKER_TESTS=1 cargo test -- --ignored` (deploy, rollback, logs against real Docker).
-3. `S3_TESTS=1 cargo test -- --ignored static_site` with `docker run minio/minio`.
+3. `S3_TESTS=1 cargo test --test static_site -- --ignored` (starts an S3 mock container itself).
 4. Manual: `scripts/gen-dev-certs.sh`; run the fake control plane example binary (`cargo run --example fake_cp`) which sends a scripted `DeployContainer` (nginx with a bad health path, then a good one), `StreamLogs` with a secret env value echoed by `busybox`, and `DeployStaticSite`; confirm `Progress`, rollback, `****` redaction, MinIO objects, and `Metrics` messages in its output.
 5. Kill and restart the agent mid-session: it reconnects with backoff and its `Hello.apps` lists the running containers.

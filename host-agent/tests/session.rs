@@ -61,7 +61,7 @@ async fn reconnects_after_control_plane_restart() {
 }
 
 #[tokio::test]
-async fn unimplemented_command_is_accepted_then_rejected() {
+async fn invalid_command_is_accepted_then_rejected() {
     let mut cp = FakeCp::start(None).await;
     let shutdown = spawn_agent(&cp);
     cp.recv_where(5, |p| matches!(p, Out::Hello(_))).await;
@@ -71,7 +71,9 @@ async fn unimplemented_command_is_accepted_then_rejected() {
     assert_eq!(accepted.request_id, "r1");
     let err = cp.recv_where(5, |p| matches!(p, Out::Error(_))).await;
     assert_eq!(err.request_id, "r1");
-    assert_eq!(error_code(&err), ErrorCode::Unimplemented);
+    // Every command is implemented now; an empty request fails validation, but
+    // still goes through the accepted-then-answered sequence.
+    assert_eq!(error_code(&err), ErrorCode::InvalidArgument);
     shutdown.cancel();
 }
 
