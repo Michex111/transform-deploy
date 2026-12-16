@@ -2,52 +2,210 @@ syntax = "proto3";
 
 package deployer.v1;
 
-service Deployer {
-  rpc Ping(PingRequest) returns (PingResponse);
-  // Pull the image if needed, replace any container with the same name, start it.
-  rpc Deploy(DeployRequest) returns (DeployResponse);
-  rpc Stop(StopRequest) returns (StopResponse);
-  rpc Status(StatusRequest) returns (StatusResponse);
-  rpc StreamLogs(LogsRequest) returns (stream LogLine);
+// Implemented by the control plane. The agent dials out and holds one
+// bidirectional stream open for its whole lifetime.
+service ControlPlane {
+  rpc Session(stream AgentMessage) returns (stream ControlMessage);
 }
 
-message PingRequest {}
-message PingResponse { string agent_version = 1; }
+// ---------------------------------------------------------------- control -> agent
+
+message ControlMessage {
+  // Correlates commands with the agent's replies. Required for commands.
+  string request_id = 1;
+  oneof payload {
+    DeployContainer deploy_container = 10;
+    StopContainer stop_container = 11;
+    ContainerStatus container_status = 12;
+    StreamLogs stream_logs = 13;
+    DeployStaticSite deploy_static_site = 14;
+    Cancel cancel = 15;
+    Ack ack = 16;
+  }
+}
 
 message PortMapping {
   uint32 host_port = 1;
   uint32 container_port = 2;
 }
 
-message DeployRequest {
-  string name = 1;                  // container name, unique per app
-  string image = 2;                 // e.g. registry/app:tag
-  map<string, string> env = 3;
-  repeated PortMapping ports = 4;
+message HttpCheck {
+  uint32 port = 1;            // host port
+  string path = 2;
+  uint32 expect_status = 3;   // 0 = any 2xx
 }
-message DeployResponse { string container_id = 1; }
+message TcpCheck { uint32 port = 1; }
+message DockerHealthCheck {}
 
-message StopRequest {
-  string name = 1;
+message HealthCheck {
+  oneof check {
+    HttpCheck http = 1;
+    TcpCheck tcp = 2;
+    DockerHealthCheck docker = 3;
+  }
+  uint32 timeout_secs = 4;    // overall budget; 0 = default (60)
+  uint32 interval_secs = 5;   // 0 = default (2)
+}
+
+message DeployContainer {
+  string app = 1;
+  string image = 2;
+  map<string, string> env = 3;
+  repeated string secret_keys = 4;   // env keys whose values must be redacted
+  repeated PortMapping ports = 5;
+  HealthCheck health = 6;            // absent = "still running after 5s"
+  string registry_auth = 7;          // optional: base64 JSON {username,password,serveraddress}
+}
+
+message StopContainer {
+  string app = 1;
   bool remove = 2;
 }
-message StopResponse {}
 
-message StatusRequest { string name = 1; }
-message StatusResponse {
+message ContainerStatus { string app = 1; }
+
+message StreamLogs {
+  string app = 1;
+  bool follow = 2;
+  uint32 tail = 3;            // 0 = all
+  int64 since_unix = 4;       // 0 = beginning
+}
+
+message S3Target {
+  string bucket = 1;
+  string prefix = 2;
+  string region = 3;
+  string endpoint = 4;        // optional; set for MinIO / R2
+}
+
+message DeployStaticSite {
+  string site = 1;
+  string artifact_url = 2;    // tar.gz
+  string sha256 = 3;          // hex digest of the artifact
+  S3Target target = 4;
+}
+
+// Cancel an in-flight command.
+message Cancel { string target_request_id = 1; }
+
+// Control plane acknowledgement of Hello.
+message Ack {}
+
+// ---------------------------------------------------------------- agent -> control
+
+message AgentMessage {
+  string request_id = 1;      // empty for unsolicited messages (hello, heartbeat, metrics)
+  oneof payload {
+    Hello hello = 10;
+    Heartbeat heartbeat = 11;
+    CommandAccepted accepted = 12;
+    Progress progress = 13;
+    CommandResult result = 14;
+    CommandError error = 15;
+    LogChunk log_chunk = 16;
+    Metrics metrics = 17;
+  }
+}
+
+message ManagedApp {
+  string app = 1;
+  string container_id = 2;
+  string image = 3;
+  string state = 4;
+}
+
+// First message on every (re)connect so the control plane can reconcile.
+message Hello {
+  string agent_id = 1;
+  string agent_version = 2;
+  string hostname = 3;
+  repeated string capabilities = 4;
+  repeated ManagedApp apps = 5;
+}
+
+message Heartbeat {
+  int64 unix_ms = 1;
+  uint32 inflight = 2;
+}
+
+message CommandAccepted {}
+
+message Progress {
+  string phase = 1;           // pulling, starting, health_check, rolling_back, hashing, uploading
+  string detail = 2;
+}
+
+message DeployResult {
+  string container_id = 1;
+  string image = 2;
+}
+
+message StatusResult {
   bool exists = 1;
-  string state = 2;                 // running, exited, ...
+  string state = 2;
   string image = 3;
   string container_id = 4;
 }
 
-message LogsRequest {
-  string name = 1;
-  bool follow = 2;
-  uint32 tail = 3;                  // 0 = all
+message StaticSiteResult {
+  uint32 uploaded = 1;
+  uint32 deleted = 2;
+  uint32 unchanged = 3;
 }
-message LogLine {
+
+// Final success reply to a command. A log stream ends with this too.
+message CommandResult {
+  string summary = 1;
+  oneof detail {
+    DeployResult deploy = 2;
+    StatusResult status = 3;
+    StaticSiteResult static_site = 4;
+  }
+}
+
+enum ErrorCode {
+  UNKNOWN = 0;
+  INVALID_ARGUMENT = 1;
+  UNIMPLEMENTED = 2;
+  NOT_FOUND = 3;
+  ALREADY_EXISTS = 4;
+  HEALTH_CHECK_FAILED = 5;
+  CANCELLED = 6;
+  INTERNAL = 7;
+}
+
+message CommandError {
+  ErrorCode code = 1;
+  string message = 2;
+  string detail = 3;          // e.g. last log lines after a failed health check
+}
+
+message LogChunk {
   enum Stream { STDOUT = 0; STDERR = 1; }
   Stream stream = 1;
-  bytes line = 2;
+  bytes data = 2;
+  int64 ts_unix_nanos = 3;
+}
+
+message HostMetrics {
+  double cpu_pct = 1;
+  uint64 mem_used = 2;
+  uint64 mem_total = 3;
+  uint64 disk_used = 4;
+  uint64 disk_total = 5;
+  double load1 = 6;
+}
+
+message ContainerMetrics {
+  string app = 1;
+  double cpu_pct = 2;
+  uint64 mem_bytes = 3;
+  uint64 net_rx = 4;
+  uint64 net_tx = 5;
+  uint32 restarts = 6;
+}
+
+message Metrics {
+  HostMetrics host = 1;
+  repeated ContainerMetrics containers = 2;
 }

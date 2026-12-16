@@ -1,0 +1,115 @@
+#![allow(dead_code)]
+//! In-process control plane for tests: records what the agent sends and lets
+//! the test push commands back.
+
+use std::{
+    net::SocketAddr,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use tokio::{net::TcpListener, sync::mpsc, task::JoinHandle};
+use tokio_stream::wrappers::{ReceiverStream, TcpListenerStream};
+use tokio_util::sync::CancellationToken;
+use tonic::{transport::Server, Request, Response, Status, Streaming};
+use transform_agent::{
+    config::Config,
+    pb::{
+        agent_message::Payload as Out,
+        control_plane_server::{ControlPlane, ControlPlaneServer},
+        AgentMessage, ControlMessage,
+    },
+};
+
+type CommandTx = mpsc::Sender<Result<ControlMessage, Status>>;
+
+struct Svc {
+    seen: mpsc::UnboundedSender<AgentMessage>,
+    commands: Arc<Mutex<Option<CommandTx>>>,
+}
+
+#[tonic::async_trait]
+impl ControlPlane for Svc {
+    type SessionStream = ReceiverStream<Result<ControlMessage, Status>>;
+
+    async fn session(&self, req: Request<Streaming<AgentMessage>>) -> Result<Response<Self::SessionStream>, Status> {
+        let mut inbound = req.into_inner();
+        let seen = self.seen.clone();
+        tokio::spawn(async move {
+            while let Ok(Some(m)) = inbound.message().await {
+                if seen.send(m).is_err() {
+                    break;
+                }
+            }
+        });
+        let (tx, rx) = mpsc::channel(64);
+        *self.commands.lock().unwrap() = Some(tx);
+        Ok(Response::new(ReceiverStream::new(rx)))
+    }
+}
+
+pub struct FakeCp {
+    pub addr: SocketAddr,
+    seen: mpsc::UnboundedReceiver<AgentMessage>,
+    commands: Arc<Mutex<Option<CommandTx>>>,
+    stop: CancellationToken,
+    handle: JoinHandle<()>,
+}
+
+impl FakeCp {
+    /// `addr` of `None` picks a free port.
+    pub async fn start(addr: Option<SocketAddr>) -> Self {
+        let listener = TcpListener::bind(addr.unwrap_or_else(|| "127.0.0.1:0".parse().unwrap())).await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (seen_tx, seen) = mpsc::unbounded_channel();
+        let commands = Arc::new(Mutex::new(None));
+        let svc = Svc { seen: seen_tx, commands: commands.clone() };
+        let stop = CancellationToken::new();
+        let stopped = stop.clone();
+        let handle = tokio::spawn(async move {
+            Server::builder()
+                .add_service(ControlPlaneServer::new(svc))
+                .serve_with_incoming_shutdown(TcpListenerStream::new(listener), stopped.cancelled())
+                .await
+                .unwrap();
+        });
+        Self { addr, seen, commands, stop, handle }
+    }
+
+    /// Drops every open stream and frees the port.
+    pub async fn stop(self) -> SocketAddr {
+        *self.commands.lock().unwrap() = None;
+        self.stop.cancel();
+        self.handle.abort();
+        let _ = self.handle.await;
+        self.addr
+    }
+
+    pub async fn send(&self, msg: ControlMessage) {
+        let tx = self.commands.lock().unwrap().clone().expect("no agent connected");
+        tx.send(Ok(msg)).await.unwrap();
+    }
+
+    /// Next agent message matching `pred`; earlier non-matching ones are discarded.
+    pub async fn recv_where(&mut self, secs: u64, pred: impl Fn(&Out) -> bool) -> AgentMessage {
+        let wait = async {
+            loop {
+                let m = self.seen.recv().await.expect("fake control plane closed");
+                if m.payload.as_ref().is_some_and(&pred) {
+                    return m;
+                }
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(secs), wait).await.expect("timed out waiting for message")
+    }
+}
+
+pub fn test_config(addr: SocketAddr) -> Config {
+    Config {
+        control_plane_url: format!("http://{addr}"),
+        agent_id: "test-agent".into(),
+        tls: None,
+        docker_socket: None,
+        state_dir: std::env::temp_dir().join("transform-agent-test"),
+        heartbeat: Duration::from_millis(100),
+    }
+}

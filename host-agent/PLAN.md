@@ -20,7 +20,7 @@ Environment notes for implementers: cargo is at `~/.cargo/bin` (prefix `PATH=$HO
 
 ```
 control plane (gRPC server, mTLS)
-        ▲  Connect(stream AgentMessage) ⇄ (stream ControlMessage)
+        ▲  Session(stream AgentMessage) ⇄ (stream ControlMessage)
         │
   conn::Session ──► dispatch ──► deploy (docker + health + rollback)
    (reconnect,         │     ──► logs (docker logs → redact)
@@ -49,7 +49,7 @@ Module layout under `host-agent/src/`:
 ## Protocol (`proto/deployer.proto`, rewrite fully in Phase 1)
 Package `deployer.v1`. Service implemented by the **control plane**:
 ```proto
-service ControlPlane { rpc Connect(stream AgentMessage) returns (stream ControlMessage); }
+service ControlPlane { rpc Session(stream AgentMessage) returns (stream ControlMessage); }
 ```
 - `ControlMessage { string request_id; oneof payload { DeployContainer, StopContainer, ContainerStatus, StreamLogs, DeployStaticSite, Cancel, Ack } }`
 - `AgentMessage { string request_id; oneof payload { Hello, Heartbeat, CommandAccepted, Progress, CommandResult, CommandError, LogChunk, Metrics } }`
@@ -71,7 +71,7 @@ Run phases **in order**; Phases 3–6 touch disjoint modules after Phase 2 and m
 
 ### Phase 1 — Protocol + dial-out connection
 - Rewrite the proto as above; delete the `Deployer` server impl from `main.rs`.
-- `conn.rs`: `Channel` with `ClientTlsConfig` (client identity + CA, `domain_name` from config); open `Connect`; send `Hello`; heartbeat every 15s; on stream error → backoff + reconnect; outbound `mpsc::Sender<AgentMessage>` (bounded, 1024) shared via `Agent`.
+- `conn.rs`: `Channel` with `ClientTlsConfig` (client identity + CA, `domain_name` from config); open `Session`; send `Hello`; heartbeat every 15s; on stream error → backoff + reconnect; outbound `mpsc::Sender<AgentMessage>` (bounded, 1024) shared via `Agent`.
 - `dispatch.rs`: per-command `tokio::spawn`, `CancellationToken` (add `tokio-util`) stored in `DashMap`/`Mutex<HashMap>` by `request_id`; reply `CommandAccepted` immediately, then `CommandResult`/`CommandError`. Unimplemented payloads → `CommandError{code: UNIMPLEMENTED}`.
 - `--insecure` remains (plaintext) for dev.
 - **Tests:** `tests/support/fake_cp.rs` — an in-process tonic `ControlPlane` server on an ephemeral port that records `AgentMessage`s and lets the test push `ControlMessage`s. Tests: hello on connect; heartbeat; reconnect after server restart; unknown command → error.
