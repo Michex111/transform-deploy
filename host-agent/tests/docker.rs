@@ -363,3 +363,125 @@ async fn cancel_during_health_check_rolls_back() {
     assert_eq!((st.exists, st.state.as_str(), st.container_id.as_str()), (true, "running", v1.container_id.as_str()));
     assert!(!container_exists(&format!("transform-{}-PREV", env.app)));
 }
+
+// ---------------------------------------------------------------- Phase 4
+
+const SECRET: &str = "s3cr3t-value";
+
+/// nginx logs the request path, which is how we get a secret into the logs.
+async fn hit(port: u16, path: &str) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    s.write_all(format!("GET {path} HTTP/1.0\r\n\r\n").as_bytes()).await.unwrap();
+    let mut sink = Vec::new();
+    s.read_to_end(&mut sink).await.ok();
+}
+
+/// Collects LogChunk data for `request_id` until `until` returns true or time runs out.
+async fn collect_logs(cp: &mut FakeCp, request_id: &str, secs: u64, until: impl Fn(&str) -> bool) -> String {
+    let mut text = String::new();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(secs);
+    while tokio::time::Instant::now() < deadline && !until(&text) {
+        let left = deadline.saturating_duration_since(tokio::time::Instant::now()).as_secs().max(1);
+        let m = cp.recv_where(left, |p| matches!(p, Out::LogChunk(_) | Out::Result(_) | Out::Error(_))).await;
+        match m.payload {
+            Some(Out::LogChunk(c)) => {
+                assert_eq!(m.request_id, request_id);
+                text.push_str(&String::from_utf8_lossy(&c.data));
+            }
+            _ => break, // the stream ended
+        }
+    }
+    text
+}
+
+#[tokio::test]
+#[ignore = "needs Docker and network; set DOCKER_TESTS=1"]
+async fn streamed_logs_have_secrets_masked() {
+    if !enabled() {
+        return;
+    }
+    let mut env = Env::start("logs").await;
+    let port = free_port();
+    env.deployed("d1", env.deploy("nginx:alpine", port, None)).await;
+    hit(port, &format!("/{SECRET}")).await;
+    hit(port, "/visible-path").await;
+
+    // Snapshot: everything so far, then the stream ends by itself.
+    let app = env.app.clone();
+    env.cp.send(cmd("l1", In::StreamLogs(StreamLogs { app, follow: false, tail: 0, since_unix: 0 }))).await;
+    let text = collect_logs(&mut env.cp, "l1", 20, |_| false).await;
+    assert!(text.contains("GET /****"), "secret not masked in: {text}");
+    assert!(text.contains("/visible-path"), "ordinary lines missing: {text}");
+    assert!(!text.contains(SECRET), "secret leaked: {text}");
+}
+
+#[tokio::test]
+#[ignore = "needs Docker and network; set DOCKER_TESTS=1"]
+async fn follow_streams_live_and_cancel_ends_it() {
+    if !enabled() {
+        return;
+    }
+    let mut env = Env::start("follow").await;
+    let port = free_port();
+    env.deployed("d1", env.deploy("nginx:alpine", port, None)).await;
+
+    let app = env.app.clone();
+    env.cp.send(cmd("l1", In::StreamLogs(StreamLogs { app, follow: true, tail: 1, since_unix: 0 }))).await;
+    env.cp.recv_where(10, |p| matches!(p, Out::Accepted(_))).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+
+    hit(port, &format!("/live-{SECRET}")).await;
+    let text = collect_logs(&mut env.cp, "l1", 10, |t| t.contains("/live-")).await;
+    assert!(text.contains("/live-****"), "live line missing or unmasked: {text}");
+    assert!(!text.contains(SECRET));
+
+    env.cp.send(cmd("c1", In::Cancel(Cancel { target_request_id: "l1".into() }))).await;
+    let err = env.cp.recv_where(10, |p| matches!(p, Out::Error(_))).await;
+    assert_eq!(err.request_id, "l1");
+    let Some(Out::Error(e)) = err.payload else { unreachable!() };
+    assert_eq!(code(&e), ErrorCode::Cancelled);
+}
+
+#[tokio::test]
+#[ignore = "needs Docker and network; set DOCKER_TESTS=1"]
+async fn masking_survives_an_agent_restart() {
+    if !enabled() {
+        return;
+    }
+    let mut env = Env::start("restart").await;
+    let port = free_port();
+    env.deployed("d1", env.deploy("nginx:alpine", port, None)).await;
+    hit(port, &format!("/{SECRET}")).await;
+
+    // A brand-new agent process: no secrets in memory, only the state file and the container.
+    env.shutdown.cancel();
+    let mut cp = FakeCp::start(None).await;
+    let mut cfg = test_config(cp.addr);
+    cfg.state_dir = env.state_dir.clone();
+    let shutdown = CancellationToken::new();
+    tokio::spawn(conn::run(Agent::new(cfg).unwrap(), shutdown.clone()));
+    cp.recv_where(10, |p| matches!(p, Out::Hello(_))).await;
+
+    let app = env.app.clone();
+    cp.send(cmd("l1", In::StreamLogs(StreamLogs { app, follow: false, tail: 0, since_unix: 0 }))).await;
+    let text = collect_logs(&mut cp, "l1", 20, |_| false).await;
+    shutdown.cancel();
+    assert!(text.contains("GET /****"), "secret not masked after restart: {text}");
+    assert!(!text.contains(SECRET), "secret leaked after restart: {text}");
+}
+
+#[tokio::test]
+#[ignore = "needs Docker and network; set DOCKER_TESTS=1"]
+async fn logs_for_unknown_app_is_not_found() {
+    if !enabled() {
+        return;
+    }
+    let mut env = Env::start("nologs").await;
+    let app = env.app.clone();
+    let reply = run(&mut env.cp, "l1", In::StreamLogs(StreamLogs { app, ..Default::default() })).await;
+    match reply.payload {
+        Some(Out::Error(e)) => assert_eq!(code(&e), ErrorCode::NotFound),
+        other => panic!("expected NOT_FOUND, got {other:?}"),
+    }
+}

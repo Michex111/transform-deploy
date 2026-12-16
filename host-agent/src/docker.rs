@@ -127,6 +127,23 @@ impl Engine {
         Ok(create.id)
     }
 
+    /// The container's environment as configured at creation.
+    pub async fn env(&self, name: &str) -> Result<HashMap<String, String>, DockerError> {
+        let r = match self.docker.inspect_container(name, None::<InspectContainerOptions>).await {
+            Ok(r) => r,
+            Err(bollard::errors::Error::DockerResponseServerError { status_code: 404, .. }) => {
+                return Err(DockerError::NotFound(name.to_string()))
+            }
+            Err(e) => return Err(e.into()),
+        };
+        Ok(r.config
+            .and_then(|c| c.env)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|kv| kv.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())))
+            .collect())
+    }
+
     pub async fn rename(&self, from: &str, to: &str) -> Result<(), DockerError> {
         let opts = RenameContainerOptionsBuilder::default().name(to).build();
         Ok(self.docker.rename_container(from, opts).await?)
@@ -150,7 +167,7 @@ impl Engine {
 
     /// Last `lines` log lines, stdout and stderr merged, capped at ~8 KiB.
     pub async fn tail_logs(&self, name: &str, lines: u32) -> Result<String, DockerError> {
-        let mut stream = std::pin::pin!(self.logs(name, false, lines));
+        let mut stream = std::pin::pin!(self.logs(name, false, lines, 0));
         let mut out = Vec::new();
         while let Some(chunk) = stream.next().await {
             out.extend_from_slice(&chunk?.1);
@@ -246,12 +263,14 @@ impl Engine {
         name: &str,
         follow: bool,
         tail: u32,
+        since_unix: i64,
     ) -> impl Stream<Item = Result<(bool, Vec<u8>), DockerError>> {
         let tail = if tail == 0 { "all".to_string() } else { tail.to_string() };
         let opts = LogsOptionsBuilder::default()
             .stdout(true)
             .stderr(true)
             .follow(follow)
+            .since(since_unix.clamp(0, i32::MAX as i64) as i32)
             .tail(&tail)
             .build();
         self.docker.logs(name, Some(opts)).map(|r| {

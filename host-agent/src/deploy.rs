@@ -9,6 +9,7 @@ use crate::{
     docker::{Container, DeploySpec, LABEL_APP, LABEL_DEPLOY_ID, LABEL_MANAGED, PREV_SUFFIX},
     error::AgentError,
     pb::{command_result::Detail, *},
+    redact::Redactor,
     state::AppRecord,
 };
 use base64::Engine as _;
@@ -67,7 +68,7 @@ fn parse_registry_auth(b64: &str) -> Result<Option<DockerCredentials>, AgentErro
 
 /// Refuses to act on a container with our name that we did not create.
 /// Returns the container if it exists and is ours, `None` if it does not exist.
-async fn find_ours(ctx: &Ctx, name: &str) -> Result<Option<Container>, AgentError> {
+pub(crate) async fn find_ours(ctx: &Ctx, name: &str) -> Result<Option<Container>, AgentError> {
     match ctx.agent.docker.status(name).await? {
         Some(c) if !c.managed => Err(AgentError::AlreadyExists(format!(
             "container {name} exists but is not managed by this agent; refusing to touch it"
@@ -146,6 +147,7 @@ pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<Command
                     tracing::warn!(app = %req.app, error = %e, "could not remove previous container");
                 }
             }
+            agent.remember_secrets(&req.app, secret_values(&req.env, &req.secret_keys));
             let record = AppRecord::new(container_id.clone(), req.image.clone(), &req.env, &req.secret_keys, ports, ctx.request_id.clone());
             if let Err(e) = agent.state.upsert(&req.app, record).await {
                 // The container is up; losing the record only costs reconciliation detail.
@@ -385,16 +387,14 @@ async fn wait_healthy(ctx: &Ctx, name: &str, plan: &HealthPlan) -> Result<(), Fa
     }
 }
 
-/// Replaces secret values in text bound for the control plane. Phase 4 swaps
-/// this for the streaming `Redactor`.
+/// Masks secret values in text bound for the control plane.
 fn mask_secrets(text: &str, env: &HashMap<String, String>, secret_keys: &[String]) -> String {
-    let mut out = text.to_string();
-    for key in secret_keys {
-        if let Some(v) = env.get(key).filter(|v| v.len() >= 6) {
-            out = out.replace(v.as_str(), "****");
-        }
-    }
-    out
+    let redactor = Redactor::new(secret_values(env, secret_keys));
+    String::from_utf8_lossy(&redactor.redact_all(text.as_bytes())).into_owned()
+}
+
+fn secret_values(env: &HashMap<String, String>, secret_keys: &[String]) -> Vec<String> {
+    secret_keys.iter().filter_map(|k| env.get(k).cloned()).collect()
 }
 
 pub async fn stop_container(ctx: &Ctx, req: StopContainer) -> Result<CommandResult, AgentError> {
@@ -405,6 +405,7 @@ pub async fn stop_container(ctx: &Ctx, req: StopContainer) -> Result<CommandResu
     find_ours(ctx, &name).await?;
     agent.docker.stop(&name, req.remove).await?;
     if req.remove {
+        agent.forget_secrets(&req.app);
         if let Err(e) = agent.state.remove(&req.app).await {
             tracing::error!(app = %req.app, error = %e, "failed to update state");
         }

@@ -66,7 +66,7 @@ async fn unimplemented_command_is_accepted_then_rejected() {
     let shutdown = spawn_agent(&cp);
     cp.recv_where(5, |p| matches!(p, Out::Hello(_))).await;
 
-    cp.send(command("r1", Some(In::StreamLogs(StreamLogs { app: "a".into(), ..Default::default() })))).await;
+    cp.send(command("r1", Some(In::DeployStaticSite(DeployStaticSite::default())))).await;
     let accepted = cp.recv_where(5, |p| matches!(p, Out::Accepted(_))).await;
     assert_eq!(accepted.request_id, "r1");
     let err = cp.recv_where(5, |p| matches!(p, Out::Error(_))).await;

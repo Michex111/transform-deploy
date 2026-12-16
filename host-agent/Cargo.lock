@@ -1765,6 +1765,7 @@ dependencies = [
 name = "transform-agent"
 version = "0.1.0"
 dependencies = [
+ "aho-corasick",
  "anyhow",
  "base64 0.22.1",
  "bollard",
