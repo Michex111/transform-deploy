@@ -44,6 +44,7 @@ struct Cli {
 }
 
 #[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 struct File {
     control_plane_url: Option<String>,
     agent_id: Option<String>,

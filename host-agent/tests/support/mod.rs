@@ -10,7 +10,10 @@ use std::{
 use tokio::{net::TcpListener, sync::mpsc, task::JoinHandle};
 use tokio_stream::wrappers::{ReceiverStream, TcpListenerStream};
 use tokio_util::sync::CancellationToken;
-use tonic::{transport::Server, Request, Response, Status, Streaming};
+use tonic::{
+    transport::{Certificate, Identity, Server, ServerTlsConfig},
+    Request, Response, Status, Streaming,
+};
 use transform_agent::{
     config::Config,
     pb::{
@@ -58,6 +61,18 @@ pub struct FakeCp {
 impl FakeCp {
     /// `addr` of `None` picks a free port.
     pub async fn start(addr: Option<SocketAddr>) -> Self {
+        Self::start_inner(addr, None).await
+    }
+
+    /// Requires clients to present a certificate signed by `certs.ca`.
+    pub async fn start_mtls(addr: Option<SocketAddr>, certs: &Certs) -> Self {
+        let tls = ServerTlsConfig::new()
+            .identity(Identity::from_pem(std::fs::read(certs.dir.join("server.pem")).unwrap(), std::fs::read(certs.dir.join("server.key")).unwrap()))
+            .client_ca_root(Certificate::from_pem(std::fs::read(certs.dir.join("ca.pem")).unwrap()));
+        Self::start_inner(addr, Some(tls)).await
+    }
+
+    async fn start_inner(addr: Option<SocketAddr>, tls: Option<ServerTlsConfig>) -> Self {
         let listener = TcpListener::bind(addr.unwrap_or_else(|| "127.0.0.1:0".parse().unwrap())).await.unwrap();
         let addr = listener.local_addr().unwrap();
         let (seen_tx, seen) = mpsc::unbounded_channel();
@@ -66,7 +81,11 @@ impl FakeCp {
         let stop = CancellationToken::new();
         let stopped = stop.clone();
         let handle = tokio::spawn(async move {
-            Server::builder()
+            let mut builder = Server::builder();
+            if let Some(tls) = tls {
+                builder = builder.tls_config(tls).unwrap();
+            }
+            builder
                 .add_service(ControlPlaneServer::new(svc))
                 .serve_with_incoming_shutdown(TcpListenerStream::new(listener), stopped.cancelled())
                 .await
@@ -128,4 +147,41 @@ pub fn test_config(addr: SocketAddr) -> Config {
         // Off unless a test asks for metrics, to keep other tests quiet.
         metrics_interval: Duration::ZERO,
     }
+}
+
+/// A set of dev certificates made by `scripts/gen-dev-certs.sh`.
+pub struct Certs {
+    pub dir: std::path::PathBuf,
+}
+
+impl Certs {
+    /// `None` when openssl is not installed, so callers can skip.
+    pub fn generate(tag: &str) -> Option<Self> {
+        let dir = std::env::temp_dir().join(format!("transform-agent-certs-{tag}-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/gen-dev-certs.sh");
+        let out = std::process::Command::new(script).arg(&dir).arg("test-agent").output().ok()?;
+        assert!(out.status.success(), "gen-dev-certs.sh failed: {}", String::from_utf8_lossy(&out.stderr));
+        Some(Self { dir })
+    }
+}
+
+impl Drop for Certs {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.dir).ok();
+    }
+}
+
+/// Agent config that dials `addr` over TLS. `agent` supplies the client
+/// certificate and `trust` supplies the CA used to verify the server.
+pub fn mtls_config(addr: SocketAddr, agent: &Certs, trust: &Certs) -> Config {
+    let mut cfg = test_config(addr);
+    cfg.control_plane_url = format!("https://{addr}");
+    cfg.tls = Some(transform_agent::config::Tls {
+        cert: agent.dir.join("agent.pem"),
+        key: agent.dir.join("agent.key"),
+        ca: trust.dir.join("ca.pem"),
+        domain: Some("localhost".into()),
+    });
+    cfg
 }

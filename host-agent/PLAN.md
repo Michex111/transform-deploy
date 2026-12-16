@@ -115,11 +115,15 @@ Modules: `fetch.rs` (download + sha256 + defensive untar), `hash.rs` (blake3 man
 - Hello capabilities now include `metrics`.
 - Tests: pure maths and bollard parsing in `tests/unit/metrics.rs`; push behavior in `tests/session.rs`; the real-container check in `tests/docker.rs`. The shared test config leaves metrics off.
 
-### Phase 7 — Packaging + ops
-- `deploy/transform-agent.service` (systemd: `Restart=always`, runs as user in `docker` group, `EnvironmentFile=/etc/transform-agent/env`), example `/etc/transform-agent/config.toml`.
-- `scripts/gen-dev-certs.sh` (openssl: CA, server cert for fake CP, client cert for agent).
-- `README.md`: config reference, dev run with fake control plane, test flags.
+### Phase 7 — Packaging + ops — DONE
+- `deploy/transform-agent.service` (systemd, hardened: no capabilities, read-only filesystem except `StateDirectory`, unix/IP sockets only, `Restart=always`, user in the `docker` group, optional `EnvironmentFile=/etc/transform-agent/env`); `systemd-analyze verify` reports nothing about it except the not-yet-installed binary.
+- `deploy/config.example.toml`; the config file is parsed with `deny_unknown_fields`, so a mistyped key is an error.
+- `scripts/gen-dev-certs.sh [dir] [agent-id]`: ECDSA P-256 CA, server cert (SAN `localhost`, `127.0.0.1`) and agent cert. Gotcha fixed: on OpenSSL 1.1.x `req -x509 -addext basicConstraints` duplicates the default CA extension and yields an invalid cert; it uses an explicit config instead.
+- `examples/fake_cp.rs`: interactive control plane (mTLS or `--insecure`) that prints everything the agent sends and turns typed lines into commands.
+- `README.md`: quick start, config reference, install steps, behavior, security notes, test guide, troubleshooting. The quick start was run for real over mTLS (deploy with health check, status, logs, stop).
 - Release profile: `lto = "thin"`, `strip = true`.
+- Tests added: `tests/mtls.rs` (real certificates: matching accepted; wrong client CA, wrong server CA, plaintext all refused) and `tests/config.rs` (example config accepted, typo/missing/partial-TLS rejected, flags override file, unusable state dir named in the error).
+- Fixed along the way: an unwritable `state_dir` used to die with a bare "Permission denied"; it now names the directory.
 
 ## Test layout (project rule)
 **All tests live under `tests/`, never inline in `src/`.** Unit-level tests are in `tests/unit/<module>.rs` (one target, registered in `tests/unit/main.rs`); end-to-end tests are top-level files (`session.rs`, `docker.rs`, `static_site.rs`); shared helpers are in `tests/support/`. If a test needs a private item, make it `pub`; test doubles like `MemStore` live in `tests/unit/`.
@@ -133,5 +137,5 @@ Modules: `fetch.rs` (download + sha256 + defensive untar), `hash.rs` (blake3 man
 1. `cargo build && cargo clippy -- -D warnings && cargo test` (unit + fake control plane).
 2. `DOCKER_TESTS=1 cargo test -- --ignored` (deploy, rollback, logs against real Docker).
 3. `S3_TESTS=1 cargo test --test static_site -- --ignored` (starts an S3 mock container itself).
-4. Manual: `scripts/gen-dev-certs.sh`; run the fake control plane example binary (`cargo run --example fake_cp`) which sends a scripted `DeployContainer` (nginx with a bad health path, then a good one), `StreamLogs` with a secret env value echoed by `busybox`, and `DeployStaticSite`; confirm `Progress`, rollback, `****` redaction, MinIO objects, and `Metrics` messages in its output.
+4. Manual: `scripts/gen-dev-certs.sh`; `cargo run --example fake_cp` (interactive; see README) and type a `deploy` with a bad health path, then a good one (nginx with a bad health path, then a good one), `StreamLogs` with a secret env value echoed by `busybox`, and `DeployStaticSite`; confirm `Progress`, rollback, `****` redaction, MinIO objects, and `Metrics` messages in its output.
 5. Kill and restart the agent mid-session: it reconnects with backoff and its `Hello.apps` lists the running containers.

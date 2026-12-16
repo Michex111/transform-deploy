@@ -1,0 +1,47 @@
+[Unit]
+Description=Transform host agent
+Documentation=file:///usr/local/share/doc/transform-agent/README.md
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=transform-agent
+Group=transform-agent
+# Talking to the Docker socket is what this agent is for. Membership of the
+# docker group is effectively root on the host: see the README's security notes.
+SupplementaryGroups=docker
+# Optional overrides (AGENT_* variables, AWS_* credentials for static sites).
+EnvironmentFile=-/etc/transform-agent/env
+ExecStart=/usr/local/bin/transform-agent --config /etc/transform-agent/config.toml
+Restart=always
+RestartSec=3
+# The agent exits cleanly on SIGTERM; give in-flight commands a moment.
+TimeoutStopSec=30
+
+# Created and owned by the service user: /var/lib/transform-agent
+StateDirectory=transform-agent
+StateDirectoryMode=0700
+# /etc/transform-agent
+ConfigurationDirectory=transform-agent
+
+# Hardening. The agent needs the network, the Docker socket, its state
+# directory and read access to its config and certificates, and nothing else.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,32 @@
+# /etc/transform-agent/config.toml
+#
+# Every key can also be given as a flag or an AGENT_* environment variable; those
+# win over this file. Unknown keys are rejected so a typo cannot silently fall
+# back to a default.
+
+# Where to dial. Required.
+control_plane_url = "https://control.example.com:7443"
+
+# Stable identity for this host. Defaults to the hostname.
+# agent_id = "web-01"
+
+# mTLS: the client certificate this agent presents, and the CA that signed the
+# control plane's server certificate. All three are required unless the agent
+# runs with --insecure (development only).
+tls_cert = "/etc/transform-agent/agent.pem"
+tls_key  = "/etc/transform-agent/agent.key"
+tls_ca   = "/etc/transform-agent/ca.pem"
+# Name to verify in the server certificate; defaults to the URL's host.
+# tls_domain = "control.example.com"
+
+# Docker socket; defaults to the platform default (/var/run/docker.sock).
+# docker_socket = "/var/run/docker.sock"
+
+# Persistent state (last deploy per app, scratch space for site artifacts).
+state_dir = "/var/lib/transform-agent"
+
+# Seconds between heartbeats. Default 15.
+# heartbeat_secs = 15
+
+# Seconds between metrics reports; 0 turns them off. Default 30.
+# metrics_interval_secs = 30

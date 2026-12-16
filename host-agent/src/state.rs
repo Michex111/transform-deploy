@@ -59,13 +59,14 @@ impl StateStore {
     /// Creates `dir` if needed and loads `state.json`. A missing file is an
     /// empty state; a corrupt one is an error rather than silent data loss.
     pub fn open(dir: &Path) -> anyhow::Result<Self> {
-        std::fs::create_dir_all(dir)?;
+        std::fs::create_dir_all(dir)
+            .map_err(|e| anyhow::anyhow!("cannot create state directory {}: {e} (set state_dir, or run as a user that can write there)", dir.display()))?;
         let path = dir.join("state.json");
         let data = match std::fs::read(&path) {
             Ok(bytes) => serde_json::from_slice(&bytes)
                 .map_err(|e| anyhow::anyhow!("{} is corrupt: {e}", path.display()))?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Data::default(),
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(anyhow::anyhow!("cannot read {}: {e}", path.display())),
         };
         Ok(Self { path, data: Mutex::new(data) })
     }
