@@ -1,0 +1,59 @@
+# Local development dependencies. Everything binds to 127.0.0.1 on high ports
+# so it never collides with other stacks on this machine (5432 and 8080 are
+# usually taken). Start with `make dev`, stop with `make down`.
+name: cp-dev
+
+services:
+  postgres:
+    image: postgres:16.10-alpine
+    container_name: cp-dev-postgres
+    environment:
+      POSTGRES_USER: cp
+      POSTGRES_PASSWORD: cp
+      POSTGRES_DB: cp
+    ports: ["127.0.0.1:15432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cp -d cp"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  registry:
+    image: registry:3
+    container_name: cp-dev-registry
+    ports: ["127.0.0.1:15000:5000"]
+    volumes: ["registry:/var/lib/registry"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5000/v2/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  s3:
+    image: adobe/s3mock:latest
+    container_name: cp-dev-s3
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: cp-dev
+    ports: ["127.0.0.1:19090:9090"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/cp-dev?list-type=2"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # Rootless BuildKit daemon for the build worker during development. Real
+  # builds in production run one daemon per build (PLAN.md, Phase 5); this one
+  # is only for local iteration. It needs seccomp/apparmor unconfined to create
+  # user namespaces, which is why it is not enabled by default.
+  buildkit:
+    image: moby/buildkit:rootless
+    container_name: cp-dev-buildkit
+    profiles: ["build"]
+    command: ["--addr", "tcp://0.0.0.0:1234", "--oci-worker-no-process-sandbox"]
+    security_opt: ["seccomp=unconfined", "apparmor=unconfined"]
+    ports: ["127.0.0.1:11234:1234"]
+
+volumes:
+  pgdata:
+  registry:

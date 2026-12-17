@@ -1,0 +1,43 @@
+export PATH := $(HOME)/.local/go/bin:$(PATH)
+
+.DEFAULT_GOAL := help
+COMPOSE := docker compose -f deploy/compose.dev.yaml -p cp-dev
+
+.PHONY: help gen build test test-docker vet lint check-layout fmt dev down clean-it
+
+help: ## list targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
+
+gen: ## regenerate code from ../proto (add sqlc and openapi here as they arrive)
+	go tool buf generate ../proto --template buf.gen.yaml
+
+build: ## build both binaries into bin/
+	go build -o bin/ ./cmd/...
+
+test: ## unit and integration tests that need no Docker
+	go test ./...
+
+test-docker: ## also run the Docker-backed tests (touches only cp-it-* containers)
+	DOCKER_TESTS=1 go test -count=1 ./...
+
+vet:
+	go vet ./...
+
+check-layout: ## project rule: every test lives under tests/, none inside internal/ or cmd/
+	@bad=$$(find internal cmd gen -name '*_test.go' 2>/dev/null); \
+	if [ -n "$$bad" ]; then echo "tests must live in tests/, found:"; echo "$$bad"; exit 1; fi
+
+lint: check-layout vet ## golangci-lint plus layout and vet checks
+	go tool golangci-lint run ./...
+
+fmt:
+	gofmt -w cmd internal tests
+
+dev: ## start Postgres, registry, S3 mock and BuildKit on 127.0.0.1 (see deploy/compose.dev.yaml)
+	$(COMPOSE) up -d --wait
+
+down: ## stop the dev stack (keeps volumes)
+	$(COMPOSE) down
+
+clean-it: ## remove containers left behind by interrupted Docker tests
+	docker ps -aq --filter label=cp-it=true | xargs -r docker rm -f

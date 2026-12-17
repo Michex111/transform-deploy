@@ -1,0 +1,17 @@
+# Generates Go code from the proto shared with the Rust host agent.
+# The proto has no go_package option (the agent does not need one), so it is
+# supplied here instead of editing the shared file.
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package
+      path: deployer.proto
+      value: transform-deploy/control-plane/gen/deployer/v1;deployerv1
+plugins:
+  - local: [go, tool, protoc-gen-go]
+    out: .
+    opt: module=transform-deploy/control-plane
+  - local: [go, tool, protoc-gen-go-grpc]
+    out: .
+    opt: module=transform-deploy/control-plane

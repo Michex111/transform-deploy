@@ -1,0 +1,240 @@
+# Control plane: full implementation plan (Go)
+
+## Context
+The host agent (`transform-deploy/host-agent`, Rust, done in Phases 0–7) dials out to a control plane over `ControlPlane.Session` in `proto/deployer.proto`, but no control plane exists. This plan builds it: a **multi-tenant PaaS**. Users sign in, connect a GitHub repo (often a monorepo), and every push to a deploy branch builds and deploys **only the services whose watched folders changed**. Skipping services that didn't change saves the platform's build and deploy resources.
+
+Decisions made with the user:
+- **Flow:** GitHub push webhook → the control plane resolves which services changed, using each service's watched folders → it enqueues build jobs carrying a fully resolved spec → **workers** build the images → the control plane tells **host agents** to deploy.
+- **Tenancy:** multi-tenant with **untrusted** user code. Every row is org-scoped, and builds are isolated and resource-limited.
+- **Language:** Go. **Queue:** Postgres with River.
+- **Auth:** **transform-identity** (the existing OIDC provider at `~/transform-identity`) is the account system. **GitHub** is both a linked login and the repo connector.
+- **Spec:** `transform.yaml` in the repo, read at the pushed commit. Secrets and env values live in the dashboard.
+- **Interfaces:** REST API, `transform` CLI and web dashboard.
+
+Decided by me, to be stated in the plan:
+- Dashboard stack: React, Vite and TypeScript, embedded in the binary.
+- Registry: self-hosted `distribution` with control-plane token auth.
+- Routing: a Go edge router role in the same binary.
+- Tests live under `control-plane/tests/`, following the existing project rule.
+
+## Core idea: content keys, not commit diffs
+"Did a watched folder change?" is answered by **comparing content, not walking commits**. That makes force-pushes, reverts, rebases, failed deploys and queued pushes all correct with no special cases.
+
+- **`content_key`** = sha256 over:
+  - the service's *build* spec (type, build section) in canonical JSON;
+  - then, for every file tracked at the pushed commit that the service's watch set matches, sorted by path: `path \0 mode \0 blob_oid`.
+
+  The blob ids come from `git ls-tree -r` on a **blobless bare mirror** (`--filter=blob:none`), so no file contents are downloaded. Gitlinks (submodules) count by their commit id.
+- **`release_key`** = sha256(image digest, *runtime* spec (port, health, resources, hosts), env/secret version).
+- Decision per service on each push:
+  1. If the `release_key` equals the deployed release → **skip** ("no watched changes").
+  2. Else, if a successful build exists with the same `content_key` → **deploy without building**. This covers reverts, re-pushes, and runtime-only config or env changes.
+  3. Else → **build and deploy**.
+- The `last_deployed_sha` advances **only on success**, so a failed deploy is retried by the next push automatically.
+- **Explanations:** `git diff --name-only --no-renames <last_deployed_sha> <head>` filtered by the same matcher gives "deployed because `packages/shared/x.ts` matched `packages/shared/**`". This is for display only, capped at 100 files. If the old sha is gone (force push or gc), it says so; the key still decides.
+
+### `transform.yaml` (version 1)
+```yaml
+version: 1
+services:
+  api:
+    type: container                    # container | static
+    watch:                             # gitignore-style, doublestar; "!" excludes; last match wins
+      - services/api/**
+      - packages/shared/**
+      - "!**/*.md"
+    build: { context: ., dockerfile: services/api/Dockerfile, target: prod, args: { NODE_ENV: production } }
+    run:
+      port: 8000                       # container port; the control plane allocates the host port
+      health: { http: /healthz, timeout: 60s }
+      resources: { cpu: 0.5, memory: 512Mi }
+      secrets: [DATABASE_URL]          # names only; values are set in the dashboard
+  web:
+    type: static
+    watch: [apps/web/**, packages/ui/**]
+    build: { image: node:22, command: "pnpm i --frozen-lockfile && pnpm --filter web build", output: apps/web/dist }
+```
+Rules:
+- The Dockerfile and `.dockerignore` are **always** inputs.
+- If `watch` is omitted, it defaults to `<context>/**`, and `config validate` warns when that is the repo root.
+- Editing `transform.yaml` only affects the services whose own sections changed (comments don't count).
+- A service removed from the file is marked **orphaned**. It is never auto-deleted; the dashboard offers a delete action.
+- A missing or invalid file makes a failed GitHub check run with line-numbered errors, and nothing deploys.
+- Ignored: tags, deleted branches, and branches not mapped to an environment.
+- `[skip deploy]` in the head commit message skips the push. `deploy --force` bypasses the keys.
+- Publish a JSON Schema for editor autocompletion.
+
+## Architecture
+```
+GitHub ──webhook──► transform-cp api ──River jobs (Postgres)──► transform-cp worker ──BuildKit──► registry
+   ▲ check runs,        │   ▲ REST/SSE                                   │ logs → S3
+   │ deployments        │   │                                            ▼
+   └────────────────────┤   dashboard (embedded) / transform CLI     build done → Deploy job
+                        │
+          gRPC mTLS ◄───┴── host agents (Rust, dial out)     transform-cp edge ◄── users' HTTPS traffic
+```
+One binary `transform-cp` with roles `api` (REST, webhooks, agent gateway, scheduler), `worker` (builds; runs on separate builder machines) and `edge` (router), plus `migrate`. A separate binary, `transform`, is the CLI.
+
+Layout (`transform-deploy/control-plane/`, module `transform-deploy/control-plane`):
+
+| Path | Responsibility |
+|---|---|
+| `cmd/transform-cp`, `cmd/transform` | entry points |
+| `internal/spec` | parse and validate `transform.yaml`, canonical JSON, JSON Schema |
+| `internal/watch` | matcher (doublestar, negation, last match wins), `content_key`, `release_key`, explanations |
+| `internal/gitmirror` | blobless bare mirror cache: fetch with installation token (via `http.extraHeader` env, never argv), `ls-tree`, `diff`, `show`. Uses the `git` binary with `GIT_CONFIG_NOSYSTEM=1`, `protocol.file.allow=never` and no hooks. |
+| `internal/store` | pgx v5 + sqlc queries; goose migrations in `migrations/` |
+| `internal/api` | OpenAPI 3.1 spec-first (`api/openapi.yaml`, oapi-codegen strict server); RFC 9457 errors; cursor pagination; SSE `/api/v1/events` |
+| `internal/auth` | identity OIDC (go-oidc), JWKS bearer verification, API-key introspection (cached 60s), sessions + CSRF, GitHub user OAuth linking, RBAC |
+| `internal/gitprovider` | `Provider` interface plus GitHub App (go-github + ghinstallation): webhook verification, installations, tokens, check runs, deployment statuses |
+| `internal/jobs` | River setup; `ResolvePush`, `Build`, `Deploy`, `Reconcile`, `Cleanup` |
+| `internal/agentgw` | grpc-go `ControlPlane.Session` server, host CA and enrollment, sessions, command outbox, peer routing between replicas |
+| `internal/build` | `Builder` interface; BuildKit implementation (moby/buildkit client); static builds; registry token server |
+| `internal/deploy` | placement, port allocation, command assembly, deployment state machine, rollback |
+| `internal/secrets` | envelope encryption (per-org DEK, AES-256-GCM, KEK from file/env; KMS later) |
+| `internal/edge` | reverse proxy, certmagic TLS, routes via LISTEN/NOTIFY, static sites from S3 |
+| `web/` | React + Vite + TS SPA (TanStack Query, client generated by openapi-typescript), `go:embed` |
+| `gen/` | `buf generate` from `../proto/deployer.proto` (shared with the agent) |
+| `tests/` | all tests (project rule): `tests/unit/<pkg>/`, `tests/integration/`, `tests/e2e/`, `tests/support/` (fake OIDC, fake GitHub, git fixture builder, testcontainers Postgres) |
+
+## Data model (Postgres; everything org-scoped)
+- **Accounts:** `users(identity_sub, email, github_user_id)`, `orgs`, `members(role: owner|admin|developer|viewer)`, `platform_admins`, `sessions`, `audit_log`.
+- **Git:** `git_installations(org, provider, installation_id, account)`, `projects(org, repo_id, full_name, installation, config_path)`, `environments(project, name, branch)`.
+- **Services:** `services(project, name, type, status: active|orphaned)` and `service_envs(service, env, deployed_release_key, deployed_content_key, last_deployed_sha, current_build, current_deployment)`.
+- **Pipeline:**
+  - `pushes(delivery_id UNIQUE, project, ref, before, after, seq)`;
+  - `decisions(push, service, outcome: build|redeploy|skip|error, reason, matched_files jsonb)`;
+  - `builds(service, content_key, sha, status, image_digest | artifact_sha256, log_key)`, which is the cache;
+  - `deployments(service_env, build, release_key, trigger: push|manual|rollback|env_change, status)`;
+  - `deployment_targets(deployment, host, request_id, status)`, `deployment_events`.
+- **Hosts:** `hosts(agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen)`, `agent_sessions(host, replica_addr)`, `agent_commands(host, request_id, payload, status)` as the outbox, `port_allocations(host, port, service_env)`, `host_metrics` (24 h raw, then downsampled).
+- **Config:** `env_vars(service_env, key, value_enc, is_secret, version)` and `domains(service_env, hostname, verified_at)`.
+- **Supersede rule:** a newer `push.seq` for the same `service_env` cancels pending builds and deploys. A running build finishes and feeds the cache, but does not deploy.
+
+## Auth flows
+- **Login** (both end in a control-plane session cookie: opaque, HttpOnly, SameSite=Lax, plus a CSRF token):
+  - **(a) transform-identity:** OIDC authorization code + PKCE. The control plane is registered as a client via identity's `/oauth/register`.
+  - **(b) Sign in with GitHub:** GitHub App user OAuth.
+    - If the GitHub id is linked to a user, log in.
+    - If not, send the user through identity login or registration, carrying the pending link in `state`, then link.
+    - Every account is an identity account. transform-identity needs **no changes**.
+- **Connect a repo:** this requires a linked GitHub account. The user installs the App; GitHub calls back with `installation_id`. The control plane **verifies via the user's token (`GET /user/installations`) that the user can access that installation** before binding it to the org, which stops installation hijacking. Then the user picks repos and environments (`production` = default branch).
+- **API:** bearer identity access token (JWKS, `aud` checked), identity API key (introspection), or session. RBAC is checked per org on every handler. Host management needs `platform_admins`.
+- **Webhooks:** HMAC `X-Hub-Signature-256` with a constant-time compare, dedupe on `X-GitHub-Delivery`, then store and enqueue `ResolvePush` **in one transaction**, and return 202 in under 100 ms.
+
+## Agent side changes (Rust, `host-agent/`, Phase 7 below)
+The proto only gets **new fields**, so old agents keep working:
+- `DeployContainer.resources {nano_cpus, memory_bytes, pids_limit}`, `PortMapping.host_ip`, `network`, `labels`.
+- `Hello.host {cpus, mem_total, private_ip, labels}`.
+- The agent always sets `no-new-privileges` and drops `NET_RAW`, `MKNOD`, `SYS_CHROOT`, `AUDIT_WRITE` and `SETFCAP`. It creates one Docker network per org (`transform-org-<id>`), and host ports bind only to the private IP, which the edge reaches.
+- Agent app name = `s-<12 hex of service_env id>`, which passes the agent's `validate_app`.
+
+## Phases
+Each phase ends with `go vet`, `golangci-lint run`, `go test ./tests/...` green, and a commit. Each phase touches mostly its own packages. Phases 4, 5 and 7 can run in parallel after Phase 3.
+
+**0. Toolchain + skeleton.**
+- Install Go 1.26 in user space (`~/.local/go`), plus buf, sqlc, goose, golangci-lint and oapi-codegen as `go tool` deps.
+- Module, layout, `Makefile` (`gen`, `test`, `lint`, `dev`).
+- `deploy/compose.dev.yaml`: Postgres 16, `registry:3`, `moby/buildkit:rootless`, adobe/s3mock.
+- `tests/support` testcontainers Postgres.
+- Copy this plan to `control-plane/PLAN.md`.
+
+**Phase 0 status: DONE.** Deviations and findings:
+- Installed Go **1.27.5** (the latest stable; 1.26 was the plan's guess), checksum-verified, in `~/.local/go`.
+- Postgres in tests and compose is `postgres:16.10-alpine`, already on this host. The dev stack uses ports 15432, 15000, 19090 and 11234, because 5432 and 8080 are taken by other stacks here.
+- `buf generate ../proto --template buf.gen.yaml` uses managed mode to supply `go_package`, so the shared proto stays untouched. Generated code in `gen/deployer/v1` is committed.
+- testcontainers' reaper (Ryuk) is disabled so tests only create `cp-it-*` containers; cleanup is `t.Cleanup` plus `make clean-it`. Postgres must be awaited by its **second** "ready to accept connections" log line, since a port-open check connects during init and gets reset. Published on loopback only.
+- `make lint` also fails if a `_test.go` appears outside `tests/` (project rule).
+- Not done in Phase 0 because it is not needed yet: sqlc, goose and oapi-codegen are pinned but have no config or output (Phase 2).
+
+**1. Watch engine (the heart).**
+- `spec`, `watch` and `gitmirror`, with content keys, release keys, decisions and explanations.
+- CLI subcommands `transform config validate` and `transform why <service> [--base <sha>]`, which run the same code locally on a checkout.
+- Tests: a git fixture builder makes real temp repos (monorepo with api, worker, web and `packages/shared`). It covers the matcher's table tests (negation order, `**`, dotfiles, renames counting both paths, submodules) and key stability (comment-only YAML edit = same key; revert = same key; force push = correct).
+
+**2. Store + API foundation + auth.**
+- All migrations, sqlc, the HTTP server, OpenAPI skeleton, problem+json, slog, `/healthz`, `/readyz`, `/metrics`.
+- Identity OIDC login, JWT and API-key verification, sessions, orgs, members, RBAC.
+- `tests/support/fakeoidc` (issuer + JWKS + introspection).
+
+**3. GitHub + push resolution.**
+- The GitHub App: webhook, installation flow with user verification, user linking, project import, cached installation tokens.
+- River and the `ResolvePush` job: fetch mirror → parse spec at head → decisions → reuse a cached build or enqueue `Build` → check run with a per-service table (deployed / skipped and why).
+- The supersede rule.
+- `tests/support/fakegithub` (httptest: tokens, check runs, deployments, user installations; git served via `git http-backend`).
+
+**4. Agent gateway.**
+- mTLS gRPC server.
+- A control-plane CA with `transform-cp hosts enroll <name>`, which writes `agent.pem`, `agent.key` and `ca.pem` once. The cert CN must equal the host's `agent_id`, and the fingerprint is checked so revocation works.
+- Hello reconcile (drift → event), heartbeat timeout (45 s) → offline, a durable command outbox that resumes on reconnect, metrics ingestion.
+- Multi-replica: a command is sent by the replica in `agent_sessions`, via an internal authenticated peer HTTP call. Log streams are proxied the same way.
+- Integration test: the **real Rust agent** (`../host-agent/target/release/transform-agent`) connects with enrolled certs.
+
+**5. Build workers + registry.**
+- `transform-cp worker` claims `Build` jobs. For each build:
+  - a shallow fetch of the sha with an installation token in a fresh temp dir;
+  - BuildKit with the dockerfile frontend, running in a **per-build rootless buildkitd container** with CPU, memory, disk and time limits, egress-only networking (no internal or metadata IPs) and no host mounts;
+  - push to `registry/<org>/<service>@sha256`.
+- Static builds run the build command in the user's image without network-after-install, then tar the output, upload it to S3, and record its sha256.
+- Logs stream live (SSE) and are archived to S3. Cancel kills the build.
+- Per-org concurrency uses a semaphore row; over the limit, the job snoozes.
+- The registry uses token auth issued by the control plane (`/v2/token`): builders get push access to their org's repos only; hosts get short-lived pull tokens.
+
+**6. Deploy orchestration + secrets.**
+- Placement: label match, then free memory and CPU from reservations, then spread. Host port allocation is in `20000–29999` per host.
+- The control plane assembles `DeployContainer`: image by digest; env plus decrypted secrets with `secret_keys`; the health check from the spec; `registry_auth` = pull token. Static services get `DeployStaticSite` (presigned artifact URL, `sites/<org>/<service>` prefix).
+- The deployment state machine is driven by Progress, Result and Error messages. Success advances `service_envs` and sets the GitHub deployment status. Failure leaves the pointer unchanged (the agent already rolled back) and records its log tail.
+- Manual deploy, `--force`, and rollback (redeploy a previous build without rebuilding). Env and secret edits make a new release (redeploy, no build).
+- Secrets use envelope encryption, are write-only in the API, and never reach logs.
+
+**7. Agent protocol additions** (Rust, in `host-agent/`; follows the agent's rules, tests in `host-agent/tests/`). These are the fields and hardening listed above, plus Docker tests for limits, network isolation and private-IP binding.
+
+**8. Edge router.**
+- The `transform-cp edge` role: `<service>-<org>.<platform-domain>` and verified custom domains (TXT challenge) route to `private_ip:host_port`, and static sites are served from S3.
+- certmagic: a wildcard cert via DNS-01, plus on-demand TLS **only** for verified domains.
+- Routes come from LISTEN/NOTIFY with a full resync every 60 s. Passive health checks, request ids and access logs.
+
+**9. CLI `transform`.**
+- `login`: loopback + PKCE against identity, tokens stored at mode 0600.
+- `link`, `status`, `deploys`, `logs -f`, `deploy [--force]`, `rollback`, `env set|unset|list`, `why`, `config validate`, `hosts` (admin).
+- Output is human-readable by default, with `--json`.
+
+**10. Dashboard.**
+- Pages: login (identity or GitHub), org switcher, connect GitHub, import repo.
+- Project page: a **push timeline** showing every service as built, redeployed or skipped, with matched files and the "why" explanation.
+- Service page: deploys, live build logs, live runtime logs (already redacted by the agent), metrics charts, env/secrets editor, domains, rollback.
+- Hosts admin page.
+- Live updates via SSE. Playwright tests in `tests/e2e/web`.
+
+**11. Hardening + ops.**
+- Quotas per org (services, concurrent builds, build minutes), full audit log, rate limits on auth and webhooks.
+- Backups (`pg_dump` + S3); Prometheus metrics and Grafana JSON.
+- systemd units and a prod compose file; a threat model doc; a runbook.
+- A builder option for Firecracker or gVisor isolation behind the `Builder` interface.
+
+## Delegation notes (for Sonnet sessions)
+- One session per phase, briefed with "Implement Phase N of `control-plane/PLAN.md`". Read PLAN.md, `proto/deployer.proto` and `host-agent/README.md` first.
+- If the proto must change beyond Phase 7's additive fields, stop and ask.
+- Check library APIs by compiling against the versions in `go.mod`, not from memory (River, oapi-codegen strict mode, BuildKit client).
+- Never log secret values, tokens or webhook bodies. Put only key names in `slog` fields.
+- Docker-dependent tests are gated by `DOCKER_TESTS=1`, and touch only resources named `cp-it-*`. The host already runs unrelated `transform-*` containers.
+
+## Verification
+1. `make lint test`: unit tests (matcher, keys, spec, auth, state machines) and integration tests against testcontainers Postgres, fake OIDC and fake GitHub.
+2. **Watched-folder e2e** (`tests/e2e`, `DOCKER_TESTS=1`): a fixture monorepo, real BuildKit, registry, the real Rust agent and the edge. Pushes check:
+   - a README edit → nothing builds;
+   - `services/api` → only api;
+   - `packages/shared` → api and worker;
+   - an excluded `*.md` under a watched path → nothing;
+   - a revert → redeploy from cache, no build;
+   - a force push → correct set;
+   - a runtime-only `transform.yaml` change → redeploy, no build;
+   - a bad health path → rollback, then the next push retries;
+   - two rapid pushes → only the latest deploys.
+
+   Each check asserts decisions, check-run text, builds run, and the containers on the host.
+3. Multi-tenant checks:
+   - org B can't read org A's projects, logs or secrets (an API test matrix over every route);
+   - a builder token can't push to another org's repository;
+   - containers of different orgs can't reach each other's networks.
+4. Manual run: `make dev`, log in through the local transform-identity, connect a test repo via a GitHub App in a dev org, push, and watch the timeline and the live logs in the dashboard. Then `curl` the edge URL.
