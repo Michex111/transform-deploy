@@ -1,0 +1,187 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+	oapimw "github.com/oapi-codegen/nethttp-middleware"
+
+	"transform-deploy/control-plane/internal/api/apigen"
+	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/config"
+	"transform-deploy/control-plane/internal/store"
+	"transform-deploy/control-plane/internal/store/db"
+)
+
+// Server implements apigen.StrictServerInterface.
+type Server struct {
+	Cfg      *config.Config
+	Store    *store.Store
+	Sessions *auth.Sessions
+	Log      *slog.Logger
+}
+
+var _ apigen.StrictServerInterface = (*Server)(nil)
+
+// Handler returns the /api/v1 handler: request validation against the OpenAPI
+// document, then the strict handlers. Authentication is applied by the caller
+// (see Authenticate) so it runs before validation.
+func (s *Server) Handler() (http.Handler, error) {
+	spec, err := apigen.GetSwagger()
+	if err != nil {
+		return nil, err
+	}
+	validator := oapimw.OapiRequestValidatorWithOptions(spec, &oapimw.Options{
+		SilenceServersWarning: true,
+		Options: openapi3filter.Options{
+			// Authentication already happened in middleware; the spec's security
+			// schemes are documentation for clients.
+			AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
+		},
+		ErrorHandlerWithOpts: func(_ context.Context, err error, w http.ResponseWriter, r *http.Request, _ oapimw.ErrorHandlerOpts) {
+			writeProblem(w, r, validationError(err))
+		},
+	})
+	name := func(next apigen.StrictHandlerFunc, operationID string) apigen.StrictHandlerFunc {
+		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, req any) (any, error) {
+			setRoute(ctx, operationID)
+			return next(ctx, w, r, req)
+		}
+	}
+	strict := apigen.NewStrictHandlerWithOptions(s, []apigen.StrictMiddlewareFunc{name}, apigen.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			writeProblem(w, r, errBadRequest("invalid_request", "the request could not be read"))
+		},
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			var ae *Error
+			if errors.As(err, &ae) {
+				writeProblem(w, r, ae)
+				return
+			}
+			s.Log.ErrorContext(r.Context(), "handler error", "request_id", RequestID(r.Context()), "err", err)
+			writeProblem(w, r, newErr(http.StatusInternalServerError, "internal", "Internal error", "something went wrong"))
+		},
+	})
+	return validator(apigen.HandlerWithOptions(strict, apigen.StdHTTPServerOptions{
+		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			writeProblem(w, r, errBadRequest("invalid_request", "the request is malformed"))
+		},
+	})), nil
+}
+
+// validationError turns the OpenAPI validator's error into a problem. Messages
+// from the validator describe the request's own shape, so they are safe to show.
+func validationError(err error) *Error {
+	var re *routers.RouteError
+	if errors.As(err, &re) {
+		if re.Reason == routers.ErrMethodNotAllowed.Error() {
+			return newErr(http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed", "this method is not supported here")
+		}
+		return errNotFound("route_not_found", "no such endpoint")
+	}
+	var re2 *openapi3filter.RequestError
+	if errors.As(err, &re2) {
+		e := errBadRequest("invalid_request", "the request does not match the API schema")
+		e.Fields = []FieldError{{Field: requestField(re2), Message: re2.Reason}}
+		return e
+	}
+	return errBadRequest("invalid_request", "the request does not match the API schema")
+}
+
+func requestField(e *openapi3filter.RequestError) string {
+	switch {
+	case e.Parameter != nil:
+		return e.Parameter.In + "." + e.Parameter.Name
+	case e.RequestBody != nil:
+		return "body"
+	}
+	return ""
+}
+
+// principal returns the authenticated caller. Authenticate guarantees one exists.
+func principal(ctx context.Context) (*auth.Principal, error) {
+	p, ok := auth.FromContext(ctx)
+	if !ok {
+		return nil, errUnauthorized("authentication is required")
+	}
+	return p, nil
+}
+
+// orgAccess is the result of checking that the caller may act in an organization.
+type orgAccess struct {
+	Org  db.Org
+	Role auth.Role
+	P    *auth.Principal
+}
+
+// requireOrg finds the organization by slug and checks the caller's role.
+//
+// A missing organization and an organization the caller is not in produce the
+// identical 404, so slugs cannot be probed. A member without enough rights gets 403.
+func (s *Server) requireOrg(ctx context.Context, slug string, min auth.Role) (*orgAccess, error) {
+	p, err := principal(ctx)
+	if err != nil {
+		return nil, err
+	}
+	notFound := errNotFound("org_not_found", "no such organization")
+	org, err := s.Store.GetOrgBySlug(ctx, slug)
+	if err != nil {
+		if errors.Is(store.NotFound(err), store.ErrNotFound) {
+			return nil, notFound
+		}
+		return nil, err
+	}
+	role, err := s.Store.GetMemberRole(ctx, db.GetMemberRoleParams{OrgID: org.ID, UserID: p.UserID})
+	if err != nil {
+		if errors.Is(store.NotFound(err), store.ErrNotFound) {
+			return nil, notFound
+		}
+		return nil, err
+	}
+	if !auth.Role(role).AtLeast(min) {
+		return nil, errForbidden("insufficient_role", "this needs the "+string(min)+" role or higher")
+	}
+	return &orgAccess{Org: org, Role: auth.Role(role), P: p}, nil
+}
+
+// audit records an action in the organization's log. Call it inside the same
+// transaction as the change. Metadata must never contain secrets or addresses.
+func (s *Server) audit(ctx context.Context, q *db.Queries, org uuid.UUID, p *auth.Principal, action, targetKind, targetID string, meta map[string]any) error {
+	if meta == nil {
+		meta = map[string]any{}
+	}
+	raw, err := json.Marshal(meta)
+	if err != nil {
+		return err
+	}
+	kind := "user"
+	if p.Method == auth.MethodAPIKey {
+		kind = "api_key"
+		meta["api_key_id"] = p.KeyID
+		if raw, err = json.Marshal(meta); err != nil {
+			return err
+		}
+	}
+	actor := p.UserID
+	return q.InsertAudit(ctx, db.InsertAuditParams{
+		OrgID:       uuid.NullUUID{UUID: org, Valid: true},
+		ActorUserID: uuid.NullUUID{UUID: actor, Valid: true},
+		ActorKind:   kind, Action: action, TargetKind: targetKind, TargetID: targetID, Metadata: raw,
+	})
+}
+
+// isUniqueViolation reports a Postgres unique_violation (23505), optionally on one constraint.
+func isUniqueViolation(err error, constraint string) bool {
+	var pe *pgconn.PgError
+	if !errors.As(err, &pe) || pe.Code != "23505" {
+		return false
+	}
+	return constraint == "" || pe.ConstraintName == constraint
+}

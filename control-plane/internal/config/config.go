@@ -1,0 +1,288 @@
+// Package config reads the control plane's settings from environment variables.
+// Every variable is prefixed CP_. Secrets come from the environment (or a file
+// named by CP_<NAME>_FILE) and are never logged: Config.LogValue prints names only.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Config is the validated configuration of one process.
+type Config struct {
+	Env          string // "development" or "production"
+	HTTPAddr     string
+	MetricsAddr  string // empty disables the metrics listener
+	PublicURL    *url.URL
+	DatabaseURL  string
+	LogLevel     slog.Level
+	MaxBodyBytes int64
+
+	// Identity (transform-identity) as the OIDC provider.
+	IssuerURL            string
+	Audiences            []string // accepted `aud` values for bearer tokens
+	OIDCClientID         string
+	OIDCClientSecret     string
+	IntrospectClientID   string
+	IntrospectSecret     string
+	JWTClockSkew         time.Duration
+	APIKeyCacheTTL       time.Duration
+	APIKeyNegativeTTL    time.Duration
+	RequiredAPIScope     string
+	BootstrapAdminSubs   []string // identity subjects made platform admins at startup
+	SessionSecret        []byte   // seals the login-state cookie
+	SessionTTL           time.Duration
+	SessionIdleTTL       time.Duration
+	AllowInsecureHTTP    bool // development only: plain-http issuer and cookies without Secure
+	AutoMigrate          bool // apply migrations when the api role starts
+	LoginStateTTL        time.Duration
+	ReadHeaderTimeout    time.Duration
+	ShutdownGracePeriod  time.Duration
+	DefaultPageSize      int
+	MaxPageSize          int
+	SecureCookies        bool
+	SessionCookieName    string
+	CSRFHeaderName       string
+	LoginStateCookieName string
+}
+
+// Getenv abstracts os.Getenv so tests need not touch the process environment.
+type Getenv func(string) string
+
+// Load reads and validates the configuration.
+func Load(get Getenv) (*Config, error) {
+	r := &reader{get: get}
+	c := &Config{
+		Env:                 r.str("CP_ENV", "development"),
+		HTTPAddr:            r.str("CP_HTTP_ADDR", "127.0.0.1:8081"),
+		MetricsAddr:         r.str("CP_METRICS_ADDR", "127.0.0.1:9464"),
+		DatabaseURL:         r.secret("CP_DATABASE_URL"),
+		IssuerURL:           strings.TrimRight(r.str("CP_IDENTITY_ISSUER", ""), "/"),
+		Audiences:           r.list("CP_IDENTITY_AUDIENCES", "transform-cp"),
+		OIDCClientID:        r.str("CP_OIDC_CLIENT_ID", ""),
+		OIDCClientSecret:    r.secret("CP_OIDC_CLIENT_SECRET"),
+		IntrospectClientID:  r.str("CP_INTROSPECTION_CLIENT_ID", ""),
+		IntrospectSecret:    r.secret("CP_INTROSPECTION_CLIENT_SECRET"),
+		JWTClockSkew:        r.dur("CP_JWT_CLOCK_SKEW", 30*time.Second),
+		APIKeyCacheTTL:      r.dur("CP_API_KEY_CACHE_TTL", 60*time.Second),
+		APIKeyNegativeTTL:   r.dur("CP_API_KEY_NEGATIVE_CACHE_TTL", 5*time.Second),
+		RequiredAPIScope:    r.str("CP_REQUIRED_SCOPE", "api:full"),
+		BootstrapAdminSubs:  r.list("CP_BOOTSTRAP_ADMIN_SUBS", ""),
+		SessionTTL:          r.dur("CP_SESSION_TTL", 7*24*time.Hour),
+		SessionIdleTTL:      r.dur("CP_SESSION_IDLE_TTL", 12*time.Hour),
+		LoginStateTTL:       r.dur("CP_LOGIN_STATE_TTL", 10*time.Minute),
+		ReadHeaderTimeout:   r.dur("CP_READ_HEADER_TIMEOUT", 10*time.Second),
+		ShutdownGracePeriod: r.dur("CP_SHUTDOWN_GRACE", 20*time.Second),
+		MaxBodyBytes:        int64(r.integer("CP_MAX_BODY_BYTES", 1<<20)),
+		DefaultPageSize:     50,
+		MaxPageSize:         100,
+		AllowInsecureHTTP:   r.boolean("CP_ALLOW_INSECURE_HTTP", false),
+		AutoMigrate:         r.boolean("CP_AUTO_MIGRATE", r.str("CP_ENV", "development") == "development"),
+	}
+	if s := r.secret("CP_SESSION_SECRET"); s != "" {
+		c.SessionSecret = []byte(s)
+	}
+	pub := r.str("CP_PUBLIC_URL", "")
+	lvl := r.str("CP_LOG_LEVEL", "info")
+
+	var errs []error
+	errs = append(errs, r.errs...)
+
+	switch c.Env {
+	case "development", "production":
+	default:
+		errs = append(errs, fmt.Errorf("CP_ENV must be development or production, got %q", c.Env))
+	}
+	if err := c.LogLevel.UnmarshalText([]byte(lvl)); err != nil {
+		errs = append(errs, fmt.Errorf("CP_LOG_LEVEL: %w", err))
+	}
+	if c.DatabaseURL == "" {
+		errs = append(errs, errors.New("CP_DATABASE_URL is required"))
+	}
+	if pub == "" {
+		errs = append(errs, errors.New("CP_PUBLIC_URL is required (the address users reach the dashboard and API on)"))
+	} else if u, err := parsePublicURL(pub); err != nil {
+		errs = append(errs, fmt.Errorf("CP_PUBLIC_URL: %w", err))
+	} else {
+		c.PublicURL = u
+	}
+	if len(c.SessionSecret) < 32 {
+		errs = append(errs, errors.New("CP_SESSION_SECRET is required and must be at least 32 bytes"))
+	}
+	if c.IssuerURL == "" {
+		errs = append(errs, errors.New("CP_IDENTITY_ISSUER is required"))
+	} else if _, err := url.ParseRequestURI(c.IssuerURL); err != nil {
+		errs = append(errs, fmt.Errorf("CP_IDENTITY_ISSUER: %w", err))
+	}
+	if c.OIDCClientID == "" {
+		errs = append(errs, errors.New("CP_OIDC_CLIENT_ID is required"))
+	}
+	if len(c.Audiences) == 0 {
+		errs = append(errs, errors.New("CP_IDENTITY_AUDIENCES must not be empty"))
+	}
+	if c.SessionIdleTTL > c.SessionTTL {
+		c.SessionIdleTTL = c.SessionTTL
+	}
+	if (c.IntrospectClientID == "") != (c.IntrospectSecret == "") {
+		errs = append(errs, errors.New("CP_INTROSPECTION_CLIENT_ID and CP_INTROSPECTION_CLIENT_SECRET must be set together"))
+	}
+
+	if c.Env == "production" {
+		if c.AllowInsecureHTTP {
+			errs = append(errs, errors.New("CP_ALLOW_INSECURE_HTTP is not allowed in production"))
+		}
+		if c.OIDCClientSecret == "" {
+			errs = append(errs, errors.New("CP_OIDC_CLIENT_SECRET is required in production (a confidential client)"))
+		}
+		if c.IntrospectClientID == "" {
+			errs = append(errs, errors.New("CP_INTROSPECTION_CLIENT_ID and _SECRET are required in production (API keys)"))
+		}
+	}
+	if c.PublicURL != nil && c.IssuerURL != "" && !c.AllowInsecureHTTP {
+		if c.PublicURL.Scheme != "https" {
+			errs = append(errs, errors.New("CP_PUBLIC_URL must be https (set CP_ALLOW_INSECURE_HTTP=true for local development only)"))
+		}
+		if iu, err := url.Parse(c.IssuerURL); err == nil && iu.Scheme != "https" {
+			errs = append(errs, errors.New("CP_IDENTITY_ISSUER must be https (set CP_ALLOW_INSECURE_HTTP=true for local development only)"))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+
+	c.SecureCookies = c.PublicURL.Scheme == "https"
+	c.SessionCookieName = "cp_session"
+	c.LoginStateCookieName = "cp_login"
+	if c.SecureCookies {
+		// The __Host- prefix makes browsers insist on Secure, Path=/ and no Domain.
+		c.SessionCookieName = "__Host-cp_session"
+		c.LoginStateCookieName = "__Host-cp_login"
+	}
+	c.CSRFHeaderName = "X-CSRF-Token"
+	return c, nil
+}
+
+func parsePublicURL(s string) (*url.URL, error) {
+	u, err := url.Parse(s)
+	if err != nil {
+		return nil, err
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, errors.New("must be an absolute http(s) URL")
+	}
+	if u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+		return nil, errors.New("must be an origin only: no userinfo, path, query or fragment")
+	}
+	u.Path = ""
+	return u, nil
+}
+
+// Origin is the scheme://host of the public URL, as browsers send in Origin.
+func (c *Config) Origin() string { return c.PublicURL.Scheme + "://" + c.PublicURL.Host }
+
+// LogValue lists settings without any secret values.
+func (c *Config) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.String("env", c.Env),
+		slog.String("http_addr", c.HTTPAddr),
+		slog.String("public_url", c.Origin()),
+		slog.String("issuer", c.IssuerURL),
+		slog.Any("audiences", c.Audiences),
+		slog.Bool("api_keys", c.IntrospectClientID != ""),
+		slog.Bool("secure_cookies", c.SecureCookies),
+	)
+}
+
+type reader struct {
+	get  Getenv
+	errs []error
+}
+
+func (r *reader) str(name, def string) string {
+	if v := strings.TrimSpace(r.get(name)); v != "" {
+		return v
+	}
+	return def
+}
+
+// secret reads NAME, or the file named by NAME_FILE (trailing newline removed).
+func (r *reader) secret(name string) string {
+	if path := strings.TrimSpace(r.get(name + "_FILE")); path != "" {
+		b, err := os.ReadFile(path) //nolint:gosec // operator-supplied secret file path
+		if err != nil {
+			r.errs = append(r.errs, fmt.Errorf("%s_FILE: %w", name, err))
+			return ""
+		}
+		return strings.TrimRight(string(b), "\r\n")
+	}
+	return r.get(name)
+}
+
+func (r *reader) list(name, def string) []string {
+	raw := r.str(name, def)
+	var out []string
+	for _, p := range strings.Split(raw, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (r *reader) dur(name string, def time.Duration) time.Duration {
+	v := r.str(name, "")
+	if v == "" {
+		return def
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		r.errs = append(r.errs, fmt.Errorf("%s: %q is not a positive duration", name, v))
+		return def
+	}
+	return d
+}
+
+func (r *reader) integer(name string, def int) int {
+	v := r.str(name, "")
+	if v == "" {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n <= 0 {
+		r.errs = append(r.errs, fmt.Errorf("%s: %q is not a positive integer", name, v))
+		return def
+	}
+	return n
+}
+
+func (r *reader) boolean(name string, def bool) bool {
+	v := r.str(name, "")
+	if v == "" {
+		return def
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		r.errs = append(r.errs, fmt.Errorf("%s: %q is not a boolean", name, v))
+		return def
+	}
+	return b
+}
+
+// DatabaseURL reads only the database setting, for roles (migrate) that need nothing else.
+func DatabaseURL(get Getenv) (string, error) {
+	r := &reader{get: get}
+	u := r.secret("CP_DATABASE_URL")
+	if err := errors.Join(r.errs...); err != nil {
+		return "", err
+	}
+	if u == "" {
+		return "", errors.New("CP_DATABASE_URL is required")
+	}
+	return u, nil
+}

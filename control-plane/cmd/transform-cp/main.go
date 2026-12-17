@@ -2,27 +2,37 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"io"
+	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
 
+	"transform-deploy/control-plane/internal/config"
+	"transform-deploy/control-plane/internal/server"
+	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/version"
 )
 
 const usage = `usage: transform-cp <role>
 
 roles:
-  api       REST API, webhooks, agent gateway, scheduler   (not implemented yet)
+  api       REST API, login and (later) webhooks and the agent gateway
+  migrate   apply database migrations and exit
   worker    build worker                                    (not implemented yet)
   edge      HTTP router                                     (not implemented yet)
-  migrate   apply database migrations                       (not implemented yet)
   version   print the version
+
+Configuration is read from CP_* environment variables; see README.md.
 `
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-func run(args []string, stdout, stderr *os.File) int {
+func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		_, _ = fmt.Fprint(stderr, usage)
 		return 2
@@ -31,11 +41,73 @@ func run(args []string, stdout, stderr *os.File) int {
 	case "version", "--version":
 		_, _ = fmt.Fprintln(stdout, "transform-cp", version.Version)
 		return 0
-	case "api", "worker", "edge", "migrate":
+	case "api":
+		return runAPI(stderr)
+	case "migrate":
+		return runMigrate(stderr)
+	case "worker", "edge":
 		_, _ = fmt.Fprintf(stderr, "transform-cp %s: not implemented yet\n", args[0])
 		return 1
 	default:
 		_, _ = fmt.Fprintf(stderr, "transform-cp: unknown role %q\n\n%s", args[0], usage)
 		return 2
 	}
+}
+
+func runMigrate(stderr io.Writer) int {
+	dsn, err := config.DatabaseURL(os.Getenv)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "transform-cp migrate:", err)
+		return 2
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := store.Migrate(ctx, dsn); err != nil {
+		_, _ = fmt.Fprintln(stderr, "transform-cp migrate:", err)
+		return 1
+	}
+	_, _ = fmt.Fprintln(stderr, "migrations applied")
+	return 0
+}
+
+func runAPI(stderr io.Writer) int {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "transform-cp api: invalid configuration:\n"+err.Error())
+		return 2
+	}
+	log := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	slog.SetDefault(log)
+	log.Info("starting", "version", version.Version, "config", cfg)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if cfg.AutoMigrate {
+		if err := store.Migrate(ctx, cfg.DatabaseURL); err != nil {
+			log.Error("migrate", "err", err)
+			return 1
+		}
+	}
+	st, err := store.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Error("database", "err", err)
+		return 1
+	}
+	defer st.Close()
+
+	app, err := server.New(cfg, log, st)
+	if err != nil {
+		log.Error("build server", "err", err)
+		return 1
+	}
+	if err := app.BootstrapAdmins(ctx); err != nil {
+		log.Error("bootstrap", "err", err)
+		return 1
+	}
+	if err := app.Run(ctx); err != nil {
+		log.Error("server", "err", err)
+		return 1
+	}
+	return 0
 }

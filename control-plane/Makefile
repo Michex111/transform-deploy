@@ -8,8 +8,10 @@ COMPOSE := docker compose -f deploy/compose.dev.yaml -p cp-dev
 help: ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
 
-gen: ## regenerate code from ../proto (add sqlc and openapi here as they arrive)
+gen: ## regenerate code: protobuf (../proto), sqlc queries, OpenAPI server
 	go tool buf generate ../proto --template buf.gen.yaml
+	go tool sqlc generate
+	go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
 
 build: ## build both binaries into bin/
 	go build -o bin/ ./cmd/...

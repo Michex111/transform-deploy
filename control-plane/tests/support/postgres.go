@@ -5,11 +5,15 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"net/netip"
+	"net/url"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
 	"github.com/testcontainers/testcontainers-go"
@@ -41,7 +45,23 @@ func RequireDocker(t testing.TB) {
 func Postgres(t testing.TB) string {
 	t.Helper()
 	RequireDocker(t)
+	ctr, dsn, err := startPostgres()
+	if ctr != nil {
+		t.Cleanup(func() { terminate(ctr) })
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dsn
+}
 
+func terminate(ctr *postgres.PostgresContainer) {
+	cctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	_ = ctr.Terminate(cctx)
+}
+
+func startPostgres() (*postgres.PostgresContainer, string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
@@ -65,22 +85,71 @@ func Postgres(t testing.TB) string {
 			wait.ForListeningPort("5432/tcp"),
 		),
 	)
-	if ctr != nil {
-		t.Cleanup(func() {
-			cctx, ccancel := context.WithTimeout(context.Background(), time.Minute)
-			defer ccancel()
-			_ = ctr.Terminate(cctx)
-		})
-	}
 	if err != nil {
-		t.Fatalf("start postgres: %v", err)
+		return ctr, "", fmt.Errorf("start postgres: %w", err)
 	}
-
 	dsn, err := ctr.ConnectionString(ctx, "sslmode=disable")
 	if err != nil {
-		t.Fatalf("postgres connection string: %v", err)
+		return ctr, "", fmt.Errorf("postgres connection string: %w", err)
 	}
-	return dsn
+	return ctr, dsn, nil
+}
+
+// One container serves a whole test package: Database hands each test its own
+// freshly created database, so tests stay isolated without paying a container
+// start (seconds) per test. Call Shutdown from TestMain.
+var shared struct {
+	once sync.Once
+	ctr  *postgres.PostgresContainer
+	dsn  string
+	err  error
+}
+
+// Database creates an empty database on the shared container and returns its DSN.
+// The database is dropped when the test ends.
+func Database(t testing.TB) string {
+	t.Helper()
+	RequireDocker(t)
+	shared.once.Do(func() { shared.ctr, shared.dsn, shared.err = startPostgres() })
+	if shared.err != nil {
+		t.Fatal(shared.err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	admin, err := pgx.Connect(ctx, shared.dsn)
+	if err != nil {
+		t.Fatalf("connect admin: %v", err)
+	}
+	defer func() { _ = admin.Close(ctx) }()
+	name := "t_" + randHex(6)
+	if _, err := admin.Exec(ctx, "create database "+name); err != nil {
+		t.Fatalf("create database: %v", err)
+	}
+	t.Cleanup(func() {
+		cctx, ccancel := context.WithTimeout(context.Background(), time.Minute)
+		defer ccancel()
+		c, err := pgx.Connect(cctx, shared.dsn)
+		if err != nil {
+			return
+		}
+		defer func() { _ = c.Close(cctx) }()
+		_, _ = c.Exec(cctx, "drop database if exists "+name+" with (force)")
+	})
+
+	u, err := url.Parse(shared.dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/" + name
+	return u.String()
+}
+
+// Shutdown removes the shared container. Call it from TestMain after m.Run().
+func Shutdown() {
+	if shared.ctr != nil {
+		terminate(shared.ctr)
+	}
 }
 
 func randHex(n int) string {
