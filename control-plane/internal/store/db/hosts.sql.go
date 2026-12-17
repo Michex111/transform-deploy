@@ -302,6 +302,33 @@ func (q *Queries) ExpireCommands(ctx context.Context) ([]AgentCommand, error) {
 	return items, nil
 }
 
+const findServiceEnvOnHost = `-- name: FindServiceEnvOnHost :one
+select se.id, se.org_id, se.project_id
+from service_envs se
+join port_allocations pa on pa.service_env_id = se.id
+where pa.host_id = $1 and left(replace(se.id::text, '-', ''), 12) = $2::text
+`
+
+type FindServiceEnvOnHostParams struct {
+	HostID  uuid.UUID
+	Column2 string
+}
+
+type FindServiceEnvOnHostRow struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	ProjectID uuid.UUID
+}
+
+// The service environment an agent's app name (s- and the first 12 hex digits of its id) refers to,
+// but only when that environment has a port on this host: an agent cannot speak for another host's.
+func (q *Queries) FindServiceEnvOnHost(ctx context.Context, arg FindServiceEnvOnHostParams) (FindServiceEnvOnHostRow, error) {
+	row := q.db.QueryRow(ctx, findServiceEnvOnHost, arg.HostID, arg.Column2)
+	var i FindServiceEnvOnHostRow
+	err := row.Scan(&i.ID, &i.OrgID, &i.ProjectID)
+	return i, err
+}
+
 const getAgentSession = `-- name: GetAgentSession :one
 select host_id, session_id, replica_addr, connected_at, heartbeat_at, agent_version from agent_sessions where host_id = $1
 `

@@ -540,3 +540,26 @@ func TestEventsDescribeSettingChangesByNameOnly(t *testing.T) {
 	}
 	mustContain(t, "events", out, "changed run.command, run.port; restored run.health.http", "restored run.command")
 }
+
+func TestEventsDescribeWhatHappenedToTheRunningContainer(t *testing.T) {
+	r, cp := shop(t)
+	cp.JSON("GET /api/v1/orgs/acme/events", 200, map[string]any{"items": []any{
+		ev(4, "instance.unhealthy", apiProd, time.Minute, map[string]any{"message": "the health check is failing", "container_id": "0123456789ab"}),
+		ev(3, "instance.restarted", apiProd, 2*time.Minute, map[string]any{"message": "the container was started again"}),
+		ev(2, "instance.oom", apiProd, 3*time.Minute, map[string]any{"message": "killed for using more memory than its limit", "suppressed": float64(2)}),
+		ev(1, "instance.crashed", apiProd, time.Hour, map[string]any{"message": "the process exited with code 3\x1b[31m", "exit_code": float64(3)}),
+	}})
+	_, _, _ = r.Run("link")
+	code, out, _ := r.Run("events")
+	if code != 0 {
+		t.Fatal(out)
+	}
+	mustContain(t, "events", out,
+		"instance.crashed", "the process exited with code 3",
+		"instance.oom", "killed for using more memory than its limit (and 2 more left out)",
+		"instance.restarted", "the container was started again",
+		"instance.unhealthy", "the health check is failing")
+	if strings.Contains(out, "\x1b") || strings.Contains(out, "container_id") {
+		t.Fatalf("raw payload or control sequence leaked: %q", out)
+	}
+}

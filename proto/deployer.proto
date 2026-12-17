@@ -126,6 +126,7 @@ message AgentMessage {
     CommandError error = 15;
     LogChunk log_chunk = 16;
     Metrics metrics = 17;
+    ContainerEvent container_event = 18;
   }
 }
 
@@ -239,4 +240,24 @@ message ContainerMetrics {
 message Metrics {
   HostMetrics host = 1;
   repeated ContainerMetrics containers = 2;
+}
+
+// Something happened to a managed container that nobody asked for: it crashed, ran out of
+// memory, was restarted by Docker, or failed its health check. Containers the agent itself
+// stops, replaces or removes produce none. Needs the "container_events" capability.
+message ContainerEvent {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    CRASHED = 1;            // the main process exited and nobody stopped it
+    OOM = 2;                // the kernel killed it for exceeding its memory limit
+    RESTARTED = 3;          // Docker's restart policy (or an operator) started it again
+    UNHEALTHY = 4;          // the image's HEALTHCHECK started failing
+  }
+  string app = 1;
+  Kind kind = 2;
+  string container_id = 3;
+  int64 ts_unix_nanos = 4;
+  int32 exit_code = 5;      // CRASHED only; -1 when unknown
+  // Events of this app and kind the agent left out because they came too fast (a crash loop).
+  uint32 suppressed = 6;
 }

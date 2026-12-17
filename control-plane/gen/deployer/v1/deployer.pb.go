@@ -131,6 +131,61 @@ func (LogChunk_Stream) EnumDescriptor() ([]byte, []int) {
 	return file_deployer_proto_rawDescGZIP(), []int{27, 0}
 }
 
+type ContainerEvent_Kind int32
+
+const (
+	ContainerEvent_KIND_UNSPECIFIED ContainerEvent_Kind = 0
+	ContainerEvent_CRASHED          ContainerEvent_Kind = 1 // the main process exited and nobody stopped it
+	ContainerEvent_OOM              ContainerEvent_Kind = 2 // the kernel killed it for exceeding its memory limit
+	ContainerEvent_RESTARTED        ContainerEvent_Kind = 3 // Docker's restart policy (or an operator) started it again
+	ContainerEvent_UNHEALTHY        ContainerEvent_Kind = 4 // the image's HEALTHCHECK started failing
+)
+
+// Enum value maps for ContainerEvent_Kind.
+var (
+	ContainerEvent_Kind_name = map[int32]string{
+		0: "KIND_UNSPECIFIED",
+		1: "CRASHED",
+		2: "OOM",
+		3: "RESTARTED",
+		4: "UNHEALTHY",
+	}
+	ContainerEvent_Kind_value = map[string]int32{
+		"KIND_UNSPECIFIED": 0,
+		"CRASHED":          1,
+		"OOM":              2,
+		"RESTARTED":        3,
+		"UNHEALTHY":        4,
+	}
+)
+
+func (x ContainerEvent_Kind) Enum() *ContainerEvent_Kind {
+	p := new(ContainerEvent_Kind)
+	*p = x
+	return p
+}
+
+func (x ContainerEvent_Kind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ContainerEvent_Kind) Descriptor() protoreflect.EnumDescriptor {
+	return file_deployer_proto_enumTypes[2].Descriptor()
+}
+
+func (ContainerEvent_Kind) Type() protoreflect.EnumType {
+	return &file_deployer_proto_enumTypes[2]
+}
+
+func (x ContainerEvent_Kind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ContainerEvent_Kind.Descriptor instead.
+func (ContainerEvent_Kind) EnumDescriptor() ([]byte, []int) {
+	return file_deployer_proto_rawDescGZIP(), []int{31, 0}
+}
+
 type ControlMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Correlates commands with the agent's replies. Required for commands.
@@ -1206,6 +1261,7 @@ type AgentMessage struct {
 	//	*AgentMessage_Error
 	//	*AgentMessage_LogChunk
 	//	*AgentMessage_Metrics
+	//	*AgentMessage_ContainerEvent
 	Payload       isAgentMessage_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1327,6 +1383,15 @@ func (x *AgentMessage) GetMetrics() *Metrics {
 	return nil
 }
 
+func (x *AgentMessage) GetContainerEvent() *ContainerEvent {
+	if x != nil {
+		if x, ok := x.Payload.(*AgentMessage_ContainerEvent); ok {
+			return x.ContainerEvent
+		}
+	}
+	return nil
+}
+
 type isAgentMessage_Payload interface {
 	isAgentMessage_Payload()
 }
@@ -1363,6 +1428,10 @@ type AgentMessage_Metrics struct {
 	Metrics *Metrics `protobuf:"bytes,17,opt,name=metrics,proto3,oneof"`
 }
 
+type AgentMessage_ContainerEvent struct {
+	ContainerEvent *ContainerEvent `protobuf:"bytes,18,opt,name=container_event,json=containerEvent,proto3,oneof"`
+}
+
 func (*AgentMessage_Hello) isAgentMessage_Payload() {}
 
 func (*AgentMessage_Heartbeat) isAgentMessage_Payload() {}
@@ -1378,6 +1447,8 @@ func (*AgentMessage_Error) isAgentMessage_Payload() {}
 func (*AgentMessage_LogChunk) isAgentMessage_Payload() {}
 
 func (*AgentMessage_Metrics) isAgentMessage_Payload() {}
+
+func (*AgentMessage_ContainerEvent) isAgentMessage_Payload() {}
 
 type ManagedApp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2368,6 +2439,94 @@ func (x *Metrics) GetContainers() []*ContainerMetrics {
 	return nil
 }
 
+// Something happened to a managed container that nobody asked for: it crashed, ran out of
+// memory, was restarted by Docker, or failed its health check. Containers the agent itself
+// stops, replaces or removes produce none. Needs the "container_events" capability.
+type ContainerEvent struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	App         string                 `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
+	Kind        ContainerEvent_Kind    `protobuf:"varint,2,opt,name=kind,proto3,enum=deployer.v1.ContainerEvent_Kind" json:"kind,omitempty"`
+	ContainerId string                 `protobuf:"bytes,3,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
+	TsUnixNanos int64                  `protobuf:"varint,4,opt,name=ts_unix_nanos,json=tsUnixNanos,proto3" json:"ts_unix_nanos,omitempty"`
+	ExitCode    int32                  `protobuf:"varint,5,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"` // CRASHED only; -1 when unknown
+	// Events of this app and kind the agent left out because they came too fast (a crash loop).
+	Suppressed    uint32 `protobuf:"varint,6,opt,name=suppressed,proto3" json:"suppressed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerEvent) Reset() {
+	*x = ContainerEvent{}
+	mi := &file_deployer_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerEvent) ProtoMessage() {}
+
+func (x *ContainerEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_deployer_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerEvent.ProtoReflect.Descriptor instead.
+func (*ContainerEvent) Descriptor() ([]byte, []int) {
+	return file_deployer_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ContainerEvent) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+func (x *ContainerEvent) GetKind() ContainerEvent_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return ContainerEvent_KIND_UNSPECIFIED
+}
+
+func (x *ContainerEvent) GetContainerId() string {
+	if x != nil {
+		return x.ContainerId
+	}
+	return ""
+}
+
+func (x *ContainerEvent) GetTsUnixNanos() int64 {
+	if x != nil {
+		return x.TsUnixNanos
+	}
+	return 0
+}
+
+func (x *ContainerEvent) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *ContainerEvent) GetSuppressed() uint32 {
+	if x != nil {
+		return x.Suppressed
+	}
+	return 0
+}
+
 var File_deployer_proto protoreflect.FileDescriptor
 
 const file_deployer_proto_rawDesc = "" +
@@ -2453,7 +2612,7 @@ const file_deployer_proto_rawDesc = "" +
 	"\x06target\x18\x04 \x01(\v2\x15.deployer.v1.S3TargetR\x06target\"4\n" +
 	"\x06Cancel\x12*\n" +
 	"\x11target_request_id\x18\x01 \x01(\tR\x0ftargetRequestId\"\x05\n" +
-	"\x03Ack\"\xde\x03\n" +
+	"\x03Ack\"\xa6\x04\n" +
 	"\fAgentMessage\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12*\n" +
@@ -2465,7 +2624,8 @@ const file_deployer_proto_rawDesc = "" +
 	"\x06result\x18\x0e \x01(\v2\x1a.deployer.v1.CommandResultH\x00R\x06result\x121\n" +
 	"\x05error\x18\x0f \x01(\v2\x19.deployer.v1.CommandErrorH\x00R\x05error\x124\n" +
 	"\tlog_chunk\x18\x10 \x01(\v2\x15.deployer.v1.LogChunkH\x00R\blogChunk\x120\n" +
-	"\ametrics\x18\x11 \x01(\v2\x14.deployer.v1.MetricsH\x00R\ametricsB\t\n" +
+	"\ametrics\x18\x11 \x01(\v2\x14.deployer.v1.MetricsH\x00R\ametrics\x12F\n" +
+	"\x0fcontainer_event\x18\x12 \x01(\v2\x1b.deployer.v1.ContainerEventH\x00R\x0econtainerEventB\t\n" +
 	"\apayload\"m\n" +
 	"\n" +
 	"ManagedApp\x12\x10\n" +
@@ -2547,7 +2707,22 @@ const file_deployer_proto_rawDesc = "" +
 	"\x04host\x18\x01 \x01(\v2\x18.deployer.v1.HostMetricsR\x04host\x12=\n" +
 	"\n" +
 	"containers\x18\x02 \x03(\v2\x1d.deployer.v1.ContainerMetricsR\n" +
-	"containers*\x9a\x01\n" +
+	"containers\"\xae\x02\n" +
+	"\x0eContainerEvent\x12\x10\n" +
+	"\x03app\x18\x01 \x01(\tR\x03app\x124\n" +
+	"\x04kind\x18\x02 \x01(\x0e2 .deployer.v1.ContainerEvent.KindR\x04kind\x12!\n" +
+	"\fcontainer_id\x18\x03 \x01(\tR\vcontainerId\x12\"\n" +
+	"\rts_unix_nanos\x18\x04 \x01(\x03R\vtsUnixNanos\x12\x1b\n" +
+	"\texit_code\x18\x05 \x01(\x05R\bexitCode\x12\x1e\n" +
+	"\n" +
+	"suppressed\x18\x06 \x01(\rR\n" +
+	"suppressed\"P\n" +
+	"\x04Kind\x12\x14\n" +
+	"\x10KIND_UNSPECIFIED\x10\x00\x12\v\n" +
+	"\aCRASHED\x10\x01\x12\a\n" +
+	"\x03OOM\x10\x02\x12\r\n" +
+	"\tRESTARTED\x10\x03\x12\r\n" +
+	"\tUNHEALTHY\x10\x04*\x9a\x01\n" +
 	"\tErrorCode\x12\v\n" +
 	"\aUNKNOWN\x10\x00\x12\x14\n" +
 	"\x10INVALID_ARGUMENT\x10\x01\x12\x11\n" +
@@ -2573,88 +2748,92 @@ func file_deployer_proto_rawDescGZIP() []byte {
 	return file_deployer_proto_rawDescData
 }
 
-var file_deployer_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_deployer_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_deployer_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_deployer_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_deployer_proto_goTypes = []any{
 	(ErrorCode)(0),            // 0: deployer.v1.ErrorCode
 	(LogChunk_Stream)(0),      // 1: deployer.v1.LogChunk.Stream
-	(*ControlMessage)(nil),    // 2: deployer.v1.ControlMessage
-	(*PortMapping)(nil),       // 3: deployer.v1.PortMapping
-	(*Resources)(nil),         // 4: deployer.v1.Resources
-	(*HttpCheck)(nil),         // 5: deployer.v1.HttpCheck
-	(*TcpCheck)(nil),          // 6: deployer.v1.TcpCheck
-	(*DockerHealthCheck)(nil), // 7: deployer.v1.DockerHealthCheck
-	(*HealthCheck)(nil),       // 8: deployer.v1.HealthCheck
-	(*DeployContainer)(nil),   // 9: deployer.v1.DeployContainer
-	(*StopContainer)(nil),     // 10: deployer.v1.StopContainer
-	(*ContainerStatus)(nil),   // 11: deployer.v1.ContainerStatus
-	(*StreamLogs)(nil),        // 12: deployer.v1.StreamLogs
-	(*S3Target)(nil),          // 13: deployer.v1.S3Target
-	(*DeployStaticSite)(nil),  // 14: deployer.v1.DeployStaticSite
-	(*Cancel)(nil),            // 15: deployer.v1.Cancel
-	(*Ack)(nil),               // 16: deployer.v1.Ack
-	(*AgentMessage)(nil),      // 17: deployer.v1.AgentMessage
-	(*ManagedApp)(nil),        // 18: deployer.v1.ManagedApp
-	(*HostInfo)(nil),          // 19: deployer.v1.HostInfo
-	(*Hello)(nil),             // 20: deployer.v1.Hello
-	(*Heartbeat)(nil),         // 21: deployer.v1.Heartbeat
-	(*CommandAccepted)(nil),   // 22: deployer.v1.CommandAccepted
-	(*Progress)(nil),          // 23: deployer.v1.Progress
-	(*DeployResult)(nil),      // 24: deployer.v1.DeployResult
-	(*StatusResult)(nil),      // 25: deployer.v1.StatusResult
-	(*StaticSiteResult)(nil),  // 26: deployer.v1.StaticSiteResult
-	(*CommandResult)(nil),     // 27: deployer.v1.CommandResult
-	(*CommandError)(nil),      // 28: deployer.v1.CommandError
-	(*LogChunk)(nil),          // 29: deployer.v1.LogChunk
-	(*HostMetrics)(nil),       // 30: deployer.v1.HostMetrics
-	(*ContainerMetrics)(nil),  // 31: deployer.v1.ContainerMetrics
-	(*Metrics)(nil),           // 32: deployer.v1.Metrics
-	nil,                       // 33: deployer.v1.DeployContainer.EnvEntry
-	nil,                       // 34: deployer.v1.DeployContainer.LabelsEntry
-	nil,                       // 35: deployer.v1.HostInfo.LabelsEntry
+	(ContainerEvent_Kind)(0),  // 2: deployer.v1.ContainerEvent.Kind
+	(*ControlMessage)(nil),    // 3: deployer.v1.ControlMessage
+	(*PortMapping)(nil),       // 4: deployer.v1.PortMapping
+	(*Resources)(nil),         // 5: deployer.v1.Resources
+	(*HttpCheck)(nil),         // 6: deployer.v1.HttpCheck
+	(*TcpCheck)(nil),          // 7: deployer.v1.TcpCheck
+	(*DockerHealthCheck)(nil), // 8: deployer.v1.DockerHealthCheck
+	(*HealthCheck)(nil),       // 9: deployer.v1.HealthCheck
+	(*DeployContainer)(nil),   // 10: deployer.v1.DeployContainer
+	(*StopContainer)(nil),     // 11: deployer.v1.StopContainer
+	(*ContainerStatus)(nil),   // 12: deployer.v1.ContainerStatus
+	(*StreamLogs)(nil),        // 13: deployer.v1.StreamLogs
+	(*S3Target)(nil),          // 14: deployer.v1.S3Target
+	(*DeployStaticSite)(nil),  // 15: deployer.v1.DeployStaticSite
+	(*Cancel)(nil),            // 16: deployer.v1.Cancel
+	(*Ack)(nil),               // 17: deployer.v1.Ack
+	(*AgentMessage)(nil),      // 18: deployer.v1.AgentMessage
+	(*ManagedApp)(nil),        // 19: deployer.v1.ManagedApp
+	(*HostInfo)(nil),          // 20: deployer.v1.HostInfo
+	(*Hello)(nil),             // 21: deployer.v1.Hello
+	(*Heartbeat)(nil),         // 22: deployer.v1.Heartbeat
+	(*CommandAccepted)(nil),   // 23: deployer.v1.CommandAccepted
+	(*Progress)(nil),          // 24: deployer.v1.Progress
+	(*DeployResult)(nil),      // 25: deployer.v1.DeployResult
+	(*StatusResult)(nil),      // 26: deployer.v1.StatusResult
+	(*StaticSiteResult)(nil),  // 27: deployer.v1.StaticSiteResult
+	(*CommandResult)(nil),     // 28: deployer.v1.CommandResult
+	(*CommandError)(nil),      // 29: deployer.v1.CommandError
+	(*LogChunk)(nil),          // 30: deployer.v1.LogChunk
+	(*HostMetrics)(nil),       // 31: deployer.v1.HostMetrics
+	(*ContainerMetrics)(nil),  // 32: deployer.v1.ContainerMetrics
+	(*Metrics)(nil),           // 33: deployer.v1.Metrics
+	(*ContainerEvent)(nil),    // 34: deployer.v1.ContainerEvent
+	nil,                       // 35: deployer.v1.DeployContainer.EnvEntry
+	nil,                       // 36: deployer.v1.DeployContainer.LabelsEntry
+	nil,                       // 37: deployer.v1.HostInfo.LabelsEntry
 }
 var file_deployer_proto_depIdxs = []int32{
-	9,  // 0: deployer.v1.ControlMessage.deploy_container:type_name -> deployer.v1.DeployContainer
-	10, // 1: deployer.v1.ControlMessage.stop_container:type_name -> deployer.v1.StopContainer
-	11, // 2: deployer.v1.ControlMessage.container_status:type_name -> deployer.v1.ContainerStatus
-	12, // 3: deployer.v1.ControlMessage.stream_logs:type_name -> deployer.v1.StreamLogs
-	14, // 4: deployer.v1.ControlMessage.deploy_static_site:type_name -> deployer.v1.DeployStaticSite
-	15, // 5: deployer.v1.ControlMessage.cancel:type_name -> deployer.v1.Cancel
-	16, // 6: deployer.v1.ControlMessage.ack:type_name -> deployer.v1.Ack
-	5,  // 7: deployer.v1.HealthCheck.http:type_name -> deployer.v1.HttpCheck
-	6,  // 8: deployer.v1.HealthCheck.tcp:type_name -> deployer.v1.TcpCheck
-	7,  // 9: deployer.v1.HealthCheck.docker:type_name -> deployer.v1.DockerHealthCheck
-	33, // 10: deployer.v1.DeployContainer.env:type_name -> deployer.v1.DeployContainer.EnvEntry
-	3,  // 11: deployer.v1.DeployContainer.ports:type_name -> deployer.v1.PortMapping
-	8,  // 12: deployer.v1.DeployContainer.health:type_name -> deployer.v1.HealthCheck
-	4,  // 13: deployer.v1.DeployContainer.resources:type_name -> deployer.v1.Resources
-	34, // 14: deployer.v1.DeployContainer.labels:type_name -> deployer.v1.DeployContainer.LabelsEntry
-	13, // 15: deployer.v1.DeployStaticSite.target:type_name -> deployer.v1.S3Target
-	20, // 16: deployer.v1.AgentMessage.hello:type_name -> deployer.v1.Hello
-	21, // 17: deployer.v1.AgentMessage.heartbeat:type_name -> deployer.v1.Heartbeat
-	22, // 18: deployer.v1.AgentMessage.accepted:type_name -> deployer.v1.CommandAccepted
-	23, // 19: deployer.v1.AgentMessage.progress:type_name -> deployer.v1.Progress
-	27, // 20: deployer.v1.AgentMessage.result:type_name -> deployer.v1.CommandResult
-	28, // 21: deployer.v1.AgentMessage.error:type_name -> deployer.v1.CommandError
-	29, // 22: deployer.v1.AgentMessage.log_chunk:type_name -> deployer.v1.LogChunk
-	32, // 23: deployer.v1.AgentMessage.metrics:type_name -> deployer.v1.Metrics
-	35, // 24: deployer.v1.HostInfo.labels:type_name -> deployer.v1.HostInfo.LabelsEntry
-	18, // 25: deployer.v1.Hello.apps:type_name -> deployer.v1.ManagedApp
-	19, // 26: deployer.v1.Hello.host:type_name -> deployer.v1.HostInfo
-	24, // 27: deployer.v1.CommandResult.deploy:type_name -> deployer.v1.DeployResult
-	25, // 28: deployer.v1.CommandResult.status:type_name -> deployer.v1.StatusResult
-	26, // 29: deployer.v1.CommandResult.static_site:type_name -> deployer.v1.StaticSiteResult
-	0,  // 30: deployer.v1.CommandError.code:type_name -> deployer.v1.ErrorCode
-	1,  // 31: deployer.v1.LogChunk.stream:type_name -> deployer.v1.LogChunk.Stream
-	30, // 32: deployer.v1.Metrics.host:type_name -> deployer.v1.HostMetrics
-	31, // 33: deployer.v1.Metrics.containers:type_name -> deployer.v1.ContainerMetrics
-	17, // 34: deployer.v1.ControlPlane.Session:input_type -> deployer.v1.AgentMessage
-	2,  // 35: deployer.v1.ControlPlane.Session:output_type -> deployer.v1.ControlMessage
-	35, // [35:36] is the sub-list for method output_type
-	34, // [34:35] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	10, // 0: deployer.v1.ControlMessage.deploy_container:type_name -> deployer.v1.DeployContainer
+	11, // 1: deployer.v1.ControlMessage.stop_container:type_name -> deployer.v1.StopContainer
+	12, // 2: deployer.v1.ControlMessage.container_status:type_name -> deployer.v1.ContainerStatus
+	13, // 3: deployer.v1.ControlMessage.stream_logs:type_name -> deployer.v1.StreamLogs
+	15, // 4: deployer.v1.ControlMessage.deploy_static_site:type_name -> deployer.v1.DeployStaticSite
+	16, // 5: deployer.v1.ControlMessage.cancel:type_name -> deployer.v1.Cancel
+	17, // 6: deployer.v1.ControlMessage.ack:type_name -> deployer.v1.Ack
+	6,  // 7: deployer.v1.HealthCheck.http:type_name -> deployer.v1.HttpCheck
+	7,  // 8: deployer.v1.HealthCheck.tcp:type_name -> deployer.v1.TcpCheck
+	8,  // 9: deployer.v1.HealthCheck.docker:type_name -> deployer.v1.DockerHealthCheck
+	35, // 10: deployer.v1.DeployContainer.env:type_name -> deployer.v1.DeployContainer.EnvEntry
+	4,  // 11: deployer.v1.DeployContainer.ports:type_name -> deployer.v1.PortMapping
+	9,  // 12: deployer.v1.DeployContainer.health:type_name -> deployer.v1.HealthCheck
+	5,  // 13: deployer.v1.DeployContainer.resources:type_name -> deployer.v1.Resources
+	36, // 14: deployer.v1.DeployContainer.labels:type_name -> deployer.v1.DeployContainer.LabelsEntry
+	14, // 15: deployer.v1.DeployStaticSite.target:type_name -> deployer.v1.S3Target
+	21, // 16: deployer.v1.AgentMessage.hello:type_name -> deployer.v1.Hello
+	22, // 17: deployer.v1.AgentMessage.heartbeat:type_name -> deployer.v1.Heartbeat
+	23, // 18: deployer.v1.AgentMessage.accepted:type_name -> deployer.v1.CommandAccepted
+	24, // 19: deployer.v1.AgentMessage.progress:type_name -> deployer.v1.Progress
+	28, // 20: deployer.v1.AgentMessage.result:type_name -> deployer.v1.CommandResult
+	29, // 21: deployer.v1.AgentMessage.error:type_name -> deployer.v1.CommandError
+	30, // 22: deployer.v1.AgentMessage.log_chunk:type_name -> deployer.v1.LogChunk
+	33, // 23: deployer.v1.AgentMessage.metrics:type_name -> deployer.v1.Metrics
+	34, // 24: deployer.v1.AgentMessage.container_event:type_name -> deployer.v1.ContainerEvent
+	37, // 25: deployer.v1.HostInfo.labels:type_name -> deployer.v1.HostInfo.LabelsEntry
+	19, // 26: deployer.v1.Hello.apps:type_name -> deployer.v1.ManagedApp
+	20, // 27: deployer.v1.Hello.host:type_name -> deployer.v1.HostInfo
+	25, // 28: deployer.v1.CommandResult.deploy:type_name -> deployer.v1.DeployResult
+	26, // 29: deployer.v1.CommandResult.status:type_name -> deployer.v1.StatusResult
+	27, // 30: deployer.v1.CommandResult.static_site:type_name -> deployer.v1.StaticSiteResult
+	0,  // 31: deployer.v1.CommandError.code:type_name -> deployer.v1.ErrorCode
+	1,  // 32: deployer.v1.LogChunk.stream:type_name -> deployer.v1.LogChunk.Stream
+	31, // 33: deployer.v1.Metrics.host:type_name -> deployer.v1.HostMetrics
+	32, // 34: deployer.v1.Metrics.containers:type_name -> deployer.v1.ContainerMetrics
+	2,  // 35: deployer.v1.ContainerEvent.kind:type_name -> deployer.v1.ContainerEvent.Kind
+	18, // 36: deployer.v1.ControlPlane.Session:input_type -> deployer.v1.AgentMessage
+	3,  // 37: deployer.v1.ControlPlane.Session:output_type -> deployer.v1.ControlMessage
+	37, // [37:38] is the sub-list for method output_type
+	36, // [36:37] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_deployer_proto_init() }
@@ -2685,6 +2864,7 @@ func file_deployer_proto_init() {
 		(*AgentMessage_Error)(nil),
 		(*AgentMessage_LogChunk)(nil),
 		(*AgentMessage_Metrics)(nil),
+		(*AgentMessage_ContainerEvent)(nil),
 	}
 	file_deployer_proto_msgTypes[25].OneofWrappers = []any{
 		(*CommandResult_Deploy)(nil),
@@ -2696,8 +2876,8 @@ func file_deployer_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_deployer_proto_rawDesc), len(file_deployer_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   34,
+			NumEnums:      3,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -425,7 +425,7 @@ is first created (or comes back from orphaned): an over-limit service is not cre
 run says "not created: ... the starter plan has room". Deviation from the plan: it is not a stored decision, because
 a decision needs a service row and a name nobody can deploy should not take one.
 
-**Phase 11 status: DONE** (11a `f9e44cc`, 11b `d5e6487`, 11c). Left out on purpose: `run.entrypoint`;
+**Phase 11 status: DONE** (11a `f9e44cc`, 11b `d5e6487`, 11c `ed1a108`). Left out on purpose: `run.entrypoint`;
 `--delete-disk` and `keep_builds` (no disks until Phase 18); a source-IP limiter for unknown hook tokens (they are 32
 random bytes and cost one indexed lookup).
 
@@ -467,6 +467,22 @@ random bytes and cost one indexed lookup).
   - A deleted-but-in-yaml service is skipped.
   - Commit pinning refuses an unreachable sha.
   - Deploy hook token handling, plus mutation checks on the token compare and reachability.
+
+**Phase 12 status: DONE.** The agent watches Docker's event stream for managed containers (`host-agent/src/events.rs`) and sends
+`AgentMessage.container_event` (kind `CRASHED`, `OOM`, `RESTARTED`, `UNHEALTHY`; capability `container_events`).
+- *Telling a stop from a crash.* The classifier keeps per-container state: a `kill` that ends the process (anything but HUP/USR1/USR2/WINCH)
+  marks the next `die` as a stop, so deploys, stop commands, removals and the held-aside `-PREV` container say nothing. An `oom` is reported
+  once and its `die` is not also a crash. A `restart` or a `start` after an unexpected `die` is one `RESTARTED`; an operator's `stop` cancels
+  the pending restart. A plain `docker kill` is read as an operator's stop and not reported.
+- *Rate limits, twice.* The agent allows one report per app and kind per 5 s and counts the rest in `suppressed`. The gateway
+  (`internal/agentgw/container_events.go`) allows one timeline event per service environment and kind per `CP_AGENT_EVENT_GAP`
+  (default 30 s) and adds what it refused to `suppressed` in the payload.
+- *Trust.* The agent is trusted to be its host and no further: the app name must be `s-` and 12 hex digits, and the service environment must
+  hold a port on that host (`FindServiceEnvOnHost`), so one host cannot write another's timeline. Payloads are fixed sentences, the exit
+  code, the first 12 characters of the container id and the count; nothing from the container's output reaches the timeline.
+- *Not done on purpose.* Events are watched only while a control plane session is open and start from "now": a crash while disconnected is
+  not replayed (the next Hello's drift check shows a container that is no longer running). No `gap` event is recorded on reconnect.
+- CLI: no new command. `events` shows the four new kinds with the server's sentence (`events api --kind instance.crashed`).
 
 #### Phase 12: Events (container lifecycle)
 - **Agent** (`host-agent/src/events.rs`):

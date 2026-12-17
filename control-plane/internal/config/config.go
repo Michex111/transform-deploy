@@ -84,6 +84,9 @@ type Gateway struct {
 	PeerAddr         string        // internal HTTP listen address for the other replicas
 	PeerAdvertise    string        // URL other replicas use to reach PeerAddr
 	PeerToken        string        // shared secret for the peer API
+	// EventGap is the least time between two timeline events of one kind for one service
+	// environment that an agent reports (a crash loop would otherwise fill the timeline).
+	EventGap time.Duration
 }
 
 // Enabled reports whether the gateway is configured.
@@ -140,6 +143,7 @@ func Load(get Getenv) (*Config, error) {
 		CADir:            r.str("CP_AGENT_CA_DIR", ""),
 		HeartbeatTimeout: r.dur("CP_AGENT_HEARTBEAT_TIMEOUT", 45*time.Second),
 		HelloTimeout:     r.dur("CP_AGENT_HELLO_TIMEOUT", 10*time.Second),
+		EventGap:         r.dur("CP_AGENT_EVENT_GAP", 30*time.Second),
 		PeerAddr:         r.str("CP_PEER_ADDR", ""),
 		PeerAdvertise:    strings.TrimRight(r.str("CP_PEER_ADVERTISE", ""), "/"),
 		PeerToken:        r.secret("CP_PEER_TOKEN"),

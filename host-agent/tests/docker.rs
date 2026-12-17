@@ -572,3 +572,89 @@ async fn a_start_command_replaces_the_images_and_the_agent_says_it_can() {
     shutdown.cancel();
     std::fs::remove_dir_all(state_dir).ok();
 }
+
+// ---------------------------------------------------------------- container events
+
+fn container_event(m: &AgentMessage) -> ContainerEvent {
+    match &m.payload {
+        Some(Out::ContainerEvent(e)) => e.clone(),
+        other => panic!("expected a container event, got {other:?}"),
+    }
+}
+
+async fn next_event(cp: &mut FakeCp, secs: u64) -> ContainerEvent {
+    container_event(&cp.recv_where(secs, |p| matches!(p, Out::ContainerEvent(_))).await)
+}
+
+/// A container that stays up past the default "still running after 5s" check, then does `after`.
+fn then(app: &str, mem: u64, after: &str) -> In {
+    In::DeployContainer(DeployContainer {
+        app: app.into(),
+        image: "busybox".into(),
+        command: vec!["sh".into(), "-c".into(), format!("sleep 6; {after}")],
+        resources: (mem > 0).then(|| Resources { memory_bytes: mem, ..Default::default() }),
+        ..Default::default()
+    })
+}
+
+#[tokio::test]
+#[ignore = "needs Docker: DOCKER_TESTS=1 cargo test --test docker -- --ignored"]
+async fn a_crash_and_its_restart_are_reported_and_a_stop_we_asked_for_is_not() {
+    if !enabled() {
+        eprintln!("skipped: DOCKER_TESTS != 1");
+        return;
+    }
+    let mut env = Env::start("events-crash").await;
+    let app = env.app.clone();
+    env.deployed("d1", then(&app, 0, "exit 3")).await;
+
+    let crashed = next_event(&mut env.cp, 30).await;
+    assert_eq!((crashed.app.as_str(), crashed.kind, crashed.exit_code), (app.as_str(), container_event::Kind::Crashed as i32, 3), "{crashed:?}");
+    assert!(!crashed.container_id.is_empty());
+    let restarted = next_event(&mut env.cp, 30).await;
+    assert_eq!((restarted.app.as_str(), restarted.kind), (app.as_str(), container_event::Kind::Restarted as i32), "{restarted:?}");
+
+    // Stopping and removing it ourselves says nothing, however it ends.
+    let stop = run(&mut env.cp, "s1", In::StopContainer(StopContainer { app: app.clone(), remove: true })).await;
+    assert!(matches!(stop.payload, Some(Out::Result(_))), "{stop:?}");
+    let after = env.cp.drain(3000).await;
+    assert!(
+        !after.iter().any(|m| matches!(m.payload, Some(Out::ContainerEvent(_)))),
+        "our own stop was reported: {after:?}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs Docker: DOCKER_TESTS=1 cargo test --test docker -- --ignored"]
+async fn running_out_of_memory_is_one_oom_report_and_the_agent_advertises_the_capability() {
+    if !enabled() {
+        eprintln!("skipped: DOCKER_TESTS != 1");
+        return;
+    }
+    let app = format!("agent-it-oom-{}", std::process::id());
+    let _cleanup = Cleanup(app.clone());
+    let mut cp = FakeCp::start(None).await;
+    let cfg = test_config(cp.addr);
+    let state_dir = cfg.state_dir.clone();
+    let shutdown = CancellationToken::new();
+    tokio::spawn(conn::run(Agent::new(cfg).unwrap(), shutdown.clone()));
+    let hello = cp.recv_where(10, |p| matches!(p, Out::Hello(_))).await;
+    match hello.payload {
+        Some(Out::Hello(h)) => assert!(h.capabilities.iter().any(|c| c == "container_events"), "{:?}", h.capabilities),
+        other => panic!("{other:?}"),
+    }
+    // 16 MiB limit; the shell holds a 60 MB string.
+    let reply = run(&mut cp, "o1", then(&app, 16 << 20, "x=$(head -c 60000000 /dev/zero | tr '\\0' a); sleep 1")).await;
+    assert!(matches!(reply.payload, Some(Out::Result(_))), "{reply:?}");
+
+    let oom = next_event(&mut cp, 30).await;
+    assert_eq!((oom.app.as_str(), oom.kind), (app.as_str(), container_event::Kind::Oom as i32), "{oom:?}");
+    // The exit that follows the kill is the same story, not a crash on top of it.
+    let rest = cp.drain(1500).await;
+    assert!(
+        !rest.iter().any(|m| matches!(&m.payload, Some(Out::ContainerEvent(e)) if e.kind == container_event::Kind::Crashed as i32)),
+        "an out-of-memory kill was also reported as a crash: {rest:?}"
+    );
+    shutdown.cancel();
+    std::fs::remove_dir_all(state_dir).ok();
+}

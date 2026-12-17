@@ -32,13 +32,14 @@ type session struct {
 	logs  map[string]*logSub
 
 	lastMetrics  time.Time
+	eventGates   map[eventKey]eventGate
 	lastProgress time.Time
 }
 
 func newSession(h db.Host, cancel context.CancelCauseFunc) *session {
 	return &session{
 		id: uuid.New(), host: h, cancel: cancel,
-		wake: make(chan struct{}, 1), direct: make(chan *pb.ControlMessage, 64), logs: map[string]*logSub{},
+		wake: make(chan struct{}, 1), direct: make(chan *pb.ControlMessage, 64), logs: map[string]*logSub{}, eventGates: map[eventKey]eventGate{},
 	}
 }
 
@@ -215,6 +216,9 @@ func (g *Gateway) handle(ctx context.Context, s *session, m *pb.AgentMessage) {
 	case *pb.AgentMessage_Metrics:
 		g.metrics.messages.WithLabelValues("metrics").Inc()
 		g.ingestMetrics(ctx, s, p.Metrics)
+	case *pb.AgentMessage_ContainerEvent:
+		g.metrics.messages.WithLabelValues("container_event").Inc()
+		g.containerEvent(ctx, s, p.ContainerEvent)
 	case *pb.AgentMessage_Hello:
 		g.Log.WarnContext(ctx, "agent gateway: second Hello ignored", "host_id", s.host.ID.String())
 	default:

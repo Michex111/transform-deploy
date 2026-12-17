@@ -5,7 +5,7 @@ use bollard::{
         RestartPolicy, RestartPolicyNameEnum,
     },
     query_parameters::{
-        CreateContainerOptionsBuilder, CreateImageOptionsBuilder, InspectContainerOptions,
+        CreateContainerOptionsBuilder, CreateImageOptionsBuilder, EventsOptionsBuilder, InspectContainerOptions,
         ListContainersOptionsBuilder, LogsOptionsBuilder, RemoveContainerOptionsBuilder,
         RenameContainerOptionsBuilder, StartContainerOptions, StatsOptionsBuilder, StopContainerOptions,
     },
@@ -278,6 +278,20 @@ impl Engine {
         } else {
             text
         })
+    }
+
+    /// Lifecycle events of managed containers from `since` (unix seconds) on, as Docker reports them.
+    pub fn events(&self, since: i64) -> impl Stream<Item = Result<bollard::models::EventMessage, DockerError>> {
+        let filters = HashMap::from([
+            ("type".to_string(), vec!["container".to_string()]),
+            ("label".to_string(), vec![format!("{LABEL_MANAGED}=true")]),
+            (
+                "event".to_string(),
+                ["die", "oom", "kill", "start", "restart", "stop", "destroy", "health_status"].map(String::from).to_vec(),
+            ),
+        ]);
+        let opts = EventsOptionsBuilder::default().since(&since.to_string()).filters(&filters).build();
+        self.docker.events(Some(opts)).map(|r| r.map_err(DockerError::from))
     }
 
     /// Every container carrying our managed label, running or not.

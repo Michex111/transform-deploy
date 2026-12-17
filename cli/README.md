@@ -46,6 +46,7 @@ transform domains add api app.example.com        # prints the DNS records to cre
 transform domains verify api app.example.com
 transform events                                 # what happened to this project's services; -f follows live
 transform events api --kind deploy.failed --since 2h
+transform events api --kind instance.crashed       # crashes, out-of-memory kills, restarts, failing health checks
 transform events --all-projects                  # the whole organization, plan changes included
 transform deployment 3fa9c1                      # one deployment: where it ran, the container's last output
 transform cancel 3fa9c1                          # stop a deployment that has not finished

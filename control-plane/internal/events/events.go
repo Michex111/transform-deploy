@@ -28,6 +28,11 @@ const (
 	ServiceResumed   Kind = "service.resumed"
 	ServiceDeleted   Kind = "service.deleted"
 	ServiceRestored  Kind = "service.restored"
+
+	InstanceCrashed   Kind = "instance.crashed"
+	InstanceOOM       Kind = "instance.oom"
+	InstanceRestarted Kind = "instance.restarted"
+	InstanceUnhealthy Kind = "instance.unhealthy"
 )
 
 // kinds is the registry: every Kind and what it means, for the API's documentation and for
@@ -44,6 +49,11 @@ var kinds = map[Kind]string{
 	ServiceResumed:   "A suspended service was started again",
 	ServiceDeleted:   "A service was stopped and taken out of use in this environment",
 	ServiceRestored:  "A deleted service was brought back",
+
+	InstanceCrashed:   "The service's process exited on its own (the exit code is in the payload)",
+	InstanceOOM:       "The service was killed for using more memory than its limit",
+	InstanceRestarted: "The service's container was started again after it stopped",
+	InstanceUnhealthy: "The service's health check started failing",
 }
 
 // Kinds returns every registered kind, sorted.

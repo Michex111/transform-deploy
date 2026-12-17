@@ -64,6 +64,9 @@ type Querier interface {
 	// What the control plane believes runs on the host (a port allocation is made at deploy time).
 	ExpectedServiceEnvs(ctx context.Context, hostID uuid.UUID) ([]uuid.UUID, error)
 	ExpireCommands(ctx context.Context) ([]AgentCommand, error)
+	// The service environment an agent's app name (s- and the first 12 hex digits of its id) refers to,
+	// but only when that environment has a port on this host: an agent cannot speak for another host's.
+	FindServiceEnvOnHost(ctx context.Context, arg FindServiceEnvOnHostParams) (FindServiceEnvOnHostRow, error)
 	FinishBuildFailed(ctx context.Context, arg FinishBuildFailedParams) (Build, error)
 	FinishBuildSucceeded(ctx context.Context, arg FinishBuildSucceededParams) (Build, error)
 	FinishDeployment(ctx context.Context, arg FinishDeploymentParams) (Deployment, error)

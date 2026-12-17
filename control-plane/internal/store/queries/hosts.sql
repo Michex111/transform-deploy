@@ -159,6 +159,14 @@ select * from host_apps where host_id = $1 order by app;
 -- What the control plane believes runs on the host (a port allocation is made at deploy time).
 select service_env_id from port_allocations where host_id = $1;
 
+-- name: FindServiceEnvOnHost :one
+-- The service environment an agent's app name (s- and the first 12 hex digits of its id) refers to,
+-- but only when that environment has a port on this host: an agent cannot speak for another host's.
+select se.id, se.org_id, se.project_id
+from service_envs se
+join port_allocations pa on pa.service_env_id = se.id
+where pa.host_id = $1 and left(replace(se.id::text, '-', ''), 12) = $2::text;
+
 -- name: InsertHostEvent :exec
 insert into host_events (host_id, kind, detail) values ($1, $2, $3);
 

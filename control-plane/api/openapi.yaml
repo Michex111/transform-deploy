@@ -1714,7 +1714,7 @@ components:
     EventKind:
       type: string
       description: What happened. The list grows with the platform; clients should show an unknown kind rather than fail.
-      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, settings.changed, service.suspended, service.resumed, service.deleted, service.restored]
+      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, settings.changed, service.suspended, service.resumed, service.deleted, service.restored, instance.crashed, instance.oom, instance.restarted, instance.unhealthy]
     Event:
       type: object
       required: [id, kind, actor_kind, payload, created_at]

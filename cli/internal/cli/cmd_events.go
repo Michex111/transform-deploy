@@ -260,7 +260,7 @@ func (p *eventPrinter) print(ev Event) {
 	}
 	label := clean(p.label(ev))
 	p.width = max(p.width, len(label))
-	_, _ = fmt.Fprintf(p.env.Stdout, "%-19s  %-*s  %-17s  %s\n",
+	_, _ = fmt.Fprintf(p.env.Stdout, "%-19s  %-*s  %-18s  %s\n",
 		stamp(p.env.now(), ev.CreatedAt), p.width, label, clean(ev.Kind), describeEvent(ev))
 }
 
@@ -286,6 +286,14 @@ func describeEvent(ev Event) string {
 			}
 		}
 		return strings.Join(parts, "; ")
+	case strings.HasPrefix(ev.Kind, "instance."):
+		// What happened to the running container: the server's own sentence, and how many more of
+		// the same kind it left out because they came too fast.
+		out := oneLine(clean(str("message")), 120)
+		if n, _ := ev.Payload["suppressed"].(float64); n >= 1 {
+			out += fmt.Sprintf(" (and %d more left out)", int64(n))
+		}
+		return out
 	case strings.HasPrefix(ev.Kind, "deploy."):
 		out := ""
 		if id := str("deployment_id"); id != "" {

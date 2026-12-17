@@ -95,7 +95,7 @@ async fn hello(agent: &Agent) -> AgentMessage {
             agent_id: agent.cfg.agent_id.clone(),
             agent_version: env!("CARGO_PKG_VERSION").to_string(),
             hostname: hostname::get().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default(),
-            capabilities: vec!["container".into(), "logs".into(), "static_site".into(), "metrics".into(), "command".into()],
+            capabilities: vec!["container".into(), "logs".into(), "static_site".into(), "metrics".into(), "command".into(), "container_events".into()],
             apps: managed_apps(agent).await,
             host: Some(crate::host::info(&agent.cfg)),
         }),
@@ -116,6 +116,7 @@ async fn session(agent: &Arc<Agent>, shutdown: &CancellationToken) -> anyhow::Re
     let session_token = shutdown.child_token();
     let dispatcher = Dispatcher::new(agent.clone(), tx.clone(), session_token.clone());
     tokio::spawn(crate::metrics::run(agent.clone(), tx.clone(), session_token.clone()));
+    tokio::spawn(crate::events::run(agent.clone(), tx.clone(), session_token.clone()));
     let mut beat = time::interval(agent.cfg.heartbeat);
     beat.set_missed_tick_behavior(time::MissedTickBehavior::Delay);
     beat.tick().await; // first tick is immediate; Hello already announced us
