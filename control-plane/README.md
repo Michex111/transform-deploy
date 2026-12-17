@@ -30,6 +30,19 @@ version.
 | `make dev` / `make down` | start / stop Postgres, registry and S3 mock for local work |
 | `make clean-it` | remove containers left behind by an interrupted Docker test |
 
+## The `transform` command
+
+```bash
+make build
+bin/transform config validate            # check ./transform.yaml, including paths against HEAD
+bin/transform why                        # which files are inputs of each service, and which pattern selects them
+bin/transform why --base <deployed-sha>  # what a push from that commit to HEAD would build, and why
+bin/transform config schema > transform.schema.json   # for editor autocompletion
+```
+
+Watch patterns are gitignore-style: `services/api/**`, `packages/shared`, `!**/*.md`; the last
+pattern that matches a file wins. The full rules are in the package comment of `internal/glob`.
+
 ## Rules
 
 - **All tests live in `tests/`.** No `_test.go` under `internal/`, `cmd/` or `gen/`;

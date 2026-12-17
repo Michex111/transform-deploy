@@ -1,0 +1,160 @@
+package spec
+
+import (
+	"fmt"
+	"sort"
+)
+
+// FileName is where the spec lives, at the repository root.
+const FileName = "transform.yaml"
+
+// Limits. They keep a hostile or careless file from becoming expensive.
+const (
+	MaxFileBytes     = 256 << 10
+	MaxServices      = 50
+	MaxWatchPatterns = 100
+	MaxArgs          = 50
+	MaxSecrets       = 100
+	MaxValueBytes    = 4 << 10
+)
+
+// Service types.
+const (
+	TypeContainer = "container"
+	TypeStatic    = "static"
+)
+
+// File is the parsed transform.yaml.
+type File struct {
+	Version  int                 `yaml:"version"`
+	Services map[string]*Service `yaml:"services"`
+}
+
+// Names returns the service names in sorted order.
+func (f *File) Names() []string {
+	names := make([]string, 0, len(f.Services))
+	for n := range f.Services {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// Service is one deployable unit of a repository.
+type Service struct {
+	Type  string   `yaml:"type"`
+	Watch []string `yaml:"watch"`
+	Build Build    `yaml:"build"`
+	Run   Run      `yaml:"run"`
+}
+
+// Build says how to produce the artifact. Container services use Context,
+// Dockerfile, Target and Args; static services use Image, Command and Output.
+// All paths are relative to the repository root.
+type Build struct {
+	Context    string            `yaml:"context"`
+	Dockerfile string            `yaml:"dockerfile"`
+	Target     string            `yaml:"target"`
+	Args       map[string]string `yaml:"args"`
+
+	Image   string `yaml:"image"`
+	Command string `yaml:"command"`
+	Output  string `yaml:"output"`
+}
+
+// Run says how to run a container service. It does not affect the build.
+type Run struct {
+	Port      int       `yaml:"port"`
+	Health    *Health   `yaml:"health"`
+	Resources Resources `yaml:"resources"`
+	Secrets   []string  `yaml:"secrets"`
+}
+
+// Health selects exactly one probe. Timeout and Interval are durations such as "60s".
+type Health struct {
+	HTTP         string `yaml:"http"`
+	TCP          bool   `yaml:"tcp"`
+	Docker       bool   `yaml:"docker"`
+	ExpectStatus int    `yaml:"expect_status"`
+	Timeout      string `yaml:"timeout"`
+	Interval     string `yaml:"interval"`
+}
+
+// Resources are per-container limits. CPU is in cores; Memory is "512Mi", "1Gi" or bytes.
+type Resources struct {
+	CPU    float64 `yaml:"cpu"`
+	Memory string  `yaml:"memory"`
+}
+
+// Severity of an Issue.
+type Severity string
+
+// Severities.
+const (
+	Error   Severity = "error"
+	Warning Severity = "warning"
+)
+
+// Issue is a problem found in the file, with its position.
+type Issue struct {
+	Severity Severity
+	Line     int // 1-based; 0 if unknown
+	Col      int // 1-based; 0 if unknown
+	Path     string
+	Message  string
+}
+
+// Format renders the issue as "file:line:col: severity: path: message".
+func (i Issue) Format(file string) string {
+	pos := file
+	if i.Line > 0 {
+		pos = fmt.Sprintf("%s:%d", file, i.Line)
+		if i.Col > 0 {
+			pos = fmt.Sprintf("%s:%d", pos, i.Col)
+		}
+	}
+	if i.Path != "" {
+		return fmt.Sprintf("%s: %s: %s: %s", pos, i.Severity, i.Path, i.Message)
+	}
+	return fmt.Sprintf("%s: %s: %s", pos, i.Severity, i.Message)
+}
+
+// String renders the issue for transform.yaml.
+func (i Issue) String() string { return i.Format(FileName) }
+
+// Result is what Parse returns. File is only safe to use when HasErrors is false.
+type Result struct {
+	File   *File
+	Issues []Issue
+	loc    locator
+}
+
+// Position returns the line and column of a path in the parsed file, for
+// callers that report their own problems about it. Path elements are map keys
+// (string) and list indexes (int); a path that does not exist yields the
+// position of the deepest part that does.
+func (r *Result) Position(path ...any) (line, col int) { return r.loc.find(path...) }
+
+// HasErrors reports whether any issue is an error.
+func (r *Result) HasErrors() bool {
+	for _, i := range r.Issues {
+		if i.Severity == Error {
+			return true
+		}
+	}
+	return false
+}
+
+// Errors returns only the errors; Warnings only the warnings.
+func (r *Result) Errors() []Issue   { return r.filter(Error) }
+func (r *Result) Warnings() []Issue { return r.filter(Warning) }
+
+func (r *Result) filter(s Severity) []Issue {
+	var out []Issue
+	for _, i := range r.Issues {
+		if i.Severity == s {
+			out = append(out, i)
+		}
+	}
+	return out
+}

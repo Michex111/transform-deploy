@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.transform.example/transform.yaml/v1.json",
+  "title": "transform.yaml",
+  "description": "Services in this repository and the folders each one watches.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "services"],
+  "properties": {
+    "version": { "const": 1 },
+    "services": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 50,
+      "propertyNames": { "pattern": "^[a-z]([a-z0-9-]{0,30}[a-z0-9])?$" },
+      "additionalProperties": { "$ref": "#/$defs/service" }
+    }
+  },
+  "$defs": {
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["container", "static"] },
+        "watch": {
+          "description": "Gitignore-style patterns relative to the repository root. The last matching pattern wins; a leading ! excludes. A change to a matching file redeploys this service; if the list is omitted the build context is watched.",
+          "type": "array",
+          "maxItems": 100,
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+        },
+        "build": { "$ref": "#/$defs/build" },
+        "run": { "$ref": "#/$defs/run" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "container" } }, "required": ["type"] },
+          "then": {
+            "required": ["run"],
+            "properties": {
+              "build": { "properties": { "image": false, "command": false, "output": false } },
+              "run": { "required": ["port"] }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "static" } }, "required": ["type"] },
+          "then": {
+            "required": ["build"],
+            "not": { "required": ["run"] },
+            "properties": {
+              "build": {
+                "required": ["image", "command", "output"],
+                "properties": { "context": false, "dockerfile": false, "target": false, "args": false }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "context": { "type": "string", "description": "Docker build context, relative to the repository root. Default: .", "default": "." },
+        "dockerfile": { "type": "string", "description": "Relative to the repository root. Default: <context>/Dockerfile." },
+        "target": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$" },
+        "args": {
+          "type": "object",
+          "maxProperties": 50,
+          "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$" },
+          "additionalProperties": { "type": ["string", "number", "boolean"] }
+        },
+        "image": { "type": "string", "description": "Static sites: the image the build command runs in." },
+        "command": { "type": "string", "description": "Static sites: shell command run at the repository root." },
+        "output": { "type": "string", "description": "Static sites: directory the command writes the site to." }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "health": { "$ref": "#/$defs/health" },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cpu": { "type": "number", "minimum": 0.01, "maximum": 64 },
+            "memory": { "type": ["string", "integer"], "description": "Bytes, or a size such as 512Mi or 1Gi." }
+          }
+        },
+        "secrets": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "description": "Names of environment variables whose values are set in the dashboard.",
+          "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$" }
+        }
+      }
+    },
+    "health": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "http": { "type": "string", "pattern": "^/", "description": "Path to GET on the container's port." },
+        "tcp": { "type": "boolean" },
+        "docker": { "type": "boolean", "description": "Use the image's own HEALTHCHECK." },
+        "expect_status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "timeout": { "type": "string", "pattern": "^[0-9]+(s|m)$", "description": "Overall budget, 1s to 10m. Default 60s." },
+        "interval": { "type": "string", "pattern": "^[0-9]+(s|m)$", "description": "Time between probes, 1s to 1m. Default 2s." }
+      },
+      "oneOf": [
+        { "required": ["http"] },
+        { "required": ["tcp"] },
+        { "required": ["docker"] }
+      ]
+    }
+  }
+}

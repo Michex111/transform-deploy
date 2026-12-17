@@ -81,8 +81,10 @@ Layout (`transform-deploy/control-plane/`, module `transform-deploy/control-plan
 |---|---|
 | `cmd/transform-cp`, `cmd/transform` | entry points |
 | `internal/spec` | parse and validate `transform.yaml`, canonical JSON, JSON Schema |
-| `internal/watch` | matcher (doublestar, negation, last match wins), `content_key`, `release_key`, explanations |
+| `internal/glob` | the watch-pattern language: compile, validate, match (doublestar, `!` negation, last match wins) |
+| `internal/watch` | selects a service's inputs, `content_key`, `release_key`, `Decide`, `Explain`, `Lint` against a tree |
 | `internal/gitmirror` | blobless bare mirror cache: fetch with installation token (via `http.extraHeader` env, never argv), `ls-tree`, `diff`, `show`. Uses the `git` binary with `GIT_CONFIG_NOSYSTEM=1`, `protocol.file.allow=never` and no hooks. |
+| `internal/cli` | the `transform` commands, testable in-process: `config validate`, `config schema`, `why` |
 | `internal/store` | pgx v5 + sqlc queries; goose migrations in `migrations/` |
 | `internal/api` | OpenAPI 3.1 spec-first (`api/openapi.yaml`, oapi-codegen strict server); RFC 9457 errors; cursor pagination; SSE `/api/v1/events` |
 | `internal/auth` | identity OIDC (go-oidc), JWKS bearer verification, API-key introspection (cached 60s), sessions + CSRF, GitHub user OAuth linking, RBAC |
@@ -151,6 +153,18 @@ Each phase ends with `go vet`, `golangci-lint run`, `go test ./tests/...` green,
 - `spec`, `watch` and `gitmirror`, with content keys, release keys, decisions and explanations.
 - CLI subcommands `transform config validate` and `transform why <service> [--base <sha>]`, which run the same code locally on a checkout.
 - Tests: a git fixture builder makes real temp repos (monorepo with api, worker, web and `packages/shared`). It covers the matcher's table tests (negation order, `**`, dotfiles, renames counting both paths, submodules) and key stability (comment-only YAML edit = same key; revert = same key; force push = correct).
+
+**Phase 1 status: DONE.** What was built, and what a later phase must know:
+- **Pattern language** (`internal/glob`, documented in its package comment): root-relative; `*` stays inside a directory, `**` crosses them; a pattern with no `/` matches at any depth (like gitignore); a pattern that matches a directory covers everything beneath it; a trailing `/` means directories only; `!` excludes and **the last matching pattern wins**; `{a,b}` and `[a-c]` work; backslash escapes and `..` are rejected. Dotfiles are ordinary files.
+- **Spec** (`internal/spec`): strict (unknown keys, wrong types, duplicate keys, aliases, anchors, merge keys and custom tags are errors) with line and column on every issue. Limits: 256 KiB, 50 services, 100 watch patterns. Static services have no `context` (the build runs at the repo root; `output` is root-relative). `run.hosts` and placement labels are deliberately absent until Phase 6. JSON Schema is embedded (`spec.SchemaJSON`) and a test keeps its keys equal to the Go types.
+- **Keys** (`internal/watch`): `ContentKey` = sha256 of the canonical build spec + sorted `path NUL mode NUL oid NUL` for every input. Inputs are the files the watch list selects plus the Dockerfile, its `.dockerignore` and the context `.dockerignore`, which count even when the watch list excludes them. `ReleaseKey` = sha256(artifact, canonical runtime spec, env version). Canonical forms are golden-tested; changing them must bump `canonVersion`. Mutation checks confirmed the tests catch a key that ignores mode, spec, implicit inputs, ordering, or field separators.
+- **Decide**: skip / redeploy-from-cache / build, per the plan. Call it again after a build with `Cached` set: if the new artifact equals what is deployed, it returns skip, so an input change that does not alter the image never replaces a container.
+- **Explain** is display only. A property test holds it to the keys across 408 commit pairs of a scripted history (equal keys exactly when the diff touches no input).
+- **Git access** (`internal/gitmirror`): blobless bare mirrors under `Root/<hash of key>.git`, fetched by commit id into `refs/cp/<sha>` so a force-pushed-away commit stays diffable. `ListTree` reads trees only. `transform.yaml` is the one blob fetched on demand. Tests prove a mirror holds no blobs and that reading the spec fetches exactly one.
+- **Credentials**: a short-lived token goes to git through the child's environment (`CP_GIT_TOKEN`) and a credential helper, never argv; clone URLs must be https without userinfo; only https is allowed unless `AllowFileProtocol` (tests). Every git call has a fixed environment with no user or system config, no hooks, no prompts. **This host has git 2.25**, which lacks `GIT_CONFIG_COUNT`, `--no-write-fetch-head` and `--no-lazy-fetch`; the code avoids them (it sets `GIT_NO_LAZY_FETCH=1` for newer gits). A lookup of a missing commit may attempt a lazy fetch on old gits.
+- **`watch.Lint`** compares a valid spec with the commit's file list (missing Dockerfile or context, a pattern that matches nothing, a service that watches nothing). Phase 3 runs it on every push so its errors fail the check run.
+- **CLI**: `transform config validate [file]` (exit 1 on errors; checks paths against HEAD when in a git repo), `transform config schema`, `transform why [service] [--base REV] [--head REV] [--repo DIR] [--files]`. Tested in-process and by running the built binary.
+- **Known limits, on purpose:** files in a build context that no watch pattern selects do not trigger a rebuild (that is the user's choice, and `config validate` does not second-guess it); `refs/cp/*` accumulate in mirrors until the Phase 11 cleanup job; keys never fetch blob contents, so a file replaced by identical content under the same path is correctly unchanged but a symlink target change is seen only if the link's own blob changes.
 
 **2. Store + API foundation + auth.**
 - All migrations, sqlc, the HTTP server, OpenAPI skeleton, problem+json, slog, `/healthz`, `/readyz`, `/metrics`.

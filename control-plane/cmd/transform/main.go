@@ -2,17 +2,11 @@
 package main
 
 import (
-	"fmt"
 	"os"
 
-	"transform-deploy/control-plane/internal/version"
+	"transform-deploy/control-plane/internal/cli"
 )
 
 func main() {
-	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version") {
-		fmt.Println("transform", version.Version)
-		return
-	}
-	fmt.Fprintln(os.Stderr, "transform: no commands implemented yet (see control-plane/PLAN.md)")
-	os.Exit(1)
+	os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr))
 }
