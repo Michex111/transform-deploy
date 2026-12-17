@@ -40,7 +40,7 @@ func (q *Queries) GetProject(ctx context.Context, arg GetProjectParams) (Project
 }
 
 const listEnvironments = `-- name: ListEnvironments :many
-select id, org_id, project_id, name, branch, created_at, host_selector from environments where org_id = $1 and project_id = $2 order by name
+select id, org_id, project_id, name, branch, created_at, host_selector, auto_deploy from environments where org_id = $1 and project_id = $2 order by name
 `
 
 type ListEnvironmentsParams struct {
@@ -65,6 +65,7 @@ func (q *Queries) ListEnvironments(ctx context.Context, arg ListEnvironmentsPara
 			&i.Branch,
 			&i.CreatedAt,
 			&i.HostSelector,
+			&i.AutoDeploy,
 		); err != nil {
 			return nil, err
 		}

@@ -2,6 +2,8 @@ package deploy_test
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -243,5 +245,79 @@ func TestTheCommandOverridesSettingsAndRedeploysWithoutBuilding(t *testing.T) {
 	}
 	if code, _, e := viewer.run("settings", "api", "set", "run.port=9000", "--org", "acme", "--project", "acme/shop"); code != 1 || e == "" {
 		t.Fatalf("a viewer changed settings: %d %s", code, e)
+	}
+}
+
+func TestTheCommandSuspendsResumesDeletesAndRestoresAService(t *testing.T) {
+	w := newWorld(t, withEnv("CP_EDGE_DOMAIN", platformDomain))
+	h := w.addHost("host-1", capacity(8, 16384))
+	_, name := w.deployAPI(h, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(rw, "hello") }))
+	e := w.startEdge()
+	e.waitServes(name, 200)
+	c := newCLIRig(t, w, w.owner.Token)
+	if code, out, er := c.run("link"); code != 0 {
+		t.Fatalf("%d %s %s", code, out, er)
+	}
+
+	code, out, er := c.run("suspend", "api")
+	if code != 0 {
+		t.Fatalf("%d %s %s", code, out, er)
+	}
+	mustHave(t, "suspend", out, "Suspended api (production)", "transform resume api")
+	stopped(t, h)
+	e.waitServes(name, 503)
+	if _, out, _ := c.run("status"); !strings.Contains(out, "suspended") {
+		t.Fatalf("status does not show it:\n%s", out)
+	}
+	if code, _, er := c.run("suspend", "api"); code != 1 || !strings.Contains(er, "already suspended") {
+		t.Fatalf("%d %s", code, er)
+	}
+	code, out, er = c.run("resume", "api")
+	if code != 0 || !strings.Contains(out, "Resuming api (production)") {
+		t.Fatalf("%d %s %s", code, out, er)
+	}
+	h.succeed(h.next())
+	w.settled()
+	e.waitServes(name, 200)
+
+	// Deleting asks; a script says --yes.
+	if code, _, er := c.run("delete", "api"); code != 1 || !strings.Contains(er, "add --yes to confirm") {
+		t.Fatalf("%d %s", code, er)
+	}
+	if code, out, er := c.run("delete", "api", "--yes"); code != 0 || !strings.Contains(out, "Deleted api (production)") {
+		t.Fatalf("%d %s %s", code, out, er)
+	}
+	stopped(t, h)
+	e.waitServes(name, 404)
+	if _, out, _ := c.run("status"); strings.Contains(out, "api") {
+		t.Fatalf("a deleted service is still in status:\n%s", out)
+	}
+	viewer := newCLIRig(t, w, w.viewer.Token)
+	if code, _, er := viewer.run("restore", "api", "--org", "acme", "--project", "acme/shop"); code != 1 || er == "" {
+		t.Fatalf("a viewer restored a service: %d %s", code, er)
+	}
+	if code, out, er := c.run("restore", "api"); code != 0 || !strings.Contains(out, "Restoring api (production)") {
+		t.Fatalf("%d %s %s", code, out, er)
+	}
+	h.succeed(h.next())
+	w.settled()
+	e.waitServes(name, 200)
+	_, out, _ = c.run("events", "api", "--kind", "service.suspended", "--kind", "service.resumed", "--kind", "service.deleted", "--kind", "service.restored")
+	mustHave(t, "events", out, "service.suspended", "service.resumed", "service.deleted", "service.restored")
+
+	// Environments, through the same binary.
+	if code, out, er := c.run("environments", "add", "staging", "--branch", "develop"); code != 0 || !strings.Contains(out, "Added environment staging") {
+		t.Fatalf("%d %s %s", code, out, er)
+	}
+	if code, out, er := c.run("environments", "set", "staging", "--auto-deploy", "off"); code != 0 || !strings.Contains(out, "auto-deploy is off") {
+		t.Fatalf("%d %s %s", code, out, er)
+	}
+	_, out, _ = c.run("environments")
+	mustHave(t, "environments", out, "production", "main", "staging", "develop", "off (deploy by hand)")
+	if code, _, er := c.run("environments", "remove", "production", "--yes"); code != 1 || !strings.Contains(er, "still run in production") {
+		t.Fatalf("%d %s", code, er)
+	}
+	if code, out, er := c.run("environments", "remove", "staging", "--yes"); code != 0 || !strings.Contains(out, "Removed environment staging") {
+		t.Fatalf("%d %s %s", code, out, er)
 	}
 }

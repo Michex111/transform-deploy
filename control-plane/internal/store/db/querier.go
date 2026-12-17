@@ -34,6 +34,7 @@ type Querier interface {
 	CompleteCommand(ctx context.Context, arg CompleteCommandParams) (AgentCommand, error)
 	CountCustomDomains(ctx context.Context, arg CountCustomDomainsParams) (int64, error)
 	CountEnvVars(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
+	CountLiveServiceEnvsInEnvironment(ctx context.Context, environmentID uuid.UUID) (int64, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
 	// Builds of the organization that a live worker is on, other than this one.
@@ -181,7 +182,8 @@ type Querier interface {
 	// deployment in flight, else of the one that is live (null when neither is known yet).
 	ListReservations(ctx context.Context) ([]ListReservationsRow, error)
 	// Every hostname the router answers, with where it goes. A name routes only while its service
-	// environment has a succeeded deployment, and only if the name is verified.
+	// environment has a succeeded deployment, is not deleted, and only if the name is verified. A suspended
+	// one keeps its names (so they answer 503 instead of 404) but has no upstream.
 	ListRoutes(ctx context.Context) ([]ListRoutesRow, error)
 	ListServiceBuilds(ctx context.Context, arg ListServiceBuildsParams) ([]Build, error)
 	ListServiceEnvDeployments(ctx context.Context, arg ListServiceEnvDeploymentsParams) ([]Deployment, error)
@@ -197,6 +199,7 @@ type Querier interface {
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
 	// Deployments a job should be handling but may not be (a crashed replica, a lost job).
 	ListStuckDeployments(ctx context.Context, dollar_1 float64) ([]uuid.UUID, error)
+	ListUnfinishedDeployments(ctx context.Context, serviceEnvID uuid.UUID) ([]Deployment, error)
 	// The host's current session, locked, so a replacement can tell who it replaced.
 	LockAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
 	LockHostPorts(ctx context.Context, dollar_1 string) error
@@ -243,6 +246,9 @@ type Querier interface {
 	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
 	SetPushStatus(ctx context.Context, arg SetPushStatusParams) error
 	SetServiceEnvBaseSpec(ctx context.Context, arg SetServiceEnvBaseSpecParams) error
+	// Deleting also ends a suspension: what comes back on restore is a service that runs.
+	SetServiceEnvDeleted(ctx context.Context, arg SetServiceEnvDeletedParams) (ServiceEnv, error)
+	SetServiceEnvSuspended(ctx context.Context, arg SetServiceEnvSuspendedParams) (ServiceEnv, error)
 	StartDeployment(ctx context.Context, arg StartDeploymentParams) (Deployment, error)
 	SupersedePendingDeployments(ctx context.Context, arg SupersedePendingDeploymentsParams) ([]uuid.UUID, error)
 	// A newer push has decided for this service environment, so deployments that older pushes
@@ -252,7 +258,7 @@ type Querier interface {
 	TouchAgentSession(ctx context.Context, arg TouchAgentSessionParams) (int64, error)
 	TouchHostSeen(ctx context.Context, id uuid.UUID) error
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
-	UpdateEnvironmentSelector(ctx context.Context, arg UpdateEnvironmentSelectorParams) (Environment, error)
+	UpdateEnvironment(ctx context.Context, arg UpdateEnvironmentParams) (Environment, error)
 	UpdateHostSettings(ctx context.Context, arg UpdateHostSettingsParams) (Host, error)
 	UpdateProjectRepo(ctx context.Context, arg UpdateProjectRepoParams) error
 	UpsertAgentSession(ctx context.Context, arg UpsertAgentSessionParams) error

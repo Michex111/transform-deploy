@@ -136,6 +136,22 @@ func (r *Resolver) resolve(ctx context.Context, push db.Push) error {
 		// Feature branches are the common case: no check run, no noise.
 		return r.finish(ctx, pc, "ignored", fmt.Sprintf("branch %q is not deployed by any environment", branch), nil)
 	}
+	// An environment that holds its pushes back is deployed by hand only (a manual deploy, a settings change).
+	if push.Source == "webhook" {
+		var held []string
+		kept := envs[:0:0]
+		for _, e := range envs {
+			if e.AutoDeploy {
+				kept = append(kept, e)
+			} else {
+				held = append(held, e.Name)
+			}
+		}
+		if len(kept) == 0 {
+			return r.finish(ctx, pc, "ignored", fmt.Sprintf("auto-deploy is off for %s; deploy it by hand when ready", strings.Join(held, ", ")), nil)
+		}
+		envs = kept
+	}
 	newer, err := r.Store.HasNewerStartedPush(ctx, db.HasNewerStartedPushParams{ProjectID: project.ID, Ref: push.Ref, Seq: push.Seq})
 	if err != nil {
 		return err
@@ -336,6 +352,17 @@ func (r *Resolver) evaluate(ctx context.Context, pc *pushCtx, res *spec.Result, 
 					OrgID: pc.project.OrgID, ProjectID: pc.project.ID, ServiceID: s.ID, EnvironmentID: env.ID})
 				if err != nil {
 					return err
+				}
+				if se.DeletedAt != nil {
+					// Deleted on purpose: a service still in the file does not bring it back. Restoring it does.
+					reason := "the service was deleted in this environment; restore it to deploy again"
+					rows = append(rows, row{service: name, env: env.Name, outcome: "skip", reason: reason})
+					if _, err := q.UpsertDecision(ctx, db.UpsertDecisionParams{
+						OrgID: pc.project.OrgID, PushID: pc.push.ID, ServiceID: s.ID, EnvironmentID: env.ID,
+						Outcome: "skip", Reason: reason, MatchedFiles: []byte("{}")}); err != nil {
+						return err
+					}
+					continue
 				}
 				// transform.yaml is the base; what was set for this environment is layered on top. The
 				// base is kept so edits can be checked against it and shown next to it.

@@ -17,25 +17,33 @@ type Kind string
 
 // Kinds in use. Later phases add their own next to the code that records them.
 const (
-	DeployStarted   Kind = "deploy.started"
-	DeploySucceeded Kind = "deploy.succeeded"
-	DeployFailed    Kind = "deploy.failed"
-	DeployCanceled  Kind = "deploy.canceled"
-	DeploySkipped   Kind = "deploy.skipped"
-	PlanChanged     Kind = "org.plan_changed"
-	SettingsChanged Kind = "settings.changed"
+	DeployStarted    Kind = "deploy.started"
+	DeploySucceeded  Kind = "deploy.succeeded"
+	DeployFailed     Kind = "deploy.failed"
+	DeployCanceled   Kind = "deploy.canceled"
+	DeploySkipped    Kind = "deploy.skipped"
+	PlanChanged      Kind = "org.plan_changed"
+	SettingsChanged  Kind = "settings.changed"
+	ServiceSuspended Kind = "service.suspended"
+	ServiceResumed   Kind = "service.resumed"
+	ServiceDeleted   Kind = "service.deleted"
+	ServiceRestored  Kind = "service.restored"
 )
 
 // kinds is the registry: every Kind and what it means, for the API's documentation and for
 // refusing a mistyped kind at the point of writing.
 var kinds = map[Kind]string{
-	DeployStarted:   "A deployment was placed on a host and sent to it",
-	DeploySucceeded: "A deployment finished and is now serving",
-	DeployFailed:    "A deployment failed; the previous release, if any, keeps serving",
-	DeployCanceled:  "A deployment was canceled before it finished",
-	DeploySkipped:   "A deployment was not needed because the release is already running",
-	PlanChanged:     "The organization moved to another plan",
-	SettingsChanged: "Settings of a service environment were overridden or restored (the names, never the values)",
+	DeployStarted:    "A deployment was placed on a host and sent to it",
+	DeploySucceeded:  "A deployment finished and is now serving",
+	DeployFailed:     "A deployment failed; the previous release, if any, keeps serving",
+	DeployCanceled:   "A deployment was canceled before it finished",
+	DeploySkipped:    "A deployment was not needed because the release is already running",
+	PlanChanged:      "The organization moved to another plan",
+	SettingsChanged:  "Settings of a service environment were overridden or restored (the names, never the values)",
+	ServiceSuspended: "A person stopped a service; it answers 503 until resumed",
+	ServiceResumed:   "A suspended service was started again",
+	ServiceDeleted:   "A service was stopped and taken out of use in this environment",
+	ServiceRestored:  "A deleted service was brought back",
 }
 
 // Kinds returns every registered kind, sorted.

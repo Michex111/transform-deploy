@@ -14,10 +14,19 @@ import (
 )
 
 func (s *session) serviceEnvs(ctx context.Context) ([]ServiceEnv, error) {
+	return s.listServiceEnvs(ctx, false)
+}
+
+// listServiceEnvs lists the project's services in each environment; deleted ones only when asked.
+func (s *session) listServiceEnvs(ctx context.Context, includeDeleted bool) ([]ServiceEnv, error) {
 	var out struct {
 		Items []ServiceEnv `json:"items"`
 	}
-	if err := s.api.Do(ctx, http.MethodGet, apiclient.Path("/api/v1/orgs/%s/projects/%s/service-envs", s.org, s.proj.ProjectID), nil, &out); err != nil {
+	path := apiclient.Path("/api/v1/orgs/%s/projects/%s/service-envs", s.org, s.proj.ProjectID)
+	if includeDeleted {
+		path += "?include_deleted=true"
+	}
+	if err := s.api.Do(ctx, http.MethodGet, path, nil, &out); err != nil {
 		return nil, err
 	}
 	return out.Items, nil
@@ -139,6 +148,9 @@ func (e *Env) status(args []string) int {
 			r.When = ago(e.now(), ds[0].CreatedAt)
 		} else if err != nil {
 			return e.fail(err)
+		}
+		if se.Suspended {
+			r.Status = "suspended"
 		}
 		if se.DeployedSHA != nil {
 			if dm, err := s.domains(ctx, se); err == nil {

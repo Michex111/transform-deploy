@@ -78,7 +78,7 @@ func (q *Queries) AllocatePort(ctx context.Context, arg AllocatePortParams) (Por
 }
 
 const bumpEnvVersion = `-- name: BumpEnvVersion :one
-update service_envs set env_version = env_version + 1 where org_id = $1 and id = $2 returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec
+update service_envs set env_version = env_version + 1 where org_id = $1 and id = $2 returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at
 `
 
 type BumpEnvVersionParams struct {
@@ -103,6 +103,8 @@ func (q *Queries) BumpEnvVersion(ctx context.Context, arg BumpEnvVersionParams) 
 		&i.EnvVersion,
 		&i.CreatedAt,
 		&i.BaseSpec,
+		&i.SuspendedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -427,7 +429,7 @@ func (q *Queries) GetPortAllocationOnHost(ctx context.Context, arg GetPortAlloca
 }
 
 const getServiceEnvDetail = `-- name: GetServiceEnvDetail :one
-select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, s.name as service_name, s.type as service_type, s.status as service_status,
+select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, se.suspended_at, se.deleted_at, s.name as service_name, s.type as service_type, s.status as service_status,
        e.name as environment_name, e.branch as environment_branch, e.host_selector,
        p.full_name as project_name, p.default_branch
 from service_envs se
@@ -451,6 +453,8 @@ type GetServiceEnvDetailRow struct {
 	EnvVersion          int64
 	CreatedAt           time.Time
 	BaseSpec            []byte
+	SuspendedAt         *time.Time
+	DeletedAt           *time.Time
 	ServiceName         string
 	ServiceType         string
 	ServiceStatus       string
@@ -479,6 +483,8 @@ func (q *Queries) GetServiceEnvDetail(ctx context.Context, id uuid.UUID) (GetSer
 		&i.EnvVersion,
 		&i.CreatedAt,
 		&i.BaseSpec,
+		&i.SuspendedAt,
+		&i.DeletedAt,
 		&i.ServiceName,
 		&i.ServiceType,
 		&i.ServiceStatus,
@@ -492,7 +498,7 @@ func (q *Queries) GetServiceEnvDetail(ctx context.Context, id uuid.UUID) (GetSer
 }
 
 const getServiceEnvForOrg = `-- name: GetServiceEnvForOrg :one
-select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec from service_envs where org_id = $1 and id = $2
+select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at from service_envs where org_id = $1 and id = $2
 `
 
 type GetServiceEnvForOrgParams struct {
@@ -517,6 +523,8 @@ func (q *Queries) GetServiceEnvForOrg(ctx context.Context, arg GetServiceEnvForO
 		&i.EnvVersion,
 		&i.CreatedAt,
 		&i.BaseSpec,
+		&i.SuspendedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -1097,7 +1105,7 @@ func (q *Queries) ListServiceEnvDeployments(ctx context.Context, arg ListService
 }
 
 const listServiceEnvViews = `-- name: ListServiceEnvViews :many
-select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, s.name as service_name, s.type as service_type, s.status as service_status,
+select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, se.suspended_at, se.deleted_at, s.name as service_name, s.type as service_type, s.status as service_status,
        e.name as environment_name, h.name as host_name, t.port as host_port
 from service_envs se
 join services s on s.id = se.service_id
@@ -1107,13 +1115,15 @@ left join hosts h on h.id = t.host_id
 where se.org_id = $1
   and ($2::uuid is null or se.project_id = $2::uuid)
   and ($3::uuid is null or se.id = $3::uuid)
+  and ($4::bool or se.deleted_at is null)
 order by s.name, e.name
 `
 
 type ListServiceEnvViewsParams struct {
-	OrgID     uuid.UUID
-	ProjectID uuid.NullUUID
-	ID        uuid.NullUUID
+	OrgID          uuid.UUID
+	ProjectID      uuid.NullUUID
+	ID             uuid.NullUUID
+	IncludeDeleted bool
 }
 
 type ListServiceEnvViewsRow struct {
@@ -1130,6 +1140,8 @@ type ListServiceEnvViewsRow struct {
 	EnvVersion          int64
 	CreatedAt           time.Time
 	BaseSpec            []byte
+	SuspendedAt         *time.Time
+	DeletedAt           *time.Time
 	ServiceName         string
 	ServiceType         string
 	ServiceStatus       string
@@ -1140,7 +1152,12 @@ type ListServiceEnvViewsRow struct {
 
 // Service environments with where they run, for one project or one id.
 func (q *Queries) ListServiceEnvViews(ctx context.Context, arg ListServiceEnvViewsParams) ([]ListServiceEnvViewsRow, error) {
-	rows, err := q.db.Query(ctx, listServiceEnvViews, arg.OrgID, arg.ProjectID, arg.ID)
+	rows, err := q.db.Query(ctx, listServiceEnvViews,
+		arg.OrgID,
+		arg.ProjectID,
+		arg.ID,
+		arg.IncludeDeleted,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1162,6 +1179,8 @@ func (q *Queries) ListServiceEnvViews(ctx context.Context, arg ListServiceEnvVie
 			&i.EnvVersion,
 			&i.CreatedAt,
 			&i.BaseSpec,
+			&i.SuspendedAt,
+			&i.DeletedAt,
 			&i.ServiceName,
 			&i.ServiceType,
 			&i.ServiceStatus,
@@ -1217,7 +1236,7 @@ func (q *Queries) LockHostPorts(ctx context.Context, dollar_1 string) error {
 }
 
 const lockServiceEnv = `-- name: LockServiceEnv :one
-select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec from service_envs where id = $1 for update
+select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at from service_envs where id = $1 for update
 `
 
 func (q *Queries) LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv, error) {
@@ -1237,6 +1256,8 @@ func (q *Queries) LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv,
 		&i.EnvVersion,
 		&i.CreatedAt,
 		&i.BaseSpec,
+		&i.SuspendedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -1458,31 +1479,6 @@ type SupersedePendingPushDeploymentsParams struct {
 func (q *Queries) SupersedePendingPushDeployments(ctx context.Context, arg SupersedePendingPushDeploymentsParams) error {
 	_, err := q.db.Exec(ctx, supersedePendingPushDeployments, arg.ServiceEnvID, arg.PushSeq)
 	return err
-}
-
-const updateEnvironmentSelector = `-- name: UpdateEnvironmentSelector :one
-update environments set host_selector = $3 where org_id = $1 and id = $2 returning id, org_id, project_id, name, branch, created_at, host_selector
-`
-
-type UpdateEnvironmentSelectorParams struct {
-	OrgID        uuid.UUID
-	ID           uuid.UUID
-	HostSelector []byte
-}
-
-func (q *Queries) UpdateEnvironmentSelector(ctx context.Context, arg UpdateEnvironmentSelectorParams) (Environment, error) {
-	row := q.db.QueryRow(ctx, updateEnvironmentSelector, arg.OrgID, arg.ID, arg.HostSelector)
-	var i Environment
-	err := row.Scan(
-		&i.ID,
-		&i.OrgID,
-		&i.ProjectID,
-		&i.Name,
-		&i.Branch,
-		&i.CreatedAt,
-		&i.HostSelector,
-	)
-	return i, err
 }
 
 const updateHostSettings = `-- name: UpdateHostSettings :one

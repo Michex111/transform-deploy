@@ -188,6 +188,7 @@ type Environment struct {
 	Branch       string
 	CreatedAt    time.Time
 	HostSelector []byte
+	AutoDeploy   bool
 }
 
 type GitInstallation struct {
@@ -347,6 +348,8 @@ type ServiceEnv struct {
 	EnvVersion          int64
 	CreatedAt           time.Time
 	BaseSpec            []byte
+	SuspendedAt         *time.Time
+	DeletedAt           *time.Time
 }
 
 type ServiceEnvSetting struct {

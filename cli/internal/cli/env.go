@@ -37,6 +37,8 @@ type Env struct {
 	PollEvery time.Duration
 	// LoginTimeout is how long login waits for the browser (default 5 minutes).
 	LoginTimeout time.Duration
+	// IsTerminal says whether there is a person to ask (default: standard input is a terminal).
+	IsTerminal func() bool
 	// Context, when set, ends the commands that follow something (events -f, logs -f) as Ctrl-C does.
 	Context context.Context
 }

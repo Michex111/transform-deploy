@@ -106,6 +106,12 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 		if cur.CancelRequestedAt != nil {
 			return end("canceled", "canceled before it started")
 		}
+		switch {
+		case se.DeletedAt != nil:
+			return end("skipped", "the service is deleted in this environment; restore it to deploy again")
+		case se.SuspendedAt != nil:
+			return end("skipped", "the service is suspended; resume it to deploy")
+		}
 		rk := watch.ReleaseKeyJSON(cur.Artifact, cur.RuntimeSpec, se.EnvVersion)
 		if !cur.Force && se.DeployedReleaseKey != nil && *se.DeployedReleaseKey == rk {
 			return end("skipped", "this release is already running")
@@ -615,6 +621,25 @@ func (d *Deployer) stopOnOldHost(ctx context.Context, dep db.Deployment, old db.
 	if _, err := d.Gateway.SubmitAs(ctx, old.HostID, "c-"+uuid.NewString(), cmd, time.Time{}); err != nil {
 		d.Log.WarnContext(ctx, "remove the old container after a move", "deployment_id", dep.ID.String(), "err", err)
 	}
+}
+
+// StopRunning tells the host a service environment's container is on to remove it. A static site has
+// nothing to stop: the router stops serving it. The command waits in the outbox while the host is away.
+func (d *Deployer) StopRunning(ctx context.Context, serviceEnvID uuid.UUID) error {
+	se, err := d.Store.GetServiceEnvDetail(ctx, serviceEnvID)
+	if err != nil {
+		return err
+	}
+	if se.ServiceType != spec.TypeContainer || !se.CurrentDeploymentID.Valid {
+		return nil
+	}
+	tg, err := d.Store.GetDeploymentTarget(ctx, se.CurrentDeploymentID.UUID)
+	if err != nil {
+		return err
+	}
+	cmd := &pb.ControlMessage{Payload: &pb.ControlMessage_StopContainer{StopContainer: &pb.StopContainer{App: App(serviceEnvID), Remove: true}}}
+	_, err = d.Gateway.SubmitAs(ctx, tg.HostID, "c-"+uuid.NewString(), cmd, time.Time{})
+	return err
 }
 
 func (d *Deployer) report(ctx context.Context, dep db.Deployment, state, msg string) {

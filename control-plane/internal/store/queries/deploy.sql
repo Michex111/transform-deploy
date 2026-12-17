@@ -60,6 +60,7 @@ left join hosts h on h.id = t.host_id
 where se.org_id = $1
   and (sqlc.narg('project_id')::uuid is null or se.project_id = sqlc.narg('project_id')::uuid)
   and (sqlc.narg('id')::uuid is null or se.id = sqlc.narg('id')::uuid)
+  and (sqlc.arg('include_deleted')::bool or se.deleted_at is null)
 order by s.name, e.name;
 
 -- name: InsertDeployment :one
@@ -247,6 +248,3 @@ order by created_at desc limit 1;
 
 -- name: UpdateHostSettings :one
 update hosts set labels = $2, cpus = $3, mem_total = $4, private_ip = $5, overridden = $6 where id = $1 returning *;
-
--- name: UpdateEnvironmentSelector :one
-update environments set host_selector = $3 where org_id = $1 and id = $2 returning *;

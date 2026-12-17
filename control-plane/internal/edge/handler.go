@@ -111,6 +111,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case route == nil:
 		http.Error(rec, "no site is served at this address", http.StatusNotFound)
+	case route.Suspended:
+		kind = "suspended"
+		w.Header().Set("Retry-After", "300")
+		http.Error(rec, "this service is suspended", http.StatusServiceUnavailable)
 	case route.Static:
 		kind = "static"
 		h.serveSite(rec, r, route)

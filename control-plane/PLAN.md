@@ -393,6 +393,25 @@ Start from `master`: rebase this worktree's branch onto `master` first, since it
 - **Found by the real-binary test:** a timeline followed from before the first deployment printed service ids instead of names, because the names were read once at start. Names are now looked up again the first time an unknown service appears (unit and end-to-end tests).
 - **Tests:** `cli/tests/unit/apiclient` (the stream reader: framing, reconnect and resume ids, announced start, retry rules, a page that is not a stream, plan-refusal fields); `cli/tests/unit/cli/console_test.go` (every command, filters sent to the server, paging to the cut-off, follow with a drop, JSON, usage and exit codes); `control-plane/tests/integration/deploy/cli_console_test.go` (the binary against a real control plane: owner refused and platform admin allowed to change a plan, `events -f` seeing a real deployment's timeline and the organization-only plan event, pushes, deployments, canceling a waiting and a running deployment, a viewer unable to cancel, an outsider seeing nothing). Mutation checks: starting the stream after the newest shown id, dropping the repeat guard, cleaning the container's output, the ambiguous-prefix rule, sending `Last-Event-ID`, ending on a 4xx, newest-last ordering and the `--since` cut-off each make a test fail.
 
+**Phase 11a status: DONE** (settings and a start command; commit `f9e44cc`). Settings are text overrides layered on
+`transform.yaml` per service environment (`service_env_settings`, `core/spec` registry). The resolver applies them and
+keeps the file's service as `service_envs.base_spec`. A settings change on a deployed service inserts a push scoped to
+that service and environment (`pushes.only_services/only_environment`) at the branch head, so a command change redeploys
+without building. `run.command` reaches the agent as argv (`DeployContainer.command`, capability `command`; placement
+requires it). Deviations: no `run.entrypoint`; the "spec changed" explanation ignores overrides (display only).
+
+**Phase 11b status: DONE** (environments and lifecycle). Migration `00015_lifecycle.sql`: `environments.auto_deploy`,
+`service_envs.suspended_at/deleted_at` (route notify trigger widened). `PATCH` environments renames, re-points the
+branch, sets `auto_deploy` (webhook pushes to a held environment are ignored with a note; manual and settings pushes
+are not held), and `DELETE` refuses while a live service runs there. `suspend/resume/delete/restore` share one
+transaction shape (`lifecycleOp`): they cancel unfinished deployments, stop the container (`Deployer.StopRunning`,
+after commit, queued while a host is away) and `resume/restore` plan the previous release again. The deployer ends
+deployments "skipped" for suspended or deleted services; the resolver records a skip decision for a deleted service
+still in the file; the edge answers 503 for a suspended one and 404 for a deleted one. CLI: `suspend`, `resume`,
+`delete`, `restore`, `environments`, with the shared `confirm` helper (refuses without a terminal and without `--yes`).
+Not built: `--delete-disk` / `keep_builds` (no disks until Phase 18). Left for 11c: `deploy --sha`, deploy hooks,
+`max_services`.
+
 #### Phase 11: Settings, Deploys, Manual deploy
 - **Layered settings:**
   - `core/spec/overrides.go`: an `Overrides` struct of pointer fields (`Build.{Dockerfile,Target,Args,Command,Output}`, `Run.{Command,Port,Health,Resources,InstanceType,Instances}`). Add `Merge`, and `Origin(path) → yaml|override|default` for the UI.

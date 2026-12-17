@@ -451,6 +451,11 @@ paths:
       operationId: listServiceEnvs
       tags: [deployments]
       summary: Every service in every environment of the project, and what each runs (viewer)
+      parameters:
+        - name: include_deleted
+          in: query
+          description: Also list the ones that were deleted (to find one to restore)
+          schema: { type: boolean, default: false }
       responses:
         "200":
           description: ok
@@ -495,7 +500,9 @@ paths:
     patch:
       operationId: updateEnvironment
       tags: [projects]
-      summary: Change where the environment's services may run (admin)
+      summary: >-
+        Rename an environment, point it at another branch, hold its pushes back (auto_deploy false) or change where its
+        services may run (admin). Send only what changes.
       requestBody:
         required: true
         content:
@@ -508,6 +515,13 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Environment" }
         default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteEnvironment
+      tags: [projects]
+      summary: Delete an environment that has nothing running (admin); delete or suspend its services first
+      responses:
+        "204": { description: deleted }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/service-envs/{service_env_id}:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -516,6 +530,62 @@ paths:
       operationId: getServiceEnv
       tags: [deployments]
       summary: One service in one environment (viewer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceEnv" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteServiceEnv
+      tags: [deployments]
+      summary: Stop a service in this environment and take it out of use; pushes no longer deploy it. History is kept and it can be restored (admin)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceEnv" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/suspend:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    post:
+      operationId: suspendServiceEnv
+      tags: [deployments]
+      summary: Stop the service; its addresses answer 503 and deployments wait until it is resumed (developer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceEnv" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/resume:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    post:
+      operationId: resumeServiceEnv
+      tags: [deployments]
+      summary: Start a suspended service again with the release that was running (developer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceEnv" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    post:
+      operationId: restoreServiceEnv
+      tags: [deployments]
+      summary: Bring a deleted service back with the release that was running (admin)
       responses:
         "200":
           description: ok
@@ -1071,9 +1141,11 @@ components:
         private_ip: { type: string, maxLength: 45, nullable: true }
     UpdateEnvironmentRequest:
       type: object
-      required: [host_selector]
       additionalProperties: false
       properties:
+        name: { type: string, minLength: 1, maxLength: 31, pattern: "^[a-z][a-z0-9-]{0,30}$" }
+        branch: { type: string, minLength: 1, maxLength: 200 }
+        auto_deploy: { type: boolean, description: "false holds back what is pushed to the branch; deploy by hand" }
         host_selector:
           type: object
           maxProperties: 16
@@ -1110,6 +1182,8 @@ components:
         current_deployment_id: { type: string, format: uuid, nullable: true }
         host: { type: string, nullable: true, description: Name of the host it runs on }
         port: { type: integer, nullable: true, description: Host port of the running container }
+        suspended: { type: boolean, description: "Stopped by a person: it answers 503 and takes no deployments until resumed" }
+        deleted: { type: boolean, description: "Deleted: not listed unless asked for, not deployed by pushes, can be restored" }
     ServiceEnvList:
       type: object
       required: [items]
@@ -1220,6 +1294,7 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         branch: { type: string }
+        auto_deploy: { type: boolean }
         host_selector:
           type: object
           additionalProperties: { type: string }
@@ -1548,7 +1623,7 @@ components:
     EventKind:
       type: string
       description: What happened. The list grows with the platform; clients should show an unknown kind rather than fail.
-      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, settings.changed]
+      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, settings.changed, service.suspended, service.resumed, service.deleted, service.restored]
     Event:
       type: object
       required: [id, kind, actor_kind, payload, created_at]

@@ -48,6 +48,17 @@ type ServiceEnv struct {
 	CurrentDeploymentID *string `json:"current_deployment_id"`
 	Host                *string `json:"host"`
 	Port                *int    `json:"port"`
+	Suspended           bool    `json:"suspended"`
+	Deleted             bool    `json:"deleted"`
+}
+
+// Environment is where a branch is deployed.
+type Environment struct {
+	ID           string            `json:"id"`
+	Name         string            `json:"name"`
+	Branch       string            `json:"branch"`
+	AutoDeploy   bool              `json:"auto_deploy"`
+	HostSelector map[string]string `json:"host_selector"`
 }
 
 // Deployment is one attempt to run a build.

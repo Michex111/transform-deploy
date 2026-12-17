@@ -47,6 +47,17 @@ transform events --all-projects                  # the whole organization, plan 
 transform deployment 3fa9c1                      # one deployment: where it ran, the container's last output
 transform cancel 3fa9c1                          # stop a deployment that has not finished
 transform pushes                                 # the push timeline: what was decided for every service, and why
+transform settings api                           # each setting, its value, and whether it comes from transform.yaml, an override or the default
+transform settings api set run.command="node dist/server.js" run.health.http=/healthz    # an override for this environment; redeploys without building
+transform settings api unset run.command         # back to what transform.yaml says
+transform suspend api                            # stop it: its addresses answer 503 and nothing deploys it until resumed
+transform resume api
+transform delete api --yes                       # stopped and out of use; pushes do not bring it back (history is kept)
+transform restore api
+transform environments                           # the branches that deploy
+transform environments add staging --branch develop
+transform environments set staging --auto-deploy off    # pushes are held back; deploy by hand
+transform environments remove staging --yes      # only once nothing runs in it
 transform plan                                   # what your organization's plan includes (--all compares plans)
 transform plan set pro --org acme                # platform administrators
 transform why --base <deployed-sha>              # offline: what a push would build, and why
@@ -65,6 +76,12 @@ Ids are the first characters `transform deploys` prints (at least 4); a whole id
 repository. `events -f` shows the newest events and then follows; if the connection drops it reconnects and
 continues after the last event shown, so nothing is missed or printed twice. `--json` prints one event per
 line. A request the organization's plan does not allow is answered with the plan that does.
+
+`settings` changes only what is allowed per environment (`run.command`, `run.port`, `run.health.http`,
+`run.resources.*`; `build.command` for static sites). Values are never written to the timeline or audit log,
+only the names. Command changes redeploy without rebuilding. `suspend` and `delete` stop the container;
+`delete` and `environments remove` ask first (`--yes` skips the question; without a terminal and without
+`--yes` they refuse). A deleted service that is still in `transform.yaml` stays deleted until `restore`.
 
 ## Notes
 

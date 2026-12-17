@@ -24,6 +24,7 @@ type Route struct {
 	ServiceEnvID uuid.UUID
 	Org, Service string
 	Static       bool
+	Suspended    bool   // stopped by a person: answered with 503
 	Upstream     string // host:port of a container service
 	SitePrefix   string // object key prefix of a static site
 }
@@ -125,9 +126,12 @@ func (l *Loader) Reload(ctx context.Context) error {
 			Host: r.Hostname, Custom: r.Kind == "custom", OrgID: r.OrgID, ServiceEnvID: r.ServiceEnvID,
 			Org: r.OrgSlug, Service: r.ServiceName, Static: r.ServiceType == "static",
 		}
-		if rt.Static {
+		switch {
+		case r.Suspended:
+			rt.Suspended = true
+		case rt.Static:
 			rt.SitePrefix = SiteKeyPrefix(l.SitesPrefix, r.OrgID, r.ServiceEnvID)
-		} else {
+		default:
 			if r.UpstreamIp == nil || !r.UpstreamPort.Valid {
 				continue
 			}

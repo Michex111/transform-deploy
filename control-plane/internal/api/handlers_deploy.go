@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
@@ -84,6 +86,8 @@ func toServiceEnv(v db.ListServiceEnvViewsRow) apigen.ServiceEnv {
 		ServiceStatus: apigen.ServiceEnvServiceStatus(v.ServiceStatus), EnvironmentId: v.EnvironmentID, EnvironmentName: v.EnvironmentName,
 		EnvVersion: v.EnvVersion, DeployedSha: v.LastDeployedSha, DeployedReleaseKey: v.DeployedReleaseKey, Host: v.HostName,
 	}
+	suspended, deleted := v.SuspendedAt != nil, v.DeletedAt != nil
+	out.Suspended, out.Deleted = &suspended, &deleted
 	if v.CurrentBuildID.Valid {
 		out.CurrentBuildId = &v.CurrentBuildID.UUID
 	}
@@ -106,7 +110,8 @@ func (s *Server) ListServiceEnvs(ctx context.Context, req apigen.ListServiceEnvs
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.Store.ListServiceEnvViews(ctx, db.ListServiceEnvViewsParams{OrgID: a.Org.ID, ProjectID: uuid.NullUUID{UUID: p.ID, Valid: true}})
+	rows, err := s.Store.ListServiceEnvViews(ctx, db.ListServiceEnvViewsParams{OrgID: a.Org.ID, ProjectID: uuid.NullUUID{UUID: p.ID, Valid: true},
+		IncludeDeleted: req.Params.IncludeDeleted != nil && *req.Params.IncludeDeleted})
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +127,7 @@ func (s *Server) GetServiceEnv(ctx context.Context, req apigen.GetServiceEnvRequ
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.Store.ListServiceEnvViews(ctx, db.ListServiceEnvViewsParams{OrgID: a.Org.ID, ID: uuid.NullUUID{UUID: req.ServiceEnvId, Valid: true}})
+	rows, err := s.Store.ListServiceEnvViews(ctx, db.ListServiceEnvViewsParams{OrgID: a.Org.ID, ID: uuid.NullUUID{UUID: req.ServiceEnvId, Valid: true}, IncludeDeleted: true})
 	if err != nil {
 		return nil, err
 	}
@@ -204,28 +209,8 @@ func (s *Server) CancelDeployment(ctx context.Context, req apigen.CancelDeployme
 		if d, err = q.GetDeployment(ctx, d.ID); err != nil {
 			return err
 		}
-		switch d.Status {
-		case "pending":
-			msg := "canceled"
-			if out, err = q.FinishDeployment(ctx, db.FinishDeploymentParams{ID: d.ID, Status: "canceled", Error: &msg}); err != nil {
-				return err
-			}
-			if err := q.InsertDeploymentEvent(ctx, db.InsertDeploymentEventParams{OrgID: a.Org.ID, DeploymentID: d.ID, Kind: "canceled", Message: msg}); err != nil {
-				return err
-			}
-			if _, err := events.Record(ctx, q, events.Event{
-				OrgID: a.Org.ID, ServiceEnvID: d.ServiceEnvID, Kind: events.DeployCanceled, Actor: eventActor(a.P),
-				Payload: map[string]any{"deployment_id": d.ID.String(), "build_id": d.BuildID.String(), "trigger": d.Trigger, "message": msg},
-			}); err != nil {
-				return err
-			}
-		case "in_progress":
-			// Its job tells the host and records how it ended.
-			if out, err = q.RequestDeploymentCancel(ctx, db.RequestDeploymentCancelParams{OrgID: a.Org.ID, ID: d.ID}); err != nil {
-				return err
-			}
-		default:
-			return errConflict("deployment_finished", "the deployment already "+d.Status)
+		if out, err = s.cancelDeployment(ctx, q, a.Org.ID, a.P, d); err != nil {
+			return err
 		}
 		return s.audit(ctx, q, a.Org.ID, a.P, "deployment.cancel", "deployment", d.ID.String(), map[string]any{"service_env_id": d.ServiceEnvID.String()})
 	})
@@ -233,6 +218,37 @@ func (s *Server) CancelDeployment(ctx context.Context, req apigen.CancelDeployme
 		return nil, err
 	}
 	return apigen.CancelDeployment200JSONResponse(toDeployment(out)), nil
+}
+
+// cancelDeployment stops a deployment that has not finished, as the person who asked: a waiting one ends at
+// once, a running one is asked to stop and its job tells the host. The service environment must be locked.
+func (s *Server) cancelDeployment(ctx context.Context, q *db.Queries, org uuid.UUID, p *auth.Principal, d db.Deployment) (db.Deployment, error) {
+	var out db.Deployment
+	var err error
+	switch d.Status {
+	case "pending":
+		msg := "canceled"
+		if out, err = q.FinishDeployment(ctx, db.FinishDeploymentParams{ID: d.ID, Status: "canceled", Error: &msg}); err != nil {
+			return out, err
+		}
+		if err := q.InsertDeploymentEvent(ctx, db.InsertDeploymentEventParams{OrgID: org, DeploymentID: d.ID, Kind: "canceled", Message: msg}); err != nil {
+			return out, err
+		}
+		if _, err := events.Record(ctx, q, events.Event{
+			OrgID: org, ServiceEnvID: d.ServiceEnvID, Kind: events.DeployCanceled, Actor: eventActor(p),
+			Payload: map[string]any{"deployment_id": d.ID.String(), "build_id": d.BuildID.String(), "trigger": d.Trigger, "message": msg},
+		}); err != nil {
+			return out, err
+		}
+	case "in_progress":
+		// Its job tells the host and records how it ended.
+		if out, err = q.RequestDeploymentCancel(ctx, db.RequestDeploymentCancelParams{OrgID: org, ID: d.ID}); err != nil {
+			return out, err
+		}
+	default:
+		return out, errConflict("deployment_finished", "the deployment already "+d.Status)
+	}
+	return out, nil
 }
 
 func (s *Server) CreateDeployment(ctx context.Context, req apigen.CreateDeploymentRequestObject) (apigen.CreateDeploymentResponseObject, error) {
@@ -593,34 +609,98 @@ func (s *Server) UpdateEnvironment(ctx context.Context, req apigen.UpdateEnviron
 	if _, err := s.activeProject(ctx, a.Org.ID, req.ProjectId); err != nil {
 		return nil, err
 	}
-	if !validSelector(req.Body.HostSelector) {
-		return nil, errUnprocessable("invalid_host_selector", "labels are letters, digits, '.', '_', '-' and '/', up to 63 characters; at most 16")
+	b := req.Body
+	if b.Name == nil && b.Branch == nil && b.AutoDeploy == nil && b.HostSelector == nil {
+		return nil, errUnprocessable("empty_update", "nothing to change")
 	}
-	raw, _ := json.Marshal(req.Body.HostSelector)
+	p := db.UpdateEnvironmentParams{OrgID: a.Org.ID, ProjectID: req.ProjectId, ID: req.EnvironmentId, Name: b.Name, Branch: b.Branch}
+	if b.AutoDeploy != nil {
+		p.AutoDeploy = pgtype.Bool{Bool: *b.AutoDeploy, Valid: true}
+	}
+	changed := map[string]any{}
+	if b.Name != nil {
+		if !reEnvironmentName.MatchString(*b.Name) {
+			return nil, errUnprocessable("invalid_name", "an environment name is lower case letters, digits and '-', starting with a letter, up to 31 characters")
+		}
+		changed["name"] = *b.Name
+	}
+	if b.Branch != nil {
+		if !validBranch(*b.Branch) {
+			e := errBadRequest("invalid_branch", "that is not a usable branch name")
+			e.Fields = []FieldError{{Field: "branch", Message: "use a plain branch name such as main or release/2024"}}
+			return nil, e
+		}
+		changed["branch"] = *b.Branch
+	}
+	if b.AutoDeploy != nil {
+		changed["auto_deploy"] = *b.AutoDeploy
+	}
+	if b.HostSelector != nil {
+		if !validSelector(*b.HostSelector) {
+			return nil, errUnprocessable("invalid_host_selector", "labels are letters, digits, '.', '_', '-' and '/', up to 63 characters; at most 16")
+		}
+		p.HostSelector, _ = json.Marshal(*b.HostSelector)
+		changed["host_selector"] = *b.HostSelector
+	}
 	var env db.Environment
 	err = s.Store.WithTx(ctx, func(q *db.Queries) error {
-		cur, err := q.GetEnvironment(ctx, db.GetEnvironmentParams{OrgID: a.Org.ID, ProjectID: req.ProjectId, ID: req.EnvironmentId})
+		if env, err = q.UpdateEnvironment(ctx, p); err != nil {
+			if errors.Is(store.NotFound(err), store.ErrNotFound) {
+				return errNotFound("environment_not_found", "the project has no such environment")
+			}
+			return err
+		}
+		return s.audit(ctx, q, a.Org.ID, a.P, "environment.update", "environment", env.ID.String(), changed)
+	})
+	if err != nil {
+		if isUniqueViolation(err, "") {
+			return nil, errConflict("environment_exists", "the project already has an environment with that name or branch")
+		}
+		return nil, err
+	}
+	return apigen.UpdateEnvironment200JSONResponse(toEnvironment(env)), nil
+}
+
+var reEnvironmentName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,30}$`)
+
+func (s *Server) DeleteEnvironment(ctx context.Context, req apigen.DeleteEnvironmentRequestObject) (apigen.DeleteEnvironmentResponseObject, error) {
+	a, err := s.requireOrg(ctx, req.Org, auth.RoleAdmin)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.activeProject(ctx, a.Org.ID, req.ProjectId); err != nil {
+		return nil, err
+	}
+	err = s.Store.WithTx(ctx, func(q *db.Queries) error {
+		env, err := q.GetEnvironment(ctx, db.GetEnvironmentParams{OrgID: a.Org.ID, ProjectID: req.ProjectId, ID: req.EnvironmentId})
 		if err != nil {
 			if errors.Is(store.NotFound(err), store.ErrNotFound) {
 				return errNotFound("environment_not_found", "the project has no such environment")
 			}
 			return err
 		}
-		if env, err = q.UpdateEnvironmentSelector(ctx, db.UpdateEnvironmentSelectorParams{OrgID: a.Org.ID, ID: cur.ID, HostSelector: raw}); err != nil {
+		live, err := q.CountLiveServiceEnvsInEnvironment(ctx, env.ID)
+		if err != nil {
 			return err
 		}
-		return s.audit(ctx, q, a.Org.ID, a.P, "environment.update", "environment", env.ID.String(), map[string]any{"host_selector": req.Body.HostSelector})
+		if live > 0 {
+			return errConflict("environment_in_use", fmt.Sprintf("%d service(s) still run in %s; delete or suspend them first", live, env.Name))
+		}
+		if _, err := q.DeleteEnvironment(ctx, db.DeleteEnvironmentParams{OrgID: a.Org.ID, ProjectID: req.ProjectId, ID: env.ID}); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, a.Org.ID, a.P, "environment.delete", "environment", env.ID.String(), map[string]any{"name": env.Name})
 	})
 	if err != nil {
 		return nil, err
 	}
-	return apigen.UpdateEnvironment200JSONResponse(toEnvironment(env)), nil
+	return apigen.DeleteEnvironment204Response{}, nil
 }
 
 func toEnvironment(e db.Environment) apigen.Environment {
 	sel := map[string]string{}
 	_ = json.Unmarshal(e.HostSelector, &sel)
-	return apigen.Environment{Id: e.ID, Name: e.Name, Branch: e.Branch, HostSelector: &sel}
+	return apigen.Environment{Id: e.ID, Name: e.Name, Branch: e.Branch, AutoDeploy: &e.AutoDeploy, HostSelector: &sel}
 }
 
 func (s *Server) UpdateHost(ctx context.Context, req apigen.UpdateHostRequestObject) (apigen.UpdateHostResponseObject, error) {
