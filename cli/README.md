@@ -41,6 +41,14 @@ transform env set api DATABASE_URL --secret      # the value is read from standa
 transform env unset api LOG_LEVEL
 transform domains add api app.example.com        # prints the DNS records to create
 transform domains verify api app.example.com
+transform events                                 # what happened to this project's services; -f follows live
+transform events api --kind deploy.failed --since 2h
+transform events --all-projects                  # the whole organization, plan changes included
+transform deployment 3fa9c1                      # one deployment: where it ran, the container's last output
+transform cancel 3fa9c1                          # stop a deployment that has not finished
+transform pushes                                 # the push timeline: what was decided for every service, and why
+transform plan                                   # what your organization's plan includes (--all compares plans)
+transform plan set pro --org acme                # platform administrators
 transform why --base <deployed-sha>              # offline: what a push would build, and why
 transform config validate
 transform hosts                                  # platform administrators
@@ -52,6 +60,11 @@ success, 1 when the command ran and something failed (a failed deployment includ
 
 The link is stored inside `.git` (`transform-link.json`), so it is never committed and each clone is linked
 separately.
+
+Ids are the first characters `transform deploys` prints (at least 4); a whole id also works from outside a
+repository. `events -f` shows the newest events and then follows; if the connection drops it reconnects and
+continues after the last event shown, so nothing is missed or printed twice. `--json` prints one event per
+line. A request the organization's plan does not allow is answered with the plan that does.
 
 ## Notes
 

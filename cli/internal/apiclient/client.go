@@ -37,6 +37,10 @@ type Error struct {
 	Title     string
 	Detail    string
 	RequestID string
+	// Feature and RequiredPlan are set on 402 plan_required: what the organization's plan does not
+	// allow, and the smallest plan that does.
+	Feature      string
+	RequiredPlan string
 }
 
 func (e *Error) Error() string {
@@ -86,7 +90,7 @@ func Path(format string, args ...string) string {
 	return fmt.Sprintf(format, esc...)
 }
 
-func (c *Client) newRequest(ctx context.Context, method, path string, body []byte, force bool) (*http.Request, error) {
+func (c *Client) newRequest(ctx context.Context, method, path string, body []byte, force bool, accept string, extra http.Header) (*http.Request, error) {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -98,7 +102,10 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body []byt
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
+	for k, v := range extra {
+		req.Header[k] = v
+	}
 	if c.UserAgent != "" {
 		req.Header.Set("User-Agent", c.UserAgent)
 	}
@@ -114,8 +121,13 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body []byt
 
 // send makes the request, retrying once with a fresh token when the server says 401.
 func (c *Client) send(ctx context.Context, method, path string, body []byte) (*http.Response, error) {
+	return c.sendAs(ctx, method, path, body, "application/json", nil)
+}
+
+// sendAs is send with another Accept header and extra request headers.
+func (c *Client) sendAs(ctx context.Context, method, path string, body []byte, accept string, extra http.Header) (*http.Response, error) {
 	for attempt := 0; ; attempt++ {
-		req, err := c.newRequest(ctx, method, path, body, attempt > 0)
+		req, err := c.newRequest(ctx, method, path, body, attempt > 0, accept, extra)
 		if err != nil {
 			return nil, err
 		}
@@ -135,13 +147,16 @@ func problem(resp *http.Response) error {
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	e := &Error{Status: resp.StatusCode}
 	var p struct {
-		Title     string `json:"title"`
-		Detail    string `json:"detail"`
-		Code      string `json:"code"`
-		RequestID string `json:"request_id"`
+		Title        string `json:"title"`
+		Detail       string `json:"detail"`
+		Code         string `json:"code"`
+		RequestID    string `json:"request_id"`
+		Feature      string `json:"feature"`
+		RequiredPlan string `json:"required_plan"`
 	}
 	if json.Unmarshal(b, &p) == nil {
 		e.Title, e.Detail, e.Code, e.RequestID = p.Title, p.Detail, p.Code, p.RequestID
+		e.Feature, e.RequiredPlan = p.Feature, p.RequiredPlan
 	}
 	if e.Detail == "" && e.Title == "" {
 		e.Title = strings.TrimSpace(string(b))

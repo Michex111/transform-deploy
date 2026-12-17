@@ -97,13 +97,19 @@ type Decision struct {
 
 // Push is a push the control plane resolved.
 type Push struct {
-	ID        string     `json:"id"`
-	Ref       string     `json:"ref"`
-	AfterSHA  string     `json:"after_sha"`
-	Status    string     `json:"status"`
-	Note      *string    `json:"note"`
-	Error     *string    `json:"error"`
-	Decisions []Decision `json:"decisions"`
+	ID         string     `json:"id"`
+	Seq        int64      `json:"seq"`
+	Ref        string     `json:"ref"`
+	BeforeSHA  string     `json:"before_sha"`
+	AfterSHA   string     `json:"after_sha"`
+	Pusher     string     `json:"pusher"`
+	Message    string     `json:"message"`
+	Status     string     `json:"status"`
+	Source     string     `json:"source"`
+	Note       *string    `json:"note"`
+	Error      *string    `json:"error"`
+	ReceivedAt time.Time  `json:"received_at"`
+	Decisions  []Decision `json:"decisions"`
 }
 
 // EnvVar is an environment variable of a service environment.
@@ -144,4 +150,78 @@ type Host struct {
 	MemTotal  *int64     `json:"mem_total"`
 	PrivateIP *string    `json:"private_ip"`
 	LastSeen  *time.Time `json:"last_seen_at"`
+}
+
+// PlanLimits are what a plan allows. -1 means unlimited.
+type PlanLimits struct {
+	MaxServices          int      `json:"max_services"`
+	MaxInstances         int      `json:"max_instances"`
+	InstanceTypes        []string `json:"instance_types"`
+	Shell                bool     `json:"shell"`
+	DiskMaxGB            int      `json:"disk_max_gb"`
+	LogRetentionDays     int      `json:"log_retention_days"`
+	MetricsRetentionDays int      `json:"metrics_retention_days"`
+	ConcurrentBuilds     int      `json:"concurrent_builds"`
+}
+
+// Plan is a named set of limits.
+type Plan struct {
+	ID     string     `json:"id"`
+	Name   string     `json:"name"`
+	Rank   int        `json:"rank"`
+	Limits PlanLimits `json:"limits"`
+}
+
+// InstanceType is a size a service can run at.
+type InstanceType struct {
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	CPU         float64 `json:"cpu"`
+	MemoryBytes int64   `json:"memory_bytes"`
+}
+
+// PlanState is an organization's plan with what it includes.
+type PlanState struct {
+	Plan          Plan            `json:"plan"`
+	Features      map[string]bool `json:"features"`
+	InstanceTypes []InstanceType  `json:"instance_types"`
+}
+
+// Event is one entry of the timeline.
+type Event struct {
+	ID           int64          `json:"id"`
+	Kind         string         `json:"kind"`
+	ProjectID    *string        `json:"project_id"`
+	ServiceEnvID *string        `json:"service_env_id"`
+	ActorKind    string         `json:"actor_kind"`
+	ActorID      *string        `json:"actor_id"`
+	Payload      map[string]any `json:"payload"`
+	CreatedAt    time.Time      `json:"created_at"`
+}
+
+// DeploymentTarget is where a deployment ran.
+type DeploymentTarget struct {
+	HostID     string     `json:"host_id"`
+	HostName   string     `json:"host_name"`
+	Status     string     `json:"status"`
+	Port       *int       `json:"port"`
+	ErrorCode  *string    `json:"error_code"`
+	Detail     *string    `json:"detail"`
+	LogTail    *string    `json:"log_tail"`
+	FinishedAt *time.Time `json:"finished_at"`
+}
+
+// DeploymentEvent is one line of a deployment's own log.
+type DeploymentEvent struct {
+	ID        int64     `json:"id"`
+	Kind      string    `json:"kind"`
+	Message   string    `json:"message"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// DeploymentDetail is a deployment with where it ran and what happened.
+type DeploymentDetail struct {
+	Deployment Deployment         `json:"deployment"`
+	Targets    []DeploymentTarget `json:"targets"`
+	Events     []DeploymentEvent  `json:"events"`
 }

@@ -1,0 +1,178 @@
+package deploy_test
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	pb "transform-deploy/control-plane/gen/deployer/v1"
+)
+
+// The commands that show an organization's plan, its timeline and its deployments, run as the real
+// binary against a real control plane.
+
+func TestTheCommandShowsAndChangesThePlan(t *testing.T) {
+	w := newWorld(t, withEnv("CP_BOOTSTRAP_ADMIN_SUBS", "sub-root"))
+	owner := newCLIRig(t, w, w.owner.Token)
+
+	code, out, e := owner.run("plan")
+	if code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	mustHave(t, "plan", out, "Organization acme is on the Free plan", "services", "3", "instances per service", "shell", "no", "free", "256 MiB")
+	mustHave(t, "plan --all", func() string { _, o, _ := owner.run("plan", "--all"); return o }(), "free*", "starter", "pro", "unlimited")
+
+	// An organization's owner cannot give it a bigger plan; a platform administrator can.
+	if code, _, e := owner.run("plan", "set", "pro"); code != 1 || !strings.Contains(e, "only platform administrators can change a plan") {
+		t.Fatalf("%d %s", code, e)
+	}
+	root := newActor(t, w.app, "root")
+	admin := newCLIRig(t, w, root.Token)
+	if code, out, e := admin.run("plan", "set", "pro", "--org", "acme"); code != 0 || !strings.Contains(out, "Organization acme is now on the Pro plan") {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	if code, out, e := admin.run("plan", "set", "gold", "--org", "acme"); code != 1 || !strings.Contains(e, "there is no plan with that id") {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	code, out, _ = owner.run("plan", "--json")
+	var st struct {
+		Plan     struct{ ID string }
+		Features map[string]bool
+	}
+	if code != 0 || json.Unmarshal([]byte(out), &st) != nil || st.Plan.ID != "pro" || !st.Features["shell"] {
+		t.Fatalf("%d %s", code, out)
+	}
+}
+
+func TestTheCommandFollowsTheTimelineOfARealDeployment(t *testing.T) {
+	w := newWorld(t, withEnv("CP_BOOTSTRAP_ADMIN_SUBS", "sub-root"))
+	h := w.addHost("host-1", capacity(8, 16384))
+	c := newCLIRig(t, w, w.owner.Token)
+	if code, out, e := c.run("link"); code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	if code, out, _ := c.run("events"); code != 0 || !strings.Contains(out, "No events.") {
+		t.Fatalf("%d %s", code, out)
+	}
+
+	// Follow from the very start, then let a deployment happen.
+	follow := c.start("", "events", "-f")
+	_, _ = w.pushHead(zero)
+	w.giveAPISecrets()
+	w.finishBuild(w.lastBuild("api").ID)
+	h.succeed(h.next())
+	w.settled()
+	eventually(t, 30*time.Second, "the followed timeline to show the deployment", func() bool {
+		return strings.Contains(follow.out.String(), "deploy.succeeded")
+	})
+	if err := follow.cmd.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+	code, out, e := follow.wait(t, 15*time.Second)
+	if code != 0 {
+		t.Fatalf("events -f: %d\n%s\n%s", code, out, e)
+	}
+	mustHave(t, "events -f", out, "api/production", "deploy.started", "deploy.succeeded", "deployment ")
+	if strings.Index(out, "deploy.started") > strings.Index(out, "deploy.succeeded") {
+		t.Fatalf("out of order:\n%s", out)
+	}
+
+	// The same history, listed afterwards, narrowed to one kind of event.
+	code, out, e = c.run("events", "api", "--kind", "deploy.succeeded", "--json")
+	var ev struct {
+		Kind    string
+		Payload map[string]any
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if code != 0 || len(lines) != 1 || json.Unmarshal([]byte(lines[0]), &ev) != nil || ev.Kind != "deploy.succeeded" || ev.Payload["deployment_id"] == nil {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+
+	// A plan change belongs to the organization, not to a project: only the whole-organization view has it.
+	root := newCLIRig(t, w, newActor(t, w.app, "root").Token)
+	if code, out, e := root.run("plan", "set", "starter", "--org", "acme"); code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	if _, out, _ := c.run("events"); strings.Contains(out, "org.plan_changed") {
+		t.Fatalf("the project's timeline shows the plan change:\n%s", out)
+	}
+	code, out, e = c.run("events", "--all-projects")
+	if code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	mustHave(t, "events --all-projects", out, "(organization)", "org.plan_changed", "free -> starter", "acme/shop api/production")
+}
+
+func TestTheCommandShowsDeploymentsPushesAndCancelsOne(t *testing.T) {
+	w := newWorld(t)
+	h := w.addHost("host-1", capacity(8, 16384))
+	c := newCLIRig(t, w, w.owner.Token)
+	if code, out, e := c.run("link"); code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	_, _ = w.pushHead(zero)
+	w.giveAPISecrets()
+	w.finishBuild(w.lastBuild("api").ID)
+	cmd := h.next()
+	h.accept(cmd)
+	running := w.lastDeployment("api")
+	w.waitStatus(running.ID, "in_progress")
+	// A second deployment waits behind the running one.
+	if r := w.setEnv("api", w.owner, [3]string{"A", "1", ""}); r.Status != 200 {
+		t.Fatal(r.Body)
+	}
+	w.waitCount("api", 2)
+	waiting := w.lastDeployment("api")
+
+	code, out, e := c.run("pushes")
+	if code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	mustHave(t, "pushes", out, "main", "resolved", "api/production", "build", "web/production")
+
+	code, out, e = c.run("deployment", waiting.ID.String()[:8])
+	if code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	mustHave(t, "deployment", out, "Deployment "+waiting.ID.String(), "api (production)", "pending", "env_change")
+
+	// Cancel the waiting one by the short id; it is finished at once.
+	code, out, e = c.run("cancel", waiting.ID.String()[:8])
+	if code != 0 || !strings.Contains(out, "is now canceled") {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	// The running one is stopped through the host, which answers it.
+	code, out, e = c.run("cancel", running.ID.String())
+	if code != 0 || !strings.Contains(out, "Cancel requested") {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	if got := h.next(); got.GetCancel().GetTargetRequestId() != cmd.RequestId {
+		t.Fatalf("the host was not told to cancel: %v", got)
+	}
+	h.Agent.Reply(cmd.RequestId, &pb.CommandError{Code: pb.ErrorCode_CANCELLED, Message: "canceled"})
+	w.waitStatus(running.ID, "canceled")
+
+	code, out, e = c.run("deployment", running.ID.String())
+	if code != 0 || !strings.Contains(out, "canceled") || !strings.Contains(out, "host-1") {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	// A deployment that has finished cannot be canceled, and the command says why.
+	if code, _, e := c.run("cancel", running.ID.String()); code != 1 || !strings.Contains(e, "cannot be canceled") {
+		t.Fatalf("%d %s", code, e)
+	}
+	// What a person without the right to deploy may do: read, not cancel.
+	viewer := newCLIRig(t, w, w.viewer.Token)
+	if code, _, e := viewer.run("cancel", waiting.ID.String()); code != 1 || e == "" {
+		t.Fatalf("a viewer canceled: %d %s", code, e)
+	}
+	if code, out, _ := viewer.run("deployment", waiting.ID.String(), "--org", "acme"); code != 0 || !strings.Contains(out, "canceled") {
+		t.Fatalf("%d %s", code, out)
+	}
+	// Somebody in no organization sees nothing, not even that the deployment exists.
+	outsider := newCLIRig(t, w, w.outsider.Token)
+	if code, out, e := outsider.run("deployment", running.ID.String(), "--org", "acme"); code != 1 || strings.Contains(out+e, "host-1") {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+}

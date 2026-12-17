@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"os/signal"
 	"runtime"
 	"strings"
 	"time"
@@ -36,6 +37,17 @@ type Env struct {
 	PollEvery time.Duration
 	// LoginTimeout is how long login waits for the browser (default 5 minutes).
 	LoginTimeout time.Duration
+	// Context, when set, ends the commands that follow something (events -f, logs -f) as Ctrl-C does.
+	Context context.Context
+}
+
+// interrupt is the context of a command that runs until the user stops it.
+func (e *Env) interrupt() (context.Context, context.CancelFunc) {
+	parent := e.Context
+	if parent == nil {
+		parent = context.Background()
+	}
+	return signal.NotifyContext(parent, os.Interrupt)
 }
 
 // DefaultEnv is the real process.

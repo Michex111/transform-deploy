@@ -8,8 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
-	"os/signal"
 	"strconv"
 
 	"transform-deploy/cli/internal/apiclient"
@@ -36,7 +34,7 @@ func (e *Env) logs(args []string) int {
 		_, _ = fmt.Fprintln(e.Stderr, "usage: transform logs <service> [-f] [--tail N] [--since 10m] [--build | --build-id ID] [--env NAME]")
 		return ExitUsage
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := e.interrupt()
 	defer stop()
 	s, err := e.open(ctx, &c, true)
 	if err != nil {

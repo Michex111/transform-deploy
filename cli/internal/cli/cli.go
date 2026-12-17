@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 
 	"transform-deploy/cli/internal/apiclient"
@@ -30,6 +31,14 @@ in a repository:
   env list|set|unset       a service's environment variables and secrets
   domains list|add|verify|remove   custom domains of a service
   why [service]            explain which services a change would build and why
+  events [service]         what happened to your services (-f to follow)
+  deployment <id>          one deployment: where it ran and what happened
+  cancel <deployment-id>   stop a deployment that has not finished
+  pushes                   the push timeline, with what was decided for every service
+
+organization:
+  plan                     what your organization's plan includes (--all compares plans)
+  plan set <plan>          change an organization's plan (platform administrators)
 
 anywhere:
   config validate [file]   check transform.yaml (default ./transform.yaml)
@@ -96,6 +105,16 @@ func (e *Env) Run(args []string) int {
 		return e.hostsCmd(rest)
 	case "domains":
 		return e.domainsCmd(rest)
+	case "plan":
+		return e.planCmd(rest)
+	case "events":
+		return e.eventsCmd(rest)
+	case "deployment":
+		return e.deploymentCmd(rest)
+	case "cancel":
+		return e.cancelCmd(rest)
+	case "pushes":
+		return e.pushesCmd(rest)
 	default:
 		_, _ = fmt.Fprintf(stderr, "transform: unknown command %q\n\n%s", args[0], usage)
 		return ExitUsage
@@ -106,8 +125,13 @@ func (e *Env) Run(args []string) int {
 func (e *Env) fail(err error) int {
 	var ae *apiclient.Error
 	msg := clean(err.Error())
-	if errors.As(err, &ae) && ae.RequestID != "" && ae.Status >= 500 {
-		msg += " (request " + ae.RequestID + ")"
+	if errors.As(err, &ae) {
+		if ae.RequestID != "" && ae.Status >= 500 {
+			msg += " (request " + ae.RequestID + ")"
+		}
+		if ae.Status == http.StatusPaymentRequired && ae.Code == "plan_required" {
+			msg += " (transform plan --all compares the plans)"
+		}
 	}
 	_, _ = fmt.Fprintf(e.Stderr, "transform: %s\n", msg)
 	return ExitFailure

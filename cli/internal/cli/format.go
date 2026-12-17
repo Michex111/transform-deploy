@@ -2,9 +2,11 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"regexp"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -88,4 +90,42 @@ func clean(s string) string {
 		}
 		return r
 	}, s)
+}
+
+// resolveDuration turns what a person types for "since" and "until" into a time: a span back from
+// now ("90s", "30m", "2h", "3d"), an RFC 3339 time, or a unix time in seconds.
+func resolveDuration(s string, now time.Time) (time.Time, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return time.Time{}, errors.New("no time given")
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t, nil
+	}
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil && n > 1e9 {
+		return time.Unix(n, 0), nil
+	}
+	span := s
+	var day time.Duration
+	if rest, ok := strings.CutSuffix(s, "d"); ok {
+		n, err := strconv.ParseFloat(rest, 64)
+		if err != nil || n < 0 {
+			return time.Time{}, fmt.Errorf("%q is not a time: use a span like 90s, 30m, 2h or 3d, an RFC 3339 time, or a unix time", s)
+		}
+		day, span = time.Duration(n*24*float64(time.Hour)), "0s"
+	}
+	d, err := time.ParseDuration(span)
+	if err != nil || d < 0 {
+		return time.Time{}, fmt.Errorf("%q is not a time: use a span like 90s, 30m, 2h or 3d, an RFC 3339 time, or a unix time", s)
+	}
+	return now.Add(-(d + day)), nil
+}
+
+// stamp is a time as the commands print it: the clock time for today, the date as well for older.
+func stamp(now, t time.Time) string {
+	t = t.Local()
+	if now.Local().Sub(t) < 20*time.Hour && now.Local().Day() == t.Day() {
+		return t.Format("15:04:05")
+	}
+	return t.Format("2006-01-02 15:04:05")
 }
