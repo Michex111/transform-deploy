@@ -13,7 +13,7 @@ gen: ## regenerate code: protobuf (../proto), sqlc queries, OpenAPI server
 	go tool sqlc generate
 	go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
 
-build: ## build both binaries into bin/
+build: ## build transform-cp into bin/ (the transform CLI is in ../cli)
 	go build -o bin/ ./cmd/...
 
 test: ## unit and integration tests that need no Docker

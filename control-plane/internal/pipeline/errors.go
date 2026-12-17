@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"transform-deploy/control-plane/internal/spec"
+	"transform-deploy/core/spec"
 )
 
 // permanent is a failure that retrying cannot fix: a bad transform.yaml, a commit

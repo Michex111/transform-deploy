@@ -12,12 +12,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"transform-deploy/control-plane/internal/deploy"
-	"transform-deploy/control-plane/internal/gitmirror"
 	"transform-deploy/control-plane/internal/gitprovider"
-	"transform-deploy/control-plane/internal/spec"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
-	"transform-deploy/control-plane/internal/watch"
+	"transform-deploy/core/gitmirror"
+	"transform-deploy/core/spec"
+	"transform-deploy/core/watch"
 )
 
 // Enqueuer schedules follow-up jobs inside the transaction that records why.

@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -57,6 +58,8 @@ type Server struct {
 	loginAs      string
 	clients      map[string]*client
 	codes        map[string]*codeGrant
+	refresh      map[string]*refreshGrant
+	registered   []string // client ids made through /oauth/register
 	apiKeys      map[string]APIKey
 	introspectID string
 	introspectPW string
@@ -75,11 +78,28 @@ type signingKey struct {
 type client struct {
 	id, secret string
 	redirect   string
+	redirects  []string // registered dynamically: any of these
+}
+
+func (c *client) allows(uri string) bool {
+	if uri != "" && uri == c.redirect {
+		return true
+	}
+	for _, r := range c.redirects {
+		if uri == r {
+			return true
+		}
+	}
+	return false
 }
 
 type codeGrant struct {
-	clientID, redirect, challenge, nonce, sub string
-	expires                                   time.Time
+	clientID, redirect, challenge, nonce, sub, scope, resource string
+	expires                                                    time.Time
+}
+
+type refreshGrant struct {
+	clientID, sub, scope, resource string
 }
 
 var (
@@ -108,6 +128,7 @@ func New(t testing.TB) *Server {
 		users:        map[string]User{},
 		clients:      map[string]*client{},
 		codes:        map[string]*codeGrant{},
+		refresh:      map[string]*refreshGrant{},
 		apiKeys:      map[string]APIKey{},
 		hits:         map[string]int{},
 		introspectID: "gateway",
@@ -120,6 +141,7 @@ func New(t testing.TB) *Server {
 	mux.HandleFunc("GET /oauth/authorize", s.authorize)
 	mux.HandleFunc("POST /oauth/token", s.token)
 	mux.HandleFunc("POST /oauth/introspect", s.introspect)
+	mux.HandleFunc("POST /oauth/register", s.register)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.hits[r.URL.Path]++
@@ -338,11 +360,12 @@ func (s *Server) discovery(w http.ResponseWriter, _ *http.Request) {
 		"token_endpoint":                        s.URL + "/oauth/token",
 		"jwks_uri":                              s.URL + "/.well-known/jwks.json",
 		"introspection_endpoint":                s.URL + "/oauth/introspect",
+		"registration_endpoint":                 s.URL + "/oauth/register",
 		"response_types_supported":              []string{"code"},
 		"subject_types_supported":               []string{"public"},
 		"id_token_signing_alg_values_supported": []string{"RS256", "ES256"},
 		"code_challenge_methods_supported":      []string{"S256"},
-		"scopes_supported":                      []string{"openid", "profile", "email", "api:full"},
+		"scopes_supported":                      []string{"openid", "profile", "email", "offline_access", "api:full"},
 	})
 }
 
@@ -367,26 +390,28 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 	cl := s.clients[q.Get("client_id")]
 	user, hasUser := s.users[s.loginAs]
 	s.mu.Unlock()
-	if cl == nil || q.Get("redirect_uri") != cl.redirect {
+	if cl == nil || !cl.allows(q.Get("redirect_uri")) {
 		http.Error(w, "unknown client or redirect_uri", http.StatusBadRequest)
 		return
 	}
+	redirect := q.Get("redirect_uri")
 	if q.Get("response_type") != "code" || q.Get("code_challenge_method") != "S256" || q.Get("code_challenge") == "" {
-		redirectErr(w, r, cl.redirect, q.Get("state"), "invalid_request")
+		redirectErr(w, r, redirect, q.Get("state"), "invalid_request")
 		return
 	}
 	if !hasUser {
-		redirectErr(w, r, cl.redirect, q.Get("state"), "access_denied")
+		redirectErr(w, r, redirect, q.Get("state"), "access_denied")
 		return
 	}
 	code := randToken(16)
 	s.mu.Lock()
 	s.codes[code] = &codeGrant{
-		clientID: cl.id, redirect: cl.redirect, challenge: q.Get("code_challenge"),
-		nonce: q.Get("nonce"), sub: user.Sub, expires: time.Now().Add(time.Minute),
+		clientID: cl.id, redirect: redirect, challenge: q.Get("code_challenge"),
+		nonce: q.Get("nonce"), sub: user.Sub, scope: q.Get("scope"), resource: q.Get("resource"),
+		expires: time.Now().Add(time.Minute),
 	}
 	s.mu.Unlock()
-	u, _ := url.Parse(cl.redirect)
+	u, _ := url.Parse(redirect)
 	v := u.Query()
 	v.Set("code", code)
 	v.Set("state", q.Get("state"))
@@ -408,7 +433,12 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		oauthErr(w, "invalid_request")
 		return
 	}
-	if r.PostForm.Get("grant_type") != "authorization_code" {
+	switch r.PostForm.Get("grant_type") {
+	case "authorization_code":
+	case "refresh_token":
+		s.refreshToken(w, r)
+		return
+	default:
 		oauthErr(w, "unsupported_grant_type")
 		return
 	}
@@ -457,12 +487,92 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	if tamperNonce != "" {
 		idc["nonce"] = tamperNonce
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"access_token": s.Access(user.Sub, Claims{"client_id": cl.id}),
+	out := map[string]any{
+		"access_token": s.Access(user.Sub, s.accessOverrides(cl.id, grant.scope, grant.resource)),
 		"id_token":     s.Sign(idc, SignOpts{}),
 		"token_type":   "Bearer",
 		"expires_in":   300,
+	}
+	if strings.Contains(" "+grant.scope+" ", " offline_access ") {
+		out["refresh_token"] = s.newRefresh(&refreshGrant{clientID: cl.id, sub: user.Sub, scope: grant.scope, resource: grant.resource})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// accessOverrides makes the access token carry what was asked for: the scope (without the
+// offline_access marker) and, when the client named one (RFC 8707), the audience.
+func (s *Server) accessOverrides(clientID, scope, resource string) Claims {
+	c := Claims{"client_id": clientID}
+	if scope != "" {
+		var keep []string
+		for _, v := range strings.Fields(scope) {
+			if v != "offline_access" {
+				keep = append(keep, v)
+			}
+		}
+		c["scope"] = strings.Join(keep, " ")
+	}
+	if resource != "" {
+		c["aud"] = resource
+	}
+	return c
+}
+
+func (s *Server) newRefresh(g *refreshGrant) string {
+	tok := "rt_" + randToken(24)
+	s.mu.Lock()
+	s.refresh[tok] = g
+	s.mu.Unlock()
+	return tok
+}
+
+// refreshToken rotates a refresh token: it works once.
+func (s *Server) refreshToken(w http.ResponseWriter, r *http.Request) {
+	tok := r.PostForm.Get("refresh_token")
+	s.mu.Lock()
+	g := s.refresh[tok]
+	delete(s.refresh, tok)
+	s.mu.Unlock()
+	if g == nil || g.clientID != r.PostForm.Get("client_id") {
+		oauthErr(w, "invalid_grant")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"access_token":  s.Access(g.sub, s.accessOverrides(g.clientID, g.scope, g.resource)),
+		"token_type":    "Bearer",
+		"expires_in":    300,
+		"refresh_token": s.newRefresh(g),
 	})
+}
+
+// register is RFC 7591 dynamic registration, public clients only, like identity's.
+func (s *Server) register(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		RedirectURIs []string `json:"redirect_uris"`
+		AuthMethod   string   `json:"token_endpoint_auth_method"`
+		ClientName   string   `json:"client_name"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&body); err != nil || len(body.RedirectURIs) == 0 {
+		oauthErr(w, "invalid_client_metadata")
+		return
+	}
+	if body.AuthMethod != "" && body.AuthMethod != "none" {
+		oauthErr(w, "invalid_client_metadata")
+		return
+	}
+	id := "dyn-" + randToken(6)
+	s.mu.Lock()
+	s.clients[id] = &client{id: id, redirects: body.RedirectURIs}
+	s.registered = append(s.registered, id)
+	s.mu.Unlock()
+	writeJSON(w, http.StatusCreated, map[string]any{"client_id": id, "redirect_uris": body.RedirectURIs, "token_endpoint_auth_method": "none"})
+}
+
+// Registered lists the client ids created through /oauth/register.
+func (s *Server) Registered() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.registered...)
 }
 
 func (s *Server) introspect(w http.ResponseWriter, r *http.Request) {

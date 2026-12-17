@@ -13,11 +13,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"transform-deploy/control-plane/internal/blob"
-	"transform-deploy/control-plane/internal/gitmirror"
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
+	"transform-deploy/core/gitmirror"
 )
 
 // SnoozeError asks the job runner to try again later without using up an attempt.

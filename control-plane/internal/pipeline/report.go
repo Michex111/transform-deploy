@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"transform-deploy/control-plane/internal/gitprovider"
-	"transform-deploy/control-plane/internal/spec"
 	"transform-deploy/control-plane/internal/store/db"
+	"transform-deploy/core/spec"
 )
 
 // checkOutcome is the final content of the commit's check run.

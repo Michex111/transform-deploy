@@ -1,0 +1,175 @@
+// Package cli implements the commands of the transform command line client.
+// Run takes its streams as arguments so the commands can be tested in-process.
+package cli
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+
+	"transform-deploy/cli/internal/apiclient"
+	"transform-deploy/cli/internal/version"
+)
+
+const usage = `usage: transform <command> [arguments]
+
+sign in:
+  login --server URL       sign in with your browser (--with-token: read a key from standard input)
+  logout                   forget the sign-in
+  whoami                   who you are signed in as, and your organizations
+
+in a repository:
+  link [owner/repo]        connect this checkout to a project
+  status                   every service: what is running, and where
+  deploy [service...]      deploy the head of the environment's branch (--force: even if unchanged)
+  deploys [service]        recent deployments
+  rollback <service>       go back to the last good build
+  logs <service>           what the service printed (-f to follow, --build for the build log)
+  env list|set|unset       a service's environment variables and secrets
+  domains list|add|verify|remove   custom domains of a service
+  why [service]            explain which services a change would build and why
+
+anywhere:
+  config validate [file]   check transform.yaml (default ./transform.yaml)
+  config schema            print the JSON Schema for transform.yaml
+  hosts                    deploy hosts (platform administrators)
+  version                  print the version
+
+Most commands accept --server, --org, --project and --json. TRANSFORM_TOKEN signs in without a
+stored login (CI). Run "transform <command> -h" for a command's options.
+`
+
+// Exit codes.
+const (
+	ExitOK      = 0
+	ExitFailure = 1 // the command ran and found a problem, or could not complete
+	ExitUsage   = 2
+)
+
+// Run executes the command line (without the program name) as the real process and returns the exit code.
+func Run(args []string, stdout, stderr io.Writer) int {
+	return DefaultEnv(stdout, stderr).Run(args)
+}
+
+// Run executes the command line (without the program name) in this environment.
+func (e *Env) Run(args []string) int {
+	stdout, stderr := e.Stdout, e.Stderr
+	if len(args) == 0 {
+		_, _ = fmt.Fprint(stderr, usage)
+		return ExitUsage
+	}
+	rest := args[1:]
+	switch args[0] {
+	case "version", "--version":
+		_, _ = fmt.Fprintln(stdout, "transform", version.Version)
+		return ExitOK
+	case "help", "-h", "--help":
+		_, _ = fmt.Fprint(stdout, usage)
+		return ExitOK
+	case "config":
+		return runConfig(rest, stdout, stderr)
+	case "why":
+		return runWhy(rest, stdout, stderr)
+	case "login":
+		return e.login(rest)
+	case "logout":
+		return e.logout(rest)
+	case "whoami":
+		return e.whoami(rest)
+	case "link":
+		return e.link(rest)
+	case "status":
+		return e.status(rest)
+	case "deploys":
+		return e.deploys(rest)
+	case "deploy":
+		return e.deploy(rest)
+	case "rollback":
+		return e.rollback(rest)
+	case "logs":
+		return e.logs(rest)
+	case "env":
+		return e.envCmd(rest)
+	case "hosts":
+		return e.hostsCmd(rest)
+	case "domains":
+		return e.domainsCmd(rest)
+	default:
+		_, _ = fmt.Fprintf(stderr, "transform: unknown command %q\n\n%s", args[0], usage)
+		return ExitUsage
+	}
+}
+
+// fail prints an error the way every command does and returns the exit code.
+func (e *Env) fail(err error) int {
+	var ae *apiclient.Error
+	msg := clean(err.Error())
+	if errors.As(err, &ae) && ae.RequestID != "" && ae.Status >= 500 {
+		msg += " (request " + ae.RequestID + ")"
+	}
+	_, _ = fmt.Fprintf(e.Stderr, "transform: %s\n", msg)
+	return ExitFailure
+}
+
+func removeFile(p string) error {
+	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+func runConfig(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		_, _ = fmt.Fprint(stderr, "usage: transform config validate [file] | transform config schema\n")
+		return ExitUsage
+	}
+	switch args[0] {
+	case "validate":
+		return runValidate(args[1:], stdout, stderr)
+	case "schema":
+		return runSchema(stdout)
+	default:
+		_, _ = fmt.Fprintf(stderr, "transform config: unknown subcommand %q\n", args[0])
+		return ExitUsage
+	}
+}
+
+// parseFlags parses flags that may appear before or after positional arguments.
+func parseFlags(fs *flag.FlagSet, args []string) (positional []string, code int, done bool) {
+	for {
+		if err := fs.Parse(args); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return nil, ExitOK, true
+			}
+			return nil, ExitUsage, true
+		}
+		args = fs.Args()
+		if len(args) == 0 {
+			return positional, 0, false
+		}
+		positional = append(positional, args[0])
+		args = args[1:]
+	}
+}
+
+func newFlagSet(name string, stderr io.Writer) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	return fs
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return fmt.Sprintf("%d %s", n, one)
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
+func short(sha string) string {
+	if len(sha) > 12 {
+		return sha[:12]
+	}
+	return sha
+}

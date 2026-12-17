@@ -8,7 +8,7 @@ import (
 
 	pb "transform-deploy/control-plane/gen/deployer/v1"
 	"transform-deploy/control-plane/internal/registry"
-	"transform-deploy/control-plane/internal/spec"
+	"transform-deploy/core/spec"
 
 	"github.com/google/uuid"
 )

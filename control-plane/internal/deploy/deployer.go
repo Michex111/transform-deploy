@@ -17,7 +17,7 @@ import (
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
-	"transform-deploy/control-plane/internal/watch"
+	"transform-deploy/core/watch"
 )
 
 // Trigger values of a deployment.

@@ -23,25 +23,24 @@ version.
 | Command | What it does |
 |---|---|
 | `make gen` | regenerate `gen/` from `../proto/deployer.proto` (generated files are committed) |
-| `make build` | build `transform-cp` and `transform` into `bin/` |
+| `make build` | build `transform-cp` into `bin/` (the `transform` command is in `../cli`) |
 | `make test` | tests that need no Docker |
 | `make test-docker` | everything, including Docker-backed tests (`DOCKER_TESTS=1`) |
 | `make lint` | layout check, `go vet`, golangci-lint |
 | `make dev` / `make down` | start / stop Postgres, registry and S3 mock for local work |
 | `make clean-it` | remove containers left behind by an interrupted Docker test |
 
-## The `transform` command
+## The `transform` command and shared code
 
-```bash
-make build
-bin/transform config validate            # check ./transform.yaml, including paths against HEAD
-bin/transform why                        # which files are inputs of each service, and which pattern selects them
-bin/transform why --base <deployed-sha>  # what a push from that commit to HEAD would build, and why
-bin/transform config schema > transform.schema.json   # for editor autocompletion
-```
-
-Watch patterns are gitignore-style: `services/api/**`, `packages/shared`, `!**/*.md`; the last
-pattern that matches a file wins. The full rules are in the package comment of `internal/glob`.
+The command line client is its own module, [`../cli`](../cli/README.md) (`make -C ../cli build`). The code the
+control plane and the command share (`spec`, `glob`, `watch`, `gitmirror`: reading `transform.yaml` and deciding
+which services a change affects) is the module [`../core`](../core). This module reaches it with a `replace`
+directive in `go.mod`, so edit it in place. Besides the public API, the CLI uses
+`GET /api/v1/cli/config` (unauthenticated: the identity provider's address, the audience and the scopes, so a user
+only needs to know this server's address) and `GET /api/v1/orgs/{org}/service-envs/{id}/logs` (the running
+container's output, streamed from its host's agent as one JSON object per line).
+The end-to-end tests of the command are in `tests/integration/deploy/cli_test.go`: they build the binary and run
+it against a real control plane.
 
 ## Running the API
 

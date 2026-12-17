@@ -16,12 +16,12 @@ import (
 
 	"transform-deploy/control-plane/internal/build"
 	"transform-deploy/control-plane/internal/config"
-	"transform-deploy/control-plane/internal/gitmirror"
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/jobs"
 	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
+	"transform-deploy/core/gitmirror"
 )
 
 // Worker is a fully wired worker role: it claims build jobs and runs them.

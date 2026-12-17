@@ -20,7 +20,6 @@ import (
 	"transform-deploy/control-plane/internal/deploy"
 	"transform-deploy/control-plane/internal/githubauth"
 	"transform-deploy/control-plane/internal/githubhook"
-	"transform-deploy/control-plane/internal/gitmirror"
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/jobs"
 	"transform-deploy/control-plane/internal/pipeline"
@@ -28,6 +27,7 @@ import (
 	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
+	"transform-deploy/core/gitmirror"
 )
 
 // App is a fully wired api role.
@@ -102,6 +102,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 
 	app := &App{Cfg: cfg, Log: log, Store: st}
 	apiServer := &api.Server{Cfg: cfg, Store: st, Sessions: sessions, Log: log}
+	mux.HandleFunc("GET /api/v1/cli/config", apiServer.CLIConfig)
 	app.API = apiServer
 	if cfg.GitHub.Enabled() {
 		if err := app.setupGitHub(mux, sessions); err != nil {

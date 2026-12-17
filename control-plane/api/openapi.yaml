@@ -556,6 +556,34 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Deployment" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/logs:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    get:
+      operationId: getServiceEnvLogs
+      tags: [deployments]
+      summary: The running container's output, read from its host (viewer). Secret values are masked by the host agent. One JSON object per line; with follow the response stays open until the client leaves or the container's logs end.
+      parameters:
+        - name: tail
+          in: query
+          description: Only the last N lines (default 100, at most 5000; 0 means from the start of what Docker kept)
+          schema: { type: integer, minimum: 0, maximum: 5000 }
+        - name: follow
+          in: query
+          schema: { type: boolean }
+        - name: since
+          in: query
+          description: Only output after this Unix time (seconds)
+          schema: { type: integer, format: int64, minimum: 0 }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/x-ndjson:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Problem" }
+
   /api/v1/orgs/{org}/service-envs/{service_env_id}/env:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"

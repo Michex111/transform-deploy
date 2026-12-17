@@ -430,6 +430,12 @@ func TestALostConnectionMidDeploymentIsReportedHonestly(t *testing.T) {
 	cmd := h.next()
 	h.accept(cmd)
 	w.waitStatus(w.lastDeployment("api").ID, "in_progress")
+	// "in progress" only says the command was sent. A command is interrupted only once the control plane has
+	// seen the host accept it (one that was sent and never answered is delivered again on reconnect), so
+	// wait for that before the connection drops.
+	eventually(t, 10*time.Second, "the host's acceptance to be recorded", func() bool {
+		return w.count(`select count(*) from agent_commands where status = 'accepted'`) == 1
+	})
 	h.disconnect()
 	d := w.waitStatus(w.lastDeployment("api").ID, "failed")
 	if d.Error == nil || !strings.Contains(*d.Error, "connection to the host was lost") {

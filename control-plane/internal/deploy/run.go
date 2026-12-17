@@ -16,10 +16,10 @@ import (
 	pb "transform-deploy/control-plane/gen/deployer/v1"
 	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/registry"
-	"transform-deploy/control-plane/internal/spec"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
-	"transform-deploy/control-plane/internal/watch"
+	"transform-deploy/core/spec"
+	"transform-deploy/core/watch"
 )
 
 const (

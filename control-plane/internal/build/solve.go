@@ -17,7 +17,7 @@ import (
 	_ "github.com/moby/buildkit/client/connhelper/dockercontainer" // registers docker-container://
 	"github.com/tonistiigi/fsutil"
 
-	"transform-deploy/control-plane/internal/gitmirror"
+	"transform-deploy/core/gitmirror"
 )
 
 var errTimeout = errors.New("the build ran out of time")

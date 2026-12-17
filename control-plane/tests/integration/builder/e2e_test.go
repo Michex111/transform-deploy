@@ -16,16 +16,16 @@ import (
 
 	"transform-deploy/control-plane/internal/blob"
 	"transform-deploy/control-plane/internal/build"
-	"transform-deploy/control-plane/internal/gitmirror"
 	"transform-deploy/control-plane/internal/jobs"
 	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/registry"
-	"transform-deploy/control-plane/internal/spec"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
-	"transform-deploy/control-plane/internal/watch"
 	"transform-deploy/control-plane/tests/support"
 	"transform-deploy/control-plane/tests/support/fakegithub"
+	"transform-deploy/core/gitmirror"
+	"transform-deploy/core/spec"
+	"transform-deploy/core/watch"
 )
 
 const e2eSpec = `version: 1

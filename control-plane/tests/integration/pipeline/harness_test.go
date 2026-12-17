@@ -13,14 +13,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"transform-deploy/control-plane/internal/gitmirror"
 	"transform-deploy/control-plane/internal/pipeline"
-	"transform-deploy/control-plane/internal/spec"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
-	"transform-deploy/control-plane/internal/watch"
 	"transform-deploy/control-plane/tests/support"
 	"transform-deploy/control-plane/tests/support/fakegithub"
+	"transform-deploy/core/gitmirror"
+	"transform-deploy/core/spec"
+	"transform-deploy/core/watch"
 )
 
 const zero = "0000000000000000000000000000000000000000"
