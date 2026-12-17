@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	oapimw "github.com/oapi-codegen/nethttp-middleware"
 
+	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/config"
@@ -30,6 +31,8 @@ type Server struct {
 	// GitHub and Jobs are nil when the GitHub integration is not configured.
 	GitHub gitprovider.Provider
 	Jobs   Resolver
+	// Gateway is nil when the agent gateway is not configured.
+	Gateway *agentgw.Gateway
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)
@@ -175,7 +178,7 @@ func (s *Server) audit(ctx context.Context, q *db.Queries, org uuid.UUID, p *aut
 	}
 	actor := p.UserID
 	return q.InsertAudit(ctx, db.InsertAuditParams{
-		OrgID:       uuid.NullUUID{UUID: org, Valid: true},
+		OrgID:       uuid.NullUUID{UUID: org, Valid: org != uuid.Nil}, // platform actions have no organization
 		ActorUserID: uuid.NullUUID{UUID: actor, Valid: true},
 		ActorKind:   kind, Action: action, TargetKind: targetKind, TargetID: targetID, Metadata: raw,
 	})

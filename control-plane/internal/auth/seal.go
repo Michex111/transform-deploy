@@ -68,3 +68,29 @@ func (s Sealer) Open(sealed string, v any) error {
 	}
 	return json.Unmarshal(plain, v)
 }
+
+// EncryptBytes seals raw bytes, binding aad (for example a row id) so a ciphertext
+// cannot be moved to another row. The result is nonce || ciphertext.
+func (s Sealer) EncryptBytes(plain, aad []byte) ([]byte, error) {
+	gcm, err := s.aead()
+	if err != nil {
+		return nil, err
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, err
+	}
+	return gcm.Seal(nonce, nonce, plain, append([]byte(s.Purpose+"|"), aad...)), nil
+}
+
+// DecryptBytes reverses EncryptBytes.
+func (s Sealer) DecryptBytes(sealed, aad []byte) ([]byte, error) {
+	gcm, err := s.aead()
+	if err != nil {
+		return nil, err
+	}
+	if len(sealed) < gcm.NonceSize() {
+		return nil, errors.New("sealed value too short")
+	}
+	return gcm.Open(nil, sealed[:gcm.NonceSize()], sealed[gcm.NonceSize():], append([]byte(s.Purpose+"|"), aad...))
+}

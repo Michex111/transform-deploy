@@ -6,6 +6,7 @@ package db
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -13,25 +14,41 @@ import (
 type Querier interface {
 	AddMember(ctx context.Context, arg AddMemberParams) (Member, error)
 	ArchiveProject(ctx context.Context, arg ArchiveProjectParams) (int64, error)
+	CancelPendingCommand(ctx context.Context, requestID string) (AgentCommand, error)
 	// Queued (not yet running) builds that only older pushes of this service
 	// environment asked for, and that the new push does not need, are dropped.
 	CancelSupersededBuilds(ctx context.Context, arg CancelSupersededBuildsParams) ([]uuid.UUID, error)
+	ClearHostApps(ctx context.Context, hostID uuid.UUID) error
+	// Only the host the command belongs to can complete it, and only once.
+	CompleteCommand(ctx context.Context, arg CompleteCommandParams) (AgentCommand, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CreateEnvironment(ctx context.Context, arg CreateEnvironmentParams) (Environment, error)
+	CreateHost(ctx context.Context, arg CreateHostParams) (Host, error)
 	CreateInstallation(ctx context.Context, arg CreateInstallationParams) (GitInstallation, error)
 	CreateOrg(ctx context.Context, arg CreateOrgParams) (Org, error)
 	CreateProject(ctx context.Context, arg CreateProjectParams) (Project, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
+	DeleteAgentSession(ctx context.Context, arg DeleteAgentSessionParams) (int64, error)
 	DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentParams) (int64, error)
 	DeleteExpiredSessions(ctx context.Context) (int64, error)
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
 	DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) error
+	// Takes pending commands for sending. skip locked keeps two deliverers from sending one twice.
+	DeliverPending(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	// Creates a bare account for a subject that has not signed in yet; never touches an existing one.
 	EnsureUserBySub(ctx context.Context, identitySub string) (User, error)
+	// What the control plane believes runs on the host (a port allocation is made at deploy time).
+	ExpectedServiceEnvs(ctx context.Context, hostID uuid.UUID) ([]uuid.UUID, error)
+	ExpireCommands(ctx context.Context) ([]AgentCommand, error)
+	GetAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
 	GetCachedBuild(ctx context.Context, arg GetCachedBuildParams) (Build, error)
+	GetCommand(ctx context.Context, requestID string) (AgentCommand, error)
 	GetEnvironment(ctx context.Context, arg GetEnvironmentParams) (Environment, error)
+	GetHost(ctx context.Context, id uuid.UUID) (Host, error)
+	GetHostByAgentID(ctx context.Context, agentID string) (Host, error)
+	GetHostByName(ctx context.Context, name string) (Host, error)
 	GetInflightBuild(ctx context.Context, arg GetInflightBuildParams) (Build, error)
 	GetInstallation(ctx context.Context, arg GetInstallationParams) (GitInstallation, error)
 	GetInstallationByID(ctx context.Context, id uuid.UUID) (GitInstallation, error)
@@ -60,13 +77,24 @@ type Querier interface {
 	HasNewerStartedPush(ctx context.Context, arg HasNewerStartedPushParams) (bool, error)
 	InsertAudit(ctx context.Context, arg InsertAuditParams) error
 	InsertBuild(ctx context.Context, arg InsertBuildParams) (Build, error)
+	InsertCommand(ctx context.Context, arg InsertCommandParams) (AgentCommand, error)
+	// $2 is a JSON array of {app, container_id, image, state}.
+	InsertHostApps(ctx context.Context, arg InsertHostAppsParams) error
+	InsertHostEvent(ctx context.Context, arg InsertHostEventParams) error
+	InsertHostMetrics(ctx context.Context, arg InsertHostMetricsParams) error
 	InsertPush(ctx context.Context, arg InsertPushParams) (Push, error)
+	InterruptAccepted(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	IsPlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
+	LatestHostMetrics(ctx context.Context, hostID uuid.UUID) (HostMetric, error)
 	LinkGitHubAccount(ctx context.Context, arg LinkGitHubAccountParams) (int64, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
+	ListCommandsForHost(ctx context.Context, arg ListCommandsForHostParams) ([]AgentCommand, error)
 	ListDecisionsForPushes(ctx context.Context, arg ListDecisionsForPushesParams) ([]ListDecisionsForPushesRow, error)
 	ListEnvironments(ctx context.Context, arg ListEnvironmentsParams) ([]Environment, error)
 	ListEnvironmentsForBranch(ctx context.Context, arg ListEnvironmentsForBranchParams) ([]Environment, error)
+	ListHostApps(ctx context.Context, hostID uuid.UUID) ([]HostApp, error)
+	ListHostEvents(ctx context.Context, arg ListHostEventsParams) ([]HostEvent, error)
+	ListHosts(ctx context.Context) ([]Host, error)
 	ListInstallations(ctx context.Context, orgID uuid.UUID) ([]GitInstallation, error)
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
@@ -75,19 +103,42 @@ type Querier interface {
 	ListPushes(ctx context.Context, arg ListPushesParams) ([]Push, error)
 	ListServiceEnvsForProject(ctx context.Context, arg ListServiceEnvsForProjectParams) ([]ListServiceEnvsForProjectRow, error)
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
+	// The host's current session, locked, so a replacement can tell who it replaced.
+	LockAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
 	// Serialises role changes in one organization so the last owner cannot be removed concurrently.
 	LockOrgMembers(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
+	MarkCommandAccepted(ctx context.Context, arg MarkCommandAcceptedParams) (AgentCommand, error)
+	MarkHostOffline(ctx context.Context, id uuid.UUID) error
+	MarkHostOnline(ctx context.Context, arg MarkHostOnlineParams) error
+	// Hosts marked online whose session row is gone (a replica died, or it was reaped).
+	OfflineOrphanedHosts(ctx context.Context) ([]uuid.UUID, error)
 	OrphanServicesNotIn(ctx context.Context, arg OrphanServicesNotInParams) error
+	PruneHostMetrics(ctx context.Context, collectedAt time.Time) (int64, error)
+	// Sessions whose replica stopped refreshing them (it crashed or lost the database).
+	ReapStaleSessions(ctx context.Context, heartbeatAt time.Time) ([]ReapStaleSessionsRow, error)
+	// On reconnect: whatever was sent but never accepted goes again (the agent drops what it
+	// was told once the stream ends), together with anything still pending.
+	Redeliver(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	RemoveMember(ctx context.Context, arg RemoveMemberParams) (int64, error)
 	// The same organization connects an installation again (after uninstalling, or to refresh its account).
 	ReviveInstallation(ctx context.Context, arg ReviveInstallationParams) (GitInstallation, error)
 	ReviveProject(ctx context.Context, arg ReviveProjectParams) (Project, error)
+	SetCommandProgress(ctx context.Context, arg SetCommandProgressParams) (AgentCommand, error)
+	// Issuing a new certificate revokes the old one: only the pinned fingerprint is accepted.
+	SetHostCert(ctx context.Context, arg SetHostCertParams) (Host, error)
+	// Disabled hosts are refused at connect time; enabling returns them to pending until they connect.
+	SetHostDisabled(ctx context.Context, arg SetHostDisabledParams) (Host, error)
+	SetHostResources(ctx context.Context, arg SetHostResourcesParams) error
 	SetInstallationState(ctx context.Context, arg SetInstallationStateParams) error
 	SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (int64, error)
 	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
 	SetPushStatus(ctx context.Context, arg SetPushStatusParams) error
+	// Zero rows means the session was replaced or reaped, or the host was disabled: the caller must hang up.
+	TouchAgentSession(ctx context.Context, arg TouchAgentSessionParams) (int64, error)
+	TouchHostSeen(ctx context.Context, id uuid.UUID) error
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
 	UpdateProjectRepo(ctx context.Context, arg UpdateProjectRepoParams) error
+	UpsertAgentSession(ctx context.Context, arg UpsertAgentSessionParams) error
 	UpsertDecision(ctx context.Context, arg UpsertDecisionParams) (uuid.UUID, error)
 	UpsertService(ctx context.Context, arg UpsertServiceParams) (Service, error)
 	UpsertServiceEnv(ctx context.Context, arg UpsertServiceEnvParams) (ServiceEnv, error)

@@ -54,6 +54,17 @@ type AppOption func(env map[string]string)
 // WithEnv sets an extra CP_* variable.
 func WithEnv(k, v string) AppOption { return func(env map[string]string) { env[k] = v } }
 
+// WithDatabase points the app at an existing database (to run several replicas).
+func WithDatabase(dsn string) AppOption { return WithEnv("CP_DATABASE_URL", dsn) }
+
+// AgentAddr is where agents dial the gateway ("" when it is off).
+func (a *App) AgentAddr() string {
+	if a.App.Gateway == nil {
+		return ""
+	}
+	return a.App.Gateway.Addr()
+}
+
 // StartApp boots the app. The test is skipped unless DOCKER_TESTS=1.
 func StartApp(t testing.TB, opts ...AppOption) *App {
 	t.Helper()
@@ -88,6 +99,7 @@ func StartApp(t testing.TB, opts ...AppOption) *App {
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}
+	dsn = cfg.DatabaseURL // an option may point several apps at one database
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -119,6 +131,14 @@ func StartApp(t testing.TB, opts ...AppOption) *App {
 		sctx, scancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer scancel()
 		_ = app.StopJobs(sctx)
+	})
+	if err := app.StartGateway(context.Background()); err != nil {
+		t.Fatalf("start gateway: %v", err)
+	}
+	t.Cleanup(func() {
+		sctx, scancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer scancel()
+		_ = app.StopGateway(sctx)
 	})
 	return &App{T: t, URL: publicURL, IDP: idp, Store: st, Cfg: cfg, DSN: dsn, App: app, Logs: logs, Server: srv}
 }

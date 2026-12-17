@@ -101,6 +101,35 @@ and `CP_MIRROR_DIR` (where bare git mirrors are cached; needs a persistent disk 
   with line-numbered annotations and deploys nothing. **Nothing is built or deployed yet:** builds
   are queued for Phase 5 and deployment arrives in Phase 6.
 
+### Host agents
+
+Deploy hosts run `transform-agent` (see `../host-agent`), which **dials out** to the gateway over one
+mutually authenticated gRPC stream. The control plane has its own CA for this; nothing is trusted from
+the public PKI.
+
+```bash
+transform-cp ca init --dir /etc/transform-cp/ca --server-name cp.example.com   # once; never replaced
+export CP_AGENT_CA_DIR=/etc/transform-cp/ca CP_AGENT_ADDR=0.0.0.0:7443          # then start `transform-cp api`
+transform-cp hosts enroll web-1 --out ./web-1-creds                             # agent.pem, agent.key, ca.pem
+```
+
+Copy the bundle to the host and run the agent with `AGENT_ID=web-1`, `AGENT_CONTROL_PLANE_URL=https://cp.example.com:7443`,
+`AGENT_TLS_{CERT,KEY,CA}` and `AGENT_TLS_DOMAIN=cp.example.com`. A certificate is accepted only if it was signed by
+this CA, its CN equals the agent id in the agent's Hello, the host is enrolled and enabled, **and it is the one
+certificate the host was last issued** (`hosts enroll NAME --rotate` revokes the old one at once). Certificates
+last a year; rotate before then. `hosts list|disable|enable` manage hosts; disabling drops a connected agent.
+
+Several replicas can run against one database. Each host's session lives on exactly one replica; the others
+reach it through the peer API (`CP_PEER_ADDR`, `CP_PEER_ADVERTISE`, `CP_PEER_TOKEN`): keep it on a private
+network or give it an https advertise URL. A replica that dies is noticed by the others within about a minute
+(its sessions stop refreshing), and the hosts it held go offline until they reconnect.
+
+Commands are rows in `agent_commands` (a durable outbox): `Gateway.Submit` stores one and wakes the holder; it is
+sent when the host is connected, resent after a reconnect if the agent never accepted it, and marked
+**interrupted** (never silently retried) if the connection broke while the agent was running it. Payloads are
+sealed at rest because deploys carry secret values, and erased when the command finishes. Admin API:
+`GET /api/v1/hosts`, `GET /api/v1/hosts/{id}`, `POST .../disable|enable` (platform admins only).
+
 ### Configuration
 
 All settings are `CP_*` environment variables; any secret can instead be read from a file with
@@ -126,6 +155,10 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_ALLOW_INSECURE_HTTP` | `false` | development only; refused in production |
 | `CP_GITHUB_*` | unset | the GitHub App, see above; `CP_GITHUB_API_URL` / `_WEB_URL` default to github.com (override for GitHub Enterprise) |
 | `CP_MIRROR_DIR` | `data/mirrors` | git mirror cache; required in production when GitHub is enabled |
+| `CP_AGENT_ADDR` | unset | the gateway's gRPC listen address; unset turns the gateway off |
+| `CP_AGENT_CA_DIR` | required with the above | made by `transform-cp ca init`; the CA key must be mode 0600 |
+| `CP_AGENT_HEARTBEAT_TIMEOUT` / `_HELLO_TIMEOUT` | `45s` / `10s` | silence that ends a session / time allowed to say Hello |
+| `CP_PEER_ADDR` / `_ADVERTISE` / `_TOKEN` | unset | peer API for multi-replica; token is 32+ characters |
 | `CP_LOG_LEVEL` | `info` | |
 
 ## Rules

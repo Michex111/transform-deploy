@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"strings"
+	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/api"
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/config"
@@ -21,6 +22,7 @@ import (
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/jobs"
 	"transform-deploy/control-plane/internal/pipeline"
+	"transform-deploy/control-plane/internal/pki"
 	"transform-deploy/control-plane/internal/store"
 )
 
@@ -34,6 +36,8 @@ type App struct {
 	// Jobs and GitHub are nil unless the GitHub integration is configured.
 	Jobs   *jobs.Client
 	GitHub gitprovider.Provider
+	// Gateway is nil unless the agent gateway is configured.
+	Gateway *agentgw.Gateway
 }
 
 // New builds the application. It does not listen and does not contact identity:
@@ -92,6 +96,14 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		}
 		apiServer.GitHub, apiServer.Jobs = app.GitHub, app.Jobs
 	}
+	if cfg.Gateway.Enabled() {
+		ca, err := pki.Load(cfg.Gateway.CADir)
+		if err != nil {
+			return nil, fmt.Errorf("agent CA: %w", err)
+		}
+		app.Gateway = agentgw.New(st, log, ca, cfg.Gateway, cfg.SessionSecret)
+		apiServer.Gateway = app.Gateway
+	}
 	apiHandler, err := apiServer.Handler()
 	if err != nil {
 		return nil, fmt.Errorf("api handler: %w", err)
@@ -99,6 +111,9 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	mux.Handle("/api/", api.Authenticate(authn, cfg, log, apiHandler))
 
 	app.Metrics = api.NewMetrics()
+	if app.Gateway != nil {
+		app.Gateway.Register(app.Metrics.Registry)
+	}
 	limit := func(r *http.Request) int64 {
 		if strings.HasPrefix(r.URL.Path, "/webhooks/") {
 			return githubhook.MaxBody // the handler enforces and reports this itself
@@ -141,6 +156,22 @@ func (a *App) setupGitHub(mux *http.ServeMux, sessions *auth.Sessions) error {
 	mux.HandleFunc("GET /auth/github/complete", flows.Complete)
 	mux.Handle("POST /webhooks/github", &githubhook.Handler{Secret: []byte(g.WebhookSecret), Store: a.Store, Jobs: jc, Log: a.Log})
 	return nil
+}
+
+// StartGateway opens the agent gateway's listeners (a no-op when it is not configured).
+func (a *App) StartGateway(ctx context.Context) error {
+	if a.Gateway == nil {
+		return nil
+	}
+	return a.Gateway.Start(ctx)
+}
+
+// StopGateway hangs up on agents and closes the gateway's listeners.
+func (a *App) StopGateway(ctx context.Context) error {
+	if a.Gateway == nil {
+		return nil
+	}
+	return a.Gateway.Stop(ctx)
 }
 
 // StartJobs starts the background workers (a no-op without the GitHub integration).
@@ -214,6 +245,9 @@ func (a *App) Run(ctx context.Context) error {
 	if err := a.StartJobs(ctx); err != nil {
 		return fmt.Errorf("start jobs: %w", err)
 	}
+	if err := a.StartGateway(ctx); err != nil {
+		return fmt.Errorf("start agent gateway: %w", err)
+	}
 	go a.pruneLoop(ctx)
 	errc := make(chan error, len(servers))
 	for _, s := range servers {
@@ -241,6 +275,6 @@ func (a *App) Run(ctx context.Context) error {
 	for _, s := range servers {
 		errs = append(errs, s.Shutdown(sctx))
 	}
-	errs = append(errs, a.StopJobs(sctx))
+	errs = append(errs, a.StopGateway(sctx), a.StopJobs(sctx))
 	return errors.Join(errs...)
 }

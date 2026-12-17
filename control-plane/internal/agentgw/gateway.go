@@ -1,0 +1,444 @@
+package agentgw
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/keepalive"
+	"google.golang.org/protobuf/proto"
+
+	pb "transform-deploy/control-plane/gen/deployer/v1"
+	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/config"
+	"transform-deploy/control-plane/internal/pki"
+	"transform-deploy/control-plane/internal/store"
+	"transform-deploy/control-plane/internal/store/db"
+)
+
+// Errors callers can act on.
+var (
+	ErrHostNotFound = errors.New("no such host")
+	ErrHostDisabled = errors.New("host is disabled")
+	ErrHostOffline  = errors.New("host is not connected")
+	ErrBadCommand   = errors.New("not a command the outbox can carry")
+)
+
+const (
+	maxCommandBytes = 512 << 10
+	maxRecvBytes    = 4 << 20
+	defaultHello    = 10 * time.Second
+	sweepEvery      = 5 * time.Second
+	metricsEvery    = 5 * time.Second // at most one stored metrics sample per host in this window
+	metricsKeep     = 24 * time.Hour
+)
+
+// Observer hears about changes the rest of the control plane may react to. Calls
+// happen after the change is committed, on the gateway's goroutines: keep them
+// quick and never block.
+type Observer interface {
+	// CommandChanged reports a command's new state (accepted, progress, or terminal).
+	CommandChanged(ctx context.Context, c db.AgentCommand)
+	// HostEvent reports connect, disconnect and drift events.
+	HostEvent(ctx context.Context, hostID uuid.UUID, kind string, detail map[string]any)
+}
+
+// Gateway serves agents and owns the command outbox.
+type Gateway struct {
+	Store *store.Store
+	Log   *slog.Logger
+	CA    *pki.CA
+	Cfg   config.Gateway
+	// Secret derives the key that seals command payloads at rest.
+	Secret []byte
+	Now    func() time.Time
+
+	replica string // how other replicas reach this one; "" when running alone
+	selfID  string
+
+	mu        sync.Mutex
+	sessions  map[uuid.UUID]*session
+	observers []Observer
+	peerHTTP  *http.Client
+
+	grpcSrv  *grpc.Server
+	grpcAddr string
+	// PeerAddrBound is where the peer API is bound (useful with port 0).
+	PeerAddrBound string
+	peerSrv       *http.Server
+	cancel        context.CancelFunc
+	wg            sync.WaitGroup
+	metrics       *gwMetrics
+}
+
+// New creates a gateway. Call Start to open its listeners.
+func New(st *store.Store, log *slog.Logger, ca *pki.CA, cfg config.Gateway, secret []byte) *Gateway {
+	g := &Gateway{
+		Store: st, Log: log, CA: ca, Cfg: cfg, Secret: secret,
+		sessions: map[uuid.UUID]*session{}, selfID: uuid.NewString(),
+		peerHTTP: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		metrics:  newMetrics(),
+	}
+	g.replica = cfg.PeerAdvertise
+	return g
+}
+
+func (g *Gateway) now() time.Time {
+	if g.Now != nil {
+		return g.Now()
+	}
+	return time.Now()
+}
+
+// Observe registers an observer.
+func (g *Gateway) Observe(o Observer) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.observers = append(g.observers, o)
+}
+
+func (g *Gateway) notifyCommand(ctx context.Context, c db.AgentCommand) {
+	g.mu.Lock()
+	obs := append([]Observer(nil), g.observers...)
+	g.mu.Unlock()
+	for _, o := range obs {
+		o.CommandChanged(ctx, c)
+	}
+}
+
+func (g *Gateway) notifyHost(ctx context.Context, hostID uuid.UUID, kind string, detail map[string]any) {
+	g.mu.Lock()
+	obs := append([]Observer(nil), g.observers...)
+	g.mu.Unlock()
+	for _, o := range obs {
+		o.HostEvent(ctx, hostID, kind, detail)
+	}
+}
+
+func (g *Gateway) sealer() auth.Sealer {
+	return auth.Sealer{Secret: g.Secret, Purpose: "agent command payload"}
+}
+
+// Addr is where the gRPC listener is bound (useful with port 0). Empty before Start.
+func (g *Gateway) Addr() string { return g.grpcAddr }
+
+// Start opens the gRPC listener (and the peer API when configured) and the background loops.
+// It returns once listening.
+func (g *Gateway) Start(ctx context.Context) error {
+	srvCert, err := tls.LoadX509KeyPair(g.caPath(pki.ServerCertFile), g.caPath(pki.ServerKeyFile))
+	if err != nil {
+		return fmt.Errorf("agent gateway server certificate (run `transform-cp ca init`): %w", err)
+	}
+	tlsCfg := &tls.Config{
+		Certificates: []tls.Certificate{srvCert}, MinVersion: tls.VersionTLS13,
+		ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: g.CA.Pool(),
+	}
+	g.grpcSrv = grpc.NewServer(
+		grpc.Creds(credentials.NewTLS(tlsCfg)),
+		grpc.MaxRecvMsgSize(maxRecvBytes),
+		grpc.MaxConcurrentStreams(8),
+		grpc.ConnectionTimeout(10*time.Second),
+		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: 10 * time.Second, PermitWithoutStream: true}),
+		grpc.KeepaliveParams(keepalive.ServerParameters{Time: 30 * time.Second, Timeout: 10 * time.Second}),
+	)
+	pb.RegisterControlPlaneServer(g.grpcSrv, &grpcServer{g: g})
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", g.Cfg.Addr)
+	if err != nil {
+		return fmt.Errorf("agent gateway listen: %w", err)
+	}
+	g.grpcAddr = ln.Addr().String()
+
+	bg, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	g.cancel = cancel
+	g.wg.Add(1)
+	go func() {
+		defer g.wg.Done()
+		if err := g.grpcSrv.Serve(ln); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
+			g.Log.ErrorContext(bg, "agent gateway stopped", "err", err)
+		}
+	}()
+	if g.Cfg.PeerAddr != "" {
+		if err := g.startPeer(bg); err != nil {
+			g.grpcSrv.Stop()
+			cancel()
+			return err
+		}
+	}
+	g.wg.Add(1)
+	go func() { defer g.wg.Done(); g.janitor(bg) }()
+	g.Log.InfoContext(ctx, "agent gateway listening", "addr", g.grpcAddr)
+	return nil
+}
+
+// Stop hangs up on every agent and stops the loops. Agents reconnect elsewhere.
+func (g *Gateway) Stop(ctx context.Context) error {
+	if g.cancel != nil {
+		g.cancel()
+	}
+	g.mu.Lock()
+	for _, s := range g.sessions {
+		s.cancel(errShutdown)
+	}
+	g.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		if g.grpcSrv != nil {
+			g.grpcSrv.GracefulStop()
+		}
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		if g.grpcSrv != nil {
+			g.grpcSrv.Stop()
+		}
+	}
+	var err error
+	if g.peerSrv != nil {
+		err = g.peerSrv.Shutdown(ctx)
+	}
+	g.wg.Wait()
+	return err
+}
+
+func (g *Gateway) caPath(name string) string { return g.Cfg.CADir + "/" + name }
+
+// ---------------------------------------------------------------- commands
+
+// command payload kinds the outbox carries.
+func commandKind(m *pb.ControlMessage) (string, bool) {
+	switch m.GetPayload().(type) {
+	case *pb.ControlMessage_DeployContainer:
+		return "deploy_container", true
+	case *pb.ControlMessage_StopContainer:
+		return "stop_container", true
+	case *pb.ControlMessage_ContainerStatus:
+		return "container_status", true
+	case *pb.ControlMessage_DeployStaticSite:
+		return "deploy_static_site", true
+	}
+	return "", false
+}
+
+// Submit stores a command for a host and wakes whoever holds its session. The
+// command is delivered when the host is (or becomes) connected, and expires
+// unsent at deadline (zero = never). The returned request id identifies it in
+// CommandChanged notifications and Command.
+//
+// cmd's RequestID is assigned here. Its payload may contain secret values: they
+// are sealed in the database and erased as soon as the command finishes.
+func (g *Gateway) Submit(ctx context.Context, hostID uuid.UUID, cmd *pb.ControlMessage, deadline time.Time) (string, error) {
+	kind, ok := commandKind(cmd)
+	if !ok {
+		return "", ErrBadCommand
+	}
+	host, err := g.Store.GetHost(ctx, hostID)
+	if err != nil {
+		if errors.Is(store.NotFound(err), store.ErrNotFound) {
+			return "", ErrHostNotFound
+		}
+		return "", err
+	}
+	if host.Status == "disabled" {
+		return "", ErrHostDisabled
+	}
+	id := "c-" + uuid.NewString()
+	msg := proto.Clone(cmd).(*pb.ControlMessage)
+	msg.RequestId = id
+	raw, err := proto.Marshal(msg)
+	if err != nil {
+		return "", err
+	}
+	if len(raw) > maxCommandBytes {
+		return "", fmt.Errorf("%w: larger than %d bytes", ErrBadCommand, maxCommandBytes)
+	}
+	sealed, err := g.sealer().EncryptBytes(raw, []byte(id))
+	if err != nil {
+		return "", err
+	}
+	var dl *time.Time
+	if !deadline.IsZero() {
+		dl = &deadline
+	}
+	if _, err := g.Store.InsertCommand(ctx, db.InsertCommandParams{HostID: hostID, RequestID: id, Kind: kind, Payload: sealed, Deadline: dl}); err != nil {
+		return "", err
+	}
+	g.metrics.submitted.WithLabelValues(kind).Inc()
+	g.Wake(ctx, hostID)
+	return id, nil
+}
+
+// Command returns a command's current state.
+func (g *Gateway) Command(ctx context.Context, requestID string) (db.AgentCommand, error) {
+	c, err := g.Store.GetCommand(ctx, requestID)
+	if errors.Is(store.NotFound(err), store.ErrNotFound) {
+		return c, ErrHostNotFound
+	}
+	return c, err
+}
+
+// Cancel stops a command: a pending one never goes out; a sent or running one is
+// cancelled on the agent, which then answers it with a CANCELLED error.
+func (g *Gateway) Cancel(ctx context.Context, requestID string) error {
+	if c, err := g.Store.CancelPendingCommand(ctx, requestID); err == nil {
+		g.notifyCommand(ctx, c)
+		return nil
+	} else if !errors.Is(store.NotFound(err), store.ErrNotFound) {
+		return err
+	}
+	c, err := g.Store.GetCommand(ctx, requestID)
+	if err != nil {
+		if errors.Is(store.NotFound(err), store.ErrNotFound) {
+			return ErrHostNotFound
+		}
+		return err
+	}
+	if c.Status != "sent" && c.Status != "accepted" {
+		return nil // already finished
+	}
+	msg := &pb.ControlMessage{
+		RequestId: "x-" + uuid.NewString(),
+		Payload:   &pb.ControlMessage_Cancel{Cancel: &pb.Cancel{TargetRequestId: requestID}},
+	}
+	if s := g.local(c.HostID); s != nil {
+		return s.sendDirect(ctx, msg)
+	}
+	return g.peerCancel(ctx, c.HostID, requestID)
+}
+
+// Wake tells the replica holding the host's session that it has work.
+func (g *Gateway) Wake(ctx context.Context, hostID uuid.UUID) {
+	if s := g.local(hostID); s != nil {
+		s.poke()
+		return
+	}
+	row, err := g.Store.GetAgentSession(ctx, hostID)
+	if err != nil {
+		return // not connected: delivered when it is
+	}
+	if !g.isPeer(row.ReplicaAddr) {
+		return
+	}
+	if err := g.peerPost(ctx, row.ReplicaAddr, "/internal/v1/wake", peerRequest{HostID: hostID}); err != nil {
+		// The holder's own sweep (every few seconds) still picks the command up.
+		g.Log.WarnContext(ctx, "agent gateway: peer wake failed", "host_id", hostID.String(), "err", err)
+	}
+}
+
+// Kick disconnects a host, wherever it is connected.
+func (g *Gateway) Kick(ctx context.Context, hostID uuid.UUID) {
+	if s := g.local(hostID); s != nil {
+		s.cancel(errKicked)
+		return
+	}
+	row, err := g.Store.GetAgentSession(ctx, hostID)
+	if err != nil || !g.isPeer(row.ReplicaAddr) {
+		return
+	}
+	if err := g.peerPost(ctx, row.ReplicaAddr, "/internal/v1/kick", peerRequest{HostID: hostID}); err != nil {
+		g.Log.WarnContext(ctx, "agent gateway: peer kick failed", "host_id", hostID.String(), "err", err)
+	}
+}
+
+// Connected reports whether a host has a live session on any replica.
+func (g *Gateway) Connected(ctx context.Context, hostID uuid.UUID) bool {
+	if g.local(hostID) != nil {
+		return true
+	}
+	_, err := g.Store.GetAgentSession(ctx, hostID)
+	return err == nil
+}
+
+func (g *Gateway) local(hostID uuid.UUID) *session {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.sessions[hostID]
+}
+
+// ---------------------------------------------------------------- janitor
+
+// janitor reaps sessions whose replica stopped refreshing them, expires commands
+// nobody delivered in time, and prunes old metrics. Every replica runs one; the
+// queries are safe to run concurrently.
+func (g *Gateway) janitor(ctx context.Context) {
+	t := time.NewTicker(sweepEvery * 3)
+	defer t.Stop()
+	lastPrune := time.Time{}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		g.sweepOnce(ctx)
+		if g.now().Sub(lastPrune) > 10*time.Minute {
+			lastPrune = g.now()
+			if n, err := g.Store.PruneHostMetrics(ctx, g.now().Add(-metricsKeep)); err != nil {
+				g.Log.ErrorContext(ctx, "agent gateway: prune metrics", "err", err)
+			} else if n > 0 {
+				g.Log.InfoContext(ctx, "agent gateway: pruned metrics", "rows", n)
+			}
+		}
+	}
+}
+
+// Sweep runs the janitor's checks once (the janitor does this every few seconds).
+func (g *Gateway) Sweep(ctx context.Context) { g.sweepOnce(ctx) }
+
+func (g *Gateway) sweepOnce(ctx context.Context) {
+	cutoff := g.now().Add(-g.Cfg.HeartbeatTimeout - sweepEvery)
+	reaped, err := g.Store.ReapStaleSessions(ctx, cutoff)
+	if err != nil {
+		g.Log.ErrorContext(ctx, "agent gateway: reap sessions", "err", err)
+		return
+	}
+	for _, r := range reaped {
+		g.hostGone(ctx, r.HostID, "heartbeat lost")
+	}
+	if orphaned, err := g.Store.OfflineOrphanedHosts(ctx); err == nil {
+		for _, id := range orphaned {
+			g.hostGone(ctx, id, "session lost")
+		}
+	}
+	expired, err := g.Store.ExpireCommands(ctx)
+	if err != nil {
+		g.Log.ErrorContext(ctx, "agent gateway: expire commands", "err", err)
+		return
+	}
+	for _, c := range expired {
+		g.metrics.finished.WithLabelValues(c.Kind, "expired").Inc()
+		g.notifyCommand(ctx, c)
+	}
+}
+
+// hostGone records that a host's session ended without its own replica noticing.
+func (g *Gateway) hostGone(ctx context.Context, hostID uuid.UUID, reason string) {
+	if g.local(hostID) != nil {
+		return // reconnected here in the meantime
+	}
+	_ = g.Store.MarkHostOffline(ctx, hostID)
+	g.interrupt(ctx, hostID)
+	g.event(ctx, hostID, "disconnected", map[string]any{"reason": reason})
+}
+
+func (g *Gateway) interrupt(ctx context.Context, hostID uuid.UUID) {
+	rows, err := g.Store.InterruptAccepted(ctx, hostID)
+	if err != nil {
+		g.Log.ErrorContext(ctx, "agent gateway: interrupt commands", "err", err)
+		return
+	}
+	for _, c := range rows {
+		g.metrics.finished.WithLabelValues(c.Kind, "interrupted").Inc()
+		g.notifyCommand(ctx, c)
+	}
+}

@@ -101,6 +101,30 @@ func (e GitHubInstallationState) Valid() bool {
 	}
 }
 
+// Defines values for HostStatus.
+const (
+	Disabled HostStatus = "disabled"
+	Offline  HostStatus = "offline"
+	Online   HostStatus = "online"
+	Pending  HostStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the HostStatus enum.
+func (e HostStatus) Valid() bool {
+	switch e {
+	case Disabled:
+		return true
+	case Offline:
+		return true
+	case Online:
+		return true
+	case Pending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MeAuthMethod.
 const (
 	MeAuthMethodApiKey  MeAuthMethod = "api_key"
@@ -349,6 +373,55 @@ type GitHubRepoList struct {
 	Items []GitHubRepo `json:"items"`
 }
 
+// Host defines model for Host.
+type Host struct {
+	AgentId       string             `json:"agent_id"`
+	AgentVersion  string             `json:"agent_version"`
+	Capabilities  []string           `json:"capabilities"`
+	CertExpiresAt *time.Time         `json:"cert_expires_at"`
+	CreatedAt     time.Time          `json:"created_at"`
+	Hostname      string             `json:"hostname"`
+	Id            openapi_types.UUID `json:"id"`
+	LastSeenAt    *time.Time         `json:"last_seen_at"`
+	MemTotal      *int64             `json:"mem_total"`
+	Name          string             `json:"name"`
+	Status        HostStatus         `json:"status"`
+}
+
+// HostStatus defines model for Host.Status.
+type HostStatus string
+
+// HostApp defines model for HostApp.
+type HostApp struct {
+	App   string `json:"app"`
+	Image string `json:"image"`
+	State string `json:"state"`
+}
+
+// HostDetail defines model for HostDetail.
+type HostDetail struct {
+	Apps   []HostApp   `json:"apps"`
+	Events []HostEvent `json:"events"`
+	Host   Host        `json:"host"`
+
+	// Metrics The latest sample, as the agent reported it
+	Metrics   *map[string]any `json:"metrics"`
+	MetricsAt *time.Time      `json:"metrics_at"`
+}
+
+// HostEvent defines model for HostEvent.
+type HostEvent struct {
+	CreatedAt time.Time      `json:"created_at"`
+	Detail    map[string]any `json:"detail"`
+	Id        int64          `json:"id"`
+	Kind      string         `json:"kind"`
+}
+
+// HostList defines model for HostList.
+type HostList struct {
+	Items []Host `json:"items"`
+}
+
 // ImportProjectRequest defines model for ImportProjectRequest.
 type ImportProjectRequest struct {
 	// ConfigPath Where transform.yaml is, relative to the repository root. Defaults to transform.yaml.
@@ -525,6 +598,9 @@ type User struct {
 // Cursor defines model for Cursor.
 type Cursor = string
 
+// HostId defines model for HostId.
+type HostId = openapi_types.UUID
+
 // Limit defines model for Limit.
 type Limit = int
 
@@ -572,6 +648,18 @@ type CreateEnvironmentJSONRequestBody = CreateEnvironmentRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListHosts Deploy hosts (platform admin)
+	// (GET /api/v1/hosts)
+	ListHosts(w http.ResponseWriter, r *http.Request)
+	// GetHost A host with what it runs, its latest metrics and recent events (platform admin)
+	// (GET /api/v1/hosts/{host_id})
+	GetHost(w http.ResponseWriter, r *http.Request, hostId HostId)
+	// DisableHost Refuse the host and drop its connection (platform admin)
+	// (POST /api/v1/hosts/{host_id}/disable)
+	DisableHost(w http.ResponseWriter, r *http.Request, hostId HostId)
+	// EnableHost Let a disabled host connect again (platform admin)
+	// (POST /api/v1/hosts/{host_id}/enable)
+	EnableHost(w http.ResponseWriter, r *http.Request, hostId HostId)
 	// GetMe The signed-in user, their organizations and the CSRF token
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -636,6 +724,98 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListHosts operation middleware
+func (siw *ServerInterfaceWrapper) ListHosts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListHosts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetHost operation middleware
+func (siw *ServerInterfaceWrapper) GetHost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "host_id" -------------
+	var hostId HostId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "host_id", r.PathValue("host_id"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "host_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHost(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisableHost operation middleware
+func (siw *ServerInterfaceWrapper) DisableHost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "host_id" -------------
+	var hostId HostId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "host_id", r.PathValue("host_id"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "host_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableHost(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EnableHost operation middleware
+func (siw *ServerInterfaceWrapper) EnableHost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "host_id" -------------
+	var hostId HostId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "host_id", r.PathValue("host_id"), &hostId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "host_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EnableHost(w, r, hostId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetMe operation middleware
 func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
@@ -1344,12 +1524,171 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}", wrapper.GetProject)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/environments", wrapper.CreateEnvironment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/pushes", wrapper.ListPushes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/hosts", wrapper.ListHosts)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/hosts/{host_id}", wrapper.GetHost)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/hosts/{host_id}/disable", wrapper.DisableHost)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/hosts/{host_id}/enable", wrapper.EnableHost)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/audit", wrapper.ListAudit)
 
 	return m
 }
 
 type ProblemApplicationProblemPlusJSONResponse Problem
+
+type ListHostsRequestObject struct {
+}
+
+type ListHostsResponseObject interface {
+	VisitListHostsResponse(w http.ResponseWriter) error
+}
+
+type ListHosts200JSONResponse HostList
+
+func (response ListHosts200JSONResponse) VisitListHostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListHostsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListHostsdefaultApplicationProblemPlusJSONResponse) VisitListHostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHostRequestObject struct {
+	HostId HostId `json:"host_id"`
+}
+
+type GetHostResponseObject interface {
+	VisitGetHostResponse(w http.ResponseWriter) error
+}
+
+type GetHost200JSONResponse HostDetail
+
+func (response GetHost200JSONResponse) VisitGetHostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHostdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetHostdefaultApplicationProblemPlusJSONResponse) VisitGetHostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableHostRequestObject struct {
+	HostId HostId `json:"host_id"`
+}
+
+type DisableHostResponseObject interface {
+	VisitDisableHostResponse(w http.ResponseWriter) error
+}
+
+type DisableHost200JSONResponse Host
+
+func (response DisableHost200JSONResponse) VisitDisableHostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableHostdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DisableHostdefaultApplicationProblemPlusJSONResponse) VisitDisableHostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableHostRequestObject struct {
+	HostId HostId `json:"host_id"`
+}
+
+type EnableHostResponseObject interface {
+	VisitEnableHostResponse(w http.ResponseWriter) error
+}
+
+type EnableHost200JSONResponse Host
+
+func (response EnableHost200JSONResponse) VisitEnableHostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableHostdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response EnableHostdefaultApplicationProblemPlusJSONResponse) VisitEnableHostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetMeRequestObject struct {
 }
@@ -2048,6 +2387,18 @@ func (response DeleteSessiondefaultApplicationProblemPlusJSONResponse) VisitDele
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListHosts Deploy hosts (platform admin)
+	// (GET /api/v1/hosts)
+	ListHosts(ctx context.Context, request ListHostsRequestObject) (ListHostsResponseObject, error)
+	// GetHost A host with what it runs, its latest metrics and recent events (platform admin)
+	// (GET /api/v1/hosts/{host_id})
+	GetHost(ctx context.Context, request GetHostRequestObject) (GetHostResponseObject, error)
+	// DisableHost Refuse the host and drop its connection (platform admin)
+	// (POST /api/v1/hosts/{host_id}/disable)
+	DisableHost(ctx context.Context, request DisableHostRequestObject) (DisableHostResponseObject, error)
+	// EnableHost Let a disabled host connect again (platform admin)
+	// (POST /api/v1/hosts/{host_id}/enable)
+	EnableHost(ctx context.Context, request EnableHostRequestObject) (EnableHostResponseObject, error)
 	// GetMe The signed-in user, their organizations and the CSRF token
 	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -2144,6 +2495,108 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListHosts operation middleware
+func (sh *strictHandler) ListHosts(w http.ResponseWriter, r *http.Request) {
+	var request ListHostsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListHosts(ctx, request.(ListHostsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListHosts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListHostsResponseObject); ok {
+		if err := validResponse.VisitListHostsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHost operation middleware
+func (sh *strictHandler) GetHost(w http.ResponseWriter, r *http.Request, hostId HostId) {
+	var request GetHostRequestObject
+
+	request.HostId = hostId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHost(ctx, request.(GetHostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHostResponseObject); ok {
+		if err := validResponse.VisitGetHostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisableHost operation middleware
+func (sh *strictHandler) DisableHost(w http.ResponseWriter, r *http.Request, hostId HostId) {
+	var request DisableHostRequestObject
+
+	request.HostId = hostId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DisableHost(ctx, request.(DisableHostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisableHost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisableHostResponseObject); ok {
+		if err := validResponse.VisitDisableHostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EnableHost operation middleware
+func (sh *strictHandler) EnableHost(w http.ResponseWriter, r *http.Request, hostId HostId) {
+	var request EnableHostRequestObject
+
+	request.HostId = hostId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EnableHost(ctx, request.(EnableHostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EnableHost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EnableHostResponseObject); ok {
+		if err := validResponse.VisitEnableHostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetMe operation middleware
@@ -2656,66 +3109,73 @@ func (sh *strictHandler) DeleteSession(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"FGPeV61+eN+51unqZvXvAQA=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

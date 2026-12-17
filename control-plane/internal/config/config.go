@@ -51,6 +51,7 @@ type Config struct {
 	CSRFHeaderName       string
 	GitHub               GitHub
 	MirrorDir            string // blobless git mirrors live here
+	Gateway              Gateway
 	LoginStateCookieName string
 }
 
@@ -65,6 +66,20 @@ type GitHub struct {
 	APIURL        string // https://api.github.com, or a GitHub Enterprise or test server
 	WebURL        string // https://github.com
 }
+
+// Gateway holds the host-agent gateway settings. It is off unless Addr is set.
+type Gateway struct {
+	Addr             string        // gRPC listen address agents dial, e.g. 0.0.0.0:7443
+	CADir            string        // directory made by `transform-cp ca init`
+	HeartbeatTimeout time.Duration // an agent silent for this long is disconnected
+	HelloTimeout     time.Duration // a new connection must say Hello within this
+	PeerAddr         string        // internal HTTP listen address for the other replicas
+	PeerAdvertise    string        // URL other replicas use to reach PeerAddr
+	PeerToken        string        // shared secret for the peer API
+}
+
+// Enabled reports whether the gateway is configured.
+func (g Gateway) Enabled() bool { return g.Addr != "" }
 
 // Enabled reports whether the GitHub integration is configured.
 func (g GitHub) Enabled() bool { return g.AppID != 0 }
@@ -111,6 +126,15 @@ func Load(get Getenv) (*Config, error) {
 		ClientSecret:  r.secret("CP_GITHUB_CLIENT_SECRET"),
 		APIURL:        strings.TrimRight(r.str("CP_GITHUB_API_URL", "https://api.github.com"), "/"),
 		WebURL:        strings.TrimRight(r.str("CP_GITHUB_WEB_URL", "https://github.com"), "/"),
+	}
+	c.Gateway = Gateway{
+		Addr:             r.str("CP_AGENT_ADDR", ""),
+		CADir:            r.str("CP_AGENT_CA_DIR", ""),
+		HeartbeatTimeout: r.dur("CP_AGENT_HEARTBEAT_TIMEOUT", 45*time.Second),
+		HelloTimeout:     r.dur("CP_AGENT_HELLO_TIMEOUT", 10*time.Second),
+		PeerAddr:         r.str("CP_PEER_ADDR", ""),
+		PeerAdvertise:    strings.TrimRight(r.str("CP_PEER_ADVERTISE", ""), "/"),
+		PeerToken:        r.secret("CP_PEER_TOKEN"),
 	}
 	if k := r.secret("CP_GITHUB_PRIVATE_KEY"); k != "" {
 		c.GitHub.PrivateKeyPEM = []byte(k)
@@ -183,6 +207,7 @@ func Load(get Getenv) (*Config, error) {
 		}
 	}
 	errs = append(errs, c.validateGitHub()...)
+	errs = append(errs, c.validateGateway()...)
 	if c.MirrorDir == "" {
 		if c.Env == "production" && c.GitHub.Enabled() {
 			errs = append(errs, errors.New("CP_MIRROR_DIR is required in production"))
@@ -203,6 +228,39 @@ func Load(get Getenv) (*Config, error) {
 	}
 	c.CSRFHeaderName = "X-CSRF-Token"
 	return c, nil
+}
+
+// validateGateway checks the agent gateway and its peer API.
+func (c *Config) validateGateway() []error {
+	g := c.Gateway
+	var errs []error
+	if g.Addr == "" {
+		if g.CADir != "" || g.PeerAddr != "" {
+			errs = append(errs, errors.New("CP_AGENT_ADDR is required when CP_AGENT_CA_DIR or CP_PEER_ADDR is set"))
+		}
+		return errs
+	}
+	if g.CADir == "" {
+		errs = append(errs, errors.New("CP_AGENT_CA_DIR is required with CP_AGENT_ADDR (create one with `transform-cp ca init`)"))
+	}
+	if g.HeartbeatTimeout < 5*time.Second {
+		errs = append(errs, errors.New("CP_AGENT_HEARTBEAT_TIMEOUT must be at least 5s"))
+	}
+	if g.HelloTimeout < time.Second {
+		errs = append(errs, errors.New("CP_AGENT_HELLO_TIMEOUT must be at least 1s"))
+	}
+	if (g.PeerAddr != "") != (g.PeerAdvertise != "") {
+		errs = append(errs, errors.New("CP_PEER_ADDR and CP_PEER_ADVERTISE go together"))
+	}
+	if g.PeerAddr != "" {
+		if len(g.PeerToken) < 32 {
+			errs = append(errs, errors.New("CP_PEER_TOKEN must be at least 32 characters when the peer API is on"))
+		}
+		if u, err := url.Parse(g.PeerAdvertise); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			errs = append(errs, errors.New("CP_PEER_ADVERTISE must be an http(s) URL"))
+		}
+	}
+	return errs
 }
 
 // validateGitHub requires the GitHub settings to come as a set.
@@ -263,6 +321,7 @@ func (c *Config) LogValue() slog.Value {
 		slog.Bool("api_keys", c.IntrospectClientID != ""),
 		slog.Bool("secure_cookies", c.SecureCookies),
 		slog.Bool("github", c.GitHub.Enabled()),
+		slog.Bool("agent_gateway", c.Gateway.Enabled()),
 	)
 }
 

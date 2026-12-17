@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"transform-deploy/control-plane/internal/config"
+	"transform-deploy/control-plane/internal/cpadmin"
 	"transform-deploy/control-plane/internal/server"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/version"
@@ -23,6 +24,8 @@ roles:
   migrate   apply database migrations and exit
   worker    build worker                                    (not implemented yet)
   edge      HTTP router                                     (not implemented yet)
+  ca        create the agent CA          (transform-cp ca init ...)
+  hosts     manage deploy hosts          (transform-cp hosts enroll|list|disable|enable ...)
   version   print the version
 
 Configuration is read from CP_* environment variables; see README.md.
@@ -45,6 +48,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runAPI(stderr)
 	case "migrate":
 		return runMigrate(stderr)
+	case "ca":
+		return cpadmin.CA(args[1:], stdout, stderr)
+	case "hosts":
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return cpadmin.Hosts(ctx, args[1:], os.Getenv, stdout, stderr)
 	case "worker", "edge":
 		_, _ = fmt.Fprintf(stderr, "transform-cp %s: not implemented yet\n", args[0])
 		return 1

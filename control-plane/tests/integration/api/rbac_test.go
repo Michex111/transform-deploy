@@ -87,6 +87,8 @@ func TestTenantAndRoleMatrix(t *testing.T) {
 		{"add environment to another org's project", "POST", bravoProjViaAlpha + "/environments", envBody, []int{404, 404, 403, 403, 404, 404, 401}},
 		{"archive another org's project through our org", "DELETE", bravoProjViaAlpha, member, []int{404, 404, 403, 403, 404, 404, 401}},
 		{"github installations (integration off)", "GET", "/api/v1/orgs/alpha/github/installations", member, []int{501, 501, 403, 403, 404, 404, 401}},
+		{"hosts need a platform admin", "GET", "/api/v1/hosts", member, []int{403, 403, 403, 403, 403, 403, 401}},
+		{"disabling a host needs a platform admin", "POST", "/api/v1/hosts/" + uuid.NewString() + "/disable", member, []int{403, 403, 403, 403, 403, 403, 401}},
 		{"audit log", "GET", "/api/v1/orgs/alpha/audit", member, []int{200, 200, 403, 403, 404, 404, 401}},
 		{"unknown org", "GET", "/api/v1/orgs/no-such-org", member, []int{404, 404, 404, 404, 404, 404, 401}},
 		{"list own orgs", "GET", "/api/v1/orgs", member, []int{200, 200, 200, 200, 200, 200, 401}},

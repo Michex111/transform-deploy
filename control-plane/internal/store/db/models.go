@@ -13,21 +13,30 @@ import (
 )
 
 type AgentCommand struct {
-	ID        int64
-	HostID    uuid.UUID
-	RequestID string
-	Payload   []byte
-	Status    string
-	CreatedAt time.Time
-	SentAt    *time.Time
-	DoneAt    *time.Time
+	ID         int64
+	HostID     uuid.UUID
+	RequestID  string
+	Payload    []byte
+	Status     string
+	CreatedAt  time.Time
+	SentAt     *time.Time
+	DoneAt     *time.Time
+	Kind       string
+	Deadline   *time.Time
+	Attempts   int32
+	AcceptedAt *time.Time
+	Progress   []byte
+	Result     []byte
+	Error      []byte
 }
 
 type AgentSession struct {
-	HostID      uuid.UUID
-	SessionID   uuid.UUID
-	ReplicaAddr string
-	ConnectedAt time.Time
+	HostID       uuid.UUID
+	SessionID    uuid.UUID
+	ReplicaAddr  string
+	ConnectedAt  time.Time
+	HeartbeatAt  time.Time
+	AgentVersion string
 }
 
 type AuditLog struct {
@@ -169,6 +178,27 @@ type Host struct {
 	Status          string
 	LastSeenAt      *time.Time
 	CreatedAt       time.Time
+	AgentVersion    string
+	Hostname        string
+	Capabilities    []string
+	CertExpiresAt   *time.Time
+}
+
+type HostApp struct {
+	HostID      uuid.UUID
+	App         string
+	ContainerID string
+	Image       string
+	State       string
+	ReportedAt  time.Time
+}
+
+type HostEvent struct {
+	ID        int64
+	HostID    uuid.UUID
+	Kind      string
+	Detail    []byte
+	CreatedAt time.Time
 }
 
 type HostMetric struct {
