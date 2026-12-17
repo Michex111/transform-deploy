@@ -521,3 +521,54 @@ async fn metrics_report_the_deployed_container_and_only_ours() {
         metrics.containers.iter().map(|c| &c.app).collect::<Vec<_>>()
     );
 }
+
+#[tokio::test]
+#[ignore = "needs Docker: DOCKER_TESTS=1 cargo test --test docker -- --ignored"]
+async fn a_start_command_replaces_the_images_and_the_agent_says_it_can() {
+    if !enabled() {
+        eprintln!("skipped: DOCKER_TESTS != 1");
+        return;
+    }
+    let app = format!("agent-it-command-{}", std::process::id());
+    let _cleanup = Cleanup(app.clone());
+    let mut cp = FakeCp::start(None).await;
+    let cfg = test_config(cp.addr);
+    let state_dir = cfg.state_dir.clone();
+    let shutdown = CancellationToken::new();
+    tokio::spawn(conn::run(Agent::new(cfg).unwrap(), shutdown.clone()));
+    let hello = cp.recv_where(10, |p| matches!(p, Out::Hello(_))).await;
+    match hello.payload {
+        Some(Out::Hello(h)) => assert!(h.capabilities.iter().any(|c| c == "command"), "{:?}", h.capabilities),
+        other => panic!("{other:?}"),
+    }
+
+    let cmd_of = |name: &str| {
+        let out = std::process::Command::new("docker")
+            .args(["inspect", "-f", "{{json .Config.Cmd}}", &format!("transform-{name}")])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+
+    // busybox's own command is `sh`, which exits at once without a terminal; the replacement keeps it up.
+    let with = DeployContainer {
+        app: app.clone(),
+        image: "busybox".into(),
+        command: vec!["sleep".into(), "300".into()],
+        ..Default::default()
+    };
+    let reply = run(&mut cp, "c1", In::DeployContainer(with)).await;
+    assert!(matches!(reply.payload, Some(Out::Result(_))), "{reply:?}");
+    assert_eq!(cmd_of(&app), r#"["sleep","300"]"#);
+
+    // A request the agent refuses leaves the running container alone.
+    let bad = DeployContainer { app: app.clone(), image: "busybox".into(), command: vec![String::new()], ..Default::default() };
+    let reply = run(&mut cp, "c2", In::DeployContainer(bad)).await;
+    match reply.payload {
+        Some(Out::Error(e)) => assert_eq!(ErrorCode::try_from(e.code).unwrap(), ErrorCode::InvalidArgument),
+        other => panic!("an empty program should be refused: {other:?}"),
+    }
+    assert_eq!(cmd_of(&app), r#"["sleep","300"]"#, "a refused request must leave the running container alone");
+    shutdown.cancel();
+    std::fs::remove_dir_all(state_dir).ok();
+}

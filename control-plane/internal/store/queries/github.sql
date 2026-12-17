@@ -67,8 +67,8 @@ on conflict (service_id, environment_id) do update set service_id = excluded.ser
 returning *;
 
 -- name: InsertPush :one
-insert into pushes (org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, source, force)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+insert into pushes (org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, source, force, only_services, only_environment)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, sqlc.narg('only_services')::text[], sqlc.narg('only_environment'))
 on conflict (delivery_id) do nothing
 returning *;
 

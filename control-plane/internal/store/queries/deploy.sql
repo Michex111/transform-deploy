@@ -147,6 +147,15 @@ update deployment_targets set status = $2 where id = $1 and finished_at is null;
 -- name: InsertDeploymentEvent :exec
 insert into deployment_events (org_id, deployment_id, kind, message) values ($1, $2, $3, $4);
 
+-- name: InsertDeploymentEventOnce :exec
+-- Not again when the deployment's latest event already says the same: a wait that is retried every few
+-- seconds is one line in its history, not hundreds.
+insert into deployment_events (org_id, deployment_id, kind, message)
+select $1, $2, $3, $4
+where not exists (
+    select 1 from (select kind, message from deployment_events where deployment_id = $2 order by id desc limit 1) last
+    where last.kind = $3 and last.message = $4);
+
 -- name: ListDeploymentEvents :many
 select * from deployment_events where org_id = $1 and deployment_id = $2 order by id limit $3;
 

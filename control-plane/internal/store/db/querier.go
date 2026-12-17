@@ -111,6 +111,7 @@ type Querier interface {
 	GetServiceEnvDetail(ctx context.Context, id uuid.UUID) (GetServiceEnvDetailRow, error)
 	GetServiceEnvForDecision(ctx context.Context, arg GetServiceEnvForDecisionParams) (ServiceEnv, error)
 	GetServiceEnvForOrg(ctx context.Context, arg GetServiceEnvForOrgParams) (ServiceEnv, error)
+	GetServiceEnvSettings(ctx context.Context, arg GetServiceEnvSettingsParams) (ServiceEnvSetting, error)
 	GetSessionByHash(ctx context.Context, tokenHash []byte) (GetSessionByHashRow, error)
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByEmail(ctx context.Context, lower string) (User, error)
@@ -129,6 +130,9 @@ type Querier interface {
 	InsertCustomDomain(ctx context.Context, arg InsertCustomDomainParams) (Domain, error)
 	InsertDeployment(ctx context.Context, arg InsertDeploymentParams) (Deployment, error)
 	InsertDeploymentEvent(ctx context.Context, arg InsertDeploymentEventParams) error
+	// Not again when the deployment's latest event already says the same: a wait that is retried every few
+	// seconds is one line in its history, not hundreds.
+	InsertDeploymentEventOnce(ctx context.Context, arg InsertDeploymentEventOnceParams) error
 	InsertDeploymentTarget(ctx context.Context, arg InsertDeploymentTargetParams) (DeploymentTarget, error)
 	// $2 is a JSON array of {app, container_id, image, state}.
 	InsertHostApps(ctx context.Context, arg InsertHostAppsParams) error
@@ -181,6 +185,7 @@ type Querier interface {
 	ListRoutes(ctx context.Context) ([]ListRoutesRow, error)
 	ListServiceBuilds(ctx context.Context, arg ListServiceBuildsParams) ([]Build, error)
 	ListServiceEnvDeployments(ctx context.Context, arg ListServiceEnvDeploymentsParams) ([]Deployment, error)
+	ListServiceEnvSettingsForProject(ctx context.Context, projectID uuid.UUID) ([]ServiceEnvSetting, error)
 	// Service environments with where they run, for one project or one id.
 	ListServiceEnvViews(ctx context.Context, arg ListServiceEnvViewsParams) ([]ListServiceEnvViewsRow, error)
 	ListServiceEnvsForProject(ctx context.Context, arg ListServiceEnvsForProjectParams) ([]ListServiceEnvsForProjectRow, error)
@@ -237,6 +242,7 @@ type Querier interface {
 	SetOrgPlan(ctx context.Context, arg SetOrgPlanParams) (Org, error)
 	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
 	SetPushStatus(ctx context.Context, arg SetPushStatusParams) error
+	SetServiceEnvBaseSpec(ctx context.Context, arg SetServiceEnvBaseSpecParams) error
 	StartDeployment(ctx context.Context, arg StartDeploymentParams) (Deployment, error)
 	SupersedePendingDeployments(ctx context.Context, arg SupersedePendingDeploymentsParams) ([]uuid.UUID, error)
 	// A newer push has decided for this service environment, so deployments that older pushes
@@ -254,6 +260,8 @@ type Querier interface {
 	UpsertEnvVar(ctx context.Context, arg UpsertEnvVarParams) error
 	UpsertService(ctx context.Context, arg UpsertServiceParams) (Service, error)
 	UpsertServiceEnv(ctx context.Context, arg UpsertServiceEnvParams) (ServiceEnv, error)
+	// The version counts edits. An empty set of overrides is kept (as {}) so the history of edits stays.
+	UpsertServiceEnvSettings(ctx context.Context, arg UpsertServiceEnvSettingsParams) (ServiceEnvSetting, error)
 	UpsertUserBySub(ctx context.Context, arg UpsertUserBySubParams) (User, error)
 	// Fails with a unique violation when another claim of the name is already verified.
 	VerifyDomain(ctx context.Context, id uuid.UUID) (Domain, error)

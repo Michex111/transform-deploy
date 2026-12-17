@@ -540,16 +540,9 @@ func (s *Server) DeployProject(ctx context.Context, req apigen.DeployProjectRequ
 	if env == nil {
 		return nil, errNotFound("environment_not_found", "the project has no such environment")
 	}
-	inst, err := s.usableInstallation(ctx, a.Org.ID, p.InstallationID)
+	head, err := s.branchHead(ctx, a.Org.ID, p, env.Branch)
 	if err != nil {
 		return nil, err
-	}
-	head, err := s.GitHub.BranchHead(ctx, inst.InstallationID, p.FullName, env.Branch)
-	if err != nil {
-		if errors.Is(err, gitprovider.ErrNotFound) {
-			return nil, errConflict("branch_empty", "the branch has no commits yet")
-		}
-		return nil, providerError(err)
 	}
 	var push db.Push
 	err = s.Store.WithPgxTx(ctx, func(tx pgx.Tx, q *db.Queries) error {
@@ -572,6 +565,22 @@ func (s *Server) DeployProject(ctx context.Context, req apigen.DeployProjectRequ
 		return nil, err
 	}
 	return apigen.DeployProject202JSONResponse(apigen.DeployProjectResponse{PushId: push.ID, Sha: head}), nil
+}
+
+// branchHead is the commit a branch of the project points to on GitHub right now.
+func (s *Server) branchHead(ctx context.Context, org uuid.UUID, p db.Project, branch string) (string, error) {
+	inst, err := s.usableInstallation(ctx, org, p.InstallationID)
+	if err != nil {
+		return "", err
+	}
+	head, err := s.GitHub.BranchHead(ctx, inst.InstallationID, p.FullName, branch)
+	if err != nil {
+		if errors.Is(err, gitprovider.ErrNotFound) {
+			return "", errConflict("branch_empty", "the branch has no commits yet")
+		}
+		return "", providerError(err)
+	}
+	return head, nil
 }
 
 func validSelector(m map[string]string) bool { return hostinfo.ValidLabels(m, true) }

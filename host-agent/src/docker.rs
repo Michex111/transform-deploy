@@ -64,6 +64,8 @@ pub struct DeploySpec {
     pub network: Option<String>,
     /// Name other containers on `network` reach this one by.
     pub alias: String,
+    /// Replaces the image's default command; empty keeps it.
+    pub command: Vec<String>,
 }
 
 #[derive(Clone)]
@@ -129,6 +131,7 @@ impl Engine {
             image: Some(spec.image.clone()),
             env: Some(spec.env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
             exposed_ports: Some(exposed),
+            cmd: if spec.command.is_empty() { None } else { Some(spec.command.clone()) },
             labels: Some(spec.labels),
             networking_config,
             host_config: Some(HostConfig {

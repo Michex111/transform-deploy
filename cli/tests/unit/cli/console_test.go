@@ -526,3 +526,17 @@ func TestEventsFollowNamesAServiceThatAppearsWhileFollowing(t *testing.T) {
 		t.Fatalf("%d %s %s", code, out, e)
 	}
 }
+
+func TestEventsDescribeSettingChangesByNameOnly(t *testing.T) {
+	r, cp := shop(t)
+	cp.JSON("GET /api/v1/orgs/acme/events", 200, map[string]any{"items": []any{
+		ev(3, "settings.changed", apiProd, time.Minute, map[string]any{"set": []any{"run.command", "run.port"}, "unset": []any{"run.health.http"}}),
+		ev(2, "settings.changed", apiProd, time.Hour, map[string]any{"set": []any{}, "unset": []any{"run.command"}}),
+	}})
+	_, _, _ = r.Run("link")
+	code, out, _ := r.Run("events")
+	if code != 0 {
+		t.Fatal(out)
+	}
+	mustContain(t, "events", out, "changed run.command, run.port; restored run.health.http", "restored run.command")
+}

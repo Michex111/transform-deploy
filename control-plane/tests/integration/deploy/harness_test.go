@@ -361,6 +361,14 @@ func reporting(info *pb.HostInfo) hostOpt {
 	return func(p *db.UpdateHostSettingsParams) { reports.Store(p.ID, info) }
 }
 
+// capabilities makes the host's agent advertise only these (an older agent, say).
+func capabilities(list ...string) hostOpt {
+	return func(p *db.UpdateHostSettingsParams) { advertised.Store(p.ID, list) }
+}
+
+// advertised is the capabilities of the hosts whose agents say less than a current one.
+var advertised sync.Map // uuid.UUID -> []string
+
 // reports is what each enrolled host's fake agent says about itself.
 var reports sync.Map // uuid.UUID -> *pb.HostInfo
 
@@ -390,6 +398,9 @@ func (h *host) connect() {
 	hello := fakeagent.Hello(h.Host.AgentID)
 	if info, ok := reports.Load(h.Host.ID); ok {
 		hello.Host = info.(*pb.HostInfo)
+	}
+	if caps, ok := advertised.Load(h.Host.ID); ok {
+		hello.Capabilities = caps.([]string)
 	}
 	a := fakeagent.Dial(h.w.t, h.w.app.AgentAddr(), h.creds, hello)
 	if err := a.WaitAck(); err != nil {

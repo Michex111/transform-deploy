@@ -124,6 +124,28 @@ pub fn extra_labels(labels: &HashMap<String, String>) -> Result<HashMap<String, 
     Ok(labels.clone())
 }
 
+/// Most arguments, and the longest one, of a start command from the control plane.
+pub const MAX_COMMAND_ARGS: usize = 50;
+pub const MAX_COMMAND_ARG: usize = 4096;
+
+/// The start command that replaces the image's, checked. Empty keeps the image's own. It is passed to
+/// Docker as an argument list, never through a shell, so the only things to refuse are what cannot be
+/// an argument (NUL) and what is a mistake or an attack on the agent's memory (too much).
+pub fn command(args: &[String]) -> Result<Vec<String>, AgentError> {
+    if args.len() > MAX_COMMAND_ARGS {
+        return Err(AgentError::InvalidArgument(format!("a command has at most {MAX_COMMAND_ARGS} arguments")));
+    }
+    if args.first().is_some_and(String::is_empty) {
+        return Err(AgentError::InvalidArgument("the command's first argument (the program) is empty".into()));
+    }
+    for a in args {
+        if a.len() > MAX_COMMAND_ARG || a.contains('\0') {
+            return Err(AgentError::InvalidArgument(format!("a command argument is longer than {MAX_COMMAND_ARG} bytes or contains NUL")));
+        }
+    }
+    Ok(args.to_vec())
+}
+
 /// A private-range address: the only kind the agent will pick for itself.
 pub fn is_private(ip: IpAddr) -> bool {
     match ip {

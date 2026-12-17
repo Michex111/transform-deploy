@@ -274,6 +274,18 @@ func describeEvent(ev Event) string {
 	switch {
 	case ev.Kind == "org.plan_changed":
 		return clean(str("from")) + " -> " + clean(str("to"))
+	case ev.Kind == "settings.changed":
+		var parts []string
+		for _, k := range []struct{ field, verb string }{{"set", "changed"}, {"unset", "restored"}} {
+			if names, _ := ev.Payload[k.field].([]any); len(names) > 0 {
+				var ns []string
+				for _, n := range names {
+					ns = append(ns, clean(fmt.Sprint(n)))
+				}
+				parts = append(parts, k.verb+" "+strings.Join(ns, ", "))
+			}
+		}
+		return strings.Join(parts, "; ")
 	case strings.HasPrefix(ev.Kind, "deploy."):
 		out := ""
 		if id := str("deployment_id"); id != "" {

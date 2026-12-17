@@ -282,13 +282,20 @@ func (e *Env) deploy(args []string) int {
 	if !c.json {
 		_, _ = fmt.Fprintf(e.Stdout, "Deploying %s of %s to %s.\n", short7(resp.SHA), s.proj.FullName, *env)
 	}
-	push, err := s.waitPush(ctx, resp.PushID)
+	return e.followPush(ctx, s, c.json, resp.PushID, pos, *wait)
+}
+
+// followPush waits for the control plane to decide what a push does, says what it decided for the services
+// asked about (all when only is empty), and with wait follows their deployments to the end. It is what
+// the commands that start a push (deploy, a settings change) do afterwards.
+func (e *Env) followPush(ctx context.Context, s *session, asJSON bool, pushID string, only []string, wait bool) int {
+	push, err := s.waitPush(ctx, pushID)
 	if err != nil {
 		return e.fail(err)
 	}
 	var decisions []Decision
 	for _, d := range push.Decisions {
-		if len(pos) == 0 || contains(pos, d.Service) {
+		if len(only) == 0 || contains(only, d.Service) {
 			decisions = append(decisions, d)
 		}
 	}
@@ -296,14 +303,14 @@ func (e *Env) deploy(args []string) int {
 	case "failed":
 		return e.fail(fmt.Errorf("the push could not be resolved: %s", clean(deref(push.Error))))
 	case "ignored":
-		if c.json {
+		if asJSON {
 			printJSON(e.Stdout, map[string]any{"push": push, "ok": true})
 		} else {
 			_, _ = fmt.Fprintf(e.Stdout, "Nothing to do: %s\n", clean(deref(push.Note)))
 		}
 		return ExitOK
 	}
-	if !c.json {
+	if !asJSON {
 		var rows [][]string
 		for _, d := range decisions {
 			rows = append(rows, []string{d.Service, d.Environment, d.Outcome, oneLine(d.Reason, 90)})
@@ -316,7 +323,7 @@ func (e *Env) deploy(args []string) int {
 	}
 	results := map[string]*Deployment{}
 	failed := false
-	if *wait {
+	if wait {
 		all, err := s.serviceEnvs(ctx)
 		if err != nil {
 			return e.fail(err)
@@ -327,12 +334,12 @@ func (e *Env) deploy(args []string) int {
 				track = append(track, d)
 			}
 		}
-		results, failed, err = s.follow(ctx, all, track, resp.PushID, c.json)
+		results, failed, err = s.follow(ctx, all, track, pushID, asJSON)
 		if err != nil {
 			return e.fail(err)
 		}
 	}
-	if c.json {
+	if asJSON {
 		printJSON(e.Stdout, map[string]any{"push": push, "decisions": decisions, "deployments": results, "ok": !failed})
 	}
 	if failed {

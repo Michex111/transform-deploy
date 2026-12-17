@@ -120,3 +120,18 @@ fn labels_in_the_agent_config() {
         assert!(parse_labels(bad).is_err(), "{bad:?}");
     }
 }
+
+#[test]
+fn a_start_command_is_checked_and_passed_on_untouched() {
+    assert!(command(&[]).unwrap().is_empty(), "no command keeps the image's");
+    let args: Vec<String> = ["node", "-e", "console.log('$HOME && ls')", ""].iter().map(|s| (*s).to_string()).collect();
+    assert_eq!(command(&args).unwrap(), args, "no shell, so nothing is rewritten and an empty argument is allowed after the program");
+
+    let program_missing = vec![String::new(), "x".to_string()];
+    assert!(command(&program_missing).is_err());
+    assert!(command(&vec!["a".to_string(); MAX_COMMAND_ARGS + 1]).is_err());
+    assert!(command(&vec!["a".to_string(); MAX_COMMAND_ARGS]).is_ok());
+    assert!(command(&["x".repeat(MAX_COMMAND_ARG + 1)]).is_err());
+    assert!(command(&["x".repeat(MAX_COMMAND_ARG)]).is_ok());
+    assert!(command(&["a\0b".to_string()]).is_err());
+}

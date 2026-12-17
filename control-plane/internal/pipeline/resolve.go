@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -319,16 +320,44 @@ func (r *Resolver) evaluate(ctx context.Context, pc *pushCtx, res *spec.Result, 
 		// Services first: they exist even if a later step fails, and a later
 		// retry upserts them again.
 		for _, name := range names {
-			svc := res.File.Services[name]
-			s, err := q.UpsertService(ctx, db.UpsertServiceParams{OrgID: pc.project.OrgID, ProjectID: pc.project.ID, Name: name, Type: svc.Type})
+			if !pc.wantsService(name) {
+				continue
+			}
+			file := res.File.Services[name]
+			s, err := q.UpsertService(ctx, db.UpsertServiceParams{OrgID: pc.project.OrgID, ProjectID: pc.project.ID, Name: name, Type: file.Type})
 			if err != nil {
 				return err
 			}
 			for _, env := range envs {
+				if !pc.wantsEnvironment(env.Name) {
+					continue
+				}
 				se, err := q.UpsertServiceEnv(ctx, db.UpsertServiceEnvParams{
 					OrgID: pc.project.OrgID, ProjectID: pc.project.ID, ServiceID: s.ID, EnvironmentID: env.ID})
 				if err != nil {
 					return err
+				}
+				// transform.yaml is the base; what was set for this environment is layered on top. The
+				// base is kept so edits can be checked against it and shown next to it.
+				base, _ := json.Marshal(file)
+				if err := q.SetServiceEnvBaseSpec(ctx, db.SetServiceEnvBaseSpecParams{ID: se.ID, BaseSpec: base}); err != nil {
+					return err
+				}
+				svc, invalid, err := effectiveService(ctx, q, pc.project.OrgID, se.ID, name, file)
+				if err != nil {
+					return err
+				}
+				if invalid != nil {
+					// The override no longer fits the file (a port override on what is now a static site, say):
+					// say so for this service and leave what is running alone.
+					reason := "settings for this environment cannot be applied: " + invalid.Error()
+					rows = append(rows, row{service: name, env: env.Name, outcome: "error", reason: reason})
+					if _, err := q.UpsertDecision(ctx, db.UpsertDecisionParams{
+						OrgID: pc.project.OrgID, PushID: pc.push.ID, ServiceID: s.ID, EnvironmentID: env.ID,
+						Outcome: "error", Reason: reason, MatchedFiles: []byte("{}")}); err != nil {
+						return err
+					}
+					continue
 				}
 				m, err := watch.NewMatcher(svc)
 				if err != nil {
@@ -451,6 +480,36 @@ func (r *Resolver) evaluate(ctx context.Context, pc *pushCtx, res *spec.Result, 
 		rows = append(rows, rw)
 	}
 	return rows, nil
+}
+
+// wantsService and wantsEnvironment say whether the push covers a service or an environment: a push
+// made for one service (a manual deploy of it, or the re-resolve a settings edit asks for) leaves
+// every other alone.
+func (pc *pushCtx) wantsService(name string) bool {
+	return len(pc.push.OnlyServices) == 0 || slices.Contains(pc.push.OnlyServices, name)
+}
+
+func (pc *pushCtx) wantsEnvironment(name string) bool {
+	return pc.push.OnlyEnvironment == nil || *pc.push.OnlyEnvironment == name
+}
+
+// effectiveService is the service as it runs in one service environment: the file's, with that
+// environment's overrides applied. invalid is a problem with the overrides themselves; err is a
+// failure to look them up.
+func effectiveService(ctx context.Context, q *db.Queries, org, serviceEnv uuid.UUID, name string, file *spec.Service) (svc *spec.Service, invalid, err error) {
+	row, err := q.GetServiceEnvSettings(ctx, db.GetServiceEnvSettingsParams{OrgID: org, ServiceEnvID: serviceEnv})
+	if err != nil {
+		if errors.Is(store.NotFound(err), store.ErrNotFound) {
+			return file, nil, nil
+		}
+		return nil, nil, err
+	}
+	var ov map[string]string
+	if err := json.Unmarshal(row.Overrides, &ov); err != nil {
+		return nil, fmt.Errorf("the stored settings are not readable: %w", err), nil
+	}
+	svc, invalid = spec.ApplyOverrides(name, file, ov)
+	return svc, invalid, nil
 }
 
 func artifactOf(b db.Build) string {

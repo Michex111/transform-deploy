@@ -481,7 +481,7 @@ func (q *Queries) GetProjectByRepoAny(ctx context.Context, arg GetProjectByRepoA
 }
 
 const getPush = `-- name: GetPush :one
-select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force from pushes where id = $1
+select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force, only_services, only_environment from pushes where id = $1
 `
 
 func (q *Queries) GetPush(ctx context.Context, id uuid.UUID) (Push, error) {
@@ -505,12 +505,14 @@ func (q *Queries) GetPush(ctx context.Context, id uuid.UUID) (Push, error) {
 		&i.CheckRunID,
 		&i.Note,
 		&i.Force,
+		&i.OnlyServices,
+		&i.OnlyEnvironment,
 	)
 	return i, err
 }
 
 const getPushForProject = `-- name: GetPushForProject :one
-select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force from pushes where org_id = $1 and project_id = $2 and id = $3
+select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force, only_services, only_environment from pushes where org_id = $1 and project_id = $2 and id = $3
 `
 
 type GetPushForProjectParams struct {
@@ -540,12 +542,14 @@ func (q *Queries) GetPushForProject(ctx context.Context, arg GetPushForProjectPa
 		&i.CheckRunID,
 		&i.Note,
 		&i.Force,
+		&i.OnlyServices,
+		&i.OnlyEnvironment,
 	)
 	return i, err
 }
 
 const getServiceEnvForDecision = `-- name: GetServiceEnvForDecision :one
-select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at from service_envs where service_id = $1 and environment_id = $2
+select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec from service_envs where service_id = $1 and environment_id = $2
 `
 
 type GetServiceEnvForDecisionParams struct {
@@ -569,6 +573,7 @@ func (q *Queries) GetServiceEnvForDecision(ctx context.Context, arg GetServiceEn
 		&i.CurrentDeploymentID,
 		&i.EnvVersion,
 		&i.CreatedAt,
+		&i.BaseSpec,
 	)
 	return i, err
 }
@@ -668,23 +673,25 @@ func (q *Queries) InsertBuild(ctx context.Context, arg InsertBuildParams) (Build
 }
 
 const insertPush = `-- name: InsertPush :one
-insert into pushes (org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, source, force)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+insert into pushes (org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, source, force, only_services, only_environment)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text[], $12)
 on conflict (delivery_id) do nothing
-returning id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force
+returning id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force, only_services, only_environment
 `
 
 type InsertPushParams struct {
-	OrgID       uuid.UUID
-	ProjectID   uuid.UUID
-	DeliveryID  string
-	Ref         string
-	BeforeSha   string
-	AfterSha    string
-	Pusher      string
-	HeadMessage string
-	Source      string
-	Force       bool
+	OrgID           uuid.UUID
+	ProjectID       uuid.UUID
+	DeliveryID      string
+	Ref             string
+	BeforeSha       string
+	AfterSha        string
+	Pusher          string
+	HeadMessage     string
+	Source          string
+	Force           bool
+	OnlyServices    []string
+	OnlyEnvironment *string
 }
 
 func (q *Queries) InsertPush(ctx context.Context, arg InsertPushParams) (Push, error) {
@@ -699,6 +706,8 @@ func (q *Queries) InsertPush(ctx context.Context, arg InsertPushParams) (Push, e
 		arg.HeadMessage,
 		arg.Source,
 		arg.Force,
+		arg.OnlyServices,
+		arg.OnlyEnvironment,
 	)
 	var i Push
 	err := row.Scan(
@@ -719,6 +728,8 @@ func (q *Queries) InsertPush(ctx context.Context, arg InsertPushParams) (Push, e
 		&i.CheckRunID,
 		&i.Note,
 		&i.Force,
+		&i.OnlyServices,
+		&i.OnlyEnvironment,
 	)
 	return i, err
 }
@@ -917,7 +928,7 @@ func (q *Queries) ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]Li
 }
 
 const listPushes = `-- name: ListPushes :many
-select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force from pushes
+select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force, only_services, only_environment from pushes
 where org_id = $1 and project_id = $2 and ($3::bigint = 0 or seq < $3::bigint)
 order by seq desc
 limit $4
@@ -962,6 +973,8 @@ func (q *Queries) ListPushes(ctx context.Context, arg ListPushesParams) ([]Push,
 			&i.CheckRunID,
 			&i.Note,
 			&i.Force,
+			&i.OnlyServices,
+			&i.OnlyEnvironment,
 		); err != nil {
 			return nil, err
 		}
@@ -974,7 +987,7 @@ func (q *Queries) ListPushes(ctx context.Context, arg ListPushesParams) ([]Push,
 }
 
 const listServiceEnvsForProject = `-- name: ListServiceEnvsForProject :many
-select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, s.name as service_name, e.name as environment_name
+select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, s.name as service_name, e.name as environment_name
 from service_envs se
 join services s on s.id = se.service_id
 join environments e on e.id = se.environment_id
@@ -999,6 +1012,7 @@ type ListServiceEnvsForProjectRow struct {
 	CurrentDeploymentID uuid.NullUUID
 	EnvVersion          int64
 	CreatedAt           time.Time
+	BaseSpec            []byte
 	ServiceName         string
 	EnvironmentName     string
 }
@@ -1025,6 +1039,7 @@ func (q *Queries) ListServiceEnvsForProject(ctx context.Context, arg ListService
 			&i.CurrentDeploymentID,
 			&i.EnvVersion,
 			&i.CreatedAt,
+			&i.BaseSpec,
 			&i.ServiceName,
 			&i.EnvironmentName,
 		); err != nil {
@@ -1291,7 +1306,7 @@ func (q *Queries) UpsertService(ctx context.Context, arg UpsertServiceParams) (S
 const upsertServiceEnv = `-- name: UpsertServiceEnv :one
 insert into service_envs (org_id, project_id, service_id, environment_id) values ($1, $2, $3, $4)
 on conflict (service_id, environment_id) do update set service_id = excluded.service_id
-returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at
+returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec
 `
 
 type UpsertServiceEnvParams struct {
@@ -1322,6 +1337,7 @@ func (q *Queries) UpsertServiceEnv(ctx context.Context, arg UpsertServiceEnvPara
 		&i.CurrentDeploymentID,
 		&i.EnvVersion,
 		&i.CreatedAt,
+		&i.BaseSpec,
 	)
 	return i, err
 }

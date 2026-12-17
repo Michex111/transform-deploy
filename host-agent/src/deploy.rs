@@ -98,6 +98,7 @@ pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<Command
     let limits = isolation::limits(req.resources.as_ref())?;
     let network = isolation::network_name(&req.network)?;
     let extra = isolation::extra_labels(&req.labels)?;
+    let command = isolation::command(&req.command)?;
     let creds = parse_registry_auth(&req.registry_auth)?;
     let health = HealthPlan::from_request(req.health.as_ref(), &ports)?.reaching(isolation::probe_host(&bind));
     let agent = &ctx.agent;
@@ -142,6 +143,7 @@ pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<Command
             limits,
             network,
             alias: req.app.clone(),
+            command,
         })
         .await;
 

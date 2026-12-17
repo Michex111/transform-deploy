@@ -26,8 +26,8 @@ const (
 
 // File is the parsed transform.yaml.
 type File struct {
-	Version  int                 `yaml:"version"`
-	Services map[string]*Service `yaml:"services"`
+	Version  int                 `yaml:"version" json:"version"`
+	Services map[string]*Service `yaml:"services" json:"services"`
 }
 
 // Names returns the service names in sorted order.
@@ -42,48 +42,51 @@ func (f *File) Names() []string {
 
 // Service is one deployable unit of a repository.
 type Service struct {
-	Type  string   `yaml:"type"`
-	Watch []string `yaml:"watch"`
-	Build Build    `yaml:"build"`
-	Run   Run      `yaml:"run"`
+	Type  string   `yaml:"type" json:"type"`
+	Watch []string `yaml:"watch" json:"watch"`
+	Build Build    `yaml:"build" json:"build"`
+	Run   Run      `yaml:"run" json:"run"`
 }
 
 // Build says how to produce the artifact. Container services use Context,
 // Dockerfile, Target and Args; static services use Image, Command and Output.
 // All paths are relative to the repository root.
 type Build struct {
-	Context    string            `yaml:"context"`
-	Dockerfile string            `yaml:"dockerfile"`
-	Target     string            `yaml:"target"`
-	Args       map[string]string `yaml:"args"`
+	Context    string            `yaml:"context" json:"context"`
+	Dockerfile string            `yaml:"dockerfile" json:"dockerfile"`
+	Target     string            `yaml:"target" json:"target"`
+	Args       map[string]string `yaml:"args" json:"args"`
 
-	Image   string `yaml:"image"`
-	Command string `yaml:"command"`
-	Output  string `yaml:"output"`
+	Image   string `yaml:"image" json:"image"`
+	Command string `yaml:"command" json:"command"`
+	Output  string `yaml:"output" json:"output"`
 }
 
 // Run says how to run a container service. It does not affect the build.
 type Run struct {
-	Port      int       `yaml:"port"`
-	Health    *Health   `yaml:"health"`
-	Resources Resources `yaml:"resources"`
-	Secrets   []string  `yaml:"secrets"`
+	Port int `yaml:"port" json:"port"`
+	// Command replaces the image's default command. It is split into arguments the way a shell would
+	// split it (quotes and backslashes), but never run through a shell: there is no expansion.
+	Command   string    `yaml:"command" json:"command"`
+	Health    *Health   `yaml:"health" json:"health"`
+	Resources Resources `yaml:"resources" json:"resources"`
+	Secrets   []string  `yaml:"secrets" json:"secrets"`
 }
 
 // Health selects exactly one probe. Timeout and Interval are durations such as "60s".
 type Health struct {
-	HTTP         string `yaml:"http"`
-	TCP          bool   `yaml:"tcp"`
-	Docker       bool   `yaml:"docker"`
-	ExpectStatus int    `yaml:"expect_status"`
-	Timeout      string `yaml:"timeout"`
-	Interval     string `yaml:"interval"`
+	HTTP         string `yaml:"http" json:"http"`
+	TCP          bool   `yaml:"tcp" json:"tcp"`
+	Docker       bool   `yaml:"docker" json:"docker"`
+	ExpectStatus int    `yaml:"expect_status" json:"expect_status"`
+	Timeout      string `yaml:"timeout" json:"timeout"`
+	Interval     string `yaml:"interval" json:"interval"`
 }
 
 // Resources are per-container limits. CPU is in cores; Memory is "512Mi", "1Gi" or bytes.
 type Resources struct {
-	CPU    float64 `yaml:"cpu"`
-	Memory string  `yaml:"memory"`
+	CPU    float64 `yaml:"cpu" json:"cpu"`
+	Memory string  `yaml:"memory" json:"memory"`
 }
 
 // Severity of an Issue.

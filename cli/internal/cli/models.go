@@ -225,3 +225,21 @@ type DeploymentDetail struct {
 	Targets    []DeploymentTarget `json:"targets"`
 	Events     []DeploymentEvent  `json:"events"`
 }
+
+// SettingValue is one setting of a service environment and where its value comes from.
+type SettingValue struct {
+	Key   string `json:"key"`
+	Kind  string `json:"kind"`
+	Doc   string `json:"doc"`
+	Value string `json:"value"`
+	From  string `json:"from"`
+	File  string `json:"file"`
+}
+
+// ServiceSettings are a service environment's settings.
+type ServiceSettings struct {
+	ServiceEnvID string            `json:"service_env_id"`
+	Version      int64             `json:"version"`
+	Settings     []SettingValue    `json:"settings"`
+	Overrides    map[string]string `json:"overrides"`
+}

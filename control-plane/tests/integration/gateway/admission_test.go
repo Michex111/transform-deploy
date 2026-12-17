@@ -3,6 +3,7 @@ package gateway_test
 import (
 	"context"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ func TestAnEnrolledHostConnectsAndGoesOnline(t *testing.T) {
 	r.connect(h, &pb.ManagedApp{App: "s-aaaaaaaaaaaa", ContainerId: "c1", Image: "nginx", State: "running"})
 
 	got, _ := r.app.Store.GetHost(context.Background(), h.Host.ID)
-	if got.Status != "online" || got.AgentVersion != "fake-1" || got.Hostname != "fakehost" || len(got.Capabilities) != 1 || got.LastSeenAt == nil {
+	if got.Status != "online" || got.AgentVersion != "fake-1" || got.Hostname != "fakehost" || strings.Join(got.Capabilities, ",") != strings.Join(fakeagent.Capabilities(), ",") || got.LastSeenAt == nil {
 		t.Fatalf("%+v", got)
 	}
 	sess, err := r.app.Store.GetAgentSession(context.Background(), h.Host.ID)

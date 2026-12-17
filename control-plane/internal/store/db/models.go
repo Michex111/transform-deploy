@@ -302,23 +302,25 @@ type Project struct {
 }
 
 type Push struct {
-	ID          uuid.UUID
-	OrgID       uuid.UUID
-	ProjectID   uuid.UUID
-	DeliveryID  string
-	Ref         string
-	BeforeSha   string
-	AfterSha    string
-	Pusher      string
-	HeadMessage string
-	Seq         int64
-	Status      string
-	Error       *string
-	ReceivedAt  time.Time
-	Source      string
-	CheckRunID  *int64
-	Note        *string
-	Force       bool
+	ID              uuid.UUID
+	OrgID           uuid.UUID
+	ProjectID       uuid.UUID
+	DeliveryID      string
+	Ref             string
+	BeforeSha       string
+	AfterSha        string
+	Pusher          string
+	HeadMessage     string
+	Seq             int64
+	Status          string
+	Error           *string
+	ReceivedAt      time.Time
+	Source          string
+	CheckRunID      *int64
+	Note            *string
+	Force           bool
+	OnlyServices    []string
+	OnlyEnvironment *string
 }
 
 type Service struct {
@@ -344,6 +346,16 @@ type ServiceEnv struct {
 	CurrentDeploymentID uuid.NullUUID
 	EnvVersion          int64
 	CreatedAt           time.Time
+	BaseSpec            []byte
+}
+
+type ServiceEnvSetting struct {
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	Overrides    []byte
+	Version      int64
+	UpdatedBy    uuid.NullUUID
+	UpdatedAt    time.Time
 }
 
 type ServiceEvent struct {

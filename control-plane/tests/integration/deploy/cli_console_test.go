@@ -176,3 +176,72 @@ func TestTheCommandShowsDeploymentsPushesAndCancelsOne(t *testing.T) {
 		t.Fatalf("%d %s %s", code, out, e)
 	}
 }
+
+func TestTheCommandOverridesSettingsAndRedeploysWithoutBuilding(t *testing.T) {
+	w := newWorld(t)
+	h := w.addHost("host-1", capacity(8, 16384))
+	c := newCLIRig(t, w, w.owner.Token)
+	if code, out, e := c.run("link"); code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	_, _ = w.pushHead(zero)
+	w.giveAPISecrets()
+	w.finishBuild(w.lastBuild("api").ID)
+	h.succeed(h.next())
+	w.settled()
+	builds := len(w.buildsOf("api"))
+
+	code, out, e := c.run("settings", "api")
+	if code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	mustHave(t, "settings", out, "api (production)", "run.port", "8000", "transform.yaml", "run.command", "default", "Nothing is overridden")
+
+	// The command waits for the redeploy, which this test plays out as the host.
+	set := c.start("", "settings", "api", "set", "run.command=node dist/server.js --token=tok-9d1e")
+	cmd := h.next()
+	if got := cmd.GetDeployContainer().GetCommand(); strings.Join(got, "|") != "node|dist/server.js|--token=tok-9d1e" {
+		t.Fatalf("the host was told to run %q", got)
+	}
+	h.succeed(cmd)
+	code, out, e = set.wait(t, 60*time.Second)
+	if code != 0 {
+		t.Fatalf("settings set: %d\n%s\n%s", code, out, e)
+	}
+	mustHave(t, "settings set", out, "Updated run.command of api (production).", "Redeploying with the new settings.", "redeploy", "api: deployed")
+	if got := len(w.buildsOf("api")); got != builds {
+		t.Fatalf("%d builds, had %d: a start command rebuilt the image", got, builds)
+	}
+
+	_, out, _ = c.run("settings", "api")
+	mustHave(t, "settings", out, "override (transform.yaml: -)", "node dist/server.js --token=tok-9d1e")
+	_, out, _ = c.run("events", "api", "--kind", "settings.changed")
+	mustHave(t, "events", out, "settings.changed", "changed run.command")
+	if strings.Contains(out, "tok-9d1e") {
+		t.Fatalf("a value reached the timeline:\n%s", out)
+	}
+
+	// Restore, and a refused value says why.
+	restore := c.start("", "settings", "api", "unset", "run.command")
+	cmd = h.next()
+	if got := cmd.GetDeployContainer().GetCommand(); len(got) != 0 {
+		t.Fatalf("%q", got)
+	}
+	h.succeed(cmd)
+	if code, out, e := restore.wait(t, 60*time.Second); code != 0 {
+		t.Fatalf("%d\n%s\n%s", code, out, e)
+	}
+	if code, _, e := c.run("settings", "api", "set", "run.port=70000"); code != 1 || !strings.Contains(e, "out of range") {
+		t.Fatalf("%d %s", code, e)
+	}
+	if code, _, e := c.run("settings", "api", "unset", "run.port"); code != 1 || !strings.Contains(e, "not overridden") {
+		t.Fatalf("%d %s", code, e)
+	}
+	viewer := newCLIRig(t, w, w.viewer.Token)
+	if code, out, _ := viewer.run("settings", "api", "--org", "acme", "--project", "acme/shop"); code != 0 || !strings.Contains(out, "run.port") {
+		t.Fatalf("%d %s", code, out)
+	}
+	if code, _, e := viewer.run("settings", "api", "set", "run.port=9000", "--org", "acme", "--project", "acme/shop"); code != 1 || e == "" {
+		t.Fatalf("a viewer changed settings: %d %s", code, e)
+	}
+}

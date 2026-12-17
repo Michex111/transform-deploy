@@ -615,6 +615,39 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/EnvState" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/settings:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    get:
+      operationId: getServiceSettings
+      tags: [deployments]
+      summary: The settings of a service environment, each with where its value comes from (viewer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceSettings" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateServiceSettings
+      tags: [deployments]
+      summary: >-
+        Override or restore settings for one service environment (developer). transform.yaml stays the base. A service that
+        has been deployed is re-resolved at the head of its branch so the change takes effect; the response names that push.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateSettingsRequest" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpdateSettingsResponse" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/service-envs/{service_env_id}/domains:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -1468,10 +1501,54 @@ components:
         target_id: { type: string }
         metadata: { type: object, additionalProperties: true }
         created_at: { type: string, format: date-time }
+    SettingValue:
+      type: object
+      required: [key, kind, doc, value, from]
+      properties:
+        key: { type: string, example: run.command }
+        kind: { type: string, enum: [string, int, number] }
+        doc: { type: string }
+        value: { type: string, description: "What is in force; empty when nothing sets it" }
+        from: { type: string, enum: [override, transform.yaml, default] }
+        file: { type: string, description: "What transform.yaml says, when an override replaces it" }
+    ServiceSettings:
+      type: object
+      required: [service_env_id, version, settings, overrides]
+      properties:
+        service_env_id: { type: string, format: uuid }
+        version: { type: integer, format: int64, description: Counts edits; 0 when nothing was ever overridden }
+        settings:
+          type: array
+          items: { $ref: "#/components/schemas/SettingValue" }
+        overrides:
+          type: object
+          additionalProperties: { type: string }
+    UpdateSettingsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        set:
+          type: object
+          maxProperties: 20
+          additionalProperties: { type: string, maxLength: 4096 }
+        unset:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 64 }
+    UpdateSettingsResponse:
+      type: object
+      required: [settings]
+      properties:
+        settings: { $ref: "#/components/schemas/ServiceSettings" }
+        push_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The push that applies the change (follow it like a deploy's); null when nothing is deployed yet
     EventKind:
       type: string
       description: What happened. The list grows with the platform; clients should show an unknown kind rather than fail.
-      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed]
+      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, settings.changed]
     Event:
       type: object
       required: [id, kind, actor_kind, payload, created_at]

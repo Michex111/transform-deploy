@@ -74,6 +74,9 @@ message DeployContainer {
   string network = 9;
   // Extra container labels. Keys under "transform." are reserved and refused.
   map<string, string> labels = 10;
+  // Replaces the image's default command (Docker's Cmd), as an argument list: nothing runs it
+  // through a shell. Empty = the image's own. Needs the "command" capability.
+  repeated string command = 11;
 }
 
 message StopContainer {

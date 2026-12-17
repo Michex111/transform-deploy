@@ -80,9 +80,14 @@ func Dial(t testing.TB, addr string, c Creds, hello *pb.Hello) *Agent {
 	return a
 }
 
+// Capabilities is what the real agent advertises, so tests place work on hosts the way production does.
+func Capabilities() []string {
+	return []string{"container", "logs", "static_site", "metrics", "command"}
+}
+
 // Hello builds a Hello for an agent id.
 func Hello(agentID string, apps ...*pb.ManagedApp) *pb.Hello {
-	return &pb.Hello{AgentId: agentID, AgentVersion: "fake-1", Hostname: "fakehost", Capabilities: []string{"container"}, Apps: apps}
+	return &pb.Hello{AgentId: agentID, AgentVersion: "fake-1", Hostname: "fakehost", Capabilities: Capabilities(), Apps: apps}
 }
 
 // Send writes a message; it fails the test on a transport error.

@@ -137,6 +137,7 @@ func Assemble(in Input) (*Command, error) {
 		Env:          env,
 		SecretKeys:   keys,
 		RegistryAuth: registry.DockerAuth(in.RegistryAddr, in.Ticket),
+		Command:      in.Spec.Command,
 	}
 	if in.Spec.Port > 0 {
 		hostIP := in.HostIP

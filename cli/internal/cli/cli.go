@@ -29,6 +29,7 @@ in a repository:
   rollback <service>       go back to the last good build
   logs <service>           what the service printed (-f to follow, --build for the build log)
   env list|set|unset       a service's environment variables and secrets
+  settings <service>       build and start settings, and where each value comes from; set / unset to override
   domains list|add|verify|remove   custom domains of a service
   why [service]            explain which services a change would build and why
   events [service]         what happened to your services (-f to follow)
@@ -105,6 +106,8 @@ func (e *Env) Run(args []string) int {
 		return e.hostsCmd(rest)
 	case "domains":
 		return e.domainsCmd(rest)
+	case "settings":
+		return e.settingsCmd(rest)
 	case "plan":
 		return e.planCmd(rest)
 	case "events":

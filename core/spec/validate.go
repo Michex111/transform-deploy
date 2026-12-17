@@ -170,6 +170,11 @@ func (v *validator) container(at func(...any) []any, label func(...string) strin
 			v.errf(at("run", "resources", "memory"), label("run", "resources", "memory"), "memory must be between 6Mi and 1Ti")
 		}
 	}
+	if r.Command != "" {
+		if _, err := SplitCommand(r.Command); err != nil {
+			v.errf(at("run", "command"), label("run", "command"), "%v", err)
+		}
+	}
 	if len(r.Secrets) > MaxSecrets {
 		v.errf(at("run", "secrets"), label("run", "secrets"), "%d secrets; the limit is %d", len(r.Secrets), MaxSecrets)
 	}
@@ -258,7 +263,7 @@ func (v *validator) static(at func(...any) []any, label func(...string) string, 
 }
 
 func runIsZero(r Run) bool {
-	return r.Port == 0 && r.Health == nil && r.Resources == (Resources{}) && len(r.Secrets) == 0
+	return r.Port == 0 && r.Command == "" && r.Health == nil && r.Resources == (Resources{}) && len(r.Secrets) == 0
 }
 
 // repoPath checks a repository-relative path and returns its cleaned form.
@@ -331,4 +336,16 @@ func ParseDuration(s string) (time.Duration, error) {
 		return 0, fmt.Errorf("%q must be a whole number of seconds", s)
 	}
 	return d, nil
+}
+
+// ValidateService checks one service on its own, the way the whole file is checked. Warnings that are
+// about the file as a whole (such as watching every file) are included; callers that only care about
+// errors filter them.
+func ValidateService(name string, s *Service) []Issue {
+	var issues []Issue
+	v := &validator{add: func(sev Severity, line, col int, path, msg string) {
+		issues = append(issues, Issue{Severity: sev, Line: line, Col: col, Path: path, Message: msg})
+	}}
+	v.service(name, s)
+	return issues
 }

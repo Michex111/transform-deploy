@@ -118,12 +118,19 @@ type canonRun struct {
 	NanoCPUs    int64        `json:"nano_cpus"`
 	MemoryBytes int64        `json:"memory_bytes"`
 	Secrets     []string     `json:"secrets"`
+	// Command is left out when empty, so a service without one has the same canonical form (and the
+	// same cache keys) as before the field existed.
+	Command []string `json:"command,omitempty"`
 }
 
 // RuntimeSpecJSON is the canonical JSON of how the service runs. It is
 // independent of the build, so changing a port or limit redeploys without rebuilding.
 func (s *Service) RuntimeSpecJSON() []byte {
 	c := canonRun{V: canonVersion, Port: s.Run.Port, Secrets: []string{}}
+	if s.Run.Command != "" {
+		// A command that cannot be split is a validation error, which stops it from getting this far.
+		c.Command, _ = SplitCommand(s.Run.Command)
+	}
 	if h := s.Run.Health; h != nil {
 		ch := &canonHealth{ExpectStatus: h.ExpectStatus,
 			TimeoutSecs:  int64(DefaultHealthTimeout / time.Second),

@@ -78,7 +78,7 @@ func (q *Queries) AllocatePort(ctx context.Context, arg AllocatePortParams) (Por
 }
 
 const bumpEnvVersion = `-- name: BumpEnvVersion :one
-update service_envs set env_version = env_version + 1 where org_id = $1 and id = $2 returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at
+update service_envs set env_version = env_version + 1 where org_id = $1 and id = $2 returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec
 `
 
 type BumpEnvVersionParams struct {
@@ -102,6 +102,7 @@ func (q *Queries) BumpEnvVersion(ctx context.Context, arg BumpEnvVersionParams) 
 		&i.CurrentDeploymentID,
 		&i.EnvVersion,
 		&i.CreatedAt,
+		&i.BaseSpec,
 	)
 	return i, err
 }
@@ -426,7 +427,7 @@ func (q *Queries) GetPortAllocationOnHost(ctx context.Context, arg GetPortAlloca
 }
 
 const getServiceEnvDetail = `-- name: GetServiceEnvDetail :one
-select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, s.name as service_name, s.type as service_type, s.status as service_status,
+select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, s.name as service_name, s.type as service_type, s.status as service_status,
        e.name as environment_name, e.branch as environment_branch, e.host_selector,
        p.full_name as project_name, p.default_branch
 from service_envs se
@@ -449,6 +450,7 @@ type GetServiceEnvDetailRow struct {
 	CurrentDeploymentID uuid.NullUUID
 	EnvVersion          int64
 	CreatedAt           time.Time
+	BaseSpec            []byte
 	ServiceName         string
 	ServiceType         string
 	ServiceStatus       string
@@ -476,6 +478,7 @@ func (q *Queries) GetServiceEnvDetail(ctx context.Context, id uuid.UUID) (GetSer
 		&i.CurrentDeploymentID,
 		&i.EnvVersion,
 		&i.CreatedAt,
+		&i.BaseSpec,
 		&i.ServiceName,
 		&i.ServiceType,
 		&i.ServiceStatus,
@@ -489,7 +492,7 @@ func (q *Queries) GetServiceEnvDetail(ctx context.Context, id uuid.UUID) (GetSer
 }
 
 const getServiceEnvForOrg = `-- name: GetServiceEnvForOrg :one
-select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at from service_envs where org_id = $1 and id = $2
+select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec from service_envs where org_id = $1 and id = $2
 `
 
 type GetServiceEnvForOrgParams struct {
@@ -513,6 +516,7 @@ func (q *Queries) GetServiceEnvForOrg(ctx context.Context, arg GetServiceEnvForO
 		&i.CurrentDeploymentID,
 		&i.EnvVersion,
 		&i.CreatedAt,
+		&i.BaseSpec,
 	)
 	return i, err
 }
@@ -620,6 +624,33 @@ type InsertDeploymentEventParams struct {
 
 func (q *Queries) InsertDeploymentEvent(ctx context.Context, arg InsertDeploymentEventParams) error {
 	_, err := q.db.Exec(ctx, insertDeploymentEvent,
+		arg.OrgID,
+		arg.DeploymentID,
+		arg.Kind,
+		arg.Message,
+	)
+	return err
+}
+
+const insertDeploymentEventOnce = `-- name: InsertDeploymentEventOnce :exec
+insert into deployment_events (org_id, deployment_id, kind, message)
+select $1, $2, $3, $4
+where not exists (
+    select 1 from (select kind, message from deployment_events where deployment_id = $2 order by id desc limit 1) last
+    where last.kind = $3 and last.message = $4)
+`
+
+type InsertDeploymentEventOnceParams struct {
+	OrgID        uuid.UUID
+	DeploymentID uuid.UUID
+	Kind         string
+	Message      string
+}
+
+// Not again when the deployment's latest event already says the same: a wait that is retried every few
+// seconds is one line in its history, not hundreds.
+func (q *Queries) InsertDeploymentEventOnce(ctx context.Context, arg InsertDeploymentEventOnceParams) error {
+	_, err := q.db.Exec(ctx, insertDeploymentEventOnce,
 		arg.OrgID,
 		arg.DeploymentID,
 		arg.Kind,
@@ -1066,7 +1097,7 @@ func (q *Queries) ListServiceEnvDeployments(ctx context.Context, arg ListService
 }
 
 const listServiceEnvViews = `-- name: ListServiceEnvViews :many
-select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, s.name as service_name, s.type as service_type, s.status as service_status,
+select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, s.name as service_name, s.type as service_type, s.status as service_status,
        e.name as environment_name, h.name as host_name, t.port as host_port
 from service_envs se
 join services s on s.id = se.service_id
@@ -1098,6 +1129,7 @@ type ListServiceEnvViewsRow struct {
 	CurrentDeploymentID uuid.NullUUID
 	EnvVersion          int64
 	CreatedAt           time.Time
+	BaseSpec            []byte
 	ServiceName         string
 	ServiceType         string
 	ServiceStatus       string
@@ -1129,6 +1161,7 @@ func (q *Queries) ListServiceEnvViews(ctx context.Context, arg ListServiceEnvVie
 			&i.CurrentDeploymentID,
 			&i.EnvVersion,
 			&i.CreatedAt,
+			&i.BaseSpec,
 			&i.ServiceName,
 			&i.ServiceType,
 			&i.ServiceStatus,
@@ -1184,7 +1217,7 @@ func (q *Queries) LockHostPorts(ctx context.Context, dollar_1 string) error {
 }
 
 const lockServiceEnv = `-- name: LockServiceEnv :one
-select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at from service_envs where id = $1 for update
+select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec from service_envs where id = $1 for update
 `
 
 func (q *Queries) LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv, error) {
@@ -1203,6 +1236,7 @@ func (q *Queries) LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv,
 		&i.CurrentDeploymentID,
 		&i.EnvVersion,
 		&i.CreatedAt,
+		&i.BaseSpec,
 	)
 	return i, err
 }

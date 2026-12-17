@@ -23,6 +23,7 @@ const (
 	DeployCanceled  Kind = "deploy.canceled"
 	DeploySkipped   Kind = "deploy.skipped"
 	PlanChanged     Kind = "org.plan_changed"
+	SettingsChanged Kind = "settings.changed"
 )
 
 // kinds is the registry: every Kind and what it means, for the API's documentation and for
@@ -34,6 +35,7 @@ var kinds = map[Kind]string{
 	DeployCanceled:  "A deployment was canceled before it finished",
 	DeploySkipped:   "A deployment was not needed because the release is already running",
 	PlanChanged:     "The organization moved to another plan",
+	SettingsChanged: "Settings of a service environment were overridden or restored (the names, never the values)",
 }
 
 // Kinds returns every registered kind, sorted.

@@ -696,7 +696,10 @@ type DeployContainer struct {
 	// other. Empty = Docker's default bridge (the legacy behaviour).
 	Network string `protobuf:"bytes,9,opt,name=network,proto3" json:"network,omitempty"`
 	// Extra container labels. Keys under "transform." are reserved and refused.
-	Labels        map[string]string `protobuf:"bytes,10,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Labels map[string]string `protobuf:"bytes,10,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Replaces the image's default command (Docker's Cmd), as an argument list: nothing runs it
+	// through a shell. Empty = the image's own. Needs the "command" capability.
+	Command       []string `protobuf:"bytes,11,rep,name=command,proto3" json:"command,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -797,6 +800,13 @@ func (x *DeployContainer) GetNetwork() string {
 func (x *DeployContainer) GetLabels() map[string]string {
 	if x != nil {
 		return x.Labels
+	}
+	return nil
+}
+
+func (x *DeployContainer) GetCommand() []string {
+	if x != nil {
+		return x.Command
 	}
 	return nil
 }
@@ -2398,7 +2408,7 @@ const file_deployer_proto_rawDesc = "" +
 	"\x06docker\x18\x03 \x01(\v2\x1e.deployer.v1.DockerHealthCheckH\x00R\x06docker\x12!\n" +
 	"\ftimeout_secs\x18\x04 \x01(\rR\vtimeoutSecs\x12#\n" +
 	"\rinterval_secs\x18\x05 \x01(\rR\fintervalSecsB\a\n" +
-	"\x05check\"\x9f\x04\n" +
+	"\x05check\"\xb9\x04\n" +
 	"\x0fDeployContainer\x12\x10\n" +
 	"\x03app\x18\x01 \x01(\tR\x03app\x12\x14\n" +
 	"\x05image\x18\x02 \x01(\tR\x05image\x127\n" +
@@ -2411,7 +2421,8 @@ const file_deployer_proto_rawDesc = "" +
 	"\tresources\x18\b \x01(\v2\x16.deployer.v1.ResourcesR\tresources\x12\x18\n" +
 	"\anetwork\x18\t \x01(\tR\anetwork\x12@\n" +
 	"\x06labels\x18\n" +
-	" \x03(\v2(.deployer.v1.DeployContainer.LabelsEntryR\x06labels\x1a6\n" +
+	" \x03(\v2(.deployer.v1.DeployContainer.LabelsEntryR\x06labels\x12\x18\n" +
+	"\acommand\x18\v \x03(\tR\acommand\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a9\n" +

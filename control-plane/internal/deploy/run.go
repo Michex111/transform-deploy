@@ -69,8 +69,10 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 	var detail db.GetServiceEnvDetailRow
 	var final string // the state start ended the deployment in, for reporting
 	var finalMsg string
+	var waitingNote string // why the deployment cannot start yet, when that is placement
+	var waitingOrg uuid.UUID
 	err := d.Store.WithPgxTx(ctx, func(_ pgx.Tx, q *db.Queries) error {
-		out, final, finalMsg = started{}, "", ""
+		out, final, finalMsg, waitingNote = started{}, "", "", ""
 		cur, err := q.GetDeployment(ctx, id)
 		if err != nil {
 			return err
@@ -120,6 +122,7 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 			var nh *NoHostError
 			if errors.As(err, &nh) {
 				if d.now().Sub(cur.CreatedAt) < d.Cfg.QueueTimeout {
+					waitingNote, waitingOrg = "waiting for a host: "+nh.Error(), cur.OrgID
 					return &SnoozeError{After: 5 * time.Second, Reason: nh.Error()}
 				}
 				return end("failed", nh.Error())
@@ -160,6 +163,15 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 		return q.InsertDeploymentEvent(ctx, db.InsertDeploymentEventParams{
 			OrgID: dep.OrgID, DeploymentID: id, Kind: "placed", Message: "assigned to host " + host.Name})
 	})
+	var snooze *SnoozeError
+	if errors.As(err, &snooze) && waitingNote != "" {
+		// The transaction rolled back, so the note is written on its own: a person looking at a
+		// deployment that is not starting should be able to see why.
+		if nerr := d.Store.InsertDeploymentEventOnce(ctx, db.InsertDeploymentEventOnceParams{
+			OrgID: waitingOrg, DeploymentID: id, Kind: "waiting", Message: waitingNote}); nerr != nil {
+			d.Log.WarnContext(ctx, "record why a deployment waits", "deployment_id", id.String(), "err", nerr)
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -265,6 +277,10 @@ func (d *Deployer) liveHost(ctx context.Context, q *db.Queries, se db.GetService
 
 func needOf(rs spec.RuntimeSpec) Need {
 	n := Need{CPU: DefaultCPU, Memory: DefaultMemory}
+	if len(rs.Command) > 0 {
+		// An agent that predates the field would start the image's own command and say nothing: refuse such a host.
+		n.Capabilities = []string{"command"}
+	}
 	if rs.NanoCPUs > 0 {
 		n.CPU = float64(rs.NanoCPUs) / 1e9
 	}

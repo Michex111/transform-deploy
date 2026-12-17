@@ -23,6 +23,8 @@ type RuntimeSpec struct {
 	NanoCPUs    int64          `json:"nano_cpus"`
 	MemoryBytes int64          `json:"memory_bytes"`
 	Secrets     []string       `json:"secrets"`
+	// Command is the argument list that replaces the image's command; empty keeps the image's.
+	Command []string `json:"command,omitempty"`
 }
 
 // ParseRuntimeSpec decodes what RuntimeSpecJSON produced.
@@ -51,7 +53,7 @@ func ParseRuntimeSpec(raw []byte) (RuntimeSpec, error) {
 // database that stores JSON as jsonb reorders keys and adds spaces, so keys
 // computed from stored copies must go through here.
 func (rs RuntimeSpec) CanonicalJSON() []byte {
-	c := canonRun{V: canonVersion, Port: rs.Port, NanoCPUs: rs.NanoCPUs, MemoryBytes: rs.MemoryBytes, Secrets: []string{}}
+	c := canonRun{V: canonVersion, Port: rs.Port, NanoCPUs: rs.NanoCPUs, MemoryBytes: rs.MemoryBytes, Secrets: []string{}, Command: rs.Command}
 	if rs.Health != nil {
 		c.Health = &canonHealth{Kind: rs.Health.Kind, Path: rs.Health.Path, ExpectStatus: rs.Health.ExpectStatus,
 			TimeoutSecs: rs.Health.TimeoutSecs, IntervalSecs: rs.Health.IntervalSecs}
