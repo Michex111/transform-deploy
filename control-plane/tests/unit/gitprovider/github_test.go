@@ -398,3 +398,55 @@ func TestBranchHead(t *testing.T) {
 		}
 	}
 }
+
+func TestCommitOnBranch(t *testing.T) {
+	gh := fakegithub.New(t)
+	inst := gh.AddInstallation("acme", "Organization")
+	src := support.NewMonorepo(t)
+	repo := gh.AddRepo(inst, "acme/shop", src)
+	p := gh.Provider()
+	ctx := context.Background()
+
+	first := src.Head()
+	src.Write("README.md", "second\n")
+	second := src.Commit("second")
+	src.Git("checkout", "-q", "-b", "side", first)
+	src.Write("README.md", "side\n")
+	side := src.Commit("side only")
+	src.Git("checkout", "-q", "main")
+	repo.Sync()
+
+	// An older commit, the head itself, and an abbreviation all resolve to the full id.
+	for name, tc := range map[string]struct{ ref, want string }{
+		"older": {first, first}, "head": {second, second}, "abbreviated": {first[:9], first},
+	} {
+		got, err := p.CommitOnBranch(ctx, inst.ID, "acme/shop", tc.ref, "main")
+		if err != nil || got != tc.want {
+			t.Errorf("%s: %q %v, want %q", name, got, err, tc.want)
+		}
+	}
+	// A commit that exists but is not in the branch's history is a different answer from one that does not exist.
+	if _, err := p.CommitOnBranch(ctx, inst.ID, "acme/shop", side, "main"); !errors.Is(err, gitprovider.ErrNotOnBranch) {
+		t.Errorf("another branch's commit: %v", err)
+	}
+	if _, err := p.CommitOnBranch(ctx, inst.ID, "acme/shop", second, "side"); !errors.Is(err, gitprovider.ErrNotOnBranch) {
+		t.Errorf("a commit the side branch lacks: %v", err)
+	}
+	if _, err := p.CommitOnBranch(ctx, inst.ID, "acme/shop", "deadbeefdeadbeef", "main"); !errors.Is(err, gitprovider.ErrNotFound) {
+		t.Errorf("an unknown commit: %v", err)
+	}
+	// Anything that is not a hexadecimal commit id, or that could change the request path, never reaches GitHub.
+	before := len(gh.Requests())
+	for name, args := range map[string][3]string{
+		"a ref name": {"acme/shop", "main", "main"}, "traversal": {"acme/shop", "../../x", "main"}, "too short": {"acme/shop", "abc", "main"},
+		"upper case": {"acme/shop", strings.ToUpper(first), "main"}, "query": {"acme/shop", first + "?x=1", "main"},
+		"empty branch": {"acme/shop", first, ""}, "bad repo": {"acme/../x", first, "main"},
+	} {
+		if _, err := p.CommitOnBranch(ctx, inst.ID, args[0], args[1], args[2]); !errors.Is(err, gitprovider.ErrNotFound) {
+			t.Errorf("%s: %v, want ErrNotFound", name, err)
+		}
+	}
+	if n := len(gh.Requests()) - before; n != 0 {
+		t.Errorf("%d requests were made for names that are refused before sending", n)
+	}
+}

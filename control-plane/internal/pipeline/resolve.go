@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"transform-deploy/control-plane/internal/deploy"
+	"transform-deploy/control-plane/internal/entitlements"
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
@@ -34,7 +35,9 @@ type Resolver struct {
 	Jobs     Enqueuer
 	// Deploys plans the deployment of decisions that need no build. Nil leaves deploying to the caller.
 	Deploys *deploy.Deployer
-	Log     *slog.Logger
+	// Plans decides whether the organization's plan allows another service; nil allows any number.
+	Plans entitlements.Checker
+	Log   *slog.Logger
 }
 
 var supersededCheck = checkOutcome{
@@ -340,6 +343,33 @@ func (r *Resolver) evaluate(ctx context.Context, pc *pushCtx, res *spec.Result, 
 				continue
 			}
 			file := res.File.Services[name]
+			if r.Plans != nil {
+				// A service the plan has no room for is not created: it would be a name nobody can deploy. The
+				// push says so, and every service that fits is handled as usual.
+				cur, err := q.GetServiceByName(ctx, db.GetServiceByNameParams{ProjectID: pc.project.ID, Name: name})
+				switch {
+				case err == nil && cur.Status == "active":
+				case err != nil && !errors.Is(store.NotFound(err), store.ErrNotFound):
+					return err
+				default:
+					n, err := q.CountActiveServices(ctx, pc.project.OrgID)
+					if err != nil {
+						return err
+					}
+					if err := r.Plans.Limit(ctx, pc.project.OrgID, entitlements.LimitServices, int(n)+1); err != nil {
+						re, ok := entitlements.IsRequired(err)
+						if !ok {
+							return err
+						}
+						reason := "not created: " + re.Detail
+						if re.Required != "" {
+							reason += "; the " + re.Required + " plan has room"
+						}
+						rows = append(rows, row{service: name, env: "", outcome: "error", reason: reason})
+						continue
+					}
+				}
+			}
 			s, err := q.UpsertService(ctx, db.UpsertServiceParams{OrgID: pc.project.OrgID, ProjectID: pc.project.ID, Name: name, Type: file.Type})
 			if err != nil {
 				return err

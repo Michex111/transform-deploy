@@ -32,7 +32,9 @@ type Querier interface {
 	ClearHostApps(ctx context.Context, hostID uuid.UUID) error
 	// Only the host the command belongs to can complete it, and only once.
 	CompleteCommand(ctx context.Context, arg CompleteCommandParams) (AgentCommand, error)
+	CountActiveServices(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CountCustomDomains(ctx context.Context, arg CountCustomDomainsParams) (int64, error)
+	CountDeployHooks(ctx context.Context, projectID uuid.UUID) (int64, error)
 	CountEnvVars(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
 	CountLiveServiceEnvsInEnvironment(ctx context.Context, environmentID uuid.UUID) (int64, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
@@ -74,6 +76,7 @@ type Querier interface {
 	GetCachedBuild(ctx context.Context, arg GetCachedBuildParams) (Build, error)
 	GetCommand(ctx context.Context, requestID string) (AgentCommand, error)
 	GetDecision(ctx context.Context, id uuid.UUID) (Decision, error)
+	GetDeployHookByToken(ctx context.Context, tokenHash []byte) (GetDeployHookByTokenRow, error)
 	GetDeployment(ctx context.Context, id uuid.UUID) (Deployment, error)
 	GetDeploymentForOrg(ctx context.Context, arg GetDeploymentForOrgParams) (Deployment, error)
 	GetDeploymentTarget(ctx context.Context, deploymentID uuid.UUID) (DeploymentTarget, error)
@@ -108,6 +111,7 @@ type Querier interface {
 	GetProjectByRepoAny(ctx context.Context, arg GetProjectByRepoAnyParams) (Project, error)
 	GetPush(ctx context.Context, id uuid.UUID) (Push, error)
 	GetPushForProject(ctx context.Context, arg GetPushForProjectParams) (Push, error)
+	GetServiceByName(ctx context.Context, arg GetServiceByNameParams) (Service, error)
 	// Everything needed to describe, place and deploy a service environment.
 	GetServiceEnvDetail(ctx context.Context, id uuid.UUID) (GetServiceEnvDetailRow, error)
 	GetServiceEnvForDecision(ctx context.Context, arg GetServiceEnvForDecisionParams) (ServiceEnv, error)
@@ -129,6 +133,7 @@ type Querier interface {
 	InsertBuildLog(ctx context.Context, arg []InsertBuildLogParams) (int64, error)
 	InsertCommand(ctx context.Context, arg InsertCommandParams) (AgentCommand, error)
 	InsertCustomDomain(ctx context.Context, arg InsertCustomDomainParams) (Domain, error)
+	InsertDeployHook(ctx context.Context, arg InsertDeployHookParams) (DeployHook, error)
 	InsertDeployment(ctx context.Context, arg InsertDeploymentParams) (Deployment, error)
 	InsertDeploymentEvent(ctx context.Context, arg InsertDeploymentEventParams) error
 	// Not again when the deployment's latest event already says the same: a wait that is retried every few
@@ -159,6 +164,7 @@ type Querier interface {
 	ListDecisionsForPushes(ctx context.Context, arg ListDecisionsForPushesParams) ([]ListDecisionsForPushesRow, error)
 	// Build decisions whose build succeeded and that nobody deployed, and that no later push has overruled.
 	ListDecisionsToDeploy(ctx context.Context, arg ListDecisionsToDeployParams) ([]ListDecisionsToDeployRow, error)
+	ListDeployHooks(ctx context.Context, arg ListDeployHooksParams) ([]ListDeployHooksRow, error)
 	ListDeploymentEvents(ctx context.Context, arg ListDeploymentEventsParams) ([]DeploymentEvent, error)
 	ListDeploymentTargets(ctx context.Context, deploymentID uuid.UUID) ([]ListDeploymentTargetsRow, error)
 	ListDomains(ctx context.Context, arg ListDomainsParams) ([]Domain, error)
@@ -230,6 +236,7 @@ type Querier interface {
 	// The same organization connects an installation again (after uninstalling, or to refresh its account).
 	ReviveInstallation(ctx context.Context, arg ReviveInstallationParams) (GitInstallation, error)
 	ReviveProject(ctx context.Context, arg ReviveProjectParams) (Project, error)
+	RevokeDeployHook(ctx context.Context, arg RevokeDeployHookParams) (int64, error)
 	SetBuildLogKey(ctx context.Context, arg SetBuildLogKeyParams) error
 	SetCommandProgress(ctx context.Context, arg SetCommandProgressParams) (AgentCommand, error)
 	SetDeploymentProviderID(ctx context.Context, arg SetDeploymentProviderIDParams) error
@@ -256,6 +263,8 @@ type Querier interface {
 	SupersedePendingPushDeployments(ctx context.Context, arg SupersedePendingPushDeploymentsParams) error
 	// Zero rows means the session was replaced or reaped, or the host was disabled: the caller must hang up.
 	TouchAgentSession(ctx context.Context, arg TouchAgentSessionParams) (int64, error)
+	// Claims a call: at most one per interval, so a stuck loop on the caller's side cannot flood the queue.
+	TouchDeployHook(ctx context.Context, arg TouchDeployHookParams) (uuid.UUID, error)
 	TouchHostSeen(ctx context.Context, id uuid.UUID) error
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
 	UpdateEnvironment(ctx context.Context, arg UpdateEnvironmentParams) (Environment, error)

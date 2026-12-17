@@ -23,6 +23,8 @@ const (
 var (
 	// ErrNotFound: the resource (repository, installation) does not exist or is not visible.
 	ErrNotFound = errors.New("not found")
+	// ErrNotOnBranch: the commit exists but is not part of the branch's history.
+	ErrNotOnBranch = errors.New("commit is not on the branch")
 	// ErrInstallationGone: the installation was removed or suspended.
 	ErrInstallationGone = errors.New("installation removed or suspended")
 	// ErrUnauthorized: the user token or code is not valid.
@@ -127,6 +129,10 @@ type Provider interface {
 	Repo(ctx context.Context, installationID, repoID int64) (Repo, error)
 	// BranchHead returns the commit a branch points at (ErrNotFound for a missing branch or an empty repository).
 	BranchHead(ctx context.Context, installationID int64, repoFullName, branch string) (sha string, err error)
+	// CommitOnBranch resolves a commit (a full or abbreviated id) and checks it is part of the branch's history,
+	// the branch head included. It returns the full id. ErrNotFound: no such commit or branch; ErrNotOnBranch:
+	// the commit exists elsewhere (another branch, or newer than the branch head).
+	CommitOnBranch(ctx context.Context, installationID int64, repoFullName, ref, branch string) (sha string, err error)
 	// CreateCheckRun and UpdateCheckRun report a push's outcome on the commit.
 	CreateCheckRun(ctx context.Context, installationID int64, repoFullName string, run CheckRun) (int64, error)
 	UpdateCheckRun(ctx context.Context, installationID int64, repoFullName string, id int64, run CheckRun) error

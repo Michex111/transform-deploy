@@ -257,6 +257,19 @@ func (e *Env) deploys(args []string) int {
 	return ExitOK
 }
 
+// validCommitID is a hexadecimal commit id of 7 to 64 characters.
+func validCommitID(s string) bool {
+	if len(s) < 7 || len(s) > 64 {
+		return false
+	}
+	for _, r := range strings.ToLower(s) {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 func short8(id string) string {
 	if len(id) > 8 {
 		return id[:8]
@@ -271,11 +284,16 @@ func (e *Env) deploy(args []string) int {
 	c.register(fs)
 	env := fs.String("env", "production", "the environment whose branch is deployed")
 	force := fs.Bool("force", false, "redeploy services even if nothing they watch changed")
+	sha := fs.String("sha", "", "deploy this commit (it must be in the branch's history) instead of the branch head")
 	wait := fs.Bool("wait", true, "wait for the deployments to finish")
 	timeout := fs.Duration("timeout", 30*time.Minute, "how long to wait")
 	pos, code, done := parseFlags(fs, args)
 	if done {
 		return code
+	}
+	if *sha != "" && !validCommitID(*sha) {
+		_, _ = fmt.Fprintln(e.Stderr, "usage: --sha takes a commit id of 7 to 64 hexadecimal characters")
+		return ExitUsage
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
 	defer cancel()
@@ -287,7 +305,14 @@ func (e *Env) deploy(args []string) int {
 		PushID string `json:"push_id"`
 		SHA    string `json:"sha"`
 	}
+	// Naming services deploys only those; the others are left alone.
 	body := map[string]any{"environment": *env, "force": *force}
+	if *sha != "" {
+		body["sha"] = strings.ToLower(*sha)
+	}
+	if len(pos) > 0 {
+		body["services"] = pos
+	}
 	if err := s.api.Do(ctx, http.MethodPost, apiclient.Path("/api/v1/orgs/%s/projects/%s/deploy", s.org, s.proj.ProjectID), body, &resp); err != nil {
 		return e.fail(err)
 	}

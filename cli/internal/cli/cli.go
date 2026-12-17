@@ -24,7 +24,9 @@ sign in:
 in a repository:
   link [owner/repo]        connect this checkout to a project
   status                   every service: what is running, and where
-  deploy [service...]      deploy the head of the environment's branch (--force: even if unchanged)
+  deploy [service...]      deploy the head of the environment's branch (--force: even if unchanged;
+                           --sha COMMIT: an older commit; naming services deploys only those)
+  deploy-hooks             addresses that start a deploy when called: list, create, revoke
   deploys [service]        recent deployments
   rollback <service>       go back to the last good build
   suspend|resume <service> stop a service (it answers 503) or start it again
@@ -111,6 +113,8 @@ func (e *Env) Run(args []string) int {
 		return e.domainsCmd(rest)
 	case "suspend", "resume", "delete", "restore":
 		return e.lifecycle(args[0], rest)
+	case "deploy-hooks", "hooks":
+		return e.deployHooksCmd(rest)
 	case "environments", "envs":
 		return e.environmentsCmd(rest)
 	case "settings":

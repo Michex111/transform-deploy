@@ -18,6 +18,7 @@ import (
 	"transform-deploy/control-plane/internal/blob"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/deploy"
+	"transform-deploy/control-plane/internal/entitlements"
 	"transform-deploy/control-plane/internal/events"
 	"transform-deploy/control-plane/internal/githubauth"
 	"transform-deploy/control-plane/internal/githubhook"
@@ -109,6 +110,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	app := &App{Cfg: cfg, Log: log, Store: st}
 	apiServer := &api.Server{Cfg: cfg, Store: st, Sessions: sessions, Log: log, Instances: cfg.InstanceTypes}
 	mux.HandleFunc("GET /api/v1/cli/config", apiServer.CLIConfig)
+	mux.HandleFunc("POST /hooks/deploy/{token}", apiServer.DeployHook)
 	app.API = apiServer
 	app.Events = &events.Bus{Pool: st.Pool, Log: log}
 	apiServer.Events = app.Events
@@ -225,6 +227,7 @@ func (a *App) setupGitHub(mux *http.ServeMux, sessions *auth.Sessions) error {
 	}
 	jc.Resolver = &pipeline.Resolver{
 		Store: a.Store, Provider: prov, Jobs: jc, Log: a.Log,
+		Plans: entitlements.New(entitlements.StoreSource{Q: a.Store.Queries}),
 		// http remotes are for development against a local fake only; production refuses the flag.
 		Mirror: &gitmirror.Mirror{Root: a.Cfg.MirrorDir, AllowInsecureHTTP: a.Cfg.AllowInsecureHTTP},
 	}

@@ -254,3 +254,13 @@ type ServiceSettings struct {
 	Settings     []SettingValue    `json:"settings"`
 	Overrides    map[string]string `json:"overrides"`
 }
+
+// DeployHook is an address that starts a deploy of one environment when called.
+type DeployHook struct {
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	Environment string     `json:"environment"`
+	Hint        string     `json:"hint"`
+	CreatedAt   time.Time  `json:"created_at"`
+	LastUsedAt  *time.Time `json:"last_used_at"`
+}

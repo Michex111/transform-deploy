@@ -302,6 +302,45 @@ func (g *GitHub) BranchHead(ctx context.Context, installationID int64, repoFullN
 	return out.Commit.SHA, nil
 }
 
+// CommitOnBranch implements Provider. GitHub's compare of ref...branch says whether the branch is ahead
+// of (or at) the commit, which is the same as the commit being in the branch's history.
+func (g *GitHub) CommitOnBranch(ctx context.Context, installationID int64, repoFullName, ref, branch string) (string, error) {
+	if !validRepoName(repoFullName) || branch == "" || len(branch) > 255 || !validCommitRef(ref) {
+		return "", ErrNotFound
+	}
+	var out struct {
+		Status     string `json:"status"`
+		BaseCommit struct {
+			SHA string `json:"sha"`
+		} `json:"base_commit"`
+	}
+	path := "/repos/" + repoFullName + "/compare/" + ref + "..." + url.PathEscape(branch) + "?per_page=1"
+	err := g.withToken(ctx, installationID, ScopeResolve, func(token string) error {
+		return g.call(ctx, http.MethodGet, path, token, nil, &out)
+	})
+	if err != nil {
+		return "", err
+	}
+	switch out.Status {
+	case "ahead", "identical":
+		return out.BaseCommit.SHA, nil
+	}
+	return "", ErrNotOnBranch
+}
+
+// validCommitRef accepts a hexadecimal commit id of 7 to 64 characters, so nothing else can reach a request path.
+func validCommitRef(s string) bool {
+	if len(s) < 7 || len(s) > 64 {
+		return false
+	}
+	for _, r := range s {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 // validRepoName accepts owner/name with GitHub's character set, so a value that
 // came from stored data can never add path segments to a request.
 func validRepoName(s string) bool {

@@ -12,6 +12,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countActiveServices = `-- name: CountActiveServices :one
+select count(*) from services where org_id = $1 and status = 'active'
+`
+
+func (q *Queries) CountActiveServices(ctx context.Context, orgID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveServices, orgID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countLiveServiceEnvsInEnvironment = `-- name: CountLiveServiceEnvsInEnvironment :one
 select count(*) from service_envs where environment_id = $1 and deleted_at is null and current_deployment_id is not null
 `
@@ -21,6 +32,30 @@ func (q *Queries) CountLiveServiceEnvsInEnvironment(ctx context.Context, environ
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const getServiceByName = `-- name: GetServiceByName :one
+select id, org_id, project_id, name, type, status, created_at from services where project_id = $1 and name = $2
+`
+
+type GetServiceByNameParams struct {
+	ProjectID uuid.UUID
+	Name      string
+}
+
+func (q *Queries) GetServiceByName(ctx context.Context, arg GetServiceByNameParams) (Service, error) {
+	row := q.db.QueryRow(ctx, getServiceByName, arg.ProjectID, arg.Name)
+	var i Service
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.ProjectID,
+		&i.Name,
+		&i.Type,
+		&i.Status,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const listUnfinishedDeployments = `-- name: ListUnfinishedDeployments :many

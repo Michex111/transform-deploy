@@ -270,6 +270,58 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Environment" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/deploy-hooks:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listDeployHooks
+      tags: [deployments]
+      summary: The project's deploy hooks, without their addresses (developer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeployHookList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createDeployHook
+      tags: [deployments]
+      summary: Make a hook that deploys an environment when its address is called (admin). The address is returned once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateDeployHookRequest" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatedDeployHook" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/deploy-hooks/{hook_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: hook_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      operationId: revokeDeployHook
+      tags: [deployments]
+      summary: Stop a hook from working; its address answers 404 from now on (admin)
+      responses:
+        "204": { description: revoked }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/projects/{project_id}/pushes:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -1158,12 +1210,51 @@ components:
       properties:
         environment: { type: string }
         force: { type: boolean }
+        sha:
+          type: string
+          pattern: "^[0-9a-f]{7,64}$"
+          description: Deploy this commit instead of the branch head. It must be in the branch's history.
+        services:
+          type: array
+          maxItems: 100
+          items: { type: string, maxLength: 63 }
+          description: Only these services; the others are left alone.
     DeployProjectResponse:
       type: object
       required: [push_id, sha]
       properties:
         push_id: { type: string, format: uuid }
         sha: { type: string }
+    DeployHook:
+      type: object
+      required: [id, name, environment, hint, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        environment: { type: string }
+        hint: { type: string, description: The last characters of the token, to tell hooks apart }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+    DeployHookList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DeployHook" }
+    CreateDeployHookRequest:
+      type: object
+      required: [name, environment]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        environment: { type: string }
+    CreatedDeployHook:
+      type: object
+      required: [hook, url]
+      properties:
+        hook: { $ref: "#/components/schemas/DeployHook" }
+        url: { type: string, description: "The address to call (POST). It is shown only now." }
     ServiceEnv:
       type: object
       required: [id, service_id, service_name, service_type, service_status, environment_id, environment_name, env_version]

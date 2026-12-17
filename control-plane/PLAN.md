@@ -412,6 +412,23 @@ still in the file; the edge answers 503 for a suspended one and 404 for a delete
 Not built: `--delete-disk` / `keep_builds` (no disks until Phase 18). Left for 11c: `deploy --sha`, deploy hooks,
 `max_services`.
 
+**Phase 11c status: DONE** (manual deploy, deploy hooks, `max_services`). `POST .../deploy` takes `sha` (a full or
+abbreviated commit id; `Provider.CommitOnBranch` asks GitHub's compare API whether it is in the branch's history:
+404 `commit_not_found`, 422 `commit_not_on_branch`) and `services[]` (stored as `pushes.only_services`, so the other
+services are not touched; unknown names are 422). One `startManualDeploy` serves the API and the hook endpoint.
+Deploy hooks (`00016_deploy_hooks.sql`): `POST /hooks/deploy/{token}` with no other credential; the token is
+`dh_` + 32 random bytes, only its SHA-256 is stored, it is shown once, never written to the audit log, a call is
+refused (429) within 10 s of the last one (`TouchDeployHook` is one conditional update, so it holds across control
+plane replicas), a revoked or unknown token is the same 404. Admins make and revoke (at most 20 per project),
+developers list. `?sha=` and `?service=` work on the hook. `max_services` is checked in the resolver where a service
+is first created (or comes back from orphaned): an over-limit service is not created, the others are, and the check
+run says "not created: ... the starter plan has room". Deviation from the plan: it is not a stored decision, because
+a decision needs a service row and a name nobody can deploy should not take one.
+
+**Phase 11 status: DONE** (11a `f9e44cc`, 11b `d5e6487`, 11c). Left out on purpose: `run.entrypoint`;
+`--delete-disk` and `keep_builds` (no disks until Phase 18); a source-IP limiter for unknown hook tokens (they are 32
+random bytes and cost one indexed lookup).
+
 #### Phase 11: Settings, Deploys, Manual deploy
 - **Layered settings:**
   - `core/spec/overrides.go`: an `Overrides` struct of pointer fields (`Build.{Dockerfile,Target,Args,Command,Output}`, `Run.{Command,Port,Health,Resources,InstanceType,Instances}`). Add `Merge`, and `Origin(path) → yaml|override|default` for the UI.

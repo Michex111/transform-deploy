@@ -31,7 +31,10 @@ kept in `$TRANSFORM_CONFIG_DIR`, else `$XDG_CONFIG_HOME/transform`, else `~/.con
 transform link                    # connect this checkout to its project (from the "origin" remote)
 transform status                  # every service: latest deployment, deployed commit, URL
 transform deploy                  # deploy the head of the production branch; --env, --force, --no-wait via --wait=false
-transform deploy api              # only follow the api service
+transform deploy api              # deploy only the api service; the others are left alone
+transform deploy --sha 3fa9c1e    # an older commit that is in the branch's history (not one from another branch)
+transform deploy-hooks create ci  # an address that deploys production when called; shown once, keep it secret
+transform deploy-hooks            # the hooks (never their addresses); revoke <name> --yes stops one for good
 transform deploys api             # recent deployments
 transform rollback api            # back to the last good build (--to <deployment id>)
 transform logs api -f             # running output; --build for the latest build's log
@@ -64,6 +67,10 @@ transform why --base <deployed-sha>              # offline: what a push would bu
 transform config validate
 transform hosts                                  # platform administrators
 ```
+
+A deploy hook is called with `curl -X POST <address>` (add `?sha=COMMIT` or `?service=NAME` as above); a hook
+answers at most once every 10 seconds. Only a hash of the address is kept, so it cannot be shown again. A plan
+with no room for another service does not create it: the push's check run says which services were left out.
 
 A service that runs in several environments needs `--env` unless one of them is `production`. Every command
 accepts `--json` (machine-readable output), `--server`, `--org` and `--project owner/repo`. Exit status: 0 on

@@ -104,6 +104,20 @@ type Decision struct {
 	RuntimeSpec   []byte
 }
 
+type DeployHook struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	ProjectID     uuid.UUID
+	EnvironmentID uuid.UUID
+	Name          string
+	TokenHash     []byte
+	TokenHint     string
+	CreatedBy     uuid.NullUUID
+	CreatedAt     time.Time
+	LastUsedAt    *time.Time
+	RevokedAt     *time.Time
+}
+
 type Deployment struct {
 	ID                uuid.UUID
 	OrgID             uuid.UUID

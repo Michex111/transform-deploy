@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -556,17 +557,88 @@ func (s *Server) DeployProject(ctx context.Context, req apigen.DeployProjectRequ
 	if env == nil {
 		return nil, errNotFound("environment_not_found", "the project has no such environment")
 	}
-	head, err := s.branchHead(ctx, a.Org.ID, p, env.Branch)
+	md := manualDeploy{Force: req.Body.Force != nil && *req.Body.Force, Pusher: "manual", Message: "Deploy requested from the API"}
+	if req.Body.Sha != nil {
+		md.Sha = *req.Body.Sha
+	}
+	if req.Body.Services != nil {
+		md.Services = *req.Body.Services
+	}
+	push, err := s.startManualDeploy(ctx, p, *env, md, func(q *db.Queries, push db.Push) error {
+		meta := map[string]any{"environment": env.Name, "sha": push.AfterSha, "force": push.Force}
+		if len(push.OnlyServices) > 0 {
+			meta["services"] = push.OnlyServices
+		}
+		return s.audit(ctx, q, a.Org.ID, a.P, "project.deploy", "project", p.ID.String(), meta)
+	})
 	if err != nil {
 		return nil, err
 	}
+	return apigen.DeployProject202JSONResponse(apigen.DeployProjectResponse{PushId: push.ID, Sha: push.AfterSha}), nil
+}
+
+// manualDeploy is a request to deploy one environment now, by a person or a hook.
+type manualDeploy struct {
+	Sha      string   // empty: the head of the environment's branch; otherwise a commit in its history
+	Services []string // empty: every service the branch deploys
+	Force    bool
+	Pusher   string
+	Message  string
+}
+
+// startManualDeploy records a push for an environment and starts resolving it. record runs in the same
+// transaction, for the audit entry.
+func (s *Server) startManualDeploy(ctx context.Context, p db.Project, env db.Environment, md manualDeploy, record func(q *db.Queries, push db.Push) error) (db.Push, error) {
+	if len(md.Services) > 0 {
+		known, err := s.Store.ListServices(ctx, db.ListServicesParams{OrgID: p.OrgID, ProjectID: p.ID})
+		if err != nil {
+			return db.Push{}, err
+		}
+		have := map[string]bool{}
+		for _, k := range known {
+			have[k.Name] = true
+		}
+		for _, name := range md.Services {
+			if !have[name] {
+				return db.Push{}, errUnprocessable("unknown_service", "the project has no service named "+name+"; it appears once a push has created it")
+			}
+		}
+	}
+	var sha string
+	if md.Sha == "" {
+		head, err := s.branchHead(ctx, p.OrgID, p, env.Branch)
+		if err != nil {
+			return db.Push{}, err
+		}
+		sha = head
+	} else {
+		inst, err := s.usableInstallation(ctx, p.OrgID, p.InstallationID)
+		if err != nil {
+			return db.Push{}, err
+		}
+		sha, err = s.GitHub.CommitOnBranch(ctx, inst.InstallationID, p.FullName, md.Sha, env.Branch)
+		switch {
+		case errors.Is(err, gitprovider.ErrNotFound):
+			return db.Push{}, errNotFound("commit_not_found", "no commit "+md.Sha+" in "+p.FullName+" (or the branch is gone)")
+		case errors.Is(err, gitprovider.ErrNotOnBranch):
+			return db.Push{}, errUnprocessable("commit_not_on_branch", "commit "+md.Sha+" is not in the history of "+env.Branch+", so "+env.Name+" cannot deploy it")
+		case err != nil:
+			return db.Push{}, providerError(err)
+		}
+	}
+	var only []string
+	if len(md.Services) > 0 {
+		only = slices.Clone(md.Services)
+		slices.Sort(only)
+		only = slices.Compact(only)
+	}
 	var push db.Push
-	err = s.Store.WithPgxTx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	err := s.Store.WithPgxTx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		var err error
 		push, err = q.InsertPush(ctx, db.InsertPushParams{
-			OrgID: a.Org.ID, ProjectID: p.ID, DeliveryID: "manual-" + uuid.NewString(),
-			Ref: "refs/heads/" + env.Branch, BeforeSha: zeroSHA, AfterSha: head, Pusher: "manual",
-			HeadMessage: "Deploy requested from the API", Source: "manual", Force: req.Body.Force != nil && *req.Body.Force,
+			OrgID: p.OrgID, ProjectID: p.ID, DeliveryID: "manual-" + uuid.NewString(),
+			Ref: "refs/heads/" + env.Branch, BeforeSha: zeroSHA, AfterSha: sha, Pusher: md.Pusher,
+			HeadMessage: md.Message, Source: "manual", Force: md.Force, OnlyServices: only,
 		})
 		if err != nil {
 			return err
@@ -574,13 +646,9 @@ func (s *Server) DeployProject(ctx context.Context, req apigen.DeployProjectRequ
 		if err := s.Jobs.EnqueueResolve(ctx, tx, push.ID); err != nil {
 			return err
 		}
-		return s.audit(ctx, q, a.Org.ID, a.P, "project.deploy", "project", p.ID.String(),
-			map[string]any{"environment": env.Name, "sha": head, "force": push.Force})
+		return record(q, push)
 	})
-	if err != nil {
-		return nil, err
-	}
-	return apigen.DeployProject202JSONResponse(apigen.DeployProjectResponse{PushId: push.ID, Sha: head}), nil
+	return push, err
 }
 
 // branchHead is the commit a branch of the project points to on GitHub right now.

@@ -26,3 +26,9 @@ set name = coalesce(sqlc.narg('name'), name),
     host_selector = coalesce(sqlc.narg('host_selector'), host_selector)
 where org_id = $1 and project_id = $2 and id = $3
 returning *;
+
+-- name: GetServiceByName :one
+select * from services where project_id = $1 and name = $2;
+
+-- name: CountActiveServices :one
+select count(*) from services where org_id = $1 and status = 'active';

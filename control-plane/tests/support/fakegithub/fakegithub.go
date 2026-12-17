@@ -164,6 +164,7 @@ func New(t testing.TB) *Server {
 	mux.HandleFunc("GET /installation/repositories", s.installationRepos)
 	mux.HandleFunc("GET /repositories/{id}", s.getRepo)
 	mux.HandleFunc("GET /repos/{owner}/{name}/branches/{branch}", s.getBranch)
+	mux.HandleFunc("GET /repos/{owner}/{name}/compare/{basehead}", s.compare)
 	mux.HandleFunc("POST /repos/{owner}/{name}/deployments", s.createDeployment)
 	mux.HandleFunc("POST /repos/{owner}/{name}/deployments/{id}/statuses", s.createDeploymentStatus)
 	mux.HandleFunc("POST /repos/{owner}/{name}/check-runs", s.createCheckRun)
@@ -557,6 +558,44 @@ func (s *Server) getBranch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"name": r.PathValue("branch"), "commit": map[string]any{"sha": strings.TrimSpace(string(out))}})
+}
+
+// compare answers GET /repos/{owner}/{name}/compare/{base}...{head} with the parts the control plane reads: the
+// status and the base commit.
+func (s *Server) compare(w http.ResponseWriter, r *http.Request) {
+	inst, ok := s.instAuth(w, r, "contents", "read")
+	if !ok {
+		return
+	}
+	full := r.PathValue("owner") + "/" + r.PathValue("name")
+	s.mu.Lock()
+	repo := s.byName[full]
+	s.mu.Unlock()
+	base, head, found := strings.Cut(r.PathValue("basehead"), "...")
+	if repo == nil || !s.instHasRepo(inst, full) || !found || strings.HasPrefix(base, "-") {
+		deny(w, 404, "Not Found")
+		return
+	}
+	rev := func(name string) (string, bool) {
+		out, err := exec.CommandContext(r.Context(), "git", "--git-dir", repo.bare, "rev-parse", "--verify", "-q", name+"^{commit}").Output() //nolint:gosec // test fake; base is hex-only after the check above in the caller, head is a branch name
+		return strings.TrimSpace(string(out)), err == nil
+	}
+	b, ok1 := rev(base)
+	h, ok2 := rev("refs/heads/" + head)
+	if !ok1 || !ok2 {
+		deny(w, 404, "Not Found")
+		return
+	}
+	status := "diverged"
+	switch {
+	case b == h:
+		status = "identical"
+	case exec.CommandContext(r.Context(), "git", "--git-dir", repo.bare, "merge-base", "--is-ancestor", b, h).Run() == nil:
+		status = "ahead"
+	case exec.CommandContext(r.Context(), "git", "--git-dir", repo.bare, "merge-base", "--is-ancestor", h, b).Run() == nil:
+		status = "behind"
+	}
+	writeJSON(w, 200, map[string]any{"status": status, "base_commit": map[string]any{"sha": b}})
 }
 
 func (s *Server) createCheckRun(w http.ResponseWriter, r *http.Request) {

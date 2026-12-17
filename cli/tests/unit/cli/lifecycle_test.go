@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"transform-deploy/cli/tests/support"
 )
@@ -163,6 +164,107 @@ func TestEnvironmentsAreListedAddedChangedAndRemoved(t *testing.T) {
 		t.Fatalf("%d %s", code, e)
 	}
 	for _, args := range [][]string{{"environments", "add", "x"}, {"environments", "set", "staging"}, {"environments", "set", "staging", "--auto-deploy", "maybe"}, {"environments", "frob", "x"}, {"environments", "remove"}} {
+		if code, _, _ := r.Run(args...); code != 2 {
+			t.Errorf("%v: %d", args, code)
+		}
+	}
+}
+
+// deployShop is lifeShop with a deploy endpoint that answers an ignored push, so the command ends at once.
+func deployShop(t *testing.T) (*support.Rig, *support.ControlPlane) {
+	t.Helper()
+	r, cp, _ := lifeShop(t)
+	cp.JSON("POST /api/v1/orgs/acme/projects/"+projID+"/deploy", 202, map[string]any{"push_id": "push-1", "sha": "abcdef0123456789abcdef0123456789abcdef01"})
+	cp.JSON("GET /api/v1/orgs/acme/projects/"+projID+"/pushes", 200, map[string]any{"items": []any{
+		map[string]any{"id": "push-1", "status": "ignored", "ref": "refs/heads/main", "after_sha": "abcdef0123456789abcdef0123456789abcdef01",
+			"pusher": "manual", "message": "x", "source": "manual", "created_at": time.Now().UTC().Format(time.RFC3339), "note": "nothing to do", "decisions": []any{}}}})
+	return r, cp
+}
+
+func TestDeployCanNameACommitAndServices(t *testing.T) {
+	r, cp := deployShop(t)
+	_, _, _ = r.Run("link")
+	path := "/api/v1/orgs/acme/projects/" + projID + "/deploy"
+
+	if code, out, e := r.Run("deploy", "api", "web", "--sha", "ABCDEF0", "--wait=false"); code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	body := cp.Requests("POST", path)[0].Body
+	for _, want := range []string{`"sha":"abcdef0"`, `"services":["api","web"]`, `"environment":"production"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the request %s lacks %s", body, want)
+		}
+	}
+	// Without them the request names neither, so the server deploys everything at the head.
+	_, _, _ = r.Run("deploy", "--wait=false")
+	body = cp.Requests("POST", path)[1].Body
+	if strings.Contains(body, "sha") || strings.Contains(body, "services") {
+		t.Fatalf("%s", body)
+	}
+	// A value that is not a commit id is refused before anything is sent.
+	for _, sha := range []string{"main", "abc", "../x", "xyz1234", strings.Repeat("a", 65)} {
+		if code, _, e := r.Run("deploy", "--sha", sha); code != 2 || !strings.Contains(e, "hexadecimal") {
+			t.Errorf("%q: %d %s", sha, code, e)
+		}
+	}
+	if n := len(cp.Requests("POST", path)); n != 2 {
+		t.Fatalf("%d deploy requests", n)
+	}
+}
+
+func TestDeployHooksAreListedMadeOnceAndRevoked(t *testing.T) {
+	r, cp, _ := lifeShop(t)
+	base := "/api/v1/orgs/acme/projects/" + projID + "/deploy-hooks"
+	created := time.Now().Add(-2 * time.Hour).UTC().Format(time.RFC3339)
+	cp.JSON("GET "+base, 200, map[string]any{"items": []any{
+		map[string]any{"id": "11112222-aaaa", "name": "ci", "environment": "production", "hint": "Zq3x", "created_at": created, "last_used_at": nil},
+		map[string]any{"id": "33334444-bbbb", "name": "nightly", "environment": "staging", "hint": "k9Pw", "created_at": created, "last_used_at": created}}})
+	url := "https://deploy.example.com/hooks/deploy/dh_" + strings.Repeat("S", 43)
+	cp.JSON("POST "+base, 201, map[string]any{"hook": map[string]any{"id": "5555", "name": "ci2", "environment": "staging", "hint": "SSSS", "created_at": created}, "url": url})
+	var revoked []string
+	cp.Mux.HandleFunc("DELETE "+base+"/{id}", func(w http.ResponseWriter, req *http.Request) {
+		revoked = append(revoked, req.PathValue("id"))
+		w.WriteHeader(204)
+	})
+	_, _, _ = r.Run("link")
+
+	code, out, e := r.Run("deploy-hooks")
+	if code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	mustContain(t, "list", out, "NAME", "ci", "production", "…Zq3x", "never", "nightly", "staging", "…k9Pw", "2h ago")
+
+	// The address is printed when it is made, with a way to use it, and is in the JSON too.
+	code, out, e = r.Run("deploy-hooks", "create", "ci2", "--env", "staging")
+	if code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	mustContain(t, "create", out, "Made deploy hook ci2 for staging", url, "shown only now", "curl -X POST '"+url+"'", "?sha=COMMIT")
+	if body := cp.Requests("POST", base)[0].Body; !strings.Contains(body, `"environment":"staging"`) || !strings.Contains(body, `"name":"ci2"`) {
+		t.Fatalf("%s", body)
+	}
+	if _, out, _ = r.Run("deploy-hooks", "create", "ci2", "--json"); !strings.Contains(out, url) {
+		t.Fatalf("%s", out)
+	}
+	// Listing never has an address in it.
+	if _, out, _ = r.Run("deploy-hooks", "list", "--json"); strings.Contains(out, "/hooks/deploy/") {
+		t.Fatalf("%s", out)
+	}
+
+	// Revoking asks first; a name or the start of an id finds the hook.
+	if code, _, e := r.Run("deploy-hooks", "revoke", "ci"); code != 1 || !strings.Contains(e, "add --yes to confirm") || len(revoked) != 0 {
+		t.Fatalf("%d %s %v", code, e, revoked)
+	}
+	if code, out, _ := r.Run("deploy-hooks", "revoke", "ci", "--yes"); code != 0 || !strings.Contains(out, "Revoked deploy hook ci.") || revoked[0] != "11112222-aaaa" {
+		t.Fatalf("%d %s %v", code, out, revoked)
+	}
+	if code, _, _ := r.Run("deploy-hooks", "revoke", "3333", "--yes"); code != 0 || revoked[1] != "33334444-bbbb" {
+		t.Fatalf("%d %v", code, revoked)
+	}
+	if code, _, e := r.Run("deploy-hooks", "revoke", "nope", "--yes"); code != 1 || !strings.Contains(e, `no deploy hook "nope"`) {
+		t.Fatalf("%d %s", code, e)
+	}
+	for _, args := range [][]string{{"deploy-hooks", "create"}, {"deploy-hooks", "frob"}, {"deploy-hooks", "revoke"}, {"deploy-hooks", "list", "x"}} {
 		if code, _, _ := r.Run(args...); code != 2 {
 			t.Errorf("%v: %d", args, code)
 		}

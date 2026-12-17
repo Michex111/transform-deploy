@@ -1,6 +1,7 @@
 package deploy_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -319,5 +320,77 @@ func TestTheCommandSuspendsResumesDeletesAndRestoresAService(t *testing.T) {
 	}
 	if code, out, er := c.run("environments", "remove", "staging", "--yes"); code != 0 || !strings.Contains(out, "Removed environment staging") {
 		t.Fatalf("%d %s %s", code, out, er)
+	}
+}
+
+func TestTheCommandDeploysAnOlderCommitAndManagesDeployHooks(t *testing.T) {
+	w := newWorld(t)
+	h := w.addHost("host-1", capacity(8, 16384))
+	c := newCLIRig(t, w, w.owner.Token)
+	if code, out, e := c.run("link"); code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	first, _ := w.pushHead(zero)
+	w.giveAPISecrets()
+	w.finishBuild(w.lastBuild("api").ID)
+	h.succeed(h.next())
+	w.settled()
+	w.src.Write("services/api/main.go", "package main // v2\n")
+	w.src.Commit("v2")
+	w.repo.Sync()
+	second, _ := w.pushHead(first)
+	w.finishBuild(w.lastBuild("api").ID)
+	h.succeed(h.next())
+	w.settled()
+
+	// Back to the first commit, for the api only, through the binary.
+	run := c.start("", "deploy", "api", "--sha", first[:8])
+	cmd := h.next()
+	if cmd.GetDeployContainer() == nil {
+		t.Fatalf("%v", cmd)
+	}
+	h.succeed(cmd)
+	code, out, e := run.wait(t, 60*time.Second)
+	if code != 0 {
+		t.Fatalf("deploy --sha: %d\n%s\n%s", code, out, e)
+	}
+	mustHave(t, "deploy --sha", out, "Deploying "+first[:7]+" of acme/shop to production", "api: deployed")
+	if got := w.lastDeployment("api").Sha; got != first || got == second {
+		t.Fatalf("api runs %s", got)
+	}
+	if code, _, e := c.run("deploy", "--sha", "deadbeefdeadbeef"); code != 1 || !strings.Contains(e, "no commit deadbeefdeadbeef") {
+		t.Fatalf("%d %s", code, e)
+	}
+
+	// A hook: made, called with curl-like request, rate limited, revoked.
+	code, out, e = c.run("deploy-hooks", "create", "ci")
+	if code != 0 {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	_, rest, _ := strings.Cut(out, "/hooks/deploy/")
+	token := strings.Fields(rest)[0]
+	call := func() int {
+		req, _ := http.NewRequestWithContext(context.Background(), "POST", w.app.URL+"/hooks/deploy/"+strings.TrimSuffix(token, "'")+"?sha="+second[:10], nil)
+		resp, err := http.DefaultClient.Do(req)
+		must(t, err)
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	if got := call(); got != 202 {
+		t.Fatalf("the hook answered %d", got)
+	}
+	if got := call(); got != 429 {
+		t.Fatalf("a second call answered %d", got)
+	}
+	_, out, _ = c.run("deploy-hooks")
+	mustHave(t, "deploy-hooks", out, "ci", "production", "…"+token[len(token)-4:])
+	if strings.Contains(out, token) {
+		t.Fatalf("the list shows the address:\n%s", out)
+	}
+	if code, out, e := c.run("deploy-hooks", "revoke", "ci", "--yes"); code != 0 || !strings.Contains(out, "Revoked deploy hook ci.") {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	if got := call(); got != 404 {
+		t.Fatalf("a revoked hook answered %d", got)
 	}
 }
