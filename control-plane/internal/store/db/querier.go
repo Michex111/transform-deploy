@@ -18,11 +18,16 @@ type Querier interface {
 	// Queued (not yet running) builds that only older pushes of this service
 	// environment asked for, and that the new push does not need, are dropped.
 	CancelSupersededBuilds(ctx context.Context, arg CancelSupersededBuildsParams) ([]uuid.UUID, error)
+	// A build is claimable when it is queued, or running under a worker that stopped
+	// heartbeating. A cancellation request wins over a claim.
+	ClaimBuild(ctx context.Context, arg ClaimBuildParams) (Build, error)
 	ClearHostApps(ctx context.Context, hostID uuid.UUID) error
 	// Only the host the command belongs to can complete it, and only once.
 	CompleteCommand(ctx context.Context, arg CompleteCommandParams) (AgentCommand, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
+	// Builds of the organization that a live worker is on, other than this one.
+	CountRunningOrgBuilds(ctx context.Context, arg CountRunningOrgBuildsParams) (int64, error)
 	CreateEnvironment(ctx context.Context, arg CreateEnvironmentParams) (Environment, error)
 	CreateHost(ctx context.Context, arg CreateHostParams) (Host, error)
 	CreateInstallation(ctx context.Context, arg CreateInstallationParams) (GitInstallation, error)
@@ -30,6 +35,7 @@ type Querier interface {
 	CreateProject(ctx context.Context, arg CreateProjectParams) (Project, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
 	DeleteAgentSession(ctx context.Context, arg DeleteAgentSessionParams) (int64, error)
+	DeleteBuildLogs(ctx context.Context, buildID uuid.UUID) error
 	DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentParams) (int64, error)
 	DeleteExpiredSessions(ctx context.Context) (int64, error)
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
@@ -42,7 +48,13 @@ type Querier interface {
 	// What the control plane believes runs on the host (a port allocation is made at deploy time).
 	ExpectedServiceEnvs(ctx context.Context, hostID uuid.UUID) ([]uuid.UUID, error)
 	ExpireCommands(ctx context.Context) ([]AgentCommand, error)
+	FinishBuildFailed(ctx context.Context, arg FinishBuildFailedParams) (Build, error)
+	FinishBuildSucceeded(ctx context.Context, arg FinishBuildSucceededParams) (Build, error)
 	GetAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
+	GetBuild(ctx context.Context, id uuid.UUID) (Build, error)
+	GetBuildForOrg(ctx context.Context, arg GetBuildForOrgParams) (Build, error)
+	// Everything a worker needs to fetch a build's commit, and nothing a build may see.
+	GetBuildSource(ctx context.Context, id uuid.UUID) (GetBuildSourceRow, error)
 	GetCachedBuild(ctx context.Context, arg GetCachedBuildParams) (Build, error)
 	GetCommand(ctx context.Context, requestID string) (AgentCommand, error)
 	GetEnvironment(ctx context.Context, arg GetEnvironmentParams) (Environment, error)
@@ -75,8 +87,11 @@ type Querier interface {
 	GrantPlatformAdmin(ctx context.Context, userID uuid.UUID) error
 	// A later push to the same branch has already begun resolving, so this one is stale.
 	HasNewerStartedPush(ctx context.Context, arg HasNewerStartedPushParams) (bool, error)
+	// Returns the cancellation request, or no row when the claim was lost.
+	HeartbeatBuild(ctx context.Context, arg HeartbeatBuildParams) (*time.Time, error)
 	InsertAudit(ctx context.Context, arg InsertAuditParams) error
 	InsertBuild(ctx context.Context, arg InsertBuildParams) (Build, error)
+	InsertBuildLog(ctx context.Context, arg []InsertBuildLogParams) (int64, error)
 	InsertCommand(ctx context.Context, arg InsertCommandParams) (AgentCommand, error)
 	// $2 is a JSON array of {app, container_id, image, state}.
 	InsertHostApps(ctx context.Context, arg InsertHostAppsParams) error
@@ -88,6 +103,7 @@ type Querier interface {
 	LatestHostMetrics(ctx context.Context, hostID uuid.UUID) (HostMetric, error)
 	LinkGitHubAccount(ctx context.Context, arg LinkGitHubAccountParams) (int64, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
+	ListBuildLogs(ctx context.Context, arg ListBuildLogsParams) ([]ListBuildLogsRow, error)
 	ListCommandsForHost(ctx context.Context, arg ListCommandsForHostParams) ([]AgentCommand, error)
 	ListDecisionsForPushes(ctx context.Context, arg ListDecisionsForPushesParams) ([]ListDecisionsForPushesRow, error)
 	ListEnvironments(ctx context.Context, arg ListEnvironmentsParams) ([]Environment, error)
@@ -96,11 +112,14 @@ type Querier interface {
 	ListHostEvents(ctx context.Context, arg ListHostEventsParams) ([]HostEvent, error)
 	ListHosts(ctx context.Context) ([]Host, error)
 	ListInstallations(ctx context.Context, orgID uuid.UUID) ([]GitInstallation, error)
+	// For the janitor: of the given builds, the ones a live worker is running.
+	ListLiveBuilds(ctx context.Context, arg ListLiveBuildsParams) ([]uuid.UUID, error)
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
 	ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]ListProjectRepoIDsRow, error)
 	ListProjects(ctx context.Context, arg ListProjectsParams) ([]Project, error)
 	ListPushes(ctx context.Context, arg ListPushesParams) ([]Push, error)
+	ListServiceBuilds(ctx context.Context, arg ListServiceBuildsParams) ([]Build, error)
 	ListServiceEnvsForProject(ctx context.Context, arg ListServiceEnvsForProjectParams) ([]ListServiceEnvsForProjectRow, error)
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
 	// The host's current session, locked, so a replacement can tell who it replaced.
@@ -119,10 +138,15 @@ type Querier interface {
 	// On reconnect: whatever was sent but never accepted goes again (the agent drops what it
 	// was told once the stream ends), together with anything still pending.
 	Redeliver(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
+	// Back to the queue after an infrastructure failure, so the retry can claim it.
+	ReleaseBuild(ctx context.Context, arg ReleaseBuildParams) error
 	RemoveMember(ctx context.Context, arg RemoveMemberParams) (int64, error)
+	// A queued build is canceled at once; a running one is told to stop by its worker.
+	RequestBuildCancel(ctx context.Context, arg RequestBuildCancelParams) (Build, error)
 	// The same organization connects an installation again (after uninstalling, or to refresh its account).
 	ReviveInstallation(ctx context.Context, arg ReviveInstallationParams) (GitInstallation, error)
 	ReviveProject(ctx context.Context, arg ReviveProjectParams) (Project, error)
+	SetBuildLogKey(ctx context.Context, arg SetBuildLogKeyParams) error
 	SetCommandProgress(ctx context.Context, arg SetCommandProgressParams) (AgentCommand, error)
 	// Issuing a new certificate revokes the old one: only the pinned fingerprint is accepted.
 	SetHostCert(ctx context.Context, arg SetHostCertParams) (Host, error)

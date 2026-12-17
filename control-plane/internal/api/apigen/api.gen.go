@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -44,21 +45,84 @@ func (e AuditEntryActorKind) Valid() bool {
 	}
 }
 
+// Defines values for BuildFailure.
+const (
+	BuildFailureBuild    BuildFailure = "build"
+	BuildFailureConfig   BuildFailure = "config"
+	BuildFailureDisk     BuildFailure = "disk"
+	BuildFailureInternal BuildFailure = "internal"
+	BuildFailureLimit    BuildFailure = "limit"
+	BuildFailureOom      BuildFailure = "oom"
+	BuildFailureSource   BuildFailure = "source"
+	BuildFailureTimeout  BuildFailure = "timeout"
+)
+
+// Valid indicates whether the value is a known member of the BuildFailure enum.
+func (e BuildFailure) Valid() bool {
+	switch e {
+	case BuildFailureBuild:
+		return true
+	case BuildFailureConfig:
+		return true
+	case BuildFailureDisk:
+		return true
+	case BuildFailureInternal:
+		return true
+	case BuildFailureLimit:
+		return true
+	case BuildFailureOom:
+		return true
+	case BuildFailureSource:
+		return true
+	case BuildFailureTimeout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BuildStatus.
+const (
+	BuildStatusCanceled  BuildStatus = "canceled"
+	BuildStatusFailed    BuildStatus = "failed"
+	BuildStatusQueued    BuildStatus = "queued"
+	BuildStatusRunning   BuildStatus = "running"
+	BuildStatusSucceeded BuildStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the BuildStatus enum.
+func (e BuildStatus) Valid() bool {
+	switch e {
+	case BuildStatusCanceled:
+		return true
+	case BuildStatusFailed:
+		return true
+	case BuildStatusQueued:
+		return true
+	case BuildStatusRunning:
+		return true
+	case BuildStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DecisionOutcome.
 const (
-	Build    DecisionOutcome = "build"
-	Redeploy DecisionOutcome = "redeploy"
-	Skip     DecisionOutcome = "skip"
+	DecisionOutcomeBuild    DecisionOutcome = "build"
+	DecisionOutcomeRedeploy DecisionOutcome = "redeploy"
+	DecisionOutcomeSkip     DecisionOutcome = "skip"
 )
 
 // Valid indicates whether the value is a known member of the DecisionOutcome enum.
 func (e DecisionOutcome) Valid() bool {
 	switch e {
-	case Build:
+	case DecisionOutcomeBuild:
 		return true
-	case Redeploy:
+	case DecisionOutcomeRedeploy:
 		return true
-	case Skip:
+	case DecisionOutcomeSkip:
 		return true
 	default:
 		return false
@@ -184,25 +248,25 @@ func (e PushSource) Valid() bool {
 
 // Defines values for PushStatus.
 const (
-	Failed    PushStatus = "failed"
-	Ignored   PushStatus = "ignored"
-	Received  PushStatus = "received"
-	Resolved  PushStatus = "resolved"
-	Resolving PushStatus = "resolving"
+	PushStatusFailed    PushStatus = "failed"
+	PushStatusIgnored   PushStatus = "ignored"
+	PushStatusReceived  PushStatus = "received"
+	PushStatusResolved  PushStatus = "resolved"
+	PushStatusResolving PushStatus = "resolving"
 )
 
 // Valid indicates whether the value is a known member of the PushStatus enum.
 func (e PushStatus) Valid() bool {
 	switch e {
-	case Failed:
+	case PushStatusFailed:
 		return true
-	case Ignored:
+	case PushStatusIgnored:
 		return true
-	case Received:
+	case PushStatusReceived:
 		return true
-	case Resolved:
+	case PushStatusResolved:
 		return true
-	case Resolving:
+	case PushStatusResolving:
 		return true
 	default:
 		return false
@@ -294,6 +358,43 @@ type AuditEntryActorKind string
 type AuditList struct {
 	Items      []AuditEntry `json:"items"`
 	NextCursor *string      `json:"next_cursor"`
+}
+
+// Build defines model for Build.
+type Build struct {
+	// ArtifactSha256 Digest of a static site's archive
+	ArtifactSha256  *string            `json:"artifact_sha256"`
+	ArtifactSize    *int64             `json:"artifact_size"`
+	Attempts        int                `json:"attempts"`
+	CancelRequested bool               `json:"cancel_requested"`
+	ContentKey      string             `json:"content_key"`
+	CreatedAt       time.Time          `json:"created_at"`
+	Error           *string            `json:"error"`
+	Failure         *BuildFailure      `json:"failure"`
+	FinishedAt      *time.Time         `json:"finished_at"`
+	Id              openapi_types.UUID `json:"id"`
+
+	// Image Registry reference by digest, for a container build that succeeded
+	Image        *string            `json:"image"`
+	ImageDigest  *string            `json:"image_digest"`
+	ImageSize    *int64             `json:"image_size"`
+	LogBytes     int64              `json:"log_bytes"`
+	LogTruncated bool               `json:"log_truncated"`
+	ServiceId    openapi_types.UUID `json:"service_id"`
+	Sha          string             `json:"sha"`
+	StartedAt    *time.Time         `json:"started_at"`
+	Status       BuildStatus        `json:"status"`
+}
+
+// BuildFailure defines model for Build.Failure.
+type BuildFailure string
+
+// BuildStatus defines model for Build.Status.
+type BuildStatus string
+
+// BuildList defines model for BuildList.
+type BuildList struct {
+	Items []Build `json:"items"`
 }
 
 // CreateEnvironmentRequest defines model for CreateEnvironmentRequest.
@@ -595,6 +696,9 @@ type User struct {
 	Username    string             `json:"username"`
 }
 
+// BuildId defines model for BuildId.
+type BuildId = openapi_types.UUID
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -615,6 +719,15 @@ type ListAuditParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// GetBuildLogsParams defines parameters for GetBuildLogs.
+type GetBuildLogsParams struct {
+	// After Only lines after this sequence number (an SSE client's Last-Event-ID does the same)
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+
+	// Follow With NDJSON, keep the response open until the build ends
+	Follow *bool `form:"follow,omitempty" json:"follow,omitempty"`
+}
+
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -629,6 +742,11 @@ type ListPushesParams struct {
 
 	// Cursor Opaque value from a previous response's next_cursor
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListServiceBuildsParams defines parameters for ListServiceBuilds.
+type ListServiceBuildsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // CreateOrgJSONRequestBody defines body for CreateOrg for application/json ContentType.
@@ -675,6 +793,15 @@ type ServerInterface interface {
 	// ListAudit Audit log, newest first (admin)
 	// (GET /api/v1/orgs/{org}/audit)
 	ListAudit(w http.ResponseWriter, r *http.Request, org OrgSlug, params ListAuditParams)
+	// GetBuild One build (viewer)
+	// (GET /api/v1/orgs/{org}/builds/{build_id})
+	GetBuild(w http.ResponseWriter, r *http.Request, org OrgSlug, buildId BuildId)
+	// CancelBuild Stop a queued or running build (developer)
+	// (POST /api/v1/orgs/{org}/builds/{build_id}/cancel)
+	CancelBuild(w http.ResponseWriter, r *http.Request, org OrgSlug, buildId BuildId)
+	// GetBuildLogs The build log (viewer). With `Accept - text/event-stream` it follows the build live, as server-sent events; otherwise it returns what exists as one JSON object per line.
+	// (GET /api/v1/orgs/{org}/builds/{build_id}/logs)
+	GetBuildLogs(w http.ResponseWriter, r *http.Request, org OrgSlug, buildId BuildId, params GetBuildLogsParams)
 	// ListGitHubInstallations GitHub App installations connected to the organization (admin)
 	// (GET /api/v1/orgs/{org}/github/installations)
 	ListGitHubInstallations(w http.ResponseWriter, r *http.Request, org OrgSlug)
@@ -711,6 +838,9 @@ type ServerInterface interface {
 	// ListPushes The push timeline, newest first, with what was decided for every service (viewer)
 	// (GET /api/v1/orgs/{org}/projects/{project_id}/pushes)
 	ListPushes(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID, params ListPushesParams)
+	// ListServiceBuilds A service's builds, newest first (viewer)
+	// (GET /api/v1/orgs/{org}/services/{service_id}/builds)
+	ListServiceBuilds(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceId openapi_types.UUID, params ListServiceBuildsParams)
 	// DeleteSession Sign out (ends the cookie session)
 	// (DELETE /api/v1/session)
 	DeleteSession(w http.ResponseWriter, r *http.Request)
@@ -931,6 +1061,140 @@ func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAudit(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBuild operation middleware
+func (siw *ServerInterfaceWrapper) GetBuild(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "build_id" -------------
+	var buildId BuildId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "build_id", r.PathValue("build_id"), &buildId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "build_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBuild(w, r, org, buildId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelBuild operation middleware
+func (siw *ServerInterfaceWrapper) CancelBuild(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "build_id" -------------
+	var buildId BuildId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "build_id", r.PathValue("build_id"), &buildId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "build_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelBuild(w, r, org, buildId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBuildLogs operation middleware
+func (siw *ServerInterfaceWrapper) GetBuildLogs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "build_id" -------------
+	var buildId BuildId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "build_id", r.PathValue("build_id"), &buildId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "build_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetBuildLogsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "follow" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "follow", r.URL.Query(), &params.Follow, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "follow"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "follow", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBuildLogs(w, r, org, buildId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1373,6 +1637,57 @@ func (siw *ServerInterfaceWrapper) ListPushes(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ListServiceBuilds operation middleware
+func (siw *ServerInterfaceWrapper) ListServiceBuilds(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_id" -------------
+	var serviceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_id", r.PathValue("service_id"), &serviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListServiceBuildsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListServiceBuilds(w, r, org, serviceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteSession operation middleware
 func (siw *ServerInterfaceWrapper) DeleteSession(w http.ResponseWriter, r *http.Request) {
 
@@ -1528,6 +1843,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/hosts/{host_id}", wrapper.GetHost)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/hosts/{host_id}/disable", wrapper.DisableHost)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/hosts/{host_id}/enable", wrapper.EnableHost)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/services/{service_id}/builds", wrapper.ListServiceBuilds)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/builds/{build_id}", wrapper.GetBuild)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/builds/{build_id}/cancel", wrapper.CancelBuild)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/builds/{build_id}/logs", wrapper.GetBuildLogs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/audit", wrapper.ListAudit)
 
 	return m
@@ -1873,6 +2192,199 @@ type ListAuditdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAuditdefaultApplicationProblemPlusJSONResponse) VisitListAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBuildRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	BuildId BuildId `json:"build_id"`
+}
+
+type GetBuildResponseObject interface {
+	VisitGetBuildResponse(w http.ResponseWriter) error
+}
+
+type GetBuild200JSONResponse Build
+
+func (response GetBuild200JSONResponse) VisitGetBuildResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBuilddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetBuilddefaultApplicationProblemPlusJSONResponse) VisitGetBuildResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelBuildRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	BuildId BuildId `json:"build_id"`
+}
+
+type CancelBuildResponseObject interface {
+	VisitCancelBuildResponse(w http.ResponseWriter) error
+}
+
+type CancelBuild200JSONResponse Build
+
+func (response CancelBuild200JSONResponse) VisitCancelBuildResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelBuilddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CancelBuilddefaultApplicationProblemPlusJSONResponse) VisitCancelBuildResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBuildLogsRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	BuildId BuildId `json:"build_id"`
+	Params  GetBuildLogsParams
+}
+
+type GetBuildLogsResponseObject interface {
+	VisitGetBuildLogsResponse(w http.ResponseWriter) error
+}
+
+type GetBuildLogs200ApplicationxNdjsonResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetBuildLogs200ApplicationxNdjsonResponse) VisitGetBuildLogsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		// If w doesn't support flushing, fall back to io.Copy.
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// text/event-stream messages are typically small; use a
+	// modest buffer and flush after each chunk so clients see
+	// events immediately instead of waiting on OS buffering.
+	buf := make([]byte, 4096)
+	for {
+		n, err := response.Body.Read(buf)
+		if n > 0 {
+			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+				return writeErr
+			}
+			flusher.Flush()
+		}
+		if err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+	}
+}
+
+type GetBuildLogs200TexteventStreamResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetBuildLogs200TexteventStreamResponse) VisitGetBuildLogsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		// If w doesn't support flushing, fall back to io.Copy.
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// text/event-stream messages are typically small; use a
+	// modest buffer and flush after each chunk so clients see
+	// events immediately instead of waiting on OS buffering.
+	buf := make([]byte, 4096)
+	for {
+		n, err := response.Body.Read(buf)
+		if n > 0 {
+			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+				return writeErr
+			}
+			flusher.Flush()
+		}
+		if err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+	}
+}
+
+type GetBuildLogsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetBuildLogsdefaultApplicationProblemPlusJSONResponse) VisitGetBuildLogsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -2353,6 +2865,47 @@ func (response ListPushesdefaultApplicationProblemPlusJSONResponse) VisitListPus
 	return err
 }
 
+type ListServiceBuildsRequestObject struct {
+	Org       OrgSlug            `json:"org"`
+	ServiceId openapi_types.UUID `json:"service_id"`
+	Params    ListServiceBuildsParams
+}
+
+type ListServiceBuildsResponseObject interface {
+	VisitListServiceBuildsResponse(w http.ResponseWriter) error
+}
+
+type ListServiceBuilds200JSONResponse BuildList
+
+func (response ListServiceBuilds200JSONResponse) VisitListServiceBuildsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServiceBuildsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListServiceBuildsdefaultApplicationProblemPlusJSONResponse) VisitListServiceBuildsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteSessionRequestObject struct {
 }
 
@@ -2414,6 +2967,15 @@ type StrictServerInterface interface {
 	// ListAudit Audit log, newest first (admin)
 	// (GET /api/v1/orgs/{org}/audit)
 	ListAudit(ctx context.Context, request ListAuditRequestObject) (ListAuditResponseObject, error)
+	// GetBuild One build (viewer)
+	// (GET /api/v1/orgs/{org}/builds/{build_id})
+	GetBuild(ctx context.Context, request GetBuildRequestObject) (GetBuildResponseObject, error)
+	// CancelBuild Stop a queued or running build (developer)
+	// (POST /api/v1/orgs/{org}/builds/{build_id}/cancel)
+	CancelBuild(ctx context.Context, request CancelBuildRequestObject) (CancelBuildResponseObject, error)
+	// GetBuildLogs The build log (viewer). With `Accept - text/event-stream` it follows the build live, as server-sent events; otherwise it returns what exists as one JSON object per line.
+	// (GET /api/v1/orgs/{org}/builds/{build_id}/logs)
+	GetBuildLogs(ctx context.Context, request GetBuildLogsRequestObject) (GetBuildLogsResponseObject, error)
 	// ListGitHubInstallations GitHub App installations connected to the organization (admin)
 	// (GET /api/v1/orgs/{org}/github/installations)
 	ListGitHubInstallations(ctx context.Context, request ListGitHubInstallationsRequestObject) (ListGitHubInstallationsResponseObject, error)
@@ -2450,6 +3012,9 @@ type StrictServerInterface interface {
 	// ListPushes The push timeline, newest first, with what was decided for every service (viewer)
 	// (GET /api/v1/orgs/{org}/projects/{project_id}/pushes)
 	ListPushes(ctx context.Context, request ListPushesRequestObject) (ListPushesResponseObject, error)
+	// ListServiceBuilds A service's builds, newest first (viewer)
+	// (GET /api/v1/orgs/{org}/services/{service_id}/builds)
+	ListServiceBuilds(ctx context.Context, request ListServiceBuildsRequestObject) (ListServiceBuildsResponseObject, error)
 	// DeleteSession Sign out (ends the cookie session)
 	// (DELETE /api/v1/session)
 	DeleteSession(ctx context.Context, request DeleteSessionRequestObject) (DeleteSessionResponseObject, error)
@@ -2724,6 +3289,88 @@ func (sh *strictHandler) ListAudit(w http.ResponseWriter, r *http.Request, org O
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAuditResponseObject); ok {
 		if err := validResponse.VisitListAuditResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBuild operation middleware
+func (sh *strictHandler) GetBuild(w http.ResponseWriter, r *http.Request, org OrgSlug, buildId BuildId) {
+	var request GetBuildRequestObject
+
+	request.Org = org
+	request.BuildId = buildId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBuild(ctx, request.(GetBuildRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBuild")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBuildResponseObject); ok {
+		if err := validResponse.VisitGetBuildResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelBuild operation middleware
+func (sh *strictHandler) CancelBuild(w http.ResponseWriter, r *http.Request, org OrgSlug, buildId BuildId) {
+	var request CancelBuildRequestObject
+
+	request.Org = org
+	request.BuildId = buildId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelBuild(ctx, request.(CancelBuildRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelBuild")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelBuildResponseObject); ok {
+		if err := validResponse.VisitCancelBuildResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBuildLogs operation middleware
+func (sh *strictHandler) GetBuildLogs(w http.ResponseWriter, r *http.Request, org OrgSlug, buildId BuildId, params GetBuildLogsParams) {
+	var request GetBuildLogsRequestObject
+
+	request.Org = org
+	request.BuildId = buildId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBuildLogs(ctx, request.(GetBuildLogsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBuildLogs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBuildLogsResponseObject); ok {
+		if err := validResponse.VisitGetBuildLogsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3080,6 +3727,34 @@ func (sh *strictHandler) ListPushes(w http.ResponseWriter, r *http.Request, org 
 	}
 }
 
+// ListServiceBuilds operation middleware
+func (sh *strictHandler) ListServiceBuilds(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceId openapi_types.UUID, params ListServiceBuildsParams) {
+	var request ListServiceBuildsRequestObject
+
+	request.Org = org
+	request.ServiceId = serviceId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListServiceBuilds(ctx, request.(ListServiceBuildsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListServiceBuilds")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListServiceBuildsResponseObject); ok {
+		if err := validResponse.VisitListServiceBuildsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteSession operation middleware
 func (sh *strictHandler) DeleteSession(w http.ResponseWriter, r *http.Request) {
 	var request DeleteSessionRequestObject
@@ -3109,73 +3784,85 @@ func (sh *strictHandler) DeleteSession(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"we59Y3swvS8cU91e3P7vAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

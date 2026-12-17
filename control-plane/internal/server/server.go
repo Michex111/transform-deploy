@@ -15,6 +15,7 @@ import (
 	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/api"
 	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/blob"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/githubauth"
 	"transform-deploy/control-plane/internal/githubhook"
@@ -23,6 +24,7 @@ import (
 	"transform-deploy/control-plane/internal/jobs"
 	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/pki"
+	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/control-plane/internal/store"
 )
 
@@ -38,6 +40,8 @@ type App struct {
 	GitHub gitprovider.Provider
 	// Gateway is nil unless the agent gateway is configured.
 	Gateway *agentgw.Gateway
+	// Blob is nil unless object storage is configured.
+	Blob blob.Store
 }
 
 // New builds the application. It does not listen and does not contact identity:
@@ -103,6 +107,27 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		}
 		app.Gateway = agentgw.New(st, log, ca, cfg.Gateway, cfg.SessionSecret)
 		apiServer.Gateway = app.Gateway
+	}
+	if cfg.Blob.Enabled() {
+		bs, err := OpenBlob(context.Background(), cfg.Blob, cfg.AllowInsecureHTTP)
+		if err != nil {
+			return nil, err
+		}
+		app.Blob, apiServer.Blob = bs, bs
+	}
+	if cfg.Registry.KeyDir != "" {
+		key, err := registry.LoadKey(cfg.Registry.KeyDir)
+		if err != nil {
+			return nil, fmt.Errorf("registry signing key: %w", err)
+		}
+		secret, err := registry.TicketSecret(cfg.SessionSecret)
+		if err != nil {
+			return nil, err
+		}
+		mux.Handle("GET /registry/token", &registry.TokenServer{
+			Key: key, Tickets: registry.Tickets{Secret: secret}, Service: cfg.Registry.Service,
+			Issuer: cfg.Registry.Issuer, TTL: cfg.Registry.TokenTTL, Log: log,
+		})
 	}
 	apiHandler, err := apiServer.Handler()
 	if err != nil {

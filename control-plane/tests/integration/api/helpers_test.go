@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"encoding/base64"
 	"net/url"
 	"strings"
 	"testing"
@@ -104,3 +105,5 @@ func containsAny(s string, subs ...string) bool {
 }
 
 func apiKeyFor(sub, keyID string) fakeoidc.APIKey { return fakeoidc.APIKey{Sub: sub, KeyID: keyID} }
+
+func b64(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }

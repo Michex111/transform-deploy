@@ -52,20 +52,37 @@ type AuditLog struct {
 }
 
 type Build struct {
-	ID             uuid.UUID
-	OrgID          uuid.UUID
-	ServiceID      uuid.UUID
-	ContentKey     string
-	Sha            string
-	Status         string
-	ImageDigest    *string
-	ArtifactSha256 *string
-	LogKey         *string
-	Error          *string
-	CreatedAt      time.Time
-	StartedAt      *time.Time
-	FinishedAt     *time.Time
-	BuildSpec      []byte
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	ServiceID         uuid.UUID
+	ContentKey        string
+	Sha               string
+	Status            string
+	ImageDigest       *string
+	ArtifactSha256    *string
+	LogKey            *string
+	Error             *string
+	CreatedAt         time.Time
+	StartedAt         *time.Time
+	FinishedAt        *time.Time
+	BuildSpec         []byte
+	HeartbeatAt       *time.Time
+	CancelRequestedAt *time.Time
+	Attempts          int32
+	Worker            *string
+	Failure           *string
+	ImageSize         *int64
+	ArtifactSize      *int64
+	LogBytes          int64
+	LogTruncated      bool
+}
+
+type BuildLog struct {
+	BuildID uuid.UUID
+	Seq     int64
+	At      time.Time
+	Stream  string
+	Line    string
 }
 
 type Decision struct {

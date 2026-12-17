@@ -1,2 +1,2 @@
-// Package build runs isolated image and static site builds and issues registry tokens.
+// Package build runs isolated image and static-site builds for the worker role.
 package build

@@ -42,6 +42,39 @@ services:
       timeout: 3s
       retries: 30
 
+  # There is no BuildKit service: the worker starts one rootless BuildKit container per build
+  # (PLAN.md, Phase 5) from CP_BUILD_IMAGE, and removes it afterwards.
+
+volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cp -d cp"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  registry:
+    image: registry:3
+    container_name: cp-dev-registry
+    ports: ["127.0.0.1:15000:5000"]
+    volumes: ["registry:/var/lib/registry"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5000/v2/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  s3:
+    image: adobe/s3mock:latest
+    container_name: cp-dev-s3
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: cp-dev
+    ports: ["127.0.0.1:19090:9090"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/cp-dev?list-type=2"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
   # Rootless BuildKit daemon for the build worker during development. Real
   # builds in production run one daemon per build (PLAN.md, Phase 5); this one
   # is only for local iteration. It needs seccomp/apparmor unconfined to create

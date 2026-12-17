@@ -22,9 +22,10 @@ const usage = `usage: transform-cp <role>
 roles:
   api       REST API, login and (later) webhooks and the agent gateway
   migrate   apply database migrations and exit
-  worker    build worker                                    (not implemented yet)
+  worker    build worker: claims build jobs and runs them in isolated BuildKit containers
   edge      HTTP router                                     (not implemented yet)
   ca        create the agent CA          (transform-cp ca init ...)
+  registry  create the registry token key (transform-cp registry init ...)
   hosts     manage deploy hosts          (transform-cp hosts enroll|list|disable|enable ...)
   version   print the version
 
@@ -54,7 +55,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return cpadmin.Hosts(ctx, args[1:], os.Getenv, stdout, stderr)
-	case "worker", "edge":
+	case "registry":
+		return cpadmin.Registry(args[1:], stdout, stderr)
+	case "worker":
+		return runWorker(stderr)
+	case "edge":
 		_, _ = fmt.Fprintf(stderr, "transform-cp %s: not implemented yet\n", args[0])
 		return 1
 	default:
@@ -116,6 +121,36 @@ func runAPI(stderr io.Writer) int {
 	}
 	if err := app.Run(ctx); err != nil {
 		log.Error("server", "err", err)
+		return 1
+	}
+	return 0
+}
+
+func runWorker(stderr io.Writer) int {
+	cfg, err := config.LoadWorker(os.Getenv)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "transform-cp worker: invalid configuration:\n"+err.Error())
+		return 2
+	}
+	log := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	slog.SetDefault(log)
+	log.Info("starting worker", "version", version.Version, "concurrency", cfg.Build.Concurrency, "org_concurrency", cfg.Build.OrgConcurrency)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	st, err := store.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Error("database", "err", err)
+		return 1
+	}
+	defer st.Close()
+	w, err := server.NewWorker(cfg, log, st)
+	if err != nil {
+		log.Error("build worker", "err", err)
+		return 1
+	}
+	if err := w.Run(ctx); err != nil {
+		log.Error("worker", "err", err)
 		return 1
 	}
 	return 0

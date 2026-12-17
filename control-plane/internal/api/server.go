@@ -16,6 +16,7 @@ import (
 	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/blob"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/store"
@@ -33,6 +34,8 @@ type Server struct {
 	Jobs   Resolver
 	// Gateway is nil when the agent gateway is not configured.
 	Gateway *agentgw.Gateway
+	// Blob holds archived build logs; nil when no object storage is configured.
+	Blob blob.Store
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)
@@ -59,7 +62,8 @@ func (s *Server) Handler() (http.Handler, error) {
 	name := func(next apigen.StrictHandlerFunc, operationID string) apigen.StrictHandlerFunc {
 		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, req any) (any, error) {
 			setRoute(ctx, operationID)
-			return next(ctx, w, r, req)
+			// Streaming handlers need the request (for Accept and Last-Event-ID).
+			return next(context.WithValue(ctx, requestKey{}, r), w, r, req)
 		}
 	}
 	strict := apigen.NewStrictHandlerWithOptions(s, []apigen.StrictMiddlewareFunc{name}, apigen.StrictHTTPServerOptions{

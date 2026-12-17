@@ -130,6 +130,40 @@ sent when the host is connected, resent after a reconnect if the agent never acc
 sealed at rest because deploys carry secret values, and erased when the command finishes. Admin API:
 `GET /api/v1/hosts`, `GET /api/v1/hosts/{id}`, `POST .../disable|enable` (platform admins only).
 
+### Build workers and the registry
+
+Builds run in the **worker** role (`transform-cp worker`), on machines that have Docker and nothing else
+you care about. A build is claimed by one worker, so any number of workers can share a database. For each
+build the worker fetches exactly the pushed commit (no history, no `.git`), starts a throwaway **rootless
+BuildKit container**, builds, takes the result out of it, destroys it, and pushes the image itself.
+
+What limits a build: CPU, memory (swap included), process count, a size-limited scratch disk, a time limit,
+and caps on the source, the image, a static site and the log (all `CP_BUILD_*`). A build's network is the
+public internet and nothing else: the helper that starts the container adds routes that refuse every private,
+loopback, link-local (cloud metadata) and reserved range **and the host itself** before any build step runs, and
+the build has no way to undo them. Builders cannot reach each other, have no host mounts, no Docker socket, no
+registry credentials, and no GitHub token (the worker uses those; the build gets files).
+
+```bash
+transform-cp registry init --dir /etc/transform-cp/registry --realm https://cp.example.com/registry/token
+# put the printed `auth.token` block in the registry's config, then:
+export CP_REGISTRY_ADDR=registry.internal:5000 CP_REGISTRY_KEY_DIR=/etc/transform-cp/registry   # api role
+export CP_REGISTRY_ADDR=registry.internal:5000 CP_BLOB_DIR=/var/lib/transform-cp/blobs         # worker role
+transform-cp worker
+```
+
+The registry is the stock `registry:3`, which trusts only tokens signed by the control plane. The control
+plane hands out short-lived **tickets**: a worker's lets it push to its organization's repositories and nothing
+else; a deploy host's (Phase 6) lets it pull one service's repository. The token endpoint is
+`/registry/token` on the api role; its URL must use a host name, not a private IP address (the registry
+client library refuses those). Static sites and finished build logs go to object storage (`CP_BLOB_DIR`, or an
+S3 bucket with `CP_S3_*`); without it logs stay in the database and static builds are refused.
+
+API: `GET /api/v1/orgs/{org}/services/{service_id}/builds`, `GET .../builds/{id}`, `POST .../builds/{id}/cancel`
+(developer), and `GET .../builds/{id}/logs`, which is one JSON object per line, or with
+`Accept: text/event-stream` a live feed (resumable with `Last-Event-ID`). The worker needs the `docker` command and
+access to the Docker socket, which is root on that machine: run it on a dedicated builder host.
+
 ### Configuration
 
 All settings are `CP_*` environment variables; any secret can instead be read from a file with
@@ -159,6 +193,14 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_AGENT_CA_DIR` | required with the above | made by `transform-cp ca init`; the CA key must be mode 0600 |
 | `CP_AGENT_HEARTBEAT_TIMEOUT` / `_HELLO_TIMEOUT` | `45s` / `10s` | silence that ends a session / time allowed to say Hello |
 | `CP_PEER_ADDR` / `_ADVERTISE` / `_TOKEN` | unset | peer API for multi-replica; token is 32+ characters |
+| `CP_REGISTRY_ADDR` | unset | host:port of the registry, as workers and deploy hosts reach it (required by the worker) |
+| `CP_REGISTRY_KEY_DIR` | unset | made by `registry init`; turns on `/registry/token` in the api role |
+| `CP_REGISTRY_SERVICE` / `_ISSUER` | `transform-registry` / `transform-cp` | must equal the registry's `auth.token` settings |
+| `CP_BLOB_DIR` or `CP_S3_ENDPOINT`, `_BUCKET`, `_ACCESS_KEY`, `_SECRET_KEY`, `_REGION`, `_SECURE` | unset | object storage for static sites and archived logs |
+| `CP_BUILD_CONCURRENCY` / `_ORG_CONCURRENCY` | `2` / `2` | builds one worker runs at once / one organization may run at once, over all workers |
+| `CP_BUILD_CPUS`, `_MEMORY_MB`, `_DISK_MB`, `_PIDS`, `_TIMEOUT` | `2`, `6144`, `4096`, `2048`, `30m` | per build; scratch disk is memory-backed, so `DISK_MB` must not exceed `MEMORY_MB` |
+| `CP_BUILD_MAX_SOURCE_MB`, `_MAX_IMAGE_MB`, `_MAX_ARTIFACT_MB`, `_LOG_MAX_KB` | `1024`, `4096`, `512`, `8192` | size caps |
+| `CP_BUILD_IMAGE` / `_NETWORK` / `_DNS` / `_WORK_DIR` | `moby/buildkit:v0.35.2-rootless` / `cp-build` / `1.1.1.1,8.8.8.8` / `data/builds` | the BuildKit image, the Docker network builders use, their (public) resolvers, checkouts |
 | `CP_LOG_LEVEL` | `info` | |
 
 ## Rules
@@ -178,6 +220,5 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | Postgres (`cp`/`cp`/`cp`) | 15432 |
 | Registry | 15000 |
 | S3 mock (bucket `cp-dev`) | 19090 |
-| BuildKit (`--profile build`) | 11234 |
 
 These avoid 5432 and 8080, which other stacks on this machine already use.

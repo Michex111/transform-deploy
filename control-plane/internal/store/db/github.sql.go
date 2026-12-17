@@ -204,7 +204,7 @@ func (q *Queries) DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentPa
 }
 
 const getCachedBuild = `-- name: GetCachedBuild :one
-select id, org_id, service_id, content_key, sha, status, image_digest, artifact_sha256, log_key, error, created_at, started_at, finished_at, build_spec from builds where service_id = $1 and content_key = $2 and status = 'succeeded'
+select id, org_id, service_id, content_key, sha, status, image_digest, artifact_sha256, log_key, error, created_at, started_at, finished_at, build_spec, heartbeat_at, cancel_requested_at, attempts, worker, failure, image_size, artifact_size, log_bytes, log_truncated from builds where service_id = $1 and content_key = $2 and status = 'succeeded'
 `
 
 type GetCachedBuildParams struct {
@@ -230,6 +230,15 @@ func (q *Queries) GetCachedBuild(ctx context.Context, arg GetCachedBuildParams) 
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.BuildSpec,
+		&i.HeartbeatAt,
+		&i.CancelRequestedAt,
+		&i.Attempts,
+		&i.Worker,
+		&i.Failure,
+		&i.ImageSize,
+		&i.ArtifactSize,
+		&i.LogBytes,
+		&i.LogTruncated,
 	)
 	return i, err
 }
@@ -259,7 +268,7 @@ func (q *Queries) GetEnvironment(ctx context.Context, arg GetEnvironmentParams) 
 }
 
 const getInflightBuild = `-- name: GetInflightBuild :one
-select id, org_id, service_id, content_key, sha, status, image_digest, artifact_sha256, log_key, error, created_at, started_at, finished_at, build_spec from builds where service_id = $1 and content_key = $2 and status in ('queued', 'running')
+select id, org_id, service_id, content_key, sha, status, image_digest, artifact_sha256, log_key, error, created_at, started_at, finished_at, build_spec, heartbeat_at, cancel_requested_at, attempts, worker, failure, image_size, artifact_size, log_bytes, log_truncated from builds where service_id = $1 and content_key = $2 and status in ('queued', 'running')
 `
 
 type GetInflightBuildParams struct {
@@ -285,6 +294,15 @@ func (q *Queries) GetInflightBuild(ctx context.Context, arg GetInflightBuildPara
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.BuildSpec,
+		&i.HeartbeatAt,
+		&i.CancelRequestedAt,
+		&i.Attempts,
+		&i.Worker,
+		&i.Failure,
+		&i.ImageSize,
+		&i.ArtifactSize,
+		&i.LogBytes,
+		&i.LogTruncated,
 	)
 	return i, err
 }
@@ -593,7 +611,7 @@ func (q *Queries) HasNewerStartedPush(ctx context.Context, arg HasNewerStartedPu
 const insertBuild = `-- name: InsertBuild :one
 insert into builds (org_id, service_id, content_key, sha, build_spec) values ($1, $2, $3, $4, $5)
 on conflict (service_id, content_key) where status in ('queued', 'running') do nothing
-returning id, org_id, service_id, content_key, sha, status, image_digest, artifact_sha256, log_key, error, created_at, started_at, finished_at, build_spec
+returning id, org_id, service_id, content_key, sha, status, image_digest, artifact_sha256, log_key, error, created_at, started_at, finished_at, build_spec, heartbeat_at, cancel_requested_at, attempts, worker, failure, image_size, artifact_size, log_bytes, log_truncated
 `
 
 type InsertBuildParams struct {
@@ -628,6 +646,15 @@ func (q *Queries) InsertBuild(ctx context.Context, arg InsertBuildParams) (Build
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.BuildSpec,
+		&i.HeartbeatAt,
+		&i.CancelRequestedAt,
+		&i.Attempts,
+		&i.Worker,
+		&i.Failure,
+		&i.ImageSize,
+		&i.ArtifactSize,
+		&i.LogBytes,
+		&i.LogTruncated,
 	)
 	return i, err
 }

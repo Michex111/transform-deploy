@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"testing"
@@ -16,12 +17,15 @@ type world struct {
 	owner, admin, dev, viewer, otherOwner *actor
 	outsider                              *actor
 	alphaProject, bravoProject            uuid.UUID
+	alphaService, alphaBuild              uuid.UUID
 	spare                                 []*actor // users in no organization, for add-member calls
 }
 
-func newWorld(t *testing.T) *world {
+func newWorld(t *testing.T) *world { return newWorldWith(t) }
+
+func newWorldWith(t *testing.T, opts ...support.AppOption) *world {
 	t.Helper()
-	app := support.StartApp(t)
+	app := support.StartApp(t, opts...)
 	w := &world{app: app}
 	w.owner = newActor(t, app, "alice")
 	w.admin = newActor(t, app, "adam")
@@ -39,6 +43,14 @@ func newWorld(t *testing.T) *world {
 	createOrg(t, w.otherOwner, "bravo")
 	_, w.alphaProject = seedProject(t, app, "alpha", "alpha/api", 1)
 	_, w.bravoProject = seedProject(t, app, "bravo", "bravo/api", 2)
+	err := app.Store.Pool.QueryRow(context.Background(), `select s.id from services s join orgs o on o.id = s.org_id where o.slug = 'alpha'`).Scan(&w.alphaService)
+	if err == nil {
+		err = app.Store.Pool.QueryRow(context.Background(),
+			`insert into builds (org_id, service_id, content_key, sha, build_spec) select org_id, id, 'k', repeat('a', 40), '{}' from services where id = $1 returning id`, w.alphaService).Scan(&w.alphaBuild)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
 	return w
 }
 
@@ -87,6 +99,11 @@ func TestTenantAndRoleMatrix(t *testing.T) {
 		{"add environment to another org's project", "POST", bravoProjViaAlpha + "/environments", envBody, []int{404, 404, 403, 403, 404, 404, 401}},
 		{"archive another org's project through our org", "DELETE", bravoProjViaAlpha, member, []int{404, 404, 403, 403, 404, 404, 401}},
 		{"github installations (integration off)", "GET", "/api/v1/orgs/alpha/github/installations", member, []int{501, 501, 403, 403, 404, 404, 401}},
+		{"get build", "GET", "/api/v1/orgs/alpha/builds/" + w.alphaBuild.String(), member, []int{200, 200, 200, 200, 404, 404, 401}},
+		{"build logs", "GET", "/api/v1/orgs/alpha/builds/" + w.alphaBuild.String() + "/logs", member, []int{200, 200, 200, 200, 404, 404, 401}},
+		{"a build through another org's path", "GET", "/api/v1/orgs/bravo/builds/" + w.alphaBuild.String(), member, []int{404, 404, 404, 404, 404, 404, 401}},
+		{"a build's logs through another org's path", "GET", "/api/v1/orgs/bravo/builds/" + w.alphaBuild.String() + "/logs", member, []int{404, 404, 404, 404, 404, 404, 401}},
+		{"list a service's builds", "GET", "/api/v1/orgs/alpha/services/" + w.alphaService.String() + "/builds", member, []int{200, 200, 200, 200, 404, 404, 401}},
 		{"hosts need a platform admin", "GET", "/api/v1/hosts", member, []int{403, 403, 403, 403, 403, 403, 401}},
 		{"disabling a host needs a platform admin", "POST", "/api/v1/hosts/" + uuid.NewString() + "/disable", member, []int{403, 403, 403, 403, 403, 403, 401}},
 		{"audit log", "GET", "/api/v1/orgs/alpha/audit", member, []int{200, 200, 403, 403, 404, 404, 401}},
