@@ -21,6 +21,7 @@ tags:
   - name: orgs
   - name: members
   - name: projects
+  - name: github
 paths:
   /api/v1/me:
     get:
@@ -144,9 +145,63 @@ paths:
       responses:
         "204": { description: removed }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/github/installations:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+    get:
+      operationId: listGitHubInstallations
+      tags: [github]
+      summary: GitHub App installations connected to the organization (admin)
+      description: |
+        `connect_path` is where a browser goes to install the GitHub App for this
+        organization (it needs a signed-in session).
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GitHubInstallationList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/github/installations/{installation_id}/repos:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: installation_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listGitHubRepos
+      tags: [github]
+      summary: Repositories an installation can access, and whether each is already a project (admin)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GitHubRepoList" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/projects:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
+    post:
+      operationId: importProject
+      tags: [projects]
+      summary: Import a repository as a project (admin)
+      description: |
+        Creates the project with a `production` environment on the repository's default
+        branch, and resolves the branch's current head so the first deploy needs no push.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportProjectRequest" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportedProject" }
+        default: { $ref: "#/components/responses/Problem" }
     get:
       operationId: listProjects
       tags: [projects]
@@ -178,6 +233,57 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ProjectDetail" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: archiveProject
+      tags: [projects]
+      summary: Archive a project (admin). Pushes stop being processed; running services are left alone.
+      responses:
+        "204": { description: archived }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/environments:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: createEnvironment
+      tags: [projects]
+      summary: Add an environment that deploys a branch (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateEnvironmentRequest" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Environment" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/pushes:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listPushes
+      tags: [projects]
+      summary: The push timeline, newest first, with what was decided for every service (viewer)
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushList" }
         default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/audit:
     parameters:
@@ -372,6 +478,112 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/Project" }
+        next_cursor: { type: string, nullable: true }
+    GitHubInstallation:
+      type: object
+      required: [id, account_login, account_type, state, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        account_login: { type: string }
+        account_type: { type: string, enum: [User, Organization] }
+        state: { type: string, enum: [active, suspended] }
+        created_at: { type: string, format: date-time }
+    GitHubInstallationList:
+      type: object
+      required: [items, connect_path]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/GitHubInstallation" }
+        connect_path: { type: string, description: Navigate a signed-in browser here to install the GitHub App }
+    GitHubRepo:
+      type: object
+      required: [repo_id, full_name, default_branch, private, archived]
+      properties:
+        repo_id: { type: integer, format: int64 }
+        full_name: { type: string }
+        default_branch: { type: string }
+        private: { type: boolean }
+        archived: { type: boolean }
+        project_id: { type: string, format: uuid, nullable: true, description: Set when the repository is already a project of this organization }
+    GitHubRepoList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/GitHubRepo" }
+    ImportProjectRequest:
+      type: object
+      required: [installation_id, repo_id]
+      additionalProperties: false
+      properties:
+        installation_id: { type: string, format: uuid }
+        repo_id: { type: integer, format: int64, minimum: 1 }
+        config_path:
+          type: string
+          maxLength: 200
+          description: Where transform.yaml is, relative to the repository root. Defaults to transform.yaml.
+    ImportedProject:
+      type: object
+      required: [project, environments]
+      properties:
+        project: { $ref: "#/components/schemas/Project" }
+        environments:
+          type: array
+          items: { $ref: "#/components/schemas/Environment" }
+        push_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The first resolve, started from the branch head. Null for an empty repository.
+    CreateEnvironmentRequest:
+      type: object
+      required: [name, branch]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 31, pattern: "^[a-z][a-z0-9-]{0,30}$" }
+        branch: { type: string, minLength: 1, maxLength: 200 }
+    Decision:
+      type: object
+      required: [service, environment, outcome, reason]
+      properties:
+        service: { type: string }
+        environment: { type: string }
+        outcome: { type: string, enum: [build, redeploy, skip] }
+        reason: { type: string }
+        build_id: { type: string, format: uuid, nullable: true }
+        base_sha: { type: string, nullable: true, description: The commit the explanation was computed against }
+        matched_files:
+          type: object
+          additionalProperties: true
+          description: The watched files that decided it (display only; the content key decides).
+    Push:
+      type: object
+      required: [id, seq, ref, before_sha, after_sha, pusher, message, status, source, received_at, decisions]
+      properties:
+        id: { type: string, format: uuid }
+        seq: { type: integer, format: int64 }
+        ref: { type: string }
+        before_sha: { type: string }
+        after_sha: { type: string }
+        pusher: { type: string }
+        message: { type: string }
+        status: { type: string, enum: [received, resolving, resolved, ignored, failed] }
+        source: { type: string, enum: [webhook, import, manual] }
+        note: { type: string, nullable: true, description: Why a push was ignored }
+        error: { type: string, nullable: true, description: Why resolving failed }
+        received_at: { type: string, format: date-time }
+        decisions:
+          type: array
+          items: { $ref: "#/components/schemas/Decision" }
+    PushList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Push" }
         next_cursor: { type: string, nullable: true }
     AuditEntry:
       type: object

@@ -69,6 +69,9 @@ func TestTenantAndRoleMatrix(t *testing.T) {
 	}
 	member := func(n int) any { return nil }
 	addBody := func(i int) any { return map[string]string{"email": w.spare[i].Email, "role": "viewer"} }
+	envBody := func(i int) any {
+		return map[string]string{"name": fmt.Sprintf("env-%d", i), "branch": fmt.Sprintf("branch-%d", i)}
+	}
 	routes := []route{
 		{"get org", "GET", "/api/v1/orgs/alpha", member, []int{200, 200, 200, 200, 404, 404, 401}},
 		{"list members", "GET", "/api/v1/orgs/alpha/members", member, []int{200, 200, 200, 200, 404, 404, 401}},
@@ -78,6 +81,12 @@ func TestTenantAndRoleMatrix(t *testing.T) {
 		{"another org's project id through our org", "GET", bravoProjViaAlpha, member, []int{404, 404, 404, 404, 404, 404, 401}},
 		{"our project through another org's path", "GET", "/api/v1/orgs/bravo/projects/" + w.alphaProject.String(), member, []int{404, 404, 404, 404, 404, 404, 401}},
 		{"bravo's project in bravo", "GET", bravoProjViaBravo, member, []int{404, 404, 404, 404, 200, 404, 401}},
+		{"push timeline", "GET", alphaProj + "/pushes", member, []int{200, 200, 200, 200, 404, 404, 401}},
+		{"another org's push timeline through our org", "GET", bravoProjViaAlpha + "/pushes", member, []int{404, 404, 404, 404, 404, 404, 401}},
+		{"add environment", "POST", alphaProj + "/environments", envBody, []int{201, 201, 403, 403, 404, 404, 401}},
+		{"add environment to another org's project", "POST", bravoProjViaAlpha + "/environments", envBody, []int{404, 404, 403, 403, 404, 404, 401}},
+		{"archive another org's project through our org", "DELETE", bravoProjViaAlpha, member, []int{404, 404, 403, 403, 404, 404, 401}},
+		{"github installations (integration off)", "GET", "/api/v1/orgs/alpha/github/installations", member, []int{501, 501, 403, 403, 404, 404, 401}},
 		{"audit log", "GET", "/api/v1/orgs/alpha/audit", member, []int{200, 200, 403, 403, 404, 404, 401}},
 		{"unknown org", "GET", "/api/v1/orgs/no-such-org", member, []int{404, 404, 404, 404, 404, 404, 401}},
 		{"list own orgs", "GET", "/api/v1/orgs", member, []int{200, 200, 200, 200, 200, 200, 401}},
@@ -92,6 +101,34 @@ func TestTenantAndRoleMatrix(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestOnlyAdminsArchiveProjects(t *testing.T) {
+	w := newWorld(t)
+	path := "/api/v1/orgs/alpha/projects/" + w.alphaProject.String()
+	for name, a := range map[string]*actor{"developer": w.dev, "viewer": w.viewer} {
+		if r := a.Do("DELETE", path, nil); r.Status != 403 {
+			t.Fatalf("%s: %d", name, r.Status)
+		}
+	}
+	if r := w.admin.Do("DELETE", path, nil); r.Status != 204 {
+		t.Fatalf("admin: %d %s", r.Status, r.Body)
+	}
+	// Archived projects are gone from every read, and cannot be archived twice.
+	for _, p := range []string{path, path + "/pushes"} {
+		if r := w.owner.Do("GET", p, nil); r.Status != 404 {
+			t.Fatalf("GET %s after archive: %d", p, r.Status)
+		}
+	}
+	if r := w.owner.Do("DELETE", path, nil); r.Status != 404 {
+		t.Fatalf("second archive: %d", r.Status)
+	}
+	if r := w.owner.Do("GET", "/api/v1/orgs/alpha/projects", nil); r.Status != 200 || containsAny(r.Body, "alpha/api") {
+		t.Fatalf("listing still shows it: %s", r.Body)
+	}
+	if r := w.owner.Do("GET", "/api/v1/orgs/alpha/audit", nil); !containsAny(r.Body, "project.archive") {
+		t.Fatalf("not audited: %s", r.Body)
 	}
 }
 

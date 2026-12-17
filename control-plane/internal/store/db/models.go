@@ -56,6 +56,7 @@ type Build struct {
 	CreatedAt      time.Time
 	StartedAt      *time.Time
 	FinishedAt     *time.Time
+	BuildSpec      []byte
 }
 
 type Decision struct {
@@ -69,6 +70,12 @@ type Decision struct {
 	ContentKey    *string
 	MatchedFiles  []byte
 	CreatedAt     time.Time
+	BuildID       uuid.NullUUID
+	BaseSha       *string
+	ReleaseKey    *string
+	Artifact      *string
+	BuildSpec     []byte
+	RuntimeSpec   []byte
 }
 
 type Deployment struct {
@@ -147,6 +154,7 @@ type GitInstallation struct {
 	AccountType    string
 	SuspendedAt    *time.Time
 	CreatedAt      time.Time
+	DeletedAt      *time.Time
 }
 
 type Host struct {
@@ -155,7 +163,7 @@ type Host struct {
 	Name            string
 	Labels          []byte
 	Cpus            pgtype.Int4
-	MemTotal        pgtype.Int8
+	MemTotal        *int64
 	PrivateIp       *netip.Addr
 	CertFingerprint *string
 	Status          string
@@ -220,10 +228,13 @@ type Push struct {
 	AfterSha    string
 	Pusher      string
 	HeadMessage string
-	Seq         pgtype.Int8
+	Seq         int64
 	Status      string
 	Error       *string
 	ReceivedAt  time.Time
+	Source      string
+	CheckRunID  *int64
+	Note        *string
 }
 
 type Service struct {
@@ -268,8 +279,9 @@ type User struct {
 	Username     string
 	Email        *string
 	DisplayName  string
-	GithubUserID pgtype.Int8
+	GithubUserID *int64
 	CreatedAt    time.Time
 	LastLoginAt  *time.Time
 	DisabledAt   *time.Time
+	GithubLogin  *string
 }

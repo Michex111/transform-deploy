@@ -190,3 +190,9 @@ func NewMonorepo(t testing.TB) *Repo {
 	r.Commit("initial")
 	return r
 }
+
+// GitIn runs git in another directory with this repository's isolated environment.
+func (r *Repo) GitIn(dir string, args ...string) string {
+	r.t.Helper()
+	return r.gitIn(dir, args...)
+}

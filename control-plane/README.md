@@ -67,6 +67,40 @@ transform-identity is down: health and existing sessions keep working, sign-in a
 - The API is described by [api/openapi.yaml](api/openapi.yaml); errors are RFC 9457 problem+json.
   Run `make gen` after editing it, the SQL queries or the migrations.
 
+### GitHub
+
+Connecting repositories needs a **GitHub App** (Settings → Developer settings → GitHub Apps).
+Without one the API runs and every GitHub route answers 404/501.
+
+| Setting in GitHub | Value |
+| --- | --- |
+| Webhook URL / secret | `<CP_PUBLIC_URL>/webhooks/github` / the value you give `CP_GITHUB_WEBHOOK_SECRET` (16+ chars) |
+| Callback URL | `<CP_PUBLIC_URL>/auth/github/callback` |
+| Setup URL | the same URL, with **Redirect on update** off |
+| Request user authorization (OAuth) during installation | **on** (the connect flow needs it to verify the user) |
+| Repository permissions | Contents: read, Metadata: read, Checks: read & write |
+| Subscribe to events | Push (the installation events are delivered to every app) |
+
+Then set `CP_GITHUB_APP_ID`, `CP_GITHUB_APP_SLUG`, `CP_GITHUB_PRIVATE_KEY` (the PEM; or `_FILE`),
+`CP_GITHUB_WEBHOOK_SECRET`, `CP_GITHUB_CLIENT_ID` and `CP_GITHUB_CLIENT_SECRET` (all or none),
+and `CP_MIRROR_DIR` (where bare git mirrors are cached; needs a persistent disk in production).
+
+- **Connect an organization:** a signed-in admin opens `/auth/github/install?org=<slug>`. The
+  control plane binds the installation only if that GitHub user can access it (this stops anyone
+  claiming another company's installation by editing the callback URL), and an installation belongs
+  to one organization.
+- **Sign in with GitHub:** `/auth/github/login`. A GitHub account that is not linked yet goes through
+  transform-identity first and is linked when that completes. `/auth/github/link` links GitHub to the
+  signed-in user.
+- **Import a repository:** `GET /api/v1/orgs/{org}/github/installations/{id}/repos`, then
+  `POST /api/v1/orgs/{org}/projects` (creates the project, a `production` environment on the default
+  branch, and resolves the branch head). `GET .../projects/{id}/pushes` is the timeline: for every push,
+  what each service decided (build, redeploy or skip) and which watched files caused it.
+- A push resolves in a background job (River, on the same Postgres): spec at the pushed commit → watch
+  decisions → builds queued → a GitHub check run with the table. A broken `transform.yaml` fails the check
+  with line-numbered annotations and deploys nothing. **Nothing is built or deployed yet:** builds
+  are queued for Phase 5 and deployment arrives in Phase 6.
+
 ### Configuration
 
 All settings are `CP_*` environment variables; any secret can instead be read from a file with
@@ -90,6 +124,8 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_JWT_CLOCK_SKEW` | `30s` | |
 | `CP_AUTO_MIGRATE` | true in development | |
 | `CP_ALLOW_INSECURE_HTTP` | `false` | development only; refused in production |
+| `CP_GITHUB_*` | unset | the GitHub App, see above; `CP_GITHUB_API_URL` / `_WEB_URL` default to github.com (override for GitHub Enterprise) |
+| `CP_MIRROR_DIR` | `data/mirrors` | git mirror cache; required in production when GitHub is enabled |
 | `CP_LOG_LEVEL` | `info` | |
 
 ## Rules

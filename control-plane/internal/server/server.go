@@ -11,9 +11,16 @@ import (
 	"net/http"
 	"time"
 
+	"strings"
 	"transform-deploy/control-plane/internal/api"
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/config"
+	"transform-deploy/control-plane/internal/githubauth"
+	"transform-deploy/control-plane/internal/githubhook"
+	"transform-deploy/control-plane/internal/gitmirror"
+	"transform-deploy/control-plane/internal/gitprovider"
+	"transform-deploy/control-plane/internal/jobs"
+	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/store"
 )
 
@@ -24,6 +31,9 @@ type App struct {
 	Store   *store.Store
 	Metrics *api.Metrics
 	Handler http.Handler
+	// Jobs and GitHub are nil unless the GitHub integration is configured.
+	Jobs   *jobs.Client
+	GitHub gitprovider.Provider
 }
 
 // New builds the application. It does not listen and does not contact identity:
@@ -56,12 +66,6 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		StateTTL: cfg.LoginStateTTL, CookieName: cfg.LoginStateCookieName, Secure: cfg.SecureCookies, Log: log,
 	}
 
-	apiServer := &api.Server{Cfg: cfg, Store: st, Sessions: sessions, Log: log}
-	apiHandler, err := apiServer.Handler()
-	if err != nil {
-		return nil, fmt.Errorf("api handler: %w", err)
-	}
-
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -79,11 +83,80 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	})
 	mux.HandleFunc("GET /auth/login", login.Start)
 	mux.HandleFunc("GET /auth/callback", login.Callback)
+
+	app := &App{Cfg: cfg, Log: log, Store: st}
+	apiServer := &api.Server{Cfg: cfg, Store: st, Sessions: sessions, Log: log}
+	if cfg.GitHub.Enabled() {
+		if err := app.setupGitHub(mux, sessions); err != nil {
+			return nil, err
+		}
+		apiServer.GitHub, apiServer.Jobs = app.GitHub, app.Jobs
+	}
+	apiHandler, err := apiServer.Handler()
+	if err != nil {
+		return nil, fmt.Errorf("api handler: %w", err)
+	}
 	mux.Handle("/api/", api.Authenticate(authn, cfg, log, apiHandler))
 
-	metrics := api.NewMetrics()
-	h := api.Observe(log, metrics, api.LimitBody(cfg.MaxBodyBytes, mux))
-	return &App{Cfg: cfg, Log: log, Store: st, Metrics: metrics, Handler: h}, nil
+	app.Metrics = api.NewMetrics()
+	limit := func(r *http.Request) int64 {
+		if strings.HasPrefix(r.URL.Path, "/webhooks/") {
+			return githubhook.MaxBody // the handler enforces and reports this itself
+		}
+		return cfg.MaxBodyBytes
+	}
+	app.Handler = api.Observe(log, app.Metrics, api.LimitBodyBy(limit, mux))
+	return app, nil
+}
+
+// setupGitHub wires the GitHub App, the job queue and the webhook route.
+func (a *App) setupGitHub(mux *http.ServeMux, sessions *auth.Sessions) error {
+	g := a.Cfg.GitHub
+	prov, err := gitprovider.NewGitHub(gitprovider.Config{
+		AppID: g.AppID, AppSlug: g.AppSlug, ClientID: g.ClientID, ClientSecret: g.ClientSecret,
+		APIURL: g.APIURL, WebURL: g.WebURL, PrivateKeyPEM: g.PrivateKeyPEM,
+	})
+	if err != nil {
+		return fmt.Errorf("github app: %w", err)
+	}
+	jc, err := jobs.NewClient(a.Store.Pool, a.Log, true)
+	if err != nil {
+		return err
+	}
+	jc.Resolver = &pipeline.Resolver{
+		Store: a.Store, Provider: prov, Jobs: jc, Log: a.Log,
+		// http remotes are for development against a local fake only; production refuses the flag.
+		Mirror: &gitmirror.Mirror{Root: a.Cfg.MirrorDir, AllowInsecureHTTP: a.Cfg.AllowInsecureHTTP},
+	}
+	a.Jobs, a.GitHub = jc, prov
+	flows := &githubauth.Flows{
+		Provider: prov, Store: a.Store, Sessions: sessions, Secret: a.Cfg.SessionSecret,
+		CallbackURL: a.Cfg.Origin() + "/auth/github/callback", StateTTL: a.Cfg.LoginStateTTL,
+		Secure: a.Cfg.SecureCookies, Log: a.Log,
+	}
+	mux.HandleFunc("GET /auth/github/login", flows.Login)
+	mux.HandleFunc("GET /auth/github/link", flows.Link)
+	mux.HandleFunc("GET /auth/github/install", flows.Install)
+	mux.HandleFunc("GET /auth/github/callback", flows.Callback)
+	mux.HandleFunc("GET /auth/github/complete", flows.Complete)
+	mux.Handle("POST /webhooks/github", &githubhook.Handler{Secret: []byte(g.WebhookSecret), Store: a.Store, Jobs: jc, Log: a.Log})
+	return nil
+}
+
+// StartJobs starts the background workers (a no-op without the GitHub integration).
+func (a *App) StartJobs(ctx context.Context) error {
+	if a.Jobs == nil {
+		return nil
+	}
+	return a.Jobs.Start(ctx)
+}
+
+// StopJobs waits for running jobs to finish, up to ctx.
+func (a *App) StopJobs(ctx context.Context) error {
+	if a.Jobs == nil {
+		return nil
+	}
+	return a.Jobs.Stop(ctx)
 }
 
 // BootstrapAdmins makes the configured identity subjects platform administrators.
@@ -138,6 +211,9 @@ func (a *App) Run(ctx context.Context) error {
 		servers = append(servers, &http.Server{Addr: a.Cfg.MetricsAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second})
 	}
 
+	if err := a.StartJobs(ctx); err != nil {
+		return fmt.Errorf("start jobs: %w", err)
+	}
 	go a.pruneLoop(ctx)
 	errc := make(chan error, len(servers))
 	for _, s := range servers {
@@ -165,5 +241,6 @@ func (a *App) Run(ctx context.Context) error {
 	for _, s := range servers {
 		errs = append(errs, s.Shutdown(sctx))
 	}
+	errs = append(errs, a.StopJobs(sctx))
 	return errors.Join(errs...)
 }

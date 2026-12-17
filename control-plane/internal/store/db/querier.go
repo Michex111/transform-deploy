@@ -12,40 +12,85 @@ import (
 
 type Querier interface {
 	AddMember(ctx context.Context, arg AddMemberParams) (Member, error)
+	ArchiveProject(ctx context.Context, arg ArchiveProjectParams) (int64, error)
+	// Queued (not yet running) builds that only older pushes of this service
+	// environment asked for, and that the new push does not need, are dropped.
+	CancelSupersededBuilds(ctx context.Context, arg CancelSupersededBuildsParams) ([]uuid.UUID, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
+	CreateEnvironment(ctx context.Context, arg CreateEnvironmentParams) (Environment, error)
+	CreateInstallation(ctx context.Context, arg CreateInstallationParams) (GitInstallation, error)
 	CreateOrg(ctx context.Context, arg CreateOrgParams) (Org, error)
+	CreateProject(ctx context.Context, arg CreateProjectParams) (Project, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
+	DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentParams) (int64, error)
 	DeleteExpiredSessions(ctx context.Context) (int64, error)
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
 	DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) error
 	// Creates a bare account for a subject that has not signed in yet; never touches an existing one.
 	EnsureUserBySub(ctx context.Context, identitySub string) (User, error)
+	GetCachedBuild(ctx context.Context, arg GetCachedBuildParams) (Build, error)
+	GetEnvironment(ctx context.Context, arg GetEnvironmentParams) (Environment, error)
+	GetInflightBuild(ctx context.Context, arg GetInflightBuildParams) (Build, error)
+	GetInstallation(ctx context.Context, arg GetInstallationParams) (GitInstallation, error)
+	GetInstallationByID(ctx context.Context, id uuid.UUID) (GitInstallation, error)
+	GetInstallationByProviderID(ctx context.Context, arg GetInstallationByProviderIDParams) (GitInstallation, error)
 	GetMemberDetail(ctx context.Context, arg GetMemberDetailParams) (GetMemberDetailRow, error)
 	GetMemberRole(ctx context.Context, arg GetMemberRoleParams) (string, error)
 	GetOrg(ctx context.Context, id uuid.UUID) (Org, error)
+	GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error)
 	GetOrgBySlug(ctx context.Context, slug string) (Org, error)
 	// Every tenant lookup takes the organization id, so an id from another organization is simply not found.
 	GetProject(ctx context.Context, arg GetProjectParams) (Project, error)
+	GetProjectByID(ctx context.Context, id uuid.UUID) (Project, error)
+	GetProjectByRepo(ctx context.Context, arg GetProjectByRepoParams) (Project, error)
+	// Including archived projects: a repository belongs to one project for good, so re-importing revives it.
+	GetProjectByRepoAny(ctx context.Context, arg GetProjectByRepoAnyParams) (Project, error)
+	GetPush(ctx context.Context, id uuid.UUID) (Push, error)
+	GetPushForProject(ctx context.Context, arg GetPushForProjectParams) (Push, error)
+	GetServiceEnvForDecision(ctx context.Context, arg GetServiceEnvForDecisionParams) (ServiceEnv, error)
 	GetSessionByHash(ctx context.Context, tokenHash []byte) (GetSessionByHashRow, error)
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByEmail(ctx context.Context, lower string) (User, error)
+	GetUserByGitHubID(ctx context.Context, githubUserID *int64) (User, error)
 	GetUserBySub(ctx context.Context, identitySub string) (User, error)
 	GrantPlatformAdmin(ctx context.Context, userID uuid.UUID) error
+	// A later push to the same branch has already begun resolving, so this one is stale.
+	HasNewerStartedPush(ctx context.Context, arg HasNewerStartedPushParams) (bool, error)
 	InsertAudit(ctx context.Context, arg InsertAuditParams) error
+	InsertBuild(ctx context.Context, arg InsertBuildParams) (Build, error)
+	InsertPush(ctx context.Context, arg InsertPushParams) (Push, error)
 	IsPlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
+	LinkGitHubAccount(ctx context.Context, arg LinkGitHubAccountParams) (int64, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
+	ListDecisionsForPushes(ctx context.Context, arg ListDecisionsForPushesParams) ([]ListDecisionsForPushesRow, error)
 	ListEnvironments(ctx context.Context, arg ListEnvironmentsParams) ([]Environment, error)
+	ListEnvironmentsForBranch(ctx context.Context, arg ListEnvironmentsForBranchParams) ([]Environment, error)
+	ListInstallations(ctx context.Context, orgID uuid.UUID) ([]GitInstallation, error)
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
+	ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]ListProjectRepoIDsRow, error)
 	ListProjects(ctx context.Context, arg ListProjectsParams) ([]Project, error)
+	ListPushes(ctx context.Context, arg ListPushesParams) ([]Push, error)
+	ListServiceEnvsForProject(ctx context.Context, arg ListServiceEnvsForProjectParams) ([]ListServiceEnvsForProjectRow, error)
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
 	// Serialises role changes in one organization so the last owner cannot be removed concurrently.
 	LockOrgMembers(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
+	OrphanServicesNotIn(ctx context.Context, arg OrphanServicesNotInParams) error
 	RemoveMember(ctx context.Context, arg RemoveMemberParams) (int64, error)
+	// The same organization connects an installation again (after uninstalling, or to refresh its account).
+	ReviveInstallation(ctx context.Context, arg ReviveInstallationParams) (GitInstallation, error)
+	ReviveProject(ctx context.Context, arg ReviveProjectParams) (Project, error)
+	SetInstallationState(ctx context.Context, arg SetInstallationStateParams) error
 	SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (int64, error)
+	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
+	SetPushStatus(ctx context.Context, arg SetPushStatusParams) error
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
+	UpdateProjectRepo(ctx context.Context, arg UpdateProjectRepoParams) error
+	UpsertDecision(ctx context.Context, arg UpsertDecisionParams) (uuid.UUID, error)
+	UpsertService(ctx context.Context, arg UpsertServiceParams) (Service, error)
+	UpsertServiceEnv(ctx context.Context, arg UpsertServiceEnvParams) (ServiceEnv, error)
 	UpsertUserBySub(ctx context.Context, arg UpsertUserBySubParams) (User, error)
 }
 

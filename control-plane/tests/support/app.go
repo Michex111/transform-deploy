@@ -112,6 +112,14 @@ func StartApp(t testing.TB, opts ...AppOption) *App {
 	srv.Config.Handler = app.Handler
 	srv.Start()
 	t.Cleanup(srv.Close)
+	if err := app.StartJobs(context.Background()); err != nil {
+		t.Fatalf("start jobs: %v", err)
+	}
+	t.Cleanup(func() {
+		sctx, scancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer scancel()
+		_ = app.StopJobs(sctx)
+	})
 	return &App{T: t, URL: publicURL, IDP: idp, Store: st, Cfg: cfg, DSN: dsn, App: app, Logs: logs, Server: srv}
 }
 

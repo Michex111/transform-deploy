@@ -16,6 +16,7 @@ import (
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/config"
+	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
 )
@@ -26,6 +27,9 @@ type Server struct {
 	Store    *store.Store
 	Sessions *auth.Sessions
 	Log      *slog.Logger
+	// GitHub and Jobs are nil when the GitHub integration is not configured.
+	GitHub gitprovider.Provider
+	Jobs   Resolver
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)

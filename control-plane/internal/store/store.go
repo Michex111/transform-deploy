@@ -11,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/riverqueue/river/rivermigrate"
 
 	"transform-deploy/control-plane/internal/store/db"
 )
@@ -53,7 +55,23 @@ func Migrate(ctx context.Context, dsn string) error {
 	}
 	conn := stdlib.OpenDB(*cfg)
 	defer func() { _ = conn.Close() }()
-	return migrate(ctx, conn)
+	if err := migrate(ctx, conn); err != nil {
+		return err
+	}
+	// River keeps its own tables and versions its own schema.
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		return fmt.Errorf("connect for river migrations: %w", err)
+	}
+	defer pool.Close()
+	rm, err := rivermigrate.New(riverpgxv5.New(pool), nil)
+	if err != nil {
+		return fmt.Errorf("river migrations: %w", err)
+	}
+	if _, err := rm.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
+		return fmt.Errorf("apply river migrations: %w", err)
+	}
+	return nil
 }
 
 func migrate(ctx context.Context, conn *sql.DB) error {
@@ -70,12 +88,18 @@ func migrate(ctx context.Context, conn *sql.DB) error {
 
 // WithTx runs fn in a transaction and commits if it returns nil.
 func (s *Store) WithTx(ctx context.Context, fn func(q *db.Queries) error) error {
+	return s.WithPgxTx(ctx, func(_ pgx.Tx, q *db.Queries) error { return fn(q) })
+}
+
+// WithPgxTx is WithTx for callers that also need the transaction itself, for
+// example to enqueue a River job atomically with a row.
+func (s *Store) WithPgxTx(ctx context.Context, fn func(tx pgx.Tx, q *db.Queries) error) error {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := fn(s.Queries.WithTx(tx)); err != nil {
+	if err := fn(tx, s.Queries.WithTx(tx)); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {

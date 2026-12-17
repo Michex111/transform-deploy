@@ -2,11 +2,9 @@ package api
 
 import (
 	"context"
-	"errors"
 
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
-	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
 )
 
@@ -50,11 +48,8 @@ func (s *Server) GetProject(ctx context.Context, req apigen.GetProjectRequestObj
 	}
 	// The organization id is part of every lookup: a project id from another
 	// organization is indistinguishable from one that does not exist.
-	p, err := s.Store.GetProject(ctx, db.GetProjectParams{OrgID: a.Org.ID, ID: req.ProjectId})
+	p, err := s.activeProject(ctx, a.Org.ID, req.ProjectId)
 	if err != nil {
-		if errors.Is(store.NotFound(err), store.ErrNotFound) {
-			return nil, errNotFound("project_not_found", "no such project")
-		}
 		return nil, err
 	}
 	envs, err := s.Store.ListEnvironments(ctx, db.ListEnvironmentsParams{OrgID: a.Org.ID, ProjectID: p.ID})

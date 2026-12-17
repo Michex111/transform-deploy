@@ -23,6 +23,9 @@ type Mirror struct {
 	// AllowFileProtocol permits file:// and plain-path remotes. Production
 	// leaves it false so a crafted clone URL cannot read local files; tests set it.
 	AllowFileProtocol bool
+	// AllowInsecureHTTP permits http:// remotes. Production leaves it false so a
+	// token is never sent unencrypted; tests use it with a local git server.
+	AllowInsecureHTTP bool
 
 	mu    sync.Mutex
 	locks map[string]*sync.Mutex
@@ -141,7 +144,8 @@ func (m *Mirror) checkURL(raw string) error {
 		return fmt.Errorf("invalid clone URL %q", raw)
 	}
 	u, err := url.Parse(raw)
-	if err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil {
+	if err == nil && u.Host != "" && u.User == nil &&
+		(u.Scheme == "https" || (u.Scheme == "http" && m.AllowInsecureHTTP)) {
 		return nil
 	}
 	if m.AllowFileProtocol && (strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "file://")) {
@@ -168,6 +172,9 @@ func (m *Mirror) transportConfig(auth Auth) []string {
 	}
 	if m.AllowFileProtocol {
 		cfg = append(cfg, "-c", "protocol.file.allow=always")
+	}
+	if m.AllowInsecureHTTP {
+		cfg = append(cfg, "-c", "protocol.http.allow=always")
 	}
 	if auth.Token != "" {
 		// The helper reads the token from the environment, so it is never in argv.

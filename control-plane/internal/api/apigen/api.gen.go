@@ -44,6 +44,63 @@ func (e AuditEntryActorKind) Valid() bool {
 	}
 }
 
+// Defines values for DecisionOutcome.
+const (
+	Build    DecisionOutcome = "build"
+	Redeploy DecisionOutcome = "redeploy"
+	Skip     DecisionOutcome = "skip"
+)
+
+// Valid indicates whether the value is a known member of the DecisionOutcome enum.
+func (e DecisionOutcome) Valid() bool {
+	switch e {
+	case Build:
+		return true
+	case Redeploy:
+		return true
+	case Skip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GitHubInstallationAccountType.
+const (
+	GitHubInstallationAccountTypeOrganization GitHubInstallationAccountType = "Organization"
+	GitHubInstallationAccountTypeUser         GitHubInstallationAccountType = "User"
+)
+
+// Valid indicates whether the value is a known member of the GitHubInstallationAccountType enum.
+func (e GitHubInstallationAccountType) Valid() bool {
+	switch e {
+	case GitHubInstallationAccountTypeOrganization:
+		return true
+	case GitHubInstallationAccountTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GitHubInstallationState.
+const (
+	GitHubInstallationStateActive    GitHubInstallationState = "active"
+	GitHubInstallationStateSuspended GitHubInstallationState = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the GitHubInstallationState enum.
+func (e GitHubInstallationState) Valid() bool {
+	switch e {
+	case GitHubInstallationStateActive:
+		return true
+	case GitHubInstallationStateSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MeAuthMethod.
 const (
 	MeAuthMethodApiKey  MeAuthMethod = "api_key"
@@ -80,6 +137,54 @@ func (e ProjectProvider) Valid() bool {
 	}
 }
 
+// Defines values for PushSource.
+const (
+	Import  PushSource = "import"
+	Manual  PushSource = "manual"
+	Webhook PushSource = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the PushSource enum.
+func (e PushSource) Valid() bool {
+	switch e {
+	case Import:
+		return true
+	case Manual:
+		return true
+	case Webhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PushStatus.
+const (
+	Failed    PushStatus = "failed"
+	Ignored   PushStatus = "ignored"
+	Received  PushStatus = "received"
+	Resolved  PushStatus = "resolved"
+	Resolving PushStatus = "resolving"
+)
+
+// Valid indicates whether the value is a known member of the PushStatus enum.
+func (e PushStatus) Valid() bool {
+	switch e {
+	case Failed:
+		return true
+	case Ignored:
+		return true
+	case Received:
+		return true
+	case Resolved:
+		return true
+	case Resolving:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	Admin     Role = "admin"
@@ -106,16 +211,16 @@ func (e Role) Valid() bool {
 
 // Defines values for ServiceStatus.
 const (
-	Active   ServiceStatus = "active"
-	Orphaned ServiceStatus = "orphaned"
+	ServiceStatusActive   ServiceStatus = "active"
+	ServiceStatusOrphaned ServiceStatus = "orphaned"
 )
 
 // Valid indicates whether the value is a known member of the ServiceStatus enum.
 func (e ServiceStatus) Valid() bool {
 	switch e {
-	case Active:
+	case ServiceStatusActive:
 		return true
-	case Orphaned:
+	case ServiceStatusOrphaned:
 		return true
 	default:
 		return false
@@ -167,6 +272,12 @@ type AuditList struct {
 	NextCursor *string      `json:"next_cursor"`
 }
 
+// CreateEnvironmentRequest defines model for CreateEnvironmentRequest.
+type CreateEnvironmentRequest struct {
+	Branch string `json:"branch"`
+	Name   string `json:"name"`
+}
+
 // CreateOrgRequest defines model for CreateOrgRequest.
 type CreateOrgRequest struct {
 	Name string `json:"name"`
@@ -175,11 +286,84 @@ type CreateOrgRequest struct {
 	Slug string `json:"slug"`
 }
 
+// Decision defines model for Decision.
+type Decision struct {
+	// BaseSha The commit the explanation was computed against
+	BaseSha     *string             `json:"base_sha"`
+	BuildId     *openapi_types.UUID `json:"build_id"`
+	Environment string              `json:"environment"`
+
+	// MatchedFiles The watched files that decided it (display only; the content key decides).
+	MatchedFiles *map[string]any `json:"matched_files,omitempty"`
+	Outcome      DecisionOutcome `json:"outcome"`
+	Reason       string          `json:"reason"`
+	Service      string          `json:"service"`
+}
+
+// DecisionOutcome defines model for Decision.Outcome.
+type DecisionOutcome string
+
 // Environment defines model for Environment.
 type Environment struct {
 	Branch string             `json:"branch"`
 	Id     openapi_types.UUID `json:"id"`
 	Name   string             `json:"name"`
+}
+
+// GitHubInstallation defines model for GitHubInstallation.
+type GitHubInstallation struct {
+	AccountLogin string                        `json:"account_login"`
+	AccountType  GitHubInstallationAccountType `json:"account_type"`
+	CreatedAt    time.Time                     `json:"created_at"`
+	Id           openapi_types.UUID            `json:"id"`
+	State        GitHubInstallationState       `json:"state"`
+}
+
+// GitHubInstallationAccountType defines model for GitHubInstallation.AccountType.
+type GitHubInstallationAccountType string
+
+// GitHubInstallationState defines model for GitHubInstallation.State.
+type GitHubInstallationState string
+
+// GitHubInstallationList defines model for GitHubInstallationList.
+type GitHubInstallationList struct {
+	// ConnectPath Navigate a signed-in browser here to install the GitHub App
+	ConnectPath string               `json:"connect_path"`
+	Items       []GitHubInstallation `json:"items"`
+}
+
+// GitHubRepo defines model for GitHubRepo.
+type GitHubRepo struct {
+	Archived      bool   `json:"archived"`
+	DefaultBranch string `json:"default_branch"`
+	FullName      string `json:"full_name"`
+	Private       bool   `json:"private"`
+
+	// ProjectId Set when the repository is already a project of this organization
+	ProjectId *openapi_types.UUID `json:"project_id"`
+	RepoId    int64               `json:"repo_id"`
+}
+
+// GitHubRepoList defines model for GitHubRepoList.
+type GitHubRepoList struct {
+	Items []GitHubRepo `json:"items"`
+}
+
+// ImportProjectRequest defines model for ImportProjectRequest.
+type ImportProjectRequest struct {
+	// ConfigPath Where transform.yaml is, relative to the repository root. Defaults to transform.yaml.
+	ConfigPath     *string            `json:"config_path,omitempty"`
+	InstallationId openapi_types.UUID `json:"installation_id"`
+	RepoId         int64              `json:"repo_id"`
+}
+
+// ImportedProject defines model for ImportedProject.
+type ImportedProject struct {
+	Environments []Environment `json:"environments"`
+	Project      Project       `json:"project"`
+
+	// PushId The first resolve, started from the branch head. Null for an empty repository.
+	PushId *openapi_types.UUID `json:"push_id"`
 }
 
 // Me defines model for Me.
@@ -275,6 +459,39 @@ type ProjectList struct {
 	NextCursor *string   `json:"next_cursor"`
 }
 
+// Push defines model for Push.
+type Push struct {
+	AfterSha  string     `json:"after_sha"`
+	BeforeSha string     `json:"before_sha"`
+	Decisions []Decision `json:"decisions"`
+
+	// Error Why resolving failed
+	Error   *string            `json:"error"`
+	Id      openapi_types.UUID `json:"id"`
+	Message string             `json:"message"`
+
+	// Note Why a push was ignored
+	Note       *string    `json:"note"`
+	Pusher     string     `json:"pusher"`
+	ReceivedAt time.Time  `json:"received_at"`
+	Ref        string     `json:"ref"`
+	Seq        int64      `json:"seq"`
+	Source     PushSource `json:"source"`
+	Status     PushStatus `json:"status"`
+}
+
+// PushSource defines model for Push.Source.
+type PushSource string
+
+// PushStatus defines model for Push.Status.
+type PushStatus string
+
+// PushList defines model for PushList.
+type PushList struct {
+	Items      []Push  `json:"items"`
+	NextCursor *string `json:"next_cursor"`
+}
+
 // Role defines model for Role.
 type Role string
 
@@ -330,6 +547,14 @@ type ListProjectsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListPushesParams defines parameters for ListPushes.
+type ListPushesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque value from a previous response's next_cursor
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // CreateOrgJSONRequestBody defines body for CreateOrg for application/json ContentType.
 type CreateOrgJSONRequestBody = CreateOrgRequest
 
@@ -338,6 +563,12 @@ type AddMemberJSONRequestBody = AddMemberRequest
 
 // UpdateMemberJSONRequestBody defines body for UpdateMember for application/json ContentType.
 type UpdateMemberJSONRequestBody = UpdateMemberRequest
+
+// ImportProjectJSONRequestBody defines body for ImportProject for application/json ContentType.
+type ImportProjectJSONRequestBody = ImportProjectRequest
+
+// CreateEnvironmentJSONRequestBody defines body for CreateEnvironment for application/json ContentType.
+type CreateEnvironmentJSONRequestBody = CreateEnvironmentRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -356,6 +587,12 @@ type ServerInterface interface {
 	// ListAudit Audit log, newest first (admin)
 	// (GET /api/v1/orgs/{org}/audit)
 	ListAudit(w http.ResponseWriter, r *http.Request, org OrgSlug, params ListAuditParams)
+	// ListGitHubInstallations GitHub App installations connected to the organization (admin)
+	// (GET /api/v1/orgs/{org}/github/installations)
+	ListGitHubInstallations(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// ListGitHubRepos Repositories an installation can access, and whether each is already a project (admin)
+	// (GET /api/v1/orgs/{org}/github/installations/{installation_id}/repos)
+	ListGitHubRepos(w http.ResponseWriter, r *http.Request, org OrgSlug, installationId openapi_types.UUID)
 	// ListMembers Members (viewer). Email addresses are shown to admins and owners only.
 	// (GET /api/v1/orgs/{org}/members)
 	ListMembers(w http.ResponseWriter, r *http.Request, org OrgSlug)
@@ -371,9 +608,21 @@ type ServerInterface interface {
 	// ListProjects Projects (viewer)
 	// (GET /api/v1/orgs/{org}/projects)
 	ListProjects(w http.ResponseWriter, r *http.Request, org OrgSlug, params ListProjectsParams)
+	// ImportProject Import a repository as a project (admin)
+	// (POST /api/v1/orgs/{org}/projects)
+	ImportProject(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// ArchiveProject Archive a project (admin). Pushes stop being processed; running services are left alone.
+	// (DELETE /api/v1/orgs/{org}/projects/{project_id})
+	ArchiveProject(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID)
 	// GetProject A project with its environments and services (viewer)
 	// (GET /api/v1/orgs/{org}/projects/{project_id})
 	GetProject(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID)
+	// CreateEnvironment Add an environment that deploys a branch (admin)
+	// (POST /api/v1/orgs/{org}/projects/{project_id}/environments)
+	CreateEnvironment(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID)
+	// ListPushes The push timeline, newest first, with what was decided for every service (viewer)
+	// (GET /api/v1/orgs/{org}/projects/{project_id}/pushes)
+	ListPushes(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID, params ListPushesParams)
 	// DeleteSession Sign out (ends the cookie session)
 	// (DELETE /api/v1/session)
 	DeleteSession(w http.ResponseWriter, r *http.Request)
@@ -502,6 +751,67 @@ func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAudit(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGitHubInstallations operation middleware
+func (siw *ServerInterfaceWrapper) ListGitHubInstallations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGitHubInstallations(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGitHubRepos operation middleware
+func (siw *ServerInterfaceWrapper) ListGitHubRepos(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "installation_id" -------------
+	var installationId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "installation_id", r.PathValue("installation_id"), &installationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installation_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGitHubRepos(w, r, org, installationId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -688,6 +998,67 @@ func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ImportProject operation middleware
+func (siw *ServerInterfaceWrapper) ImportProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportProject(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArchiveProject operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArchiveProject(w, r, org, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetProject operation middleware
 func (siw *ServerInterfaceWrapper) GetProject(w http.ResponseWriter, r *http.Request) {
 
@@ -714,6 +1085,105 @@ func (siw *ServerInterfaceWrapper) GetProject(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProject(w, r, org, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateEnvironment operation middleware
+func (siw *ServerInterfaceWrapper) CreateEnvironment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateEnvironment(w, r, org, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPushes operation middleware
+func (siw *ServerInterfaceWrapper) ListPushes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPushesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPushes(w, r, org, projectId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -866,8 +1336,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/members", wrapper.AddMember)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/members/{user_id}", wrapper.RemoveMember)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/orgs/{org}/members/{user_id}", wrapper.UpdateMember)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/github/installations", wrapper.ListGitHubInstallations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/github/installations/{installation_id}/repos", wrapper.ListGitHubRepos)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/projects", wrapper.ListProjects)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/projects", wrapper.ImportProject)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}", wrapper.ArchiveProject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}", wrapper.GetProject)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/environments", wrapper.CreateEnvironment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/pushes", wrapper.ListPushes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/audit", wrapper.ListAudit)
 
 	return m
@@ -1058,6 +1534,85 @@ type ListAuditdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAuditdefaultApplicationProblemPlusJSONResponse) VisitListAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitHubInstallationsRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type ListGitHubInstallationsResponseObject interface {
+	VisitListGitHubInstallationsResponse(w http.ResponseWriter) error
+}
+
+type ListGitHubInstallations200JSONResponse GitHubInstallationList
+
+func (response ListGitHubInstallations200JSONResponse) VisitListGitHubInstallationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitHubInstallationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListGitHubInstallationsdefaultApplicationProblemPlusJSONResponse) VisitListGitHubInstallationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitHubReposRequestObject struct {
+	Org            OrgSlug            `json:"org"`
+	InstallationId openapi_types.UUID `json:"installation_id"`
+}
+
+type ListGitHubReposResponseObject interface {
+	VisitListGitHubReposResponse(w http.ResponseWriter) error
+}
+
+type ListGitHubRepos200JSONResponse GitHubRepoList
+
+func (response ListGitHubRepos200JSONResponse) VisitListGitHubReposResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitHubReposdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListGitHubReposdefaultApplicationProblemPlusJSONResponse) VisitListGitHubReposResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -1263,6 +1818,80 @@ func (response ListProjectsdefaultApplicationProblemPlusJSONResponse) VisitListP
 	return err
 }
 
+type ImportProjectRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *ImportProjectJSONRequestBody
+}
+
+type ImportProjectResponseObject interface {
+	VisitImportProjectResponse(w http.ResponseWriter) error
+}
+
+type ImportProject201JSONResponse ImportedProject
+
+func (response ImportProject201JSONResponse) VisitImportProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportProjectdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ImportProjectdefaultApplicationProblemPlusJSONResponse) VisitImportProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveProjectRequestObject struct {
+	Org       OrgSlug            `json:"org"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+}
+
+type ArchiveProjectResponseObject interface {
+	VisitArchiveProjectResponse(w http.ResponseWriter) error
+}
+
+type ArchiveProject204Response struct {
+}
+
+func (response ArchiveProject204Response) VisitArchiveProjectResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ArchiveProjectdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ArchiveProjectdefaultApplicationProblemPlusJSONResponse) VisitArchiveProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetProjectRequestObject struct {
 	Org       OrgSlug            `json:"org"`
 	ProjectId openapi_types.UUID `json:"project_id"`
@@ -1292,6 +1921,88 @@ type GetProjectdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetProjectdefaultApplicationProblemPlusJSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEnvironmentRequestObject struct {
+	Org       OrgSlug            `json:"org"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+	Body      *CreateEnvironmentJSONRequestBody
+}
+
+type CreateEnvironmentResponseObject interface {
+	VisitCreateEnvironmentResponse(w http.ResponseWriter) error
+}
+
+type CreateEnvironment201JSONResponse Environment
+
+func (response CreateEnvironment201JSONResponse) VisitCreateEnvironmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateEnvironmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateEnvironmentdefaultApplicationProblemPlusJSONResponse) VisitCreateEnvironmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPushesRequestObject struct {
+	Org       OrgSlug            `json:"org"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+	Params    ListPushesParams
+}
+
+type ListPushesResponseObject interface {
+	VisitListPushesResponse(w http.ResponseWriter) error
+}
+
+type ListPushes200JSONResponse PushList
+
+func (response ListPushes200JSONResponse) VisitListPushesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPushesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListPushesdefaultApplicationProblemPlusJSONResponse) VisitListPushesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -1352,6 +2063,12 @@ type StrictServerInterface interface {
 	// ListAudit Audit log, newest first (admin)
 	// (GET /api/v1/orgs/{org}/audit)
 	ListAudit(ctx context.Context, request ListAuditRequestObject) (ListAuditResponseObject, error)
+	// ListGitHubInstallations GitHub App installations connected to the organization (admin)
+	// (GET /api/v1/orgs/{org}/github/installations)
+	ListGitHubInstallations(ctx context.Context, request ListGitHubInstallationsRequestObject) (ListGitHubInstallationsResponseObject, error)
+	// ListGitHubRepos Repositories an installation can access, and whether each is already a project (admin)
+	// (GET /api/v1/orgs/{org}/github/installations/{installation_id}/repos)
+	ListGitHubRepos(ctx context.Context, request ListGitHubReposRequestObject) (ListGitHubReposResponseObject, error)
 	// ListMembers Members (viewer). Email addresses are shown to admins and owners only.
 	// (GET /api/v1/orgs/{org}/members)
 	ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error)
@@ -1367,9 +2084,21 @@ type StrictServerInterface interface {
 	// ListProjects Projects (viewer)
 	// (GET /api/v1/orgs/{org}/projects)
 	ListProjects(ctx context.Context, request ListProjectsRequestObject) (ListProjectsResponseObject, error)
+	// ImportProject Import a repository as a project (admin)
+	// (POST /api/v1/orgs/{org}/projects)
+	ImportProject(ctx context.Context, request ImportProjectRequestObject) (ImportProjectResponseObject, error)
+	// ArchiveProject Archive a project (admin). Pushes stop being processed; running services are left alone.
+	// (DELETE /api/v1/orgs/{org}/projects/{project_id})
+	ArchiveProject(ctx context.Context, request ArchiveProjectRequestObject) (ArchiveProjectResponseObject, error)
 	// GetProject A project with its environments and services (viewer)
 	// (GET /api/v1/orgs/{org}/projects/{project_id})
 	GetProject(ctx context.Context, request GetProjectRequestObject) (GetProjectResponseObject, error)
+	// CreateEnvironment Add an environment that deploys a branch (admin)
+	// (POST /api/v1/orgs/{org}/projects/{project_id}/environments)
+	CreateEnvironment(ctx context.Context, request CreateEnvironmentRequestObject) (CreateEnvironmentResponseObject, error)
+	// ListPushes The push timeline, newest first, with what was decided for every service (viewer)
+	// (GET /api/v1/orgs/{org}/projects/{project_id}/pushes)
+	ListPushes(ctx context.Context, request ListPushesRequestObject) (ListPushesResponseObject, error)
 	// DeleteSession Sign out (ends the cookie session)
 	// (DELETE /api/v1/session)
 	DeleteSession(ctx context.Context, request DeleteSessionRequestObject) (DeleteSessionResponseObject, error)
@@ -1549,6 +2278,59 @@ func (sh *strictHandler) ListAudit(w http.ResponseWriter, r *http.Request, org O
 	}
 }
 
+// ListGitHubInstallations operation middleware
+func (sh *strictHandler) ListGitHubInstallations(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ListGitHubInstallationsRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListGitHubInstallations(ctx, request.(ListGitHubInstallationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGitHubInstallations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGitHubInstallationsResponseObject); ok {
+		if err := validResponse.VisitListGitHubInstallationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGitHubRepos operation middleware
+func (sh *strictHandler) ListGitHubRepos(w http.ResponseWriter, r *http.Request, org OrgSlug, installationId openapi_types.UUID) {
+	var request ListGitHubReposRequestObject
+
+	request.Org = org
+	request.InstallationId = installationId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListGitHubRepos(ctx, request.(ListGitHubReposRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGitHubRepos")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGitHubReposResponseObject); ok {
+		if err := validResponse.VisitListGitHubReposResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListMembers operation middleware
 func (sh *strictHandler) ListMembers(w http.ResponseWriter, r *http.Request, org OrgSlug) {
 	var request ListMembersRequestObject
@@ -1696,6 +2478,66 @@ func (sh *strictHandler) ListProjects(w http.ResponseWriter, r *http.Request, or
 	}
 }
 
+// ImportProject operation middleware
+func (sh *strictHandler) ImportProject(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ImportProjectRequestObject
+
+	request.Org = org
+
+	var body ImportProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportProject(ctx, request.(ImportProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportProjectResponseObject); ok {
+		if err := validResponse.VisitImportProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ArchiveProject operation middleware
+func (sh *strictHandler) ArchiveProject(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID) {
+	var request ArchiveProjectRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ArchiveProject(ctx, request.(ArchiveProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArchiveProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArchiveProjectResponseObject); ok {
+		if err := validResponse.VisitArchiveProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetProject operation middleware
 func (sh *strictHandler) GetProject(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID) {
 	var request GetProjectRequestObject
@@ -1716,6 +2558,68 @@ func (sh *strictHandler) GetProject(w http.ResponseWriter, r *http.Request, org 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProjectResponseObject); ok {
 		if err := validResponse.VisitGetProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateEnvironment operation middleware
+func (sh *strictHandler) CreateEnvironment(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID) {
+	var request CreateEnvironmentRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+
+	var body CreateEnvironmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateEnvironment(ctx, request.(CreateEnvironmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateEnvironment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateEnvironmentResponseObject); ok {
+		if err := validResponse.VisitCreateEnvironmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPushes operation middleware
+func (sh *strictHandler) ListPushes(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID, params ListPushesParams) {
+	var request ListPushesRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPushes(ctx, request.(ListPushesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPushes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPushesResponseObject); ok {
+		if err := validResponse.VisitListPushesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1752,47 +2656,66 @@ func (sh *strictHandler) DeleteSession(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"5zJY1l5V9rEar/47AA==",
+	"1Fx9b9s4k/8qA90Cbe8UO3157vB4/8rTZveK3W6DZItboMk5tDSW2EikSlJOvYG/+wO+SKYsynZbO9j9",
+	"p4htkZz5zftw1Ico4WXFGTIlo8lDVBFBSlQozKfXtZBc6L9SlImglaKcRZPofUU+1wgLUtQIc8FLIFAJ",
+	"XFBeSxAoK84kPpHA8IuaJnaTOKJ66ecaxTKKI0ZKjCZR+6NMciyJPqokX35Flqk8mrw4PY0jtaz0k1IJ",
+	"yrJotYqjX2lJlX40tGNhfvQ3THFO6kJFk3+cxnp3WtZlNHmu9y4pc5/acyhTmKEwB70X2VVRZwEAREYY",
+	"/ZPojyD1I469iqh8TQsX+geBn2sqMI0mStQ4wOpLS037MdZbKRR60///SE7+vNH/nJ788+TmP91fNz9E",
+	"fXRWcdQIwIjwQvBZgaX+M+FMITPAkaoqaGLIH1f2if/6JDVrDx55PwicR5PoP8ZrHRnbX+W42dec2AXn",
+	"XAgu4OnlT6/hn6/+8T/PDJRund72LE3fYTlDcYmfa5SWoDSlejkpLgSvUCiqyZ+TQmIcVd5XDxGWhBab",
+	"6L3owbcBTBwJXuAuri71M6uVL7OP7kC3wU27M599wkTpnc/qlKpzpsTSmFCHWpJYVB76BJFEcTG9oyw1",
+	"bDGthx+jWqKI4ohUdHqHWq/lUiosvYM3d9ArptRsMueiJCqaRHVN0yiOWF0UZFZgo3q9HRKBRGE6Jaqz",
+	"PCUKTxQtMQqs2TiKMvXfr6K+/cRRiYqkRJFhAXeoWgOqiMhQOZ5657tfG+D6/sEXnoHBQzpuJNLdxz/T",
+	"I7wD0KDof6VS9SVPFZbdP7ZpnqdDq/YcIgQxn31HOnnYJdZNCMz5IepfG+bO2YIKzkpk6tssciYIS/KQ",
+	"7/ZM8nlAk6yb7Fry881Vg37w4TR+ebr6IdrFvzklbqgcxuG9yL6N/wAbz/fgXgZDywURCvgccIFiCTmX",
+	"Sm+vv1E5AvcCzxMJEsWCJihjkByoAiqBwJvfrqAgMyxGUXyMENNF10U/g0EI2zeYUOlc4IbaEIlTmZM+",
+	"Br/nCAkvS6oM0/ilKgizwfaeSP1TVStMgWSEMqn2cXSzmhbpt3pJXFtI0COVRCU5ptM5LVAOK4/dvc/q",
+	"vV0OZjmonChIMaEpplqmT1Mqq4IsgbNi+aMBxEVyuMOle1I+G0UB8HmtEl6iH18MECYrSbEquIkwd7QK",
+	"xheBRA4EL6d5ux1w82AXxTVp7Skh5TnvAj/kdnaFKCfnQf+zRwjZ7UR+pup/69lbJhUpCqKCKk+ShNdM",
+	"TQue0aGkwD5hf1iL7YNNC/zEMyiyAwT0IbSkIqpDk46kC72jrGWFLMU0QFI4HvswbDDdHLQz9vYBDwfi",
+	"hDOGiZqa3Lzna34jC5oRhUBA0oxhekIZzAS/lyggR4GgOFB7iDE+eyycVVUQy6+K+n0W+tE/GM3jLlfD",
+	"8FxixQN6KJKcLtDPn2acF0jM+a5gmm4xsHldFNMB89HhkS6I8n/zdq8E1yQ6X9wVxhUquM+RGaAFVlxS",
+	"xcXSxLVCIEmXptI0G9iQSGUnJkbx13t3fc50z6R2QxjNUh+QHn5rPOI18NsldoiMcr3bnjoVIultWXGh",
+	"Lizi35YdJZzNaTZgff9nLUwQJjX2oyUpC6AyBoHaHhbG+jaUQXCuRvDGgizNA531G2lPqIkQR9Szueme",
+	"DnCbouzoJHTQ3jh6vfGwBDB1MuhrhRdW91cOP7AG6o1qfdiOJkBDZlXLPGjSOsGZUyEVCJS8WGAMUhHN",
+	"ke0caeFaQ4EcSTqC3+qigDkXQBhgWamlJ/vR19v3BvgNZ3EXtxDy7zDgOGuVT0tUOe8U7RKltN7n073y",
+	"qvdghJZiPlX8Dlkg+RcodWKn2U84v6MIbms5gitkJiEkEv44eX11+dPJ73oX4AxqJslcG4kxUDkKRiY5",
+	"rQqiNHxTkpaUhd0zF9n+avReZLaVI3NahRTJdDN2bGJSm005uTaIoSbuwB7iJCy+cmYP74rQpdPD0att",
+	"MG30/FixhAWVdFYYr2ROlkBYCvyeoZD7xJpPnLKvzM7271tZuPf1ZvrZ/RLgZldvTdyF0VHp8zcskkME",
+	"Nyfcbw9s70XWp+GIyfOgtjVdgD3SZr/U3pkdd02zxyoX2S6MNUTf0zd13e+hrmmHwEPoxA5ntLdqeC3z",
+	"zUwmxUDOqrTFQ0mSnDI80Vmq+QJNG9ysCehDisp5md5PZmGX7S4dc4pFuDVaopQk28Ok7RbrBSEcNn25",
+	"iy5DbVmpiKql95PXCVZUFWH1b+vcL6SsCnPejNdqMisIu9vZfHIFo92+JWFAqOH0aSM9PUhB/d0F1J5O",
+	"pRJ8QVMUfiqSUZXXsz0L8XaDHQWMD9JOz+OgftNq+F8xX206p3tTcGUX7PQrAwmmd+IWzA7hBj0mH+ka",
+	"4aKWeZ9qMlcomv5uvx+Lcy5w8OfUdY33Z7vtMwf4Nh41VHwuXVFCWQZzQgvcq2Gwp3UOO+M4YlxhmCAC",
+	"upQyfW6aMS72I0mvsX5A9avWBOnCmuv+SSfOg5tJ/Lzn5Z/ktUg67cJ7nOWca6dOTU1rynRWkyJYJq3D",
+	"SbO+YcQUzE5q7d/m6zVgTpj7eUHNlGW5o5exp8ItwmuxtiS2vHax9pV4yGoOYu/a+h7P2C9dOthIZUHx",
+	"3uCS4gILzYYGzlRlcWQKo6B4r9b3BxvMf28+3dObtk3NRZUTFlQLLxFxqxLOFKHMsKP3pMme2uRiqNfL",
+	"HkhJPlTaBL9nFOKbU/PBpPyD/L6S+VC+c//idGtd2mfR+LCkFlQtrzRCLlZV9BdctiNFuhFlBG9JiP44",
+	"Obt4e/KLGcdozMyuMJGMCAxEl7YpeUJTZIqqJZAkQSlB2baNgLOLt+CGPAwt0aTZrT0nV6qyjlc2t6iG",
+	"RNsdWpOYVNN1E2qDRs00ZXPep/FcXzKrXIe/mqUoYEwqOl48B4ewBN150dTbYaEJEBjk65ptMgZPb89q",
+	"lXPhuvMT+JdhD0aj0W2sH7xtob19Zr7Q7UDHyDVrW2AKZksYa1rG5s5oBB9sx8v2hDpkYqofdkvLWiqQ",
+	"unGmcrxmt37j7BYEqlowu+Dn898b7scljq7ZNTODTBKIQGiGmeB2aHTqdgRnrHMXAUtem8WMKyDXrDSW",
+	"rq8tqDQ9TdMEJRJenb6KgekLf3h1+nJ0zdqSxtMic+kreAH6Lhw1wlEcLVBYrYhORy9Gp6Z/VyEjFY0m",
+	"0cvR6ehlZG75c6Pla/b0pwyNu9F2bsh9m0aT6GdU7zDamCF7cXq6ZX7s6+bG3mFoZIzfeWXT0BYtTd7w",
+	"WRzJuiyJWLpO8/oKT7uEWEudio5UbMdOq5nWBGuLGm+SSRsszFVkdKP3bgBreqJByHQMf2/blEdDrd8r",
+	"ORaI7ztQaQ2eYcFZBop7KBlAbnTeyWUAknaeJmq7Bv/i6fJgcPTmdVbdqKBjz6onjufHEUdIFK5CPoA8",
+	"LKv6LsRX4h+dZBJeIlAlbQe6L6ANHR4/cJGtthl/I7PH0OPj6TDrDkrBU5ukPgtqsDfx/DF83vqRcTMR",
+	"vLoJQjsmeoxvq6swg37R155rR55X8c4H3cj26uaIUlwPPR5LguYEKHim4+I9SuWuEJ+awuIR5Gi7aGP/",
+	"qtaPAF2Wb/1ZjFsd3e/NtTZp50gyjnJ4jsRc96mcymvWVVuqgCHq9MYLbC47embzhL6C9WdKjhqaBqZw",
+	"jqUZHmod4YCTAabNxEAXyp7iNH3SR1Gd8cPGpf9qbC61t3qK9QDHIwiwnTo5luAum0t8qqsK1pEeJIS5",
+	"IiI26dl9jipHAUiSPDz8cwyBxg+hlzhC4xpDL3TsqGuHVMZWBtu1wcXN4+bm7fXssbTAcdFG5BGc69YB",
+	"kDQVKCXaakvm/J4F79jNEOzIk3oD3ffY8VAa276ocqQ0tvcizCOnsc0lel/WJE0Pkr2epam2WRRSj27n",
+	"HHKyNmYb0oAy4CzBxqJHYAYtnLiNY0gb6YcFv9Wmxg9uemFl43aBCvuSvsSSL9ATdgfxV/2QL8yC9CB+",
+	"Ue8EBFx7wMFgmiEFkgXqVF9ILOYj0BVuQaSycGhwGFcwQ3DkHNgwwv5wPQ3yHX5Q06SSvC8Jvyl6JLML",
+	"9V33srzTR7C82hB3kMoxJyxbK9YTCYIXW8wssc9zAZkgzOmYrtPsOwdBvUux5ArTr7FLF8C3B7uL5qG/",
+	"dZ3kX+oeK6A2SIVq3BbqwwTHLvW2MSGNbjRJ2T1VORC4rQRPa/Oa3S14t+B6UrE7y/tEguP/mtlhA5v/",
+	"uTs96U2HPpGQ1ELobXR7Xr/wpNrRUvsqiyuWGDdXqKH6qDPOfCT3EhyZfuTIvjk0fNQWlT0MiD+jrcP8",
+	"llzd08ztXmL8sH5dYGsEP7OD9b5od8Xwdhb/AHmO3arP8wj09SxKkIpXMEN901IJnqCUmP4IomZMf9XM",
+	"hpjst8C5AlJwhqMhYx5q3w2yf3Cn5qZ7jtYA6voU3eL0x2mMk2hBO5LrC6c/a308RiUY1Pvx5sjUX5Kh",
+	"7ZcB552X/453KRB4mfmRfa/P6VH9rimuWCfAundHdTCUQFzkPJj/HZsZmB2Zm33k7523NZM5x7ypNFNe",
+	"ipZYUIbdNndsnd69FqaeA2teBtZtYvtauHN9f3vP5001DAX2N+b7K/fgPnHd9RV4rQ4gqiuaMb0VPEWW",
+	"Svf2tf9izrPw5bE3Z2Kgb6ZEPt5odJt5E/upReHjjdZrLdxGYrUookk0NvruTmn+v4H2tFXcfqUt2P/c",
+	"FGPeV61+eN+51unqZvXvAQA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

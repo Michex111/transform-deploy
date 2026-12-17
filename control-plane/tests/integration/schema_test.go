@@ -47,7 +47,7 @@ func TestMigrationsApplyTwiceAndRoundTrip(t *testing.T) {
 		t.Fatalf("down: %v", err)
 	}
 	var n int
-	if err := conn.QueryRowContext(c, `select count(*) from information_schema.tables where table_schema='public' and table_name <> 'goose_db_version'`).Scan(&n); err != nil {
+	if err := conn.QueryRowContext(c, `select count(*) from information_schema.tables where table_schema='public' and table_name <> 'goose_db_version' and table_name not like 'river\_%'`).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n != 0 {

@@ -95,9 +95,15 @@ func asError(v any) error {
 	return nil
 }
 
-// LimitBody caps request bodies; a larger body fails the read with a 413-able error.
+// LimitBody caps request bodies at max; a larger body is refused with 413.
 func LimitBody(max int64, h http.Handler) http.Handler {
+	return LimitBodyBy(func(*http.Request) int64 { return max }, h)
+}
+
+// LimitBodyBy is LimitBody with a limit chosen per request (webhooks need more room than the API).
+func LimitBodyBy(limit func(*http.Request) int64, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		max := limit(r)
 		if r.ContentLength > max {
 			writeProblem(w, r, newErr(http.StatusRequestEntityTooLarge, "body_too_large", "Request too large", "the request body is too large"))
 			return

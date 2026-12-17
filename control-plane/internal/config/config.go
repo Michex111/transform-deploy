@@ -49,8 +49,25 @@ type Config struct {
 	SecureCookies        bool
 	SessionCookieName    string
 	CSRFHeaderName       string
+	GitHub               GitHub
+	MirrorDir            string // blobless git mirrors live here
 	LoginStateCookieName string
 }
+
+// GitHub holds the GitHub App settings. The integration is off unless AppID is set.
+type GitHub struct {
+	AppID         int64
+	AppSlug       string // the app's URL name: https://github.com/apps/<slug>
+	PrivateKeyPEM []byte // signs the app JWTs
+	WebhookSecret string
+	ClientID      string // the app's OAuth client, for sign-in and installation checks
+	ClientSecret  string
+	APIURL        string // https://api.github.com, or a GitHub Enterprise or test server
+	WebURL        string // https://github.com
+}
+
+// Enabled reports whether the GitHub integration is configured.
+func (g GitHub) Enabled() bool { return g.AppID != 0 }
 
 // Getenv abstracts os.Getenv so tests need not touch the process environment.
 type Getenv func(string) string
@@ -84,6 +101,19 @@ func Load(get Getenv) (*Config, error) {
 		MaxPageSize:         100,
 		AllowInsecureHTTP:   r.boolean("CP_ALLOW_INSECURE_HTTP", false),
 		AutoMigrate:         r.boolean("CP_AUTO_MIGRATE", r.str("CP_ENV", "development") == "development"),
+	}
+	c.MirrorDir = r.str("CP_MIRROR_DIR", "")
+	c.GitHub = GitHub{
+		AppID:         int64(r.integer("CP_GITHUB_APP_ID", 0)),
+		AppSlug:       r.str("CP_GITHUB_APP_SLUG", ""),
+		WebhookSecret: r.secret("CP_GITHUB_WEBHOOK_SECRET"),
+		ClientID:      r.str("CP_GITHUB_CLIENT_ID", ""),
+		ClientSecret:  r.secret("CP_GITHUB_CLIENT_SECRET"),
+		APIURL:        strings.TrimRight(r.str("CP_GITHUB_API_URL", "https://api.github.com"), "/"),
+		WebURL:        strings.TrimRight(r.str("CP_GITHUB_WEB_URL", "https://github.com"), "/"),
+	}
+	if k := r.secret("CP_GITHUB_PRIVATE_KEY"); k != "" {
+		c.GitHub.PrivateKeyPEM = []byte(k)
 	}
 	if s := r.secret("CP_SESSION_SECRET"); s != "" {
 		c.SessionSecret = []byte(s)
@@ -152,6 +182,13 @@ func Load(get Getenv) (*Config, error) {
 			errs = append(errs, errors.New("CP_IDENTITY_ISSUER must be https (set CP_ALLOW_INSECURE_HTTP=true for local development only)"))
 		}
 	}
+	errs = append(errs, c.validateGitHub()...)
+	if c.MirrorDir == "" {
+		if c.Env == "production" && c.GitHub.Enabled() {
+			errs = append(errs, errors.New("CP_MIRROR_DIR is required in production"))
+		}
+		c.MirrorDir = "data/mirrors"
+	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
@@ -166,6 +203,35 @@ func Load(get Getenv) (*Config, error) {
 	}
 	c.CSRFHeaderName = "X-CSRF-Token"
 	return c, nil
+}
+
+// validateGitHub requires the GitHub settings to come as a set.
+func (c *Config) validateGitHub() []error {
+	g := c.GitHub
+	anySet := g.AppID != 0 || g.AppSlug != "" || len(g.PrivateKeyPEM) > 0 || g.WebhookSecret != "" || g.ClientID != "" || g.ClientSecret != ""
+	if !anySet {
+		return nil
+	}
+	var errs []error
+	for name, ok := range map[string]bool{
+		"CP_GITHUB_APP_ID": g.AppID != 0, "CP_GITHUB_APP_SLUG": g.AppSlug != "", "CP_GITHUB_PRIVATE_KEY": len(g.PrivateKeyPEM) > 0,
+		"CP_GITHUB_WEBHOOK_SECRET": g.WebhookSecret != "", "CP_GITHUB_CLIENT_ID": g.ClientID != "", "CP_GITHUB_CLIENT_SECRET": g.ClientSecret != "",
+	} {
+		if !ok {
+			errs = append(errs, fmt.Errorf("%s is required when any GitHub setting is given", name))
+		}
+	}
+	if len(g.WebhookSecret) > 0 && len(g.WebhookSecret) < 16 {
+		errs = append(errs, errors.New("CP_GITHUB_WEBHOOK_SECRET must be at least 16 characters"))
+	}
+	if !c.AllowInsecureHTTP {
+		for name, v := range map[string]string{"CP_GITHUB_API_URL": g.APIURL, "CP_GITHUB_WEB_URL": g.WebURL} {
+			if !strings.HasPrefix(v, "https://") {
+				errs = append(errs, fmt.Errorf("%s must be https", name))
+			}
+		}
+	}
+	return errs
 }
 
 func parsePublicURL(s string) (*url.URL, error) {
@@ -196,6 +262,7 @@ func (c *Config) LogValue() slog.Value {
 		slog.Any("audiences", c.Audiences),
 		slog.Bool("api_keys", c.IntrospectClientID != ""),
 		slog.Bool("secure_cookies", c.SecureCookies),
+		slog.Bool("github", c.GitHub.Enabled()),
 	)
 }
 
