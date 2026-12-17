@@ -42,6 +42,8 @@ type Server struct {
 	Vault *secrets.Vault
 	// Deploys plans deployments; nil unless GitHub, the gateway and the queue are configured.
 	Deploys *deploy.Deployer
+	// TXT checks domain ownership; nil uses the system resolver.
+	TXT TXTResolver
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)

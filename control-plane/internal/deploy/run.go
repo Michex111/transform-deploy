@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -130,9 +131,20 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 		app := App(se.ID)
+		// The address the port will be published on is decided here and kept: the router finds the
+		// service where it was published, whatever the host's address becomes later.
+		var bind *netip.Addr
+		if cur.ServiceType == spec.TypeContainer {
+			a := netip.MustParseAddr("127.0.0.1")
+			if host.PrivateIp != nil {
+				a = *host.PrivateIp
+			}
+			bind = &a
+		}
 		tg, err := q.InsertDeploymentTarget(ctx, db.InsertDeploymentTargetParams{
 			OrgID: dep.OrgID, DeploymentID: id, HostID: host.ID, RequestID: "c-" + uuid.NewString(), App: &app,
-			Port: pgtype.Int4{Int32: int32(port), Valid: port > 0}, //nolint:gosec // within the configured range
+			Port:   pgtype.Int4{Int32: int32(port), Valid: port > 0}, //nolint:gosec // within the configured range
+			HostIp: bind,
 		})
 		if err != nil {
 			return err
@@ -288,12 +300,8 @@ func (d *Deployer) dispatch(ctx context.Context, dep db.Deployment, tg db.Deploy
 		in.HostPort = int(tg.Port.Int32)
 	}
 	in.Pids = d.Cfg.ContainerPids
-	host, err := d.Store.GetHost(ctx, tg.HostID)
-	if err != nil {
-		return err
-	}
-	if host.PrivateIp != nil {
-		in.HostIP = host.PrivateIp.String()
+	if tg.HostIp != nil {
+		in.HostIP = tg.HostIp.String()
 	}
 	secrets := secretValues(vars, rs)
 	ttl := d.Cfg.QueueTimeout + d.Cfg.RunTimeout + time.Minute
@@ -564,6 +572,11 @@ func (d *Deployer) complete(ctx context.Context, dep db.Deployment, tg db.Deploy
 	}
 	if stopOld != nil {
 		d.stopOnOldHost(ctx, finished, *stopOld)
+	}
+	if status == "succeeded" {
+		if err := d.EnsurePlatformDomain(ctx, dep.ServiceEnvID); err != nil {
+			d.Log.ErrorContext(ctx, "name a service environment", "service_env_id", dep.ServiceEnvID.String(), "err", err)
+		}
 	}
 	d.report(ctx, finished, map[string]string{"succeeded": "success", "failed": "failure", "canceled": "inactive"}[status], msg)
 	return nil

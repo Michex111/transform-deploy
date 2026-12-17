@@ -48,6 +48,8 @@ type App struct {
 	Vault *secrets.Vault
 	// Deploys is nil unless GitHub, the agent gateway and the job queue are all configured.
 	Deploys *deploy.Deployer
+	// API is the REST server (tests replace its DNS resolver).
+	API *api.Server
 }
 
 // New builds the application. It does not listen and does not contact identity:
@@ -100,6 +102,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 
 	app := &App{Cfg: cfg, Log: log, Store: st}
 	apiServer := &api.Server{Cfg: cfg, Store: st, Sessions: sessions, Log: log}
+	app.API = apiServer
 	if cfg.GitHub.Enabled() {
 		if err := app.setupGitHub(mux, sessions); err != nil {
 			return nil, err
@@ -186,7 +189,7 @@ func (a *App) setupDeploy(apiServer *api.Server) error {
 	}
 	dep := &deploy.Deployer{
 		Store: a.Store, Log: a.Log, Gateway: a.Gateway, Vault: vault, Jobs: a.Jobs,
-		Registry: a.Cfg.Registry, Tickets: registry.Tickets{Secret: ticketSecret}, Blob: a.Blob, Cfg: cfg,
+		Registry: a.Cfg.Registry, Tickets: registry.Tickets{Secret: ticketSecret}, Blob: a.Blob, Cfg: cfg, Edge: a.Cfg.Edge,
 	}
 	if a.GitHub != nil {
 		dep.Reporter = &deploy.GitHubReporter{Store: a.Store, Provider: a.GitHub, Log: a.Log, PublicURL: a.Cfg.Origin()}

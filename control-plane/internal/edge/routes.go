@@ -1,0 +1,231 @@
+package edge
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"strconv"
+	"sync/atomic"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"transform-deploy/control-plane/internal/store"
+)
+
+// Route is where one hostname goes.
+type Route struct {
+	Host         string
+	Custom       bool // a user's own domain, not <service>-<org>.<platform domain>
+	OrgID        uuid.UUID
+	ServiceEnvID uuid.UUID
+	Org, Service string
+	Static       bool
+	Upstream     string // host:port of a container service
+	SitePrefix   string // object key prefix of a static site
+}
+
+// Table is an immutable snapshot of all routes.
+type Table struct {
+	routes map[string]*Route
+	At     time.Time
+}
+
+// NewTable makes a table from routes (for tests and tools).
+func NewTable(routes ...Route) *Table {
+	t := &Table{routes: make(map[string]*Route, len(routes)), At: time.Now()}
+	for i := range routes {
+		r := routes[i]
+		t.routes[r.Host] = &r
+	}
+	return t
+}
+
+// Lookup finds the route of a normalized hostname.
+func (t *Table) Lookup(host string) (*Route, bool) {
+	if t == nil {
+		return nil, false
+	}
+	r, ok := t.routes[host]
+	return r, ok
+}
+
+// Len is the number of hostnames.
+func (t *Table) Len() int {
+	if t == nil {
+		return 0
+	}
+	return len(t.routes)
+}
+
+// Hosts lists every hostname (for tests and diagnostics).
+func (t *Table) Hosts() []string {
+	if t == nil {
+		return nil
+	}
+	out := make([]string, 0, len(t.routes))
+	for h := range t.routes {
+		out = append(out, h)
+	}
+	return out
+}
+
+// SiteKeyPrefix is where a static service environment's files are, under the sites prefix.
+func SiteKeyPrefix(sitesPrefix string, org, serviceEnv uuid.UUID) string {
+	p := org.String() + "/" + serviceEnv.String()
+	if sitesPrefix != "" {
+		p = sitesPrefix + "/" + p
+	}
+	return p
+}
+
+// Loader keeps the current Table up to date: it listens for changes and reloads, and reloads on a
+// timer whatever happens, because a notification can be lost.
+type Loader struct {
+	Pool        *pgxpool.Pool
+	Store       *store.Store
+	Log         *slog.Logger
+	SitesPrefix string
+	Every       time.Duration
+	// Debounce merges a burst of notifications into one reload.
+	Debounce time.Duration
+
+	table  atomic.Pointer[Table]
+	loaded atomic.Int64 // unix nanos of the last good load
+	onLoad func(*Table)
+}
+
+// Table is the current snapshot (nil before the first load).
+func (l *Loader) Table() *Table { return l.table.Load() }
+
+// LastLoad is when routes were last loaded successfully.
+func (l *Loader) LastLoad() time.Time {
+	n := l.loaded.Load()
+	if n == 0 {
+		return time.Time{}
+	}
+	return time.Unix(0, n)
+}
+
+// OnLoad registers a function called after each successful load.
+func (l *Loader) OnLoad(f func(*Table)) { l.onLoad = f }
+
+// Reload reads every route and swaps the table in. On failure the old table stays.
+func (l *Loader) Reload(ctx context.Context) error {
+	rows, err := l.Store.ListRoutes(ctx)
+	if err != nil {
+		return fmt.Errorf("load routes: %w", err)
+	}
+	t := &Table{routes: make(map[string]*Route, len(rows)), At: time.Now()}
+	for _, r := range rows {
+		rt := &Route{
+			Host: r.Hostname, Custom: r.Kind == "custom", OrgID: r.OrgID, ServiceEnvID: r.ServiceEnvID,
+			Org: r.OrgSlug, Service: r.ServiceName, Static: r.ServiceType == "static",
+		}
+		if rt.Static {
+			rt.SitePrefix = SiteKeyPrefix(l.SitesPrefix, r.OrgID, r.ServiceEnvID)
+		} else {
+			if r.UpstreamIp == nil || !r.UpstreamPort.Valid {
+				continue
+			}
+			rt.Upstream = net.JoinHostPort(r.UpstreamIp.String(), strconv.Itoa(int(r.UpstreamPort.Int32)))
+		}
+		t.routes[r.Hostname] = rt
+	}
+	l.table.Store(t)
+	l.loaded.Store(time.Now().UnixNano())
+	if l.onLoad != nil {
+		l.onLoad(t)
+	}
+	return nil
+}
+
+// Run loads routes and keeps them current until ctx ends.
+func (l *Loader) Run(ctx context.Context) error {
+	if l.Every <= 0 {
+		l.Every = time.Minute
+	}
+	if l.Debounce <= 0 {
+		l.Debounce = 200 * time.Millisecond
+	}
+	poke := make(chan struct{}, 1)
+	go l.listen(ctx, poke)
+
+	if err := l.Reload(ctx); err != nil {
+		l.Log.ErrorContext(ctx, "edge: first route load failed", "err", err)
+	}
+	tick := time.NewTicker(l.Every)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-tick.C:
+		case <-poke:
+			// A deploy changes several rows; wait for the burst to end.
+			select {
+			case <-time.After(l.Debounce):
+			case <-ctx.Done():
+				return nil
+			}
+			select {
+			case <-poke:
+			default:
+			}
+		}
+		if err := l.Reload(ctx); err != nil {
+			l.Log.ErrorContext(ctx, "edge: reload routes", "err", err)
+		}
+	}
+}
+
+// listen holds a connection that LISTENs for route changes and pokes the loop. It reconnects with
+// backoff, and pokes after each reconnect because changes in the gap were missed.
+func (l *Loader) listen(ctx context.Context, poke chan<- struct{}) {
+	backoff := time.Second
+	for ctx.Err() == nil {
+		err := l.listenOnce(ctx, poke)
+		if ctx.Err() != nil {
+			return
+		}
+		l.Log.WarnContext(ctx, "edge: route notifications interrupted", "err", err)
+		select {
+		case <-time.After(backoff):
+		case <-ctx.Done():
+			return
+		}
+		backoff = min(backoff*2, 30*time.Second)
+	}
+}
+
+func (l *Loader) listenOnce(ctx context.Context, poke chan<- struct{}) error {
+	conn, err := l.Pool.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, "listen transform_routes"); err != nil {
+		return err
+	}
+	signal := func() {
+		select {
+		case poke <- struct{}{}:
+		default:
+		}
+	}
+	signal() // whatever changed before we listened
+	for {
+		if _, err := conn.Conn().WaitForNotification(ctx); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			// The connection is poisoned for the pool after an error here; drop it.
+			_ = conn.Conn().Close(context.Background())
+			return errors.Join(errors.New("wait for notification"), err)
+		}
+		signal()
+	}
+}

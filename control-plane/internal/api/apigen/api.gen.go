@@ -186,6 +186,24 @@ func (e DeploymentTrigger) Valid() bool {
 	}
 }
 
+// Defines values for DomainKind.
+const (
+	Custom   DomainKind = "custom"
+	Platform DomainKind = "platform"
+)
+
+// Valid indicates whether the value is a known member of the DomainKind enum.
+func (e DomainKind) Valid() bool {
+	switch e {
+	case Custom:
+		return true
+	case Platform:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GitHubInstallationAccountType.
 const (
 	GitHubInstallationAccountTypeOrganization GitHubInstallationAccountType = "Organization"
@@ -519,6 +537,11 @@ type CreateDeploymentRequest struct {
 	BuildId *openapi_types.UUID `json:"build_id"`
 }
 
+// CreateDomainRequest defines model for CreateDomainRequest.
+type CreateDomainRequest struct {
+	Hostname string `json:"hostname"`
+}
+
 // CreateEnvironmentRequest defines model for CreateEnvironmentRequest.
 type CreateEnvironmentRequest struct {
 	Branch       string             `json:"branch"`
@@ -618,6 +641,38 @@ type DeploymentTarget struct {
 	LogTail *string `json:"log_tail"`
 	Port    *int    `json:"port"`
 	Status  string  `json:"status"`
+}
+
+// Domain defines model for Domain.
+type Domain struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// Dns What to publish in DNS for an unverified custom hostname.
+	Dns      *DomainDNS         `json:"dns,omitempty"`
+	Hostname string             `json:"hostname"`
+	Id       openapi_types.UUID `json:"id"`
+	Kind     DomainKind         `json:"kind"`
+
+	// Url Where the service is reached (verified names only)
+	Url        *string    `json:"url,omitempty"`
+	Verified   bool       `json:"verified"`
+	VerifiedAt *time.Time `json:"verified_at"`
+}
+
+// DomainKind defines model for Domain.Kind.
+type DomainKind string
+
+// DomainDNS What to publish in DNS for an unverified custom hostname.
+type DomainDNS struct {
+	// CnameTarget Point the hostname here (a CNAME, or an ALIAS/ANAME at the apex)
+	CnameTarget string `json:"cname_target"`
+	TxtName     string `json:"txt_name"`
+	TxtValue    string `json:"txt_value"`
+}
+
+// DomainList defines model for DomainList.
+type DomainList struct {
+	Items []Domain `json:"items"`
 }
 
 // EnvSet defines model for EnvSet.
@@ -983,6 +1038,9 @@ type Cursor = string
 // DeploymentId defines model for DeploymentId.
 type DeploymentId = openapi_types.UUID
 
+// DomainId defines model for DomainId.
+type DomainId = openapi_types.UUID
+
 // HostId defines model for HostId.
 type HostId = openapi_types.UUID
 
@@ -1065,6 +1123,9 @@ type UpdateEnvironmentJSONRequestBody = UpdateEnvironmentRequest
 // CreateDeploymentJSONRequestBody defines body for CreateDeployment for application/json ContentType.
 type CreateDeploymentJSONRequestBody = CreateDeploymentRequest
 
+// CreateDomainJSONRequestBody defines body for CreateDomain for application/json ContentType.
+type CreateDomainJSONRequestBody = CreateDomainRequest
+
 // UpdateEnvJSONRequestBody defines body for UpdateEnv for application/json ContentType.
 type UpdateEnvJSONRequestBody = UpdateEnvRequest
 
@@ -1115,6 +1176,12 @@ type ServerInterface interface {
 	// CancelDeployment Cancel a deployment that has not finished (developer)
 	// (POST /api/v1/orgs/{org}/deployments/{deployment_id}/cancel)
 	CancelDeployment(w http.ResponseWriter, r *http.Request, org OrgSlug, deploymentId DeploymentId)
+	// DeleteDomain Stop serving a hostname of your own (admin). The platform's name for the service cannot be removed.
+	// (DELETE /api/v1/orgs/{org}/domains/{domain_id})
+	DeleteDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, domainId DomainId)
+	// VerifyDomain Check the DNS TXT record and start serving the hostname if it is right (admin)
+	// (POST /api/v1/orgs/{org}/domains/{domain_id}/verify)
+	VerifyDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, domainId DomainId)
 	// ListGitHubInstallations GitHub App installations connected to the organization (admin)
 	// (GET /api/v1/orgs/{org}/github/installations)
 	ListGitHubInstallations(w http.ResponseWriter, r *http.Request, org OrgSlug)
@@ -1169,6 +1236,12 @@ type ServerInterface interface {
 	// CreateDeployment Deploy a build that already exists (developer). Without build_id it redeploys what is running; with one it rolls to that build.
 	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/deployments)
 	CreateDeployment(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// ListDomains The hostnames a service environment is served on (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/domains)
+	ListDomains(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// CreateDomain Claim a hostname of your own (admin). It serves nothing until its DNS TXT record is verified.
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/domains)
+	CreateDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
 	// GetEnv Environment variables. Secret values are never returned (viewer).
 	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/env)
 	GetEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
@@ -1628,6 +1701,76 @@ func (siw *ServerInterfaceWrapper) CancelDeployment(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CancelDeployment(w, r, org, deploymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDomain operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDomain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "domain_id" -------------
+	var domainId DomainId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain_id", r.PathValue("domain_id"), &domainId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDomain(w, r, org, domainId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyDomain operation middleware
+func (siw *ServerInterfaceWrapper) VerifyDomain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "domain_id" -------------
+	var domainId DomainId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain_id", r.PathValue("domain_id"), &domainId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyDomain(w, r, org, domainId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2305,6 +2448,76 @@ func (siw *ServerInterfaceWrapper) CreateDeployment(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListDomains operation middleware
+func (siw *ServerInterfaceWrapper) ListDomains(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDomains(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDomain operation middleware
+func (siw *ServerInterfaceWrapper) CreateDomain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDomain(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEnv operation middleware
 func (siw *ServerInterfaceWrapper) GetEnv(w http.ResponseWriter, r *http.Request) {
 
@@ -2594,6 +2807,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/deployments", wrapper.CreateDeployment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/env", wrapper.GetEnv)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/env", wrapper.UpdateEnv)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/domains", wrapper.ListDomains)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/domains", wrapper.CreateDomain)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/domains/{domain_id}", wrapper.DeleteDomain)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/domains/{domain_id}/verify", wrapper.VerifyDomain)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/deployments/{deployment_id}", wrapper.GetDeployment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/deployments/{deployment_id}/cancel", wrapper.CancelDeployment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/audit", wrapper.ListAudit)
@@ -3254,6 +3471,80 @@ type CancelDeploymentdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CancelDeploymentdefaultApplicationProblemPlusJSONResponse) VisitCancelDeploymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDomainRequestObject struct {
+	Org      OrgSlug  `json:"org"`
+	DomainId DomainId `json:"domain_id"`
+}
+
+type DeleteDomainResponseObject interface {
+	VisitDeleteDomainResponse(w http.ResponseWriter) error
+}
+
+type DeleteDomain204Response struct {
+}
+
+func (response DeleteDomain204Response) VisitDeleteDomainResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDomaindefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteDomaindefaultApplicationProblemPlusJSONResponse) VisitDeleteDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyDomainRequestObject struct {
+	Org      OrgSlug  `json:"org"`
+	DomainId DomainId `json:"domain_id"`
+}
+
+type VerifyDomainResponseObject interface {
+	VisitVerifyDomainResponse(w http.ResponseWriter) error
+}
+
+type VerifyDomain200JSONResponse Domain
+
+func (response VerifyDomain200JSONResponse) VisitVerifyDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyDomaindefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response VerifyDomaindefaultApplicationProblemPlusJSONResponse) VisitVerifyDomainResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3979,6 +4270,87 @@ func (response CreateDeploymentdefaultApplicationProblemPlusJSONResponse) VisitC
 	return err
 }
 
+type ListDomainsRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type ListDomainsResponseObject interface {
+	VisitListDomainsResponse(w http.ResponseWriter) error
+}
+
+type ListDomains200JSONResponse DomainList
+
+func (response ListDomains200JSONResponse) VisitListDomainsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDomainsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListDomainsdefaultApplicationProblemPlusJSONResponse) VisitListDomainsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDomainRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Body         *CreateDomainJSONRequestBody
+}
+
+type CreateDomainResponseObject interface {
+	VisitCreateDomainResponse(w http.ResponseWriter) error
+}
+
+type CreateDomain201JSONResponse Domain
+
+func (response CreateDomain201JSONResponse) VisitCreateDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDomaindefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateDomaindefaultApplicationProblemPlusJSONResponse) VisitCreateDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetEnvRequestObject struct {
 	Org          OrgSlug      `json:"org"`
 	ServiceEnvId ServiceEnvId `json:"service_env_id"`
@@ -4180,6 +4552,12 @@ type StrictServerInterface interface {
 	// CancelDeployment Cancel a deployment that has not finished (developer)
 	// (POST /api/v1/orgs/{org}/deployments/{deployment_id}/cancel)
 	CancelDeployment(ctx context.Context, request CancelDeploymentRequestObject) (CancelDeploymentResponseObject, error)
+	// DeleteDomain Stop serving a hostname of your own (admin). The platform's name for the service cannot be removed.
+	// (DELETE /api/v1/orgs/{org}/domains/{domain_id})
+	DeleteDomain(ctx context.Context, request DeleteDomainRequestObject) (DeleteDomainResponseObject, error)
+	// VerifyDomain Check the DNS TXT record and start serving the hostname if it is right (admin)
+	// (POST /api/v1/orgs/{org}/domains/{domain_id}/verify)
+	VerifyDomain(ctx context.Context, request VerifyDomainRequestObject) (VerifyDomainResponseObject, error)
 	// ListGitHubInstallations GitHub App installations connected to the organization (admin)
 	// (GET /api/v1/orgs/{org}/github/installations)
 	ListGitHubInstallations(ctx context.Context, request ListGitHubInstallationsRequestObject) (ListGitHubInstallationsResponseObject, error)
@@ -4234,6 +4612,12 @@ type StrictServerInterface interface {
 	// CreateDeployment Deploy a build that already exists (developer). Without build_id it redeploys what is running; with one it rolls to that build.
 	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/deployments)
 	CreateDeployment(ctx context.Context, request CreateDeploymentRequestObject) (CreateDeploymentResponseObject, error)
+	// ListDomains The hostnames a service environment is served on (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/domains)
+	ListDomains(ctx context.Context, request ListDomainsRequestObject) (ListDomainsResponseObject, error)
+	// CreateDomain Claim a hostname of your own (admin). It serves nothing until its DNS TXT record is verified.
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/domains)
+	CreateDomain(ctx context.Context, request CreateDomainRequestObject) (CreateDomainResponseObject, error)
 	// GetEnv Environment variables. Secret values are never returned (viewer).
 	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/env)
 	GetEnv(ctx context.Context, request GetEnvRequestObject) (GetEnvResponseObject, error)
@@ -4686,6 +5070,60 @@ func (sh *strictHandler) CancelDeployment(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CancelDeploymentResponseObject); ok {
 		if err := validResponse.VisitCancelDeploymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDomain operation middleware
+func (sh *strictHandler) DeleteDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, domainId DomainId) {
+	var request DeleteDomainRequestObject
+
+	request.Org = org
+	request.DomainId = domainId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteDomain(ctx, request.(DeleteDomainRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDomain")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDomainResponseObject); ok {
+		if err := validResponse.VisitDeleteDomainResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyDomain operation middleware
+func (sh *strictHandler) VerifyDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, domainId DomainId) {
+	var request VerifyDomainRequestObject
+
+	request.Org = org
+	request.DomainId = domainId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VerifyDomain(ctx, request.(VerifyDomainRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyDomain")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyDomainResponseObject); ok {
+		if err := validResponse.VisitVerifyDomainResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5227,6 +5665,67 @@ func (sh *strictHandler) CreateDeployment(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ListDomains operation middleware
+func (sh *strictHandler) ListDomains(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request ListDomainsRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDomains(ctx, request.(ListDomainsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDomains")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDomainsResponseObject); ok {
+		if err := validResponse.VisitListDomainsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDomain operation middleware
+func (sh *strictHandler) CreateDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request CreateDomainRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	var body CreateDomainJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateDomain(ctx, request.(CreateDomainRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDomain")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDomainResponseObject); ok {
+		if err := validResponse.VisitCreateDomainResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetEnv operation middleware
 func (sh *strictHandler) GetEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
 	var request GetEnvRequestObject
@@ -5345,109 +5844,117 @@ func (sh *strictHandler) DeleteSession(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

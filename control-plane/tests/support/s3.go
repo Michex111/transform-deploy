@@ -19,6 +19,13 @@ import (
 // fresh bucket. Needs DOCKER_TESTS=1.
 func S3Mock(t testing.TB) *blob.S3 {
 	t.Helper()
+	_, s3 := S3MockEndpoint(t)
+	return s3
+}
+
+// S3MockEndpoint is S3Mock that also says where the server is (host:port), for clients that need it.
+func S3MockEndpoint(t testing.TB) (string, *blob.S3) {
+	t.Helper()
 	RequireDocker(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -46,8 +53,9 @@ func S3Mock(t testing.TB) *blob.S3 {
 	if err != nil {
 		t.Fatal(err)
 	}
+	endpoint := net.JoinHostPort(host, port.Port())
 	s3, err := blob.NewS3(blob.S3Config{
-		Endpoint: net.JoinHostPort(host, port.Port()), Bucket: "cp-it", AccessKey: "test", SecretKey: "test", Region: "us-east-1", Secure: false,
+		Endpoint: endpoint, Bucket: "cp-it", AccessKey: "test", SecretKey: "test", Region: "us-east-1", Secure: false,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +64,7 @@ func S3Mock(t testing.TB) *blob.S3 {
 	deadline := time.Now().Add(60 * time.Second)
 	for {
 		if err = s3.EnsureBucket(ctx); err == nil {
-			return s3
+			return endpoint, s3
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("s3 bucket: %v", err)

@@ -231,8 +231,64 @@ value to `0` or `""` gives it back to the host; `overrides` in the host's JSON l
 containers away from the host itself, the private network and cloud metadata with the host's firewall: the agent
 does not manage it.
 
-Known limits at this point: nothing routes traffic to a service yet (Phase 8, the edge). A deployment interrupted by
-a lost connection is reported failed and not retried on its own; the next push or a manual deploy tries again.
+A deployment interrupted by a lost connection is reported failed and not retried on its own; the next push or a
+manual deploy tries again.
+
+### The edge router and domains
+
+`transform-cp edge` is the public front door: it routes `Host` names to services and serves static sites. It only
+reads the database (it needs `CP_DATABASE_URL`, and `CP_S3_*` for static sites; give it read-only storage
+credentials), so run as many as you like, on machines that can reach the hosts' private addresses. It needs
+`CP_EDGE_DOMAIN`, the platform domain.
+
+```sh
+CP_EDGE_DOMAIN=apps.example.com CP_EDGE_TLS=acme CP_EDGE_HTTPS_ADDR=:443 CP_EDGE_HTTP_ADDR=:80 \
+  CP_EDGE_ACME_EMAIL=ops@example.com CP_EDGE_ACME_AGREE=true \
+  CP_EDGE_DNS_PROVIDER=cloudflare CP_EDGE_DNS_TOKEN=... transform-cp edge
+```
+
+**Names.** After a service environment's first successful deployment it gets one platform name, kept for good:
+`<service>-<org>.<domain>` for the environment on the project's default branch, `<service>-<env>-<org>.<domain>` for
+the others (shortened with a hash to fit a 63-character label; if somebody holds the name already, the first six
+characters of the service environment's id are added). The api role assigns names (and backfills any that are
+missing); the edge role never writes. A name is served while its service environment has a succeeded current
+deployment: a failed deployment does not remove a working service, and a service that never ran has no route.
+
+**Custom domains** (`/api/v1/orgs/{org}/service-envs/{id}/domains`, admins; everybody in the organization can list):
+`POST {"hostname": "app.customer.com"}` answers with what to publish: a `CNAME` to `cname_target` (default
+`edge.<domain>`) and a TXT record `_transform-challenge.<hostname>` = `transform-verify=<token>`. Once DNS has it,
+`POST .../domains/{id}/verify` checks it; from then on the router serves the name within a second (routes are
+pushed by Postgres `LISTEN/NOTIFY`, and every `CP_EDGE_RELOAD_INTERVAL` the router reloads everything anyway, so a lost
+notification heals itself). A hostname can be *claimed* by several organizations but *verified* by only one, so
+claiming somebody else's name locks nobody out. Names under the platform domain, IP addresses, single labels and
+reserved suffixes (`.local`, `.internal`, ...) cannot be claimed; a service environment may have 10.
+
+**TLS** (`CP_EDGE_TLS`): `off` (plain http: development, or behind a load balancer that terminates TLS; refused in
+production), `files` (one certificate, usually a wildcard for the platform domain, re-read when the files change) or
+`acme` (certmagic). With `acme`, platform names share one wildcard certificate from DNS-01 (`cloudflare` is the only
+DNS provider so far; without a provider each platform name gets its own HTTP-01/TLS-ALPN certificate), and custom
+domains get theirs on first use, **only if the name is in the router's current route table**: nobody can make the
+router ask a CA for a name that is not served. Plain-http requests for served names are redirected (308) to https;
+others get 404.
+
+**Proxy.** The application sees the original `Host`, `X-Forwarded-For/Host/Proto` (set from the connection;
+a client's own values are dropped unless `CP_EDGE_TRUST_FORWARDED=true`, for a trusted load balancer) and an
+`X-Request-Id` (a client's is kept only if it is 8–64 of `A-Za-z0-9._-`, else one is made; it is also returned).
+Websockets and streaming work. Passive health checking: five connection failures in a row to an upstream open its
+breaker for 5 s (clients get an immediate 503 with `Retry-After`), then one request tests it; slow answers (504) and
+clients that leave do not count. One access-log line per request (path without query string, no headers, cookies
+or bodies). `CP_EDGE_METRICS_ADDR` serves `/healthz`, `/readyz` (routes loaded recently) and `/metrics`.
+
+**Static sites** are read from the S3 prefix the agent was told to publish to (`sites/<org id>/<service env id>/`):
+`/` → `index.html`, `/a` → `a` or `a/index.html`, a `404.html` of the site is used for missing files, ranges and
+`ETag`/`304` work, only GET/HEAD are allowed, and `..`/backslash paths and the agent's `.transform-manifest.json` are
+never served.
+
+Known limits: custom domains are verified once and not re-checked (if the DNS record is later removed or the domain
+expires, the name keeps routing until an admin deletes it); a name verified by one organization can move to another
+only after the first deletes it; `files` mode serves one certificate (custom domains need `acme` mode or a TLS
+terminator in front); there is no rate limiting yet (Phase 11); each route has one upstream (no replicas or load
+balancing); issuing from a real CA is not covered by the tests (they use a fake issuer that signs with a test CA).
 
 ### Configuration
 
@@ -277,6 +333,15 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_CONTAINER_PIDS` | `1024` | process limit per container |
 | `CP_PORT_MIN` / `_MAX` | `20000` / `29999` | host ports handed to services (per host) |
 | `CP_SITES_BUCKET` / `_REGION` / `_ENDPOINT` / `_PREFIX` | the S3 settings above / `sites` | where agents publish static sites |
+| `CP_EDGE_DOMAIN` / `_CNAME_TARGET` | unset / `edge.<domain>` | platform domain (api: names services, edge: required) / where users point their own domains |
+| `CP_EDGE_HTTP_ADDR` / `_HTTPS_ADDR` | `127.0.0.1:8080` / unset | listeners of the edge role; https is required unless TLS is off |
+| `CP_EDGE_TLS` | `off` | `off`, `files` or `acme` |
+| `CP_EDGE_TLS_CERT_FILE` / `_KEY_FILE` | unset | `files` mode |
+| `CP_EDGE_ACME_EMAIL` / `_AGREE` / `_CA` / `_DIR` | unset / `false` / Let's Encrypt / `data/acme` | `acme` mode; `_AGREE=true` accepts the CA's terms |
+| `CP_EDGE_DNS_PROVIDER` / `_TOKEN` | unset | `cloudflare`: issues the platform wildcard certificate with DNS-01 |
+| `CP_EDGE_TRUST_FORWARDED` | `false` | keep a client's `X-Forwarded-For` / `-Proto` (only behind a load balancer you trust) |
+| `CP_EDGE_METRICS_ADDR` | `127.0.0.1:9466` | `/healthz`, `/readyz`, `/metrics` |
+| `CP_EDGE_RESPONSE_TIMEOUT` / `_RELOAD_INTERVAL` / `_MAX_HEADER_BYTES` | `60s` / `1m` / `65536` | upstream response wait / full route resync / request header cap |
 | `CP_LOG_LEVEL` | `info` | |
 
 ## Rules

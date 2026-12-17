@@ -154,6 +154,7 @@ type DeploymentTarget struct {
 	Port         pgtype.Int4
 	LogTail      *string
 	ErrorCode    *string
+	HostIp       *netip.Addr
 }
 
 type Domain struct {
@@ -161,9 +162,10 @@ type Domain struct {
 	OrgID             uuid.UUID
 	ServiceEnvID      uuid.UUID
 	Hostname          string
-	VerificationToken string
+	VerificationToken *string
 	VerifiedAt        *time.Time
 	CreatedAt         time.Time
+	Kind              string
 }
 
 type EnvVar struct {

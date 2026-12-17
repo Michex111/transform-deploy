@@ -125,8 +125,8 @@ set deployed_release_key = $2, deployed_content_key = $3, last_deployed_sha = $4
 where id = $1;
 
 -- name: InsertDeploymentTarget :one
-insert into deployment_targets (org_id, deployment_id, host_id, request_id, app, port)
-values ($1, $2, $3, $4, $5, $6)
+insert into deployment_targets (org_id, deployment_id, host_id, request_id, app, port, host_ip)
+values ($1, $2, $3, $4, $5, $6, sqlc.narg('host_ip'))
 returning *;
 
 -- name: GetDeploymentTarget :one

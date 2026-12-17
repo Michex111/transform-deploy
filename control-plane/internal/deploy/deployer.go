@@ -74,8 +74,10 @@ type Deployer struct {
 	Registry config.Registry
 	Tickets  registry.Tickets
 	// Blob presigns static site archives; only S3 can.
-	Blob     blob.Store
-	Cfg      config.Deploy
+	Blob blob.Store
+	Cfg  config.Deploy
+	// Edge says what platform domain services are named under; its zero value turns naming off.
+	Edge     config.Edge
 	Reporter Reporter
 	Now      func() time.Time
 }
@@ -245,6 +247,7 @@ func (d *Deployer) PlanForBuild(ctx context.Context, buildID uuid.UUID, limit in
 // Sweep plans deployments that were missed (a worker died between finishing a
 // build and saying so) and nudges deployments whose job has gone missing.
 func (d *Deployer) Sweep(ctx context.Context) error {
+	d.backfillDomains(ctx)
 	if _, err := d.PlanForBuild(ctx, uuid.Nil, 100); err != nil {
 		return err
 	}

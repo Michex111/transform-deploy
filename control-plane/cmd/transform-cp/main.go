@@ -12,6 +12,7 @@ import (
 
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/cpadmin"
+	"transform-deploy/control-plane/internal/edge"
 	"transform-deploy/control-plane/internal/server"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/version"
@@ -23,7 +24,7 @@ roles:
   api       REST API, login and (later) webhooks and the agent gateway
   migrate   apply database migrations and exit
   worker    build worker: claims build jobs and runs them in isolated BuildKit containers
-  edge      HTTP router                                     (not implemented yet)
+  edge      HTTP router: serves services and static sites by hostname
   ca        create the agent CA          (transform-cp ca init ...)
   registry  create the registry token key (transform-cp registry init ...)
   secrets   rotate the key that protects environment variables (transform-cp secrets keygen|rewrap)
@@ -65,8 +66,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "worker":
 		return runWorker(stderr)
 	case "edge":
-		_, _ = fmt.Fprintf(stderr, "transform-cp %s: not implemented yet\n", args[0])
-		return 1
+		return runEdge(stderr)
 	default:
 		_, _ = fmt.Fprintf(stderr, "transform-cp: unknown role %q\n\n%s", args[0], usage)
 		return 2
@@ -156,6 +156,36 @@ func runWorker(stderr io.Writer) int {
 	}
 	if err := w.Run(ctx); err != nil {
 		log.Error("worker", "err", err)
+		return 1
+	}
+	return 0
+}
+
+func runEdge(stderr io.Writer) int {
+	cfg, err := config.LoadEdge(os.Getenv)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "transform-cp edge: invalid configuration:\n"+err.Error())
+		return 2
+	}
+	log := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	slog.SetDefault(log)
+	log.Info("starting edge", "version", version.Version, "domain", cfg.Edge.Domain, "tls", cfg.Edge.TLS)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	st, err := store.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Error("database", "err", err)
+		return 1
+	}
+	defer st.Close()
+	e, err := edge.New(cfg, log, st)
+	if err != nil {
+		log.Error("build edge", "err", err)
+		return 1
+	}
+	if err := e.Run(ctx); err != nil {
+		log.Error("edge", "err", err)
 		return 1
 	}
 	return 0

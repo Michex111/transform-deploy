@@ -325,7 +325,7 @@ func (q *Queries) GetDeploymentForOrg(ctx context.Context, arg GetDeploymentForO
 }
 
 const getDeploymentTarget = `-- name: GetDeploymentTarget :one
-select id, org_id, deployment_id, host_id, request_id, status, detail, created_at, finished_at, app, port, log_tail, error_code from deployment_targets where deployment_id = $1 order by created_at desc limit 1
+select id, org_id, deployment_id, host_id, request_id, status, detail, created_at, finished_at, app, port, log_tail, error_code, host_ip from deployment_targets where deployment_id = $1 order by created_at desc limit 1
 `
 
 func (q *Queries) GetDeploymentTarget(ctx context.Context, deploymentID uuid.UUID) (DeploymentTarget, error) {
@@ -345,6 +345,7 @@ func (q *Queries) GetDeploymentTarget(ctx context.Context, deploymentID uuid.UUI
 		&i.Port,
 		&i.LogTail,
 		&i.ErrorCode,
+		&i.HostIp,
 	)
 	return i, err
 }
@@ -628,9 +629,9 @@ func (q *Queries) InsertDeploymentEvent(ctx context.Context, arg InsertDeploymen
 }
 
 const insertDeploymentTarget = `-- name: InsertDeploymentTarget :one
-insert into deployment_targets (org_id, deployment_id, host_id, request_id, app, port)
-values ($1, $2, $3, $4, $5, $6)
-returning id, org_id, deployment_id, host_id, request_id, status, detail, created_at, finished_at, app, port, log_tail, error_code
+insert into deployment_targets (org_id, deployment_id, host_id, request_id, app, port, host_ip)
+values ($1, $2, $3, $4, $5, $6, $7)
+returning id, org_id, deployment_id, host_id, request_id, status, detail, created_at, finished_at, app, port, log_tail, error_code, host_ip
 `
 
 type InsertDeploymentTargetParams struct {
@@ -640,6 +641,7 @@ type InsertDeploymentTargetParams struct {
 	RequestID    string
 	App          *string
 	Port         pgtype.Int4
+	HostIp       *netip.Addr
 }
 
 func (q *Queries) InsertDeploymentTarget(ctx context.Context, arg InsertDeploymentTargetParams) (DeploymentTarget, error) {
@@ -650,6 +652,7 @@ func (q *Queries) InsertDeploymentTarget(ctx context.Context, arg InsertDeployme
 		arg.RequestID,
 		arg.App,
 		arg.Port,
+		arg.HostIp,
 	)
 	var i DeploymentTarget
 	err := row.Scan(
@@ -666,6 +669,7 @@ func (q *Queries) InsertDeploymentTarget(ctx context.Context, arg InsertDeployme
 		&i.Port,
 		&i.LogTail,
 		&i.ErrorCode,
+		&i.HostIp,
 	)
 	return i, err
 }
@@ -839,7 +843,7 @@ func (q *Queries) ListDeploymentEvents(ctx context.Context, arg ListDeploymentEv
 }
 
 const listDeploymentTargets = `-- name: ListDeploymentTargets :many
-select t.id, t.org_id, t.deployment_id, t.host_id, t.request_id, t.status, t.detail, t.created_at, t.finished_at, t.app, t.port, t.log_tail, t.error_code, h.name as host_name from deployment_targets t join hosts h on h.id = t.host_id
+select t.id, t.org_id, t.deployment_id, t.host_id, t.request_id, t.status, t.detail, t.created_at, t.finished_at, t.app, t.port, t.log_tail, t.error_code, t.host_ip, h.name as host_name from deployment_targets t join hosts h on h.id = t.host_id
 where t.deployment_id = $1 order by t.created_at
 `
 
@@ -857,6 +861,7 @@ type ListDeploymentTargetsRow struct {
 	Port         pgtype.Int4
 	LogTail      *string
 	ErrorCode    *string
+	HostIp       *netip.Addr
 	HostName     string
 }
 
@@ -883,6 +888,7 @@ func (q *Queries) ListDeploymentTargets(ctx context.Context, deploymentID uuid.U
 			&i.Port,
 			&i.LogTail,
 			&i.ErrorCode,
+			&i.HostIp,
 			&i.HostName,
 		); err != nil {
 			return nil, err

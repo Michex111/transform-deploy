@@ -32,6 +32,7 @@ type Querier interface {
 	ClearHostApps(ctx context.Context, hostID uuid.UUID) error
 	// Only the host the command belongs to can complete it, and only once.
 	CompleteCommand(ctx context.Context, arg CompleteCommandParams) (AgentCommand, error)
+	CountCustomDomains(ctx context.Context, arg CountCustomDomainsParams) (int64, error)
 	CountEnvVars(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
@@ -45,6 +46,7 @@ type Querier interface {
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
 	DeleteAgentSession(ctx context.Context, arg DeleteAgentSessionParams) (int64, error)
 	DeleteBuildLogs(ctx context.Context, buildID uuid.UUID) error
+	DeleteCustomDomain(ctx context.Context, arg DeleteCustomDomainParams) (int64, error)
 	DeleteEnvVar(ctx context.Context, arg DeleteEnvVarParams) (int64, error)
 	DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentParams) (int64, error)
 	DeleteExpiredSessions(ctx context.Context) (int64, error)
@@ -74,6 +76,7 @@ type Querier interface {
 	GetDeployment(ctx context.Context, id uuid.UUID) (Deployment, error)
 	GetDeploymentForOrg(ctx context.Context, arg GetDeploymentForOrgParams) (Deployment, error)
 	GetDeploymentTarget(ctx context.Context, deploymentID uuid.UUID) (DeploymentTarget, error)
+	GetDomain(ctx context.Context, arg GetDomainParams) (Domain, error)
 	// What a changed environment should redeploy: the newest deployment that is running or ran.
 	GetEnvChangeBase(ctx context.Context, serviceEnvID uuid.UUID) (Deployment, error)
 	GetEnvironment(ctx context.Context, arg GetEnvironmentParams) (Environment, error)
@@ -90,6 +93,9 @@ type Querier interface {
 	GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error)
 	GetOrgBySlug(ctx context.Context, slug string) (Org, error)
 	GetOrgKey(ctx context.Context, orgID uuid.UUID) (OrgKey, error)
+	GetPlatformDomain(ctx context.Context, serviceEnvID uuid.UUID) (Domain, error)
+	// What a platform hostname is made of.
+	GetPlatformNameParts(ctx context.Context, id uuid.UUID) (GetPlatformNamePartsRow, error)
 	GetPortAllocationOnHost(ctx context.Context, arg GetPortAllocationOnHostParams) (PortAllocation, error)
 	// Every tenant lookup takes the organization id, so an id from another organization is simply not found.
 	GetProject(ctx context.Context, arg GetProjectParams) (Project, error)
@@ -118,6 +124,7 @@ type Querier interface {
 	InsertBuild(ctx context.Context, arg InsertBuildParams) (Build, error)
 	InsertBuildLog(ctx context.Context, arg []InsertBuildLogParams) (int64, error)
 	InsertCommand(ctx context.Context, arg InsertCommandParams) (AgentCommand, error)
+	InsertCustomDomain(ctx context.Context, arg InsertCustomDomainParams) (Domain, error)
 	InsertDeployment(ctx context.Context, arg InsertDeploymentParams) (Deployment, error)
 	InsertDeploymentEvent(ctx context.Context, arg InsertDeploymentEventParams) error
 	InsertDeploymentTarget(ctx context.Context, arg InsertDeploymentTargetParams) (DeploymentTarget, error)
@@ -126,6 +133,8 @@ type Querier interface {
 	InsertHostEvent(ctx context.Context, arg InsertHostEventParams) error
 	InsertHostMetrics(ctx context.Context, arg InsertHostMetricsParams) error
 	InsertOrgKey(ctx context.Context, arg InsertOrgKeyParams) (OrgKey, error)
+	// Takes the name unless somebody else already holds it (then it returns no row).
+	InsertPlatformDomain(ctx context.Context, arg InsertPlatformDomainParams) (Domain, error)
 	InsertPush(ctx context.Context, arg InsertPushParams) (Push, error)
 	InterruptAccepted(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	IsPlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
@@ -141,6 +150,7 @@ type Querier interface {
 	ListDecisionsToDeploy(ctx context.Context, arg ListDecisionsToDeployParams) ([]ListDecisionsToDeployRow, error)
 	ListDeploymentEvents(ctx context.Context, arg ListDeploymentEventsParams) ([]DeploymentEvent, error)
 	ListDeploymentTargets(ctx context.Context, deploymentID uuid.UUID) ([]ListDeploymentTargetsRow, error)
+	ListDomains(ctx context.Context, arg ListDomainsParams) ([]Domain, error)
 	ListEnvVars(ctx context.Context, arg ListEnvVarsParams) ([]EnvVar, error)
 	ListEnvironments(ctx context.Context, arg ListEnvironmentsParams) ([]Environment, error)
 	ListEnvironmentsForBranch(ctx context.Context, arg ListEnvironmentsForBranchParams) ([]Environment, error)
@@ -159,11 +169,15 @@ type Querier interface {
 	// What is running or about to run on each host, for placement: the runtime spec of the
 	// deployment in flight, else of the one that is live (null when neither is known yet).
 	ListReservations(ctx context.Context) ([]ListReservationsRow, error)
+	// Every hostname the router answers, with where it goes. A name routes only while its service
+	// environment has a succeeded deployment, and only if the name is verified.
+	ListRoutes(ctx context.Context) ([]ListRoutesRow, error)
 	ListServiceBuilds(ctx context.Context, arg ListServiceBuildsParams) ([]Build, error)
 	ListServiceEnvDeployments(ctx context.Context, arg ListServiceEnvDeploymentsParams) ([]Deployment, error)
 	// Service environments with where they run, for one project or one id.
 	ListServiceEnvViews(ctx context.Context, arg ListServiceEnvViewsParams) ([]ListServiceEnvViewsRow, error)
 	ListServiceEnvsForProject(ctx context.Context, arg ListServiceEnvsForProjectParams) ([]ListServiceEnvsForProjectRow, error)
+	ListServiceEnvsWithoutPlatformDomain(ctx context.Context, limit int32) ([]ListServiceEnvsWithoutPlatformDomainRow, error)
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
 	// Deployments a job should be handling but may not be (a crashed replica, a lost job).
 	ListStuckDeployments(ctx context.Context, dollar_1 float64) ([]uuid.UUID, error)
@@ -229,6 +243,8 @@ type Querier interface {
 	UpsertService(ctx context.Context, arg UpsertServiceParams) (Service, error)
 	UpsertServiceEnv(ctx context.Context, arg UpsertServiceEnvParams) (ServiceEnv, error)
 	UpsertUserBySub(ctx context.Context, arg UpsertUserBySubParams) (User, error)
+	// Fails with a unique violation when another claim of the name is already verified.
+	VerifyDomain(ctx context.Context, id uuid.UUID) (Domain, error)
 }
 
 var _ Querier = (*Queries)(nil)
