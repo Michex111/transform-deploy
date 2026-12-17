@@ -13,6 +13,8 @@ type Scope string
 const (
 	// ScopeResolve reads code and writes check runs: used by push resolution.
 	ScopeResolve Scope = "resolve"
+	// ScopeDeploy writes deployment statuses and nothing else: used when reporting deployments.
+	ScopeDeploy Scope = "deploy"
 	// ScopeBuild only reads code: used by builders, which run untrusted code.
 	ScopeBuild Scope = "build"
 )
@@ -97,6 +99,22 @@ type CheckRun struct {
 	DetailsURL  string
 }
 
+// Deployment is a deployment to record on the Git host.
+type Deployment struct {
+	SHA         string
+	Environment string
+	Description string
+	Production  bool
+}
+
+// DeploymentStatus is a deployment's state: in_progress, success, failure, error or inactive.
+type DeploymentStatus struct {
+	State          string
+	Description    string
+	LogURL         string
+	EnvironmentURL string
+}
+
 // Provider is what the control plane needs from a Git host.
 type Provider interface {
 	// InstallationToken returns a cached or fresh token for the installation.
@@ -112,6 +130,11 @@ type Provider interface {
 	// CreateCheckRun and UpdateCheckRun report a push's outcome on the commit.
 	CreateCheckRun(ctx context.Context, installationID int64, repoFullName string, run CheckRun) (int64, error)
 	UpdateCheckRun(ctx context.Context, installationID int64, repoFullName string, id int64, run CheckRun) error
+
+	// CreateDeployment records a deployment of a commit to a named environment on the Git host.
+	CreateDeployment(ctx context.Context, installationID int64, repoFullName string, d Deployment) (int64, error)
+	// SetDeploymentStatus reports how a deployment is going.
+	SetDeploymentStatus(ctx context.Context, installationID int64, repoFullName string, id int64, st DeploymentStatus) error
 
 	// AuthorizeURL is where to send a browser to prove which GitHub account it is.
 	AuthorizeURL(state, redirectURI string) string

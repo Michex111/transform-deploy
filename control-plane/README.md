@@ -164,6 +164,66 @@ API: `GET /api/v1/orgs/{org}/services/{service_id}/builds`, `GET .../builds/{id}
 `Accept: text/event-stream` a live feed (resumable with `Last-Event-ID`). The worker needs the `docker` command and
 access to the Docker socket, which is root on that machine: run it on a dedicated builder host.
 
+### Deploying and secrets
+
+When a build succeeds (or a push decides a service needs no build, only a redeploy) the control plane
+plans a **deployment**, and a River job carries it out: it picks a host, allocates the host port, sends
+`DeployContainer` or `DeployStaticSite` to that host's agent through the command outbox, follows the agent's
+progress, and records the result. The job survives restarts: every step is recorded first, and a command
+already sent is found again, not sent twice. The agent rolls back by itself when a new container is
+unhealthy, so a failed deployment leaves what runs, and what the control plane says runs, unchanged.
+
+- **One at a time, newest wins.** A service environment has at most one deployment in progress. A newer push
+  replaces deployments still waiting, and a build that finishes late for an older push is recorded as
+  superseded, never deployed over a newer one. An identical release (same image, same runtime spec, same
+  variables) is **skipped** unless forced.
+- **Placement.** A host must be online and carry every label of the environment's `host_selector`
+  (`PATCH /api/v1/orgs/{org}/projects/{id}/environments/{env_id}`, admin), and have room: reserved CPU within
+  its CPU count, reserved memory within 90% of its memory (a service reserves its `run.resources`, or
+  0.25 CPU / 256 MiB). Among those, the host that already runs the service wins (so a redeploy never moves it for
+  nothing), then the least utilized, then the one with the fewest apps. With no fit, the deployment waits
+  `CP_DEPLOY_QUEUE_TIMEOUT` and then fails saying what was missing. A host's labels, CPU count, memory and
+  private address are set by a platform admin for now: `PATCH /api/v1/hosts/{id}/settings` (the agent will report
+  them itself later). If a service has to move, the old host is told to stop and remove its container once the
+  new one is healthy.
+- **Ports.** Each deployment gets a host port in `CP_PORT_MIN`..`CP_PORT_MAX` (20000..29999), allocated under a
+  lock so two deployments never get one port. The container sees `PORT=<its container port>`, plus
+  `TRANSFORM_SERVICE`, `TRANSFORM_ENVIRONMENT` and `TRANSFORM_COMMIT`; those names and `PORT` cannot be set by users.
+  Without a `run.health` block a service with a port gets a TCP check on its host port.
+- **Environment variables and secrets.** `GET`/`PATCH /api/v1/orgs/{org}/service-envs/{id}/env`
+  (`{"set":[{"key","value","secret"}],"unset":[...]}`, developer). Secret values are **write-only**: they are
+  never returned, logged, audited (only key names are) or kept in the clear anywhere; the agent redacts them from
+  container logs and the control plane again from messages and log tails it stores. A secret declared in
+  `transform.yaml` (`run.secrets`) but not set fails the deployment before anything is sent. Changing variables
+  makes a new release and redeploys the current build with no rebuild.
+- **Manual deploys.** `POST .../projects/{id}/deploy` resolves the branch head again and forces every service
+  through (developer); `POST .../service-envs/{id}/deployments` redeploys the current build, or with `build_id`
+  rolls back to an earlier successful build of that service without rebuilding; `POST .../deployments/{id}/cancel`
+  stops a deployment that waits or runs. `GET .../deployments/{id}` shows its events and each host's result,
+  including the container's last log lines on failure.
+- **GitHub.** With the App's `deployments: write` permission each deployment is also a GitHub deployment
+  (`in_progress`, `success`, `failure`, `inactive`). This is best effort and never holds a deployment up.
+
+**Encryption.** Values are sealed with AES-256-GCM under a per-organization data key, which is itself stored
+wrapped by a key from `CP_SECRETS_KEYS` (the first key wraps, any listed key unwraps). Ciphertexts are bound to
+their organization, service environment and variable name, so a copied row does not open elsewhere. Without
+`CP_SECRETS_KEYS` the variable endpoints answer 503 and nothing is stored.
+
+```bash
+transform-cp secrets keygen --id 2026-01          # prints: 2026-01:<base64 of 32 random bytes>
+export CP_SECRETS_KEYS=2026-01:...                  # api role (and keep a copy somewhere safe: losing it loses every secret)
+# rotate: generate a new key, put it FIRST in the list, restart, then
+transform-cp secrets rewrap                         # moves every organization's data key to the new key
+# when it reports 0 left, drop the old key from the list
+```
+
+Static sites are uploaded to `CP_SITES_BUCKET` under `<CP_SITES_PREFIX>/<org id>/<service env id>` (the bucket and
+region default to the object storage above, so this needs S3: the directory store cannot presign downloads for the agent).
+
+Known limits at this point: containers get no CPU or memory limits yet and orgs share a network (the agent protocol
+adds both in Phase 7), and nothing routes traffic to a service yet (Phase 8, the edge). A deployment interrupted by
+a lost connection is reported failed and not retried on its own; the next push or a manual deploy tries again.
+
 ### Configuration
 
 All settings are `CP_*` environment variables; any secret can instead be read from a file with
@@ -201,6 +261,11 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_BUILD_CPUS`, `_MEMORY_MB`, `_DISK_MB`, `_PIDS`, `_TIMEOUT` | `2`, `6144`, `4096`, `2048`, `30m` | per build; scratch disk is memory-backed, so `DISK_MB` must not exceed `MEMORY_MB` |
 | `CP_BUILD_MAX_SOURCE_MB`, `_MAX_IMAGE_MB`, `_MAX_ARTIFACT_MB`, `_LOG_MAX_KB` | `1024`, `4096`, `512`, `8192` | size caps |
 | `CP_BUILD_IMAGE` / `_NETWORK` / `_DNS` / `_WORK_DIR` | `moby/buildkit:v0.35.2-rootless` / `cp-build` / `1.1.1.1,8.8.8.8` / `data/builds` | the BuildKit image, the Docker network builders use, their (public) resolvers, checkouts |
+| `CP_SECRETS_KEYS` | unset | `id:base64key,...` (32-byte keys, first one wraps); turns on environment variables |
+| `CP_DEPLOY_QUEUE_TIMEOUT` / `_TIMEOUT` | `5m` / `10m` | how long a deployment may wait for a host or for the agent to take it / for the agent to finish it |
+| `CP_DEPLOY_CONCURRENCY` / `_POLL` | `20` / `1s` | deployments carried out at once per api replica / how often a running one checks its command |
+| `CP_PORT_MIN` / `_MAX` | `20000` / `29999` | host ports handed to services (per host) |
+| `CP_SITES_BUCKET` / `_REGION` / `_ENDPOINT` / `_PREFIX` | the S3 settings above / `sites` | where agents publish static sites |
 | `CP_LOG_LEVEL` | `info` | |
 
 ## Rules

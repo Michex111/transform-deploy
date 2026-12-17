@@ -17,6 +17,8 @@ security:
   - apiKey: []
   - session: []
 tags:
+  - name: deployments
+    description: Deployments, environment variables and secrets
   - name: account
   - name: orgs
   - name: members
@@ -313,6 +315,25 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/HostDetail" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/hosts/{host_id}/settings:
+    parameters:
+      - $ref: "#/components/parameters/HostId"
+    patch:
+      operationId: updateHost
+      tags: [hosts]
+      summary: Set the labels placement matches on, and the capacity placement plans with (platform admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateHostRequest" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Host" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/hosts/{host_id}/disable:
     parameters:
       - $ref: "#/components/parameters/HostId"
@@ -417,6 +438,183 @@ paths:
             application/x-ndjson:
               schema: { type: string, format: binary }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/service-envs:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listServiceEnvs
+      tags: [deployments]
+      summary: Every service in every environment of the project, and what each runs (viewer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceEnvList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/deploy:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: deployProject
+      tags: [deployments]
+      summary: Resolve the head of an environment's branch as if it had just been pushed (developer). With force, services are redeployed even if nothing changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeployProjectRequest" }
+      responses:
+        "202":
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeployProjectResponse" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/environments/{environment_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: environment_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      operationId: updateEnvironment
+      tags: [projects]
+      summary: Change where the environment's services may run (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateEnvironmentRequest" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Environment" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/service-envs/{service_env_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    get:
+      operationId: getServiceEnv
+      tags: [deployments]
+      summary: One service in one environment (viewer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceEnv" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/deployments:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    get:
+      operationId: listDeployments
+      tags: [deployments]
+      summary: Deployments of a service environment, newest first (viewer)
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeploymentList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createDeployment
+      tags: [deployments]
+      summary: Deploy a build that already exists (developer). Without build_id it redeploys what is running; with one it rolls to that build.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateDeploymentRequest" }
+      responses:
+        "202":
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Deployment" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/env:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    get:
+      operationId: getEnv
+      tags: [deployments]
+      summary: Environment variables. Secret values are never returned (viewer).
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnvState" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateEnv
+      tags: [deployments]
+      summary: Set and remove variables in one step; a running service is redeployed with the new values (developer)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateEnvRequest" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnvState" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/deployments/{deployment_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/DeploymentId"
+    get:
+      operationId: getDeployment
+      tags: [deployments]
+      summary: A deployment with where it ran and what happened (viewer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeploymentDetail" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/deployments/{deployment_id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/DeploymentId"
+    post:
+      operationId: cancelDeployment
+      tags: [deployments]
+      summary: Cancel a deployment that has not finished (developer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Deployment" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/audit:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -455,6 +653,16 @@ components:
       in: query
       description: Opaque value from a previous response's next_cursor
       schema: { type: string, maxLength: 200 }
+    ServiceEnvId:
+      name: service_env_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DeploymentId:
+      name: deployment_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     BuildId:
       name: build_id
       in: path
@@ -587,6 +795,161 @@ components:
         default_branch: { type: string }
         config_path: { type: string }
         created_at: { type: string, format: date-time }
+    UpdateHostRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        labels:
+          type: object
+          maxProperties: 32
+          additionalProperties: { type: string, maxLength: 63 }
+        cpus: { type: integer, minimum: 0, maximum: 4096, nullable: true }
+        mem_total: { type: integer, format: int64, minimum: 0, nullable: true }
+        private_ip: { type: string, maxLength: 45, nullable: true }
+    UpdateEnvironmentRequest:
+      type: object
+      required: [host_selector]
+      additionalProperties: false
+      properties:
+        host_selector:
+          type: object
+          maxProperties: 16
+          additionalProperties: { type: string, maxLength: 63 }
+          description: Hosts must carry all of these labels
+    DeployProjectRequest:
+      type: object
+      required: [environment]
+      additionalProperties: false
+      properties:
+        environment: { type: string }
+        force: { type: boolean }
+    DeployProjectResponse:
+      type: object
+      required: [push_id, sha]
+      properties:
+        push_id: { type: string, format: uuid }
+        sha: { type: string }
+    ServiceEnv:
+      type: object
+      required: [id, service_id, service_name, service_type, service_status, environment_id, environment_name, env_version]
+      properties:
+        id: { type: string, format: uuid }
+        service_id: { type: string, format: uuid }
+        service_name: { type: string }
+        service_type: { type: string, enum: [container, static] }
+        service_status: { type: string, enum: [active, orphaned] }
+        environment_id: { type: string, format: uuid }
+        environment_name: { type: string }
+        env_version: { type: integer, format: int64 }
+        deployed_sha: { type: string, nullable: true }
+        deployed_release_key: { type: string, nullable: true }
+        current_build_id: { type: string, format: uuid, nullable: true }
+        current_deployment_id: { type: string, format: uuid, nullable: true }
+        host: { type: string, nullable: true, description: Name of the host it runs on }
+        port: { type: integer, nullable: true, description: Host port of the running container }
+    ServiceEnvList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ServiceEnv" }
+    Deployment:
+      type: object
+      required: [id, service_env_id, build_id, trigger, status, sha, force, cancel_requested, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        service_env_id: { type: string, format: uuid }
+        build_id: { type: string, format: uuid }
+        push_id: { type: string, format: uuid, nullable: true }
+        trigger: { type: string, enum: [push, manual, rollback, env_change] }
+        status: { type: string, enum: [pending, in_progress, succeeded, failed, canceled, superseded, skipped] }
+        error: { type: string, nullable: true }
+        sha: { type: string }
+        force: { type: boolean }
+        cancel_requested: { type: boolean }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time, nullable: true }
+        finished_at: { type: string, format: date-time, nullable: true }
+    DeploymentList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Deployment" }
+    DeploymentTarget:
+      type: object
+      required: [host_id, host_name, status]
+      properties:
+        host_id: { type: string, format: uuid }
+        host_name: { type: string }
+        status: { type: string }
+        port: { type: integer, nullable: true }
+        error_code: { type: string, nullable: true }
+        detail: { type: string, nullable: true }
+        log_tail: { type: string, nullable: true, description: The last output of the container when it failed }
+        finished_at: { type: string, format: date-time, nullable: true }
+    DeploymentEvent:
+      type: object
+      required: [id, kind, message, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string }
+        message: { type: string }
+        created_at: { type: string, format: date-time }
+    DeploymentDetail:
+      type: object
+      required: [deployment, targets, events]
+      properties:
+        deployment: { $ref: "#/components/schemas/Deployment" }
+        targets:
+          type: array
+          items: { $ref: "#/components/schemas/DeploymentTarget" }
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/DeploymentEvent" }
+    CreateDeploymentRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        build_id: { type: string, format: uuid, nullable: true }
+    EnvVar:
+      type: object
+      required: [key, secret, updated_at]
+      properties:
+        key: { type: string }
+        secret: { type: boolean }
+        value: { type: string, nullable: true, description: Null for secrets, always }
+        updated_at: { type: string, format: date-time }
+    EnvState:
+      type: object
+      required: [version, vars]
+      properties:
+        version: { type: integer, format: int64 }
+        vars:
+          type: array
+          items: { $ref: "#/components/schemas/EnvVar" }
+    EnvSet:
+      type: object
+      required: [key, value]
+      additionalProperties: false
+      properties:
+        key: { type: string, minLength: 1, maxLength: 128, pattern: "^[A-Za-z_][A-Za-z0-9_]{0,127}$" }
+        value: { type: string, maxLength: 4096 }
+        secret: { type: boolean }
+    UpdateEnvRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        set:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/EnvSet" }
+        unset:
+          type: array
+          maxItems: 100
+          items: { type: string, minLength: 1, maxLength: 128 }
     Environment:
       type: object
       required: [id, name, branch]
@@ -594,6 +957,9 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         branch: { type: string }
+        host_selector:
+          type: object
+          additionalProperties: { type: string }
     Build:
       type: object
       required: [id, service_id, status, sha, content_key, attempts, cancel_requested, log_bytes, log_truncated, created_at]
@@ -716,6 +1082,10 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 31, pattern: "^[a-z][a-z0-9-]{0,30}$" }
         branch: { type: string, minLength: 1, maxLength: 200 }
+        host_selector:
+          type: object
+          maxProperties: 16
+          additionalProperties: { type: string, maxLength: 63 }
     Decision:
       type: object
       required: [service, environment, outcome, reason]
@@ -771,6 +1141,11 @@ components:
           type: array
           items: { type: string }
         mem_total: { type: integer, format: int64, nullable: true }
+        cpus: { type: integer, nullable: true }
+        private_ip: { type: string, nullable: true }
+        labels:
+          type: object
+          additionalProperties: { type: string }
         last_seen_at: { type: string, format: date-time, nullable: true }
         cert_expires_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }

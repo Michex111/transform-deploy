@@ -105,18 +105,30 @@ type Decision struct {
 }
 
 type Deployment struct {
-	ID           uuid.UUID
-	OrgID        uuid.UUID
-	ServiceEnvID uuid.UUID
-	BuildID      uuid.UUID
-	PushID       uuid.NullUUID
-	ReleaseKey   string
-	Trigger      string
-	Status       string
-	Error        *string
-	CreatedAt    time.Time
-	StartedAt    *time.Time
-	FinishedAt   *time.Time
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	ServiceEnvID      uuid.UUID
+	BuildID           uuid.UUID
+	PushID            uuid.NullUUID
+	ReleaseKey        string
+	Trigger           string
+	Status            string
+	Error             *string
+	CreatedAt         time.Time
+	StartedAt         *time.Time
+	FinishedAt        *time.Time
+	DecisionID        uuid.NullUUID
+	Sha               string
+	Artifact          string
+	RuntimeSpec       []byte
+	ServiceType       string
+	EnvVersion        int64
+	PushSeq           *int64
+	Force             bool
+	RequestedBy       uuid.NullUUID
+	CancelRequestedAt *time.Time
+	Attempts          int32
+	ProviderID        *int64
 }
 
 type DeploymentEvent struct {
@@ -138,6 +150,10 @@ type DeploymentTarget struct {
 	Detail       *string
 	CreatedAt    time.Time
 	FinishedAt   *time.Time
+	App          *string
+	Port         pgtype.Int4
+	LogTail      *string
+	ErrorCode    *string
 }
 
 type Domain struct {
@@ -163,12 +179,13 @@ type EnvVar struct {
 }
 
 type Environment struct {
-	ID        uuid.UUID
-	OrgID     uuid.UUID
-	ProjectID uuid.UUID
-	Name      string
-	Branch    string
-	CreatedAt time.Time
+	ID           uuid.UUID
+	OrgID        uuid.UUID
+	ProjectID    uuid.UUID
+	Name         string
+	Branch       string
+	CreatedAt    time.Time
+	HostSelector []byte
 }
 
 type GitInstallation struct {
@@ -239,6 +256,13 @@ type Org struct {
 	CreatedAt time.Time
 }
 
+type OrgKey struct {
+	OrgID     uuid.UUID
+	KeyID     string
+	Wrapped   []byte
+	CreatedAt time.Time
+}
+
 type PlatformAdmin struct {
 	UserID    uuid.UUID
 	GrantedBy uuid.NullUUID
@@ -282,6 +306,7 @@ type Push struct {
 	Source      string
 	CheckRunID  *int64
 	Note        *string
+	Force       bool
 }
 
 type Service struct {

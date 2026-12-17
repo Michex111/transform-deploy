@@ -49,6 +49,9 @@ func (s *SyncBuffer) Write(p []byte) (int, error) {
 func (s *SyncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
 
 // AppOption adjusts the environment before the app starts.
+// TestSecretsKey is the key ring every test control plane starts with.
+const TestSecretsKey = "test1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+
 type AppOption func(env map[string]string)
 
 // WithEnv sets an extra CP_* variable.
@@ -90,6 +93,7 @@ func StartApp(t testing.TB, opts ...AppOption) *App {
 		"CP_INTROSPECTION_CLIENT_ID":     introID,
 		"CP_INTROSPECTION_CLIENT_SECRET": introPW,
 		"CP_METRICS_ADDR":                "",
+		"CP_SECRETS_KEYS":                TestSecretsKey,
 		"CP_LOG_LEVEL":                   "debug",
 	}
 	for _, o := range opts {

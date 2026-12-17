@@ -40,7 +40,8 @@ update projects set archived_at = now() where org_id = $1 and id = $2 and archiv
 update projects set full_name = $2, default_branch = $3 where id = $1;
 
 -- name: CreateEnvironment :one
-insert into environments (org_id, project_id, name, branch) values ($1, $2, $3, $4) returning *;
+insert into environments (org_id, project_id, name, branch, host_selector)
+values ($1, $2, $3, $4, coalesce(sqlc.narg('host_selector')::jsonb, '{}'::jsonb)) returning *;
 
 -- name: GetEnvironment :one
 select * from environments where org_id = $1 and project_id = $2 and id = $3;
@@ -66,8 +67,8 @@ on conflict (service_id, environment_id) do update set service_id = excluded.ser
 returning *;
 
 -- name: InsertPush :one
-insert into pushes (org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, source)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+insert into pushes (org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, source, force)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 on conflict (delivery_id) do nothing
 returning *;
 

@@ -185,7 +185,7 @@ func TestHostAPIIsForPlatformAdminsOnly(t *testing.T) {
 	if list.Status != 200 || !strings.Contains(list.Body, `"name":"web-1"`) || !strings.Contains(list.Body, `"status":"pending"`) {
 		t.Fatalf("%d %s", list.Status, list.Body)
 	}
-	if strings.Contains(list.Body, "fingerprint") || strings.Contains(list.Body, "private") {
+	if strings.Contains(list.Body, "fingerprint") || strings.Contains(list.Body, "private_key") || strings.Contains(list.Body, "PRIVATE KEY") {
 		t.Fatalf("the list exposes pinning details: %s", list.Body)
 	}
 	if got := root.Do("GET", "/api/v1/hosts/"+uuid.NewString(), nil); got.Status != 404 {

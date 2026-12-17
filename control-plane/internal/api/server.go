@@ -18,7 +18,9 @@ import (
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/blob"
 	"transform-deploy/control-plane/internal/config"
+	"transform-deploy/control-plane/internal/deploy"
 	"transform-deploy/control-plane/internal/gitprovider"
+	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
 )
@@ -36,6 +38,10 @@ type Server struct {
 	Gateway *agentgw.Gateway
 	// Blob holds archived build logs; nil when no object storage is configured.
 	Blob blob.Store
+	// Vault seals environment variables; nil when CP_SECRETS_KEYS is not set.
+	Vault *secrets.Vault
+	// Deploys plans deployments; nil unless GitHub, the gateway and the queue are configured.
+	Deploys *deploy.Deployer
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)

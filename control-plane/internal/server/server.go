@@ -17,6 +17,7 @@ import (
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/blob"
 	"transform-deploy/control-plane/internal/config"
+	"transform-deploy/control-plane/internal/deploy"
 	"transform-deploy/control-plane/internal/githubauth"
 	"transform-deploy/control-plane/internal/githubhook"
 	"transform-deploy/control-plane/internal/gitmirror"
@@ -25,6 +26,7 @@ import (
 	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/pki"
 	"transform-deploy/control-plane/internal/registry"
+	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 )
 
@@ -42,6 +44,10 @@ type App struct {
 	Gateway *agentgw.Gateway
 	// Blob is nil unless object storage is configured.
 	Blob blob.Store
+	// Vault is nil unless CP_SECRETS_KEYS is set.
+	Vault *secrets.Vault
+	// Deploys is nil unless GitHub, the agent gateway and the job queue are all configured.
+	Deploys *deploy.Deployer
 }
 
 // New builds the application. It does not listen and does not contact identity:
@@ -129,6 +135,9 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 			Issuer: cfg.Registry.Issuer, TTL: cfg.Registry.TokenTTL, Log: log,
 		})
 	}
+	if err := app.setupDeploy(apiServer); err != nil {
+		return nil, err
+	}
 	apiHandler, err := apiServer.Handler()
 	if err != nil {
 		return nil, fmt.Errorf("api handler: %w", err)
@@ -149,6 +158,45 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	return app, nil
 }
 
+// setupDeploy wires secrets and the deployer. Secrets need only the key ring; the
+// deployer also needs the job queue and the agent gateway.
+func (a *App) setupDeploy(apiServer *api.Server) error {
+	var vault *secrets.Vault
+	if a.Cfg.Deploy.SecretsKeys != "" {
+		ring, err := secrets.ParseRing(a.Cfg.Deploy.SecretsKeys)
+		if err != nil {
+			return fmt.Errorf("CP_SECRETS_KEYS: %w", err)
+		}
+		vault = secrets.New(a.Store, ring)
+	}
+	a.Vault, apiServer.Vault = vault, vault
+	if a.Jobs == nil || a.Gateway == nil {
+		return nil
+	}
+	ticketSecret, err := registry.TicketSecret(a.Cfg.SessionSecret)
+	if err != nil {
+		return err
+	}
+	cfg := a.Cfg.Deploy
+	if cfg.SitesBucket == "" {
+		cfg.SitesBucket = a.Cfg.Blob.S3Bucket
+	}
+	if cfg.SitesRegion == "" {
+		cfg.SitesRegion = a.Cfg.Blob.S3Region
+	}
+	dep := &deploy.Deployer{
+		Store: a.Store, Log: a.Log, Gateway: a.Gateway, Vault: vault, Jobs: a.Jobs,
+		Registry: a.Cfg.Registry, Tickets: registry.Tickets{Secret: ticketSecret}, Blob: a.Blob, Cfg: cfg,
+	}
+	if a.GitHub != nil {
+		dep.Reporter = &deploy.GitHubReporter{Store: a.Store, Provider: a.GitHub, Log: a.Log, PublicURL: a.Cfg.Origin()}
+	}
+	a.Deploys, apiServer.Deploys = dep, dep
+	a.Jobs.Deploys = dep
+	a.Jobs.Resolver.Deploys = dep
+	return nil
+}
+
 // setupGitHub wires the GitHub App, the job queue and the webhook route.
 func (a *App) setupGitHub(mux *http.ServeMux, sessions *auth.Sessions) error {
 	g := a.Cfg.GitHub
@@ -159,7 +207,7 @@ func (a *App) setupGitHub(mux *http.ServeMux, sessions *auth.Sessions) error {
 	if err != nil {
 		return fmt.Errorf("github app: %w", err)
 	}
-	jc, err := jobs.NewClient(a.Store.Pool, a.Log, true)
+	jc, err := jobs.NewClient(a.Store.Pool, a.Log, true, a.Cfg.Deploy.Concurrency)
 	if err != nil {
 		return err
 	}

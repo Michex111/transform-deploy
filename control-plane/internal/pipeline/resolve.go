@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"transform-deploy/control-plane/internal/deploy"
 	"transform-deploy/control-plane/internal/gitmirror"
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/spec"
@@ -30,7 +31,9 @@ type Resolver struct {
 	Provider gitprovider.Provider
 	Mirror   *gitmirror.Mirror
 	Jobs     Enqueuer
-	Log      *slog.Logger
+	// Deploys plans the deployment of decisions that need no build. Nil leaves deploying to the caller.
+	Deploys *deploy.Deployer
+	Log     *slog.Logger
 }
 
 var supersededCheck = checkOutcome{
@@ -359,7 +362,7 @@ func (r *Resolver) evaluate(ctx context.Context, pc *pushCtx, res *spec.Result, 
 
 		for i := range plans {
 			pl := &plans[i]
-			in := watch.Input{Service: pl.svc, ContentKey: pl.key, EnvVersion: pl.serviceE.EnvVersion}
+			in := watch.Input{Service: pl.svc, ContentKey: pl.key, EnvVersion: pl.serviceE.EnvVersion, Force: pc.push.Force}
 			if pl.serviceE.DeployedReleaseKey != nil && pl.serviceE.DeployedContentKey != nil {
 				in.Deployed = &watch.Deployed{ReleaseKey: *pl.serviceE.DeployedReleaseKey, ContentKey: *pl.serviceE.DeployedContentKey}
 			}
@@ -400,8 +403,24 @@ func (r *Resolver) evaluate(ctx context.Context, pc *pushCtx, res *spec.Result, 
 			if pl.decision.ReleaseKey != "" {
 				p.ReleaseKey, p.Artifact = &pl.decision.ReleaseKey, &pl.decision.Artifact
 			}
-			if _, err := q.UpsertDecision(ctx, p); err != nil {
+			decisionID, err := q.UpsertDecision(ctx, p)
+			if err != nil {
 				return err
+			}
+			if r.Deploys != nil {
+				if _, err := q.LockServiceEnv(ctx, pl.serviceE.ID); err != nil {
+					return err
+				}
+				// Whatever this push decided, deployments that older pushes still have waiting are obsolete.
+				if err := q.SupersedePendingPushDeployments(ctx, db.SupersedePendingPushDeploymentsParams{ServiceEnvID: pl.serviceE.ID, PushSeq: &pc.push.Seq}); err != nil {
+					return err
+				}
+				if pl.decision.Outcome == watch.Redeploy && pl.cached != nil {
+					if err := r.Deploys.PlanDecision(ctx, tx, q, pc.project.OrgID, decisionID, pc.push.ID, pc.push.Seq, pc.push.AfterSha,
+						pl.serviceE, *pl.cached, pl.svc.RuntimeSpecJSON(), pl.svc.Type, pc.push.Force); err != nil {
+						return err
+					}
+				}
 			}
 
 			// A newer push retires queued builds that only older pushes wanted, whatever

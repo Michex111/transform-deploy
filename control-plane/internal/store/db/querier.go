@@ -13,7 +13,12 @@ import (
 
 type Querier interface {
 	AddMember(ctx context.Context, arg AddMemberParams) (Member, error)
+	// The deployed pointer moves only when a deployment succeeded.
+	AdvanceServiceEnv(ctx context.Context, arg AdvanceServiceEnvParams) error
+	// The lowest free port of the range on the host, or no row when the range is full.
+	AllocatePort(ctx context.Context, arg AllocatePortParams) (PortAllocation, error)
 	ArchiveProject(ctx context.Context, arg ArchiveProjectParams) (int64, error)
+	BumpEnvVersion(ctx context.Context, arg BumpEnvVersionParams) (ServiceEnv, error)
 	CancelPendingCommand(ctx context.Context, requestID string) (AgentCommand, error)
 	// Queued (not yet running) builds that only older pushes of this service
 	// environment asked for, and that the new push does not need, are dropped.
@@ -24,6 +29,7 @@ type Querier interface {
 	ClearHostApps(ctx context.Context, hostID uuid.UUID) error
 	// Only the host the command belongs to can complete it, and only once.
 	CompleteCommand(ctx context.Context, arg CompleteCommandParams) (AgentCommand, error)
+	CountEnvVars(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
 	// Builds of the organization that a live worker is on, other than this one.
@@ -36,8 +42,10 @@ type Querier interface {
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
 	DeleteAgentSession(ctx context.Context, arg DeleteAgentSessionParams) (int64, error)
 	DeleteBuildLogs(ctx context.Context, buildID uuid.UUID) error
+	DeleteEnvVar(ctx context.Context, arg DeleteEnvVarParams) (int64, error)
 	DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentParams) (int64, error)
 	DeleteExpiredSessions(ctx context.Context) (int64, error)
+	DeletePortAllocation(ctx context.Context, arg DeletePortAllocationParams) error
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
 	DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) error
@@ -50,6 +58,8 @@ type Querier interface {
 	ExpireCommands(ctx context.Context) ([]AgentCommand, error)
 	FinishBuildFailed(ctx context.Context, arg FinishBuildFailedParams) (Build, error)
 	FinishBuildSucceeded(ctx context.Context, arg FinishBuildSucceededParams) (Build, error)
+	FinishDeployment(ctx context.Context, arg FinishDeploymentParams) (Deployment, error)
+	FinishDeploymentTarget(ctx context.Context, arg FinishDeploymentTargetParams) error
 	GetAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
 	GetBuild(ctx context.Context, id uuid.UUID) (Build, error)
 	GetBuildForOrg(ctx context.Context, arg GetBuildForOrgParams) (Build, error)
@@ -57,6 +67,12 @@ type Querier interface {
 	GetBuildSource(ctx context.Context, id uuid.UUID) (GetBuildSourceRow, error)
 	GetCachedBuild(ctx context.Context, arg GetCachedBuildParams) (Build, error)
 	GetCommand(ctx context.Context, requestID string) (AgentCommand, error)
+	GetDecision(ctx context.Context, id uuid.UUID) (Decision, error)
+	GetDeployment(ctx context.Context, id uuid.UUID) (Deployment, error)
+	GetDeploymentForOrg(ctx context.Context, arg GetDeploymentForOrgParams) (Deployment, error)
+	GetDeploymentTarget(ctx context.Context, deploymentID uuid.UUID) (DeploymentTarget, error)
+	// What a changed environment should redeploy: the newest deployment that is running or ran.
+	GetEnvChangeBase(ctx context.Context, serviceEnvID uuid.UUID) (Deployment, error)
 	GetEnvironment(ctx context.Context, arg GetEnvironmentParams) (Environment, error)
 	GetHost(ctx context.Context, id uuid.UUID) (Host, error)
 	GetHostByAgentID(ctx context.Context, agentID string) (Host, error)
@@ -70,6 +86,8 @@ type Querier interface {
 	GetOrg(ctx context.Context, id uuid.UUID) (Org, error)
 	GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error)
 	GetOrgBySlug(ctx context.Context, slug string) (Org, error)
+	GetOrgKey(ctx context.Context, orgID uuid.UUID) (OrgKey, error)
+	GetPortAllocationOnHost(ctx context.Context, arg GetPortAllocationOnHostParams) (PortAllocation, error)
 	// Every tenant lookup takes the organization id, so an id from another organization is simply not found.
 	GetProject(ctx context.Context, arg GetProjectParams) (Project, error)
 	GetProjectByID(ctx context.Context, id uuid.UUID) (Project, error)
@@ -78,7 +96,10 @@ type Querier interface {
 	GetProjectByRepoAny(ctx context.Context, arg GetProjectByRepoAnyParams) (Project, error)
 	GetPush(ctx context.Context, id uuid.UUID) (Push, error)
 	GetPushForProject(ctx context.Context, arg GetPushForProjectParams) (Push, error)
+	// Everything needed to describe, place and deploy a service environment.
+	GetServiceEnvDetail(ctx context.Context, id uuid.UUID) (GetServiceEnvDetailRow, error)
 	GetServiceEnvForDecision(ctx context.Context, arg GetServiceEnvForDecisionParams) (ServiceEnv, error)
+	GetServiceEnvForOrg(ctx context.Context, arg GetServiceEnvForOrgParams) (ServiceEnv, error)
 	GetSessionByHash(ctx context.Context, tokenHash []byte) (GetSessionByHashRow, error)
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByEmail(ctx context.Context, lower string) (User, error)
@@ -87,25 +108,37 @@ type Querier interface {
 	GrantPlatformAdmin(ctx context.Context, userID uuid.UUID) error
 	// A later push to the same branch has already begun resolving, so this one is stale.
 	HasNewerStartedPush(ctx context.Context, arg HasNewerStartedPushParams) (bool, error)
+	HasPendingDeployment(ctx context.Context, serviceEnvID uuid.UUID) (bool, error)
 	// Returns the cancellation request, or no row when the claim was lost.
 	HeartbeatBuild(ctx context.Context, arg HeartbeatBuildParams) (*time.Time, error)
 	InsertAudit(ctx context.Context, arg InsertAuditParams) error
 	InsertBuild(ctx context.Context, arg InsertBuildParams) (Build, error)
 	InsertBuildLog(ctx context.Context, arg []InsertBuildLogParams) (int64, error)
 	InsertCommand(ctx context.Context, arg InsertCommandParams) (AgentCommand, error)
+	InsertDeployment(ctx context.Context, arg InsertDeploymentParams) (Deployment, error)
+	InsertDeploymentEvent(ctx context.Context, arg InsertDeploymentEventParams) error
+	InsertDeploymentTarget(ctx context.Context, arg InsertDeploymentTargetParams) (DeploymentTarget, error)
 	// $2 is a JSON array of {app, container_id, image, state}.
 	InsertHostApps(ctx context.Context, arg InsertHostAppsParams) error
 	InsertHostEvent(ctx context.Context, arg InsertHostEventParams) error
 	InsertHostMetrics(ctx context.Context, arg InsertHostMetricsParams) error
+	InsertOrgKey(ctx context.Context, arg InsertOrgKeyParams) (OrgKey, error)
 	InsertPush(ctx context.Context, arg InsertPushParams) (Push, error)
 	InterruptAccepted(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	IsPlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
+	// How a build was last configured to run in this service environment, for rolling back to it.
+	LastRuntimeSpecForBuild(ctx context.Context, arg LastRuntimeSpecForBuildParams) ([]byte, error)
 	LatestHostMetrics(ctx context.Context, hostID uuid.UUID) (HostMetric, error)
 	LinkGitHubAccount(ctx context.Context, arg LinkGitHubAccountParams) (int64, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
 	ListBuildLogs(ctx context.Context, arg ListBuildLogsParams) ([]ListBuildLogsRow, error)
 	ListCommandsForHost(ctx context.Context, arg ListCommandsForHostParams) ([]AgentCommand, error)
 	ListDecisionsForPushes(ctx context.Context, arg ListDecisionsForPushesParams) ([]ListDecisionsForPushesRow, error)
+	// Build decisions whose build succeeded and that nobody deployed, and that no later push has overruled.
+	ListDecisionsToDeploy(ctx context.Context, arg ListDecisionsToDeployParams) ([]ListDecisionsToDeployRow, error)
+	ListDeploymentEvents(ctx context.Context, arg ListDeploymentEventsParams) ([]DeploymentEvent, error)
+	ListDeploymentTargets(ctx context.Context, deploymentID uuid.UUID) ([]ListDeploymentTargetsRow, error)
+	ListEnvVars(ctx context.Context, arg ListEnvVarsParams) ([]EnvVar, error)
 	ListEnvironments(ctx context.Context, arg ListEnvironmentsParams) ([]Environment, error)
 	ListEnvironmentsForBranch(ctx context.Context, arg ListEnvironmentsForBranchParams) ([]Environment, error)
 	ListHostApps(ctx context.Context, hostID uuid.UUID) ([]HostApp, error)
@@ -115,23 +148,37 @@ type Querier interface {
 	// For the janitor: of the given builds, the ones a live worker is running.
 	ListLiveBuilds(ctx context.Context, arg ListLiveBuildsParams) ([]uuid.UUID, error)
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
+	ListOrgKeys(ctx context.Context) ([]OrgKey, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
 	ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]ListProjectRepoIDsRow, error)
 	ListProjects(ctx context.Context, arg ListProjectsParams) ([]Project, error)
 	ListPushes(ctx context.Context, arg ListPushesParams) ([]Push, error)
+	// What is running or about to run on each host, for placement: the runtime spec of the
+	// deployment in flight, else of the one that is live (null when neither is known yet).
+	ListReservations(ctx context.Context) ([]ListReservationsRow, error)
 	ListServiceBuilds(ctx context.Context, arg ListServiceBuildsParams) ([]Build, error)
+	ListServiceEnvDeployments(ctx context.Context, arg ListServiceEnvDeploymentsParams) ([]Deployment, error)
+	// Service environments with where they run, for one project or one id.
+	ListServiceEnvViews(ctx context.Context, arg ListServiceEnvViewsParams) ([]ListServiceEnvViewsRow, error)
 	ListServiceEnvsForProject(ctx context.Context, arg ListServiceEnvsForProjectParams) ([]ListServiceEnvsForProjectRow, error)
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
+	// Deployments a job should be handling but may not be (a crashed replica, a lost job).
+	ListStuckDeployments(ctx context.Context, dollar_1 float64) ([]uuid.UUID, error)
 	// The host's current session, locked, so a replacement can tell who it replaced.
 	LockAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
+	LockHostPorts(ctx context.Context, dollar_1 string) error
 	// Serialises role changes in one organization so the last owner cannot be removed concurrently.
 	LockOrgMembers(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
+	LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
 	MarkCommandAccepted(ctx context.Context, arg MarkCommandAcceptedParams) (AgentCommand, error)
 	MarkHostOffline(ctx context.Context, id uuid.UUID) error
 	MarkHostOnline(ctx context.Context, arg MarkHostOnlineParams) error
+	// A deployment from a later push to this service environment is already waiting, running or live.
+	NewerPushDeploymentExists(ctx context.Context, arg NewerPushDeploymentExistsParams) (bool, error)
 	// Hosts marked online whose session row is gone (a replica died, or it was reaped).
 	OfflineOrphanedHosts(ctx context.Context) ([]uuid.UUID, error)
 	OrphanServicesNotIn(ctx context.Context, arg OrphanServicesNotInParams) error
+	OtherActiveDeployment(ctx context.Context, arg OtherActiveDeploymentParams) (bool, error)
 	PruneHostMetrics(ctx context.Context, collectedAt time.Time) (int64, error)
 	// Sessions whose replica stopped refreshing them (it crashed or lost the database).
 	ReapStaleSessions(ctx context.Context, heartbeatAt time.Time) ([]ReapStaleSessionsRow, error)
@@ -143,11 +190,14 @@ type Querier interface {
 	RemoveMember(ctx context.Context, arg RemoveMemberParams) (int64, error)
 	// A queued build is canceled at once; a running one is told to stop by its worker.
 	RequestBuildCancel(ctx context.Context, arg RequestBuildCancelParams) (Build, error)
+	RequestDeploymentCancel(ctx context.Context, arg RequestDeploymentCancelParams) (Deployment, error)
 	// The same organization connects an installation again (after uninstalling, or to refresh its account).
 	ReviveInstallation(ctx context.Context, arg ReviveInstallationParams) (GitInstallation, error)
 	ReviveProject(ctx context.Context, arg ReviveProjectParams) (Project, error)
 	SetBuildLogKey(ctx context.Context, arg SetBuildLogKeyParams) error
 	SetCommandProgress(ctx context.Context, arg SetCommandProgressParams) (AgentCommand, error)
+	SetDeploymentProviderID(ctx context.Context, arg SetDeploymentProviderIDParams) error
+	SetDeploymentTargetStatus(ctx context.Context, arg SetDeploymentTargetStatusParams) error
 	// Issuing a new certificate revokes the old one: only the pinned fingerprint is accepted.
 	SetHostCert(ctx context.Context, arg SetHostCertParams) (Host, error)
 	// Disabled hosts are refused at connect time; enabling returns them to pending until they connect.
@@ -155,15 +205,24 @@ type Querier interface {
 	SetHostResources(ctx context.Context, arg SetHostResourcesParams) error
 	SetInstallationState(ctx context.Context, arg SetInstallationStateParams) error
 	SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (int64, error)
+	SetOrgKey(ctx context.Context, arg SetOrgKeyParams) error
 	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
 	SetPushStatus(ctx context.Context, arg SetPushStatusParams) error
+	StartDeployment(ctx context.Context, arg StartDeploymentParams) (Deployment, error)
+	SupersedePendingDeployments(ctx context.Context, arg SupersedePendingDeploymentsParams) ([]uuid.UUID, error)
+	// A newer push has decided for this service environment, so deployments that older pushes
+	// still have waiting are obsolete, whatever the newer push decided.
+	SupersedePendingPushDeployments(ctx context.Context, arg SupersedePendingPushDeploymentsParams) error
 	// Zero rows means the session was replaced or reaped, or the host was disabled: the caller must hang up.
 	TouchAgentSession(ctx context.Context, arg TouchAgentSessionParams) (int64, error)
 	TouchHostSeen(ctx context.Context, id uuid.UUID) error
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
+	UpdateEnvironmentSelector(ctx context.Context, arg UpdateEnvironmentSelectorParams) (Environment, error)
+	UpdateHostSettings(ctx context.Context, arg UpdateHostSettingsParams) (Host, error)
 	UpdateProjectRepo(ctx context.Context, arg UpdateProjectRepoParams) error
 	UpsertAgentSession(ctx context.Context, arg UpsertAgentSessionParams) error
 	UpsertDecision(ctx context.Context, arg UpsertDecisionParams) (uuid.UUID, error)
+	UpsertEnvVar(ctx context.Context, arg UpsertEnvVarParams) error
 	UpsertService(ctx context.Context, arg UpsertServiceParams) (Service, error)
 	UpsertServiceEnv(ctx context.Context, arg UpsertServiceEnvParams) (ServiceEnv, error)
 	UpsertUserBySub(ctx context.Context, arg UpsertUserBySubParams) (User, error)

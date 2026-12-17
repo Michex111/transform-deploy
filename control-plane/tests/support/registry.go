@@ -52,13 +52,16 @@ func (r *RegistryRig) Client() *registry.Client {
 	return &registry.Client{Addr: r.Addr, Insecure: true}
 }
 
-func newRig(t testing.TB) *RegistryRig {
+func newRig(t testing.TB, ticketSecret []byte) *RegistryRig {
 	t.Helper()
 	key, err := registry.InitKey(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	rig := &RegistryRig{Key: key, Tickets: registry.Tickets{Secret: []byte("0123456789abcdef0123456789abcdef")}, Service: "transform-registry", Issuer: "transform-cp"}
+	if ticketSecret == nil {
+		ticketSecret = []byte("0123456789abcdef0123456789abcdef")
+	}
+	rig := &RegistryRig{Key: key, Tickets: registry.Tickets{Secret: ticketSecret}, Service: "transform-registry", Issuer: "transform-cp"}
 	mux := http.NewServeMux()
 	mux.Handle("GET /registry/token", &registry.TokenServer{Key: key, Tickets: rig.Tickets, Service: rig.Service, Issuer: rig.Issuer})
 	rig.Token = httptest.NewServer(mux)
@@ -73,7 +76,7 @@ func newRig(t testing.TB) *RegistryRig {
 // registry that checks tokens" fast; RealRegistry checks the real thing.
 func MemRegistry(t testing.TB) *RegistryRig {
 	t.Helper()
-	rig := newRig(t)
+	rig := newRig(t, nil)
 	jwks, _ := rig.Key.JWKS()
 	var set jose.JSONWebKeySet
 	if err := json.Unmarshal(jwks, &set); err != nil {
@@ -143,10 +146,14 @@ func MemRegistry(t testing.TB) *RegistryRig {
 
 // RealRegistry runs the stock registry:3 container, configured to trust the
 // control plane's tokens. Needs DOCKER_TESTS=1.
-func RealRegistry(t testing.TB) *RegistryRig {
+func RealRegistry(t testing.TB) *RegistryRig { return RealRegistryWith(t, nil) }
+
+// RealRegistryWith is RealRegistry whose token endpoint accepts the tickets made
+// from ticketSecret, so a control plane under test can hand out credentials for it.
+func RealRegistryWith(t testing.TB, ticketSecret []byte) *RegistryRig {
 	t.Helper()
 	RequireDocker(t)
-	rig := newRig(t)
+	rig := newRig(t, ticketSecret)
 	jwks, err := rig.Key.JWKS()
 	if err != nil {
 		t.Fatal(err)

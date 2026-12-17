@@ -53,6 +53,7 @@ type Config struct {
 	MirrorDir            string // blobless git mirrors live here
 	Gateway              Gateway
 	Registry             Registry
+	Deploy               Deploy
 	Blob                 Blob
 	LoginStateCookieName string
 }
@@ -145,6 +146,7 @@ func Load(get Getenv) (*Config, error) {
 		c.SessionSecret = []byte(s)
 	}
 	c.Registry, c.Blob = r.loadRegistry(), r.loadBlob()
+	c.Deploy = r.loadDeploy()
 	pub := r.str("CP_PUBLIC_URL", "")
 	lvl := r.str("CP_LOG_LEVEL", "info")
 
@@ -213,6 +215,7 @@ func Load(get Getenv) (*Config, error) {
 	errs = append(errs, c.validateGateway()...)
 	errs = append(errs, c.Registry.validate(c.AllowInsecureHTTP, false)...)
 	errs = append(errs, c.Blob.validate()...)
+	errs = append(errs, c.Deploy.validate()...)
 	if c.MirrorDir == "" {
 		if c.Env == "production" && c.GitHub.Enabled() {
 			errs = append(errs, errors.New("CP_MIRROR_DIR is required in production"))

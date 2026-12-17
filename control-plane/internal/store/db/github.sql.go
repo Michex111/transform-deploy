@@ -76,14 +76,16 @@ func (q *Queries) CancelSupersededBuilds(ctx context.Context, arg CancelSupersed
 }
 
 const createEnvironment = `-- name: CreateEnvironment :one
-insert into environments (org_id, project_id, name, branch) values ($1, $2, $3, $4) returning id, org_id, project_id, name, branch, created_at
+insert into environments (org_id, project_id, name, branch, host_selector)
+values ($1, $2, $3, $4, coalesce($5::jsonb, '{}'::jsonb)) returning id, org_id, project_id, name, branch, created_at, host_selector
 `
 
 type CreateEnvironmentParams struct {
-	OrgID     uuid.UUID
-	ProjectID uuid.UUID
-	Name      string
-	Branch    string
+	OrgID        uuid.UUID
+	ProjectID    uuid.UUID
+	Name         string
+	Branch       string
+	HostSelector []byte
 }
 
 func (q *Queries) CreateEnvironment(ctx context.Context, arg CreateEnvironmentParams) (Environment, error) {
@@ -92,6 +94,7 @@ func (q *Queries) CreateEnvironment(ctx context.Context, arg CreateEnvironmentPa
 		arg.ProjectID,
 		arg.Name,
 		arg.Branch,
+		arg.HostSelector,
 	)
 	var i Environment
 	err := row.Scan(
@@ -101,6 +104,7 @@ func (q *Queries) CreateEnvironment(ctx context.Context, arg CreateEnvironmentPa
 		&i.Name,
 		&i.Branch,
 		&i.CreatedAt,
+		&i.HostSelector,
 	)
 	return i, err
 }
@@ -244,7 +248,7 @@ func (q *Queries) GetCachedBuild(ctx context.Context, arg GetCachedBuildParams) 
 }
 
 const getEnvironment = `-- name: GetEnvironment :one
-select id, org_id, project_id, name, branch, created_at from environments where org_id = $1 and project_id = $2 and id = $3
+select id, org_id, project_id, name, branch, created_at, host_selector from environments where org_id = $1 and project_id = $2 and id = $3
 `
 
 type GetEnvironmentParams struct {
@@ -263,6 +267,7 @@ func (q *Queries) GetEnvironment(ctx context.Context, arg GetEnvironmentParams) 
 		&i.Name,
 		&i.Branch,
 		&i.CreatedAt,
+		&i.HostSelector,
 	)
 	return i, err
 }
@@ -475,7 +480,7 @@ func (q *Queries) GetProjectByRepoAny(ctx context.Context, arg GetProjectByRepoA
 }
 
 const getPush = `-- name: GetPush :one
-select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note from pushes where id = $1
+select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force from pushes where id = $1
 `
 
 func (q *Queries) GetPush(ctx context.Context, id uuid.UUID) (Push, error) {
@@ -498,12 +503,13 @@ func (q *Queries) GetPush(ctx context.Context, id uuid.UUID) (Push, error) {
 		&i.Source,
 		&i.CheckRunID,
 		&i.Note,
+		&i.Force,
 	)
 	return i, err
 }
 
 const getPushForProject = `-- name: GetPushForProject :one
-select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note from pushes where org_id = $1 and project_id = $2 and id = $3
+select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force from pushes where org_id = $1 and project_id = $2 and id = $3
 `
 
 type GetPushForProjectParams struct {
@@ -532,6 +538,7 @@ func (q *Queries) GetPushForProject(ctx context.Context, arg GetPushForProjectPa
 		&i.Source,
 		&i.CheckRunID,
 		&i.Note,
+		&i.Force,
 	)
 	return i, err
 }
@@ -660,10 +667,10 @@ func (q *Queries) InsertBuild(ctx context.Context, arg InsertBuildParams) (Build
 }
 
 const insertPush = `-- name: InsertPush :one
-insert into pushes (org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, source)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+insert into pushes (org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, source, force)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 on conflict (delivery_id) do nothing
-returning id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note
+returning id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force
 `
 
 type InsertPushParams struct {
@@ -676,6 +683,7 @@ type InsertPushParams struct {
 	Pusher      string
 	HeadMessage string
 	Source      string
+	Force       bool
 }
 
 func (q *Queries) InsertPush(ctx context.Context, arg InsertPushParams) (Push, error) {
@@ -689,6 +697,7 @@ func (q *Queries) InsertPush(ctx context.Context, arg InsertPushParams) (Push, e
 		arg.Pusher,
 		arg.HeadMessage,
 		arg.Source,
+		arg.Force,
 	)
 	var i Push
 	err := row.Scan(
@@ -708,6 +717,7 @@ func (q *Queries) InsertPush(ctx context.Context, arg InsertPushParams) (Push, e
 		&i.Source,
 		&i.CheckRunID,
 		&i.Note,
+		&i.Force,
 	)
 	return i, err
 }
@@ -806,7 +816,7 @@ func (q *Queries) ListDecisionsForPushes(ctx context.Context, arg ListDecisionsF
 }
 
 const listEnvironmentsForBranch = `-- name: ListEnvironmentsForBranch :many
-select id, org_id, project_id, name, branch, created_at from environments where project_id = $1 and branch = $2 order by name
+select id, org_id, project_id, name, branch, created_at, host_selector from environments where project_id = $1 and branch = $2 order by name
 `
 
 type ListEnvironmentsForBranchParams struct {
@@ -830,6 +840,7 @@ func (q *Queries) ListEnvironmentsForBranch(ctx context.Context, arg ListEnviron
 			&i.Name,
 			&i.Branch,
 			&i.CreatedAt,
+			&i.HostSelector,
 		); err != nil {
 			return nil, err
 		}
@@ -905,7 +916,7 @@ func (q *Queries) ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]Li
 }
 
 const listPushes = `-- name: ListPushes :many
-select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note from pushes
+select id, org_id, project_id, delivery_id, ref, before_sha, after_sha, pusher, head_message, seq, status, error, received_at, source, check_run_id, note, force from pushes
 where org_id = $1 and project_id = $2 and ($3::bigint = 0 or seq < $3::bigint)
 order by seq desc
 limit $4
@@ -949,6 +960,7 @@ func (q *Queries) ListPushes(ctx context.Context, arg ListPushesParams) ([]Push,
 			&i.Source,
 			&i.CheckRunID,
 			&i.Note,
+			&i.Force,
 		); err != nil {
 			return nil, err
 		}

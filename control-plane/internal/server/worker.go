@@ -97,7 +97,7 @@ func NewWorker(cfg *config.Worker, log *slog.Logger, st *store.Store) (*Worker, 
 		Buckets: []float64{5, 15, 30, 60, 120, 300, 600, 1200, 1800},
 	})
 	w.Metrics.MustRegister(w.finished, w.duration, collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
-	r.Finished = func(_ context.Context, bd db.Build) {
+	r.Finished = func(ctx context.Context, bd db.Build) {
 		fail := ""
 		if bd.Failure != nil {
 			fail = *bd.Failure
@@ -105,6 +105,13 @@ func NewWorker(cfg *config.Worker, log *slog.Logger, st *store.Store) (*Worker, 
 		w.finished.WithLabelValues(bd.Status, fail).Inc()
 		if bd.StartedAt != nil && bd.FinishedAt != nil {
 			w.duration.Observe(bd.FinishedAt.Sub(*bd.StartedAt).Seconds())
+		}
+		if bd.Status == "succeeded" {
+			// The deployments that wait for this build are planned by the api role. If this
+			// insert is lost (we crash here), its periodic sweep finds them.
+			if err := jc.BuildFinished(context.WithoutCancel(ctx), bd.ID); err != nil {
+				log.ErrorContext(ctx, "schedule the deployments of a finished build", "build_id", bd.ID.String(), "err", err)
+			}
 		}
 	}
 	return w, nil

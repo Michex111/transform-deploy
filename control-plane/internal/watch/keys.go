@@ -45,11 +45,21 @@ func ContentKey(svc *spec.Service, files []Selected) string {
 // environment variables and secrets. It is what the platform compares with the
 // release that is currently deployed.
 func ReleaseKey(artifact string, svc *spec.Service, envVersion int64) string {
+	return ReleaseKeyJSON(artifact, svc.RuntimeSpecJSON(), envVersion)
+}
+
+// ReleaseKeyJSON is ReleaseKey for a runtime spec already in canonical JSON, as
+// stored with decisions and deployments. The two always agree.
+func ReleaseKeyJSON(artifact string, runtimeSpec []byte, envVersion int64) string {
+	// Stored copies may have been through jsonb, which does not keep bytes.
+	if rs, err := spec.ParseRuntimeSpec(runtimeSpec); err == nil {
+		runtimeSpec = rs.CanonicalJSON()
+	}
 	h := sha256.New()
 	h.Write([]byte("transform-release-v1\n"))
 	h.Write([]byte(artifact))
 	h.Write([]byte{0})
-	h.Write(svc.RuntimeSpecJSON())
+	h.Write(runtimeSpec)
 	h.Write([]byte{0})
 	h.Write([]byte(strconv.FormatInt(envVersion, 10)))
 	return hex.EncodeToString(h.Sum(nil))

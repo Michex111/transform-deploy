@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"regexp"
 	"sync"
 	"time"
 
@@ -32,6 +33,8 @@ var (
 	ErrHostOffline  = errors.New("host is not connected")
 	ErrBadCommand   = errors.New("not a command the outbox can carry")
 )
+
+var reCommandID = regexp.MustCompile(`^c-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 const (
 	maxCommandBytes = 512 << 10
@@ -238,6 +241,17 @@ func commandKind(m *pb.ControlMessage) (string, bool) {
 // cmd's RequestID is assigned here. Its payload may contain secret values: they
 // are sealed in the database and erased as soon as the command finishes.
 func (g *Gateway) Submit(ctx context.Context, hostID uuid.UUID, cmd *pb.ControlMessage, deadline time.Time) (string, error) {
+	return g.SubmitAs(ctx, hostID, "c-"+uuid.NewString(), cmd, deadline)
+}
+
+// SubmitAs is Submit with a request id chosen by the caller, who can then record
+// the id before the command exists. Submitting the same id for the same host again
+// is not an error and sends nothing twice: a caller that crashed between recording
+// the id and submitting can simply repeat itself.
+func (g *Gateway) SubmitAs(ctx context.Context, hostID uuid.UUID, id string, cmd *pb.ControlMessage, deadline time.Time) (string, error) {
+	if !reCommandID.MatchString(id) {
+		return "", fmt.Errorf("%w: bad request id", ErrBadCommand)
+	}
 	kind, ok := commandKind(cmd)
 	if !ok {
 		return "", ErrBadCommand
@@ -252,7 +266,6 @@ func (g *Gateway) Submit(ctx context.Context, hostID uuid.UUID, cmd *pb.ControlM
 	if host.Status == "disabled" {
 		return "", ErrHostDisabled
 	}
-	id := "c-" + uuid.NewString()
 	msg := proto.Clone(cmd).(*pb.ControlMessage)
 	msg.RequestId = id
 	raw, err := proto.Marshal(msg)
@@ -271,6 +284,11 @@ func (g *Gateway) Submit(ctx context.Context, hostID uuid.UUID, cmd *pb.ControlM
 		dl = &deadline
 	}
 	if _, err := g.Store.InsertCommand(ctx, db.InsertCommandParams{HostID: hostID, RequestID: id, Kind: kind, Payload: sealed, Deadline: dl}); err != nil {
+		if store.IsUnique(err) {
+			if existing, gerr := g.Store.GetCommand(ctx, id); gerr == nil && existing.HostID == hostID {
+				return id, nil
+			}
+		}
 		return "", err
 	}
 	g.metrics.submitted.WithLabelValues(kind).Inc()

@@ -103,24 +103,25 @@ type Server struct {
 	CallbackURL   string        // where "install" and OAuth redirect back to
 	TokenTTL      time.Duration // lifetime of installation tokens
 
-	appKey  *rsa.PrivateKey
-	root    string
-	gitBin  string
-	mu      sync.Mutex
-	nextID  int64
-	insts   map[int64]*Installation
-	repos   map[int64]*Repo
-	byName  map[string]*Repo
-	users   map[int64]*User
-	loginAs int64
-	nextIns int64
-	codes   map[string]int64 // oauth code -> user id
-	utokens map[string]int64 // user token -> user id
-	tokens  map[string]*issued
-	runs    []*CheckRun
-	reqs    []Request
-	tokensN int
-	fail    []*injected
+	appKey      *rsa.PrivateKey
+	root        string
+	gitBin      string
+	mu          sync.Mutex
+	nextID      int64
+	insts       map[int64]*Installation
+	repos       map[int64]*Repo
+	byName      map[string]*Repo
+	users       map[int64]*User
+	loginAs     int64
+	nextIns     int64
+	codes       map[string]int64 // oauth code -> user id
+	utokens     map[string]int64 // user token -> user id
+	tokens      map[string]*issued
+	runs        []*CheckRun
+	deployments []*Deployment
+	reqs        []Request
+	tokensN     int
+	fail        []*injected
 }
 
 type injected struct {
@@ -163,6 +164,8 @@ func New(t testing.TB) *Server {
 	mux.HandleFunc("GET /installation/repositories", s.installationRepos)
 	mux.HandleFunc("GET /repositories/{id}", s.getRepo)
 	mux.HandleFunc("GET /repos/{owner}/{name}/branches/{branch}", s.getBranch)
+	mux.HandleFunc("POST /repos/{owner}/{name}/deployments", s.createDeployment)
+	mux.HandleFunc("POST /repos/{owner}/{name}/deployments/{id}/statuses", s.createDeploymentStatus)
 	mux.HandleFunc("POST /repos/{owner}/{name}/check-runs", s.createCheckRun)
 	mux.HandleFunc("PATCH /repos/{owner}/{name}/check-runs/{id}", s.updateCheckRun)
 	mux.HandleFunc("GET /user", s.getUser)
@@ -585,6 +588,88 @@ func (s *Server) createCheckRun(w http.ResponseWriter, r *http.Request) {
 	s.runs = append(s.runs, c)
 	s.mu.Unlock()
 	writeJSON(w, 201, map[string]any{"id": c.ID})
+}
+
+// Deployment is a deployment recorded through the API.
+type Deployment struct {
+	ID          int64
+	Repo        string
+	Ref         string
+	Environment string
+	Production  bool
+	// Statuses are the states reported, in order.
+	Statuses []string
+}
+
+// Deployments returns the deployments recorded for a repository.
+func (s *Server) Deployments(fullName string) []Deployment {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Deployment
+	for _, d := range s.deployments {
+		if d.Repo == fullName {
+			c := *d
+			c.Statuses = append([]string(nil), d.Statuses...)
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func (s *Server) createDeployment(w http.ResponseWriter, r *http.Request) {
+	inst, ok := s.instAuth(w, r, "deployments", "write")
+	if !ok {
+		return
+	}
+	full := r.PathValue("owner") + "/" + r.PathValue("name")
+	if !s.instHasRepo(inst, full) {
+		deny(w, 404, "Not Found")
+		return
+	}
+	var in struct {
+		Ref                   string `json:"ref"`
+		Environment           string `json:"environment"`
+		ProductionEnvironment bool   `json:"production_environment"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Ref == "" {
+		deny(w, 422, "Validation Failed")
+		return
+	}
+	s.mu.Lock()
+	d := &Deployment{ID: s.id(), Repo: full, Ref: in.Ref, Environment: in.Environment, Production: in.ProductionEnvironment}
+	s.deployments = append(s.deployments, d)
+	s.mu.Unlock()
+	writeJSON(w, 201, map[string]any{"id": d.ID})
+}
+
+func (s *Server) createDeploymentStatus(w http.ResponseWriter, r *http.Request) {
+	inst, ok := s.instAuth(w, r, "deployments", "write")
+	if !ok {
+		return
+	}
+	full := r.PathValue("owner") + "/" + r.PathValue("name")
+	if !s.instHasRepo(inst, full) {
+		deny(w, 404, "Not Found")
+		return
+	}
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	var in struct {
+		State string `json:"state"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.State == "" {
+		deny(w, 422, "Validation Failed")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, d := range s.deployments {
+		if d.ID == id && d.Repo == full {
+			d.Statuses = append(d.Statuses, in.State)
+			writeJSON(w, 201, map[string]any{"id": s.id(), "state": in.State})
+			return
+		}
+	}
+	deny(w, 404, "Not Found")
 }
 
 func (s *Server) updateCheckRun(w http.ResponseWriter, r *http.Request) {

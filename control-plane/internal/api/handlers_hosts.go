@@ -33,7 +33,20 @@ func toHost(h db.Host) apigen.Host {
 	if caps == nil {
 		caps = []string{}
 	}
+	labels := map[string]string{}
+	_ = json.Unmarshal(h.Labels, &labels)
+	var cpus *int
+	if h.Cpus.Valid {
+		c := int(h.Cpus.Int32)
+		cpus = &c
+	}
+	var ip *string
+	if h.PrivateIp != nil {
+		v := h.PrivateIp.String()
+		ip = &v
+	}
 	return apigen.Host{
+		Cpus: cpus, PrivateIp: ip, Labels: &labels,
 		Id: h.ID, Name: h.Name, AgentId: h.AgentID, Status: apigen.HostStatus(h.Status), AgentVersion: h.AgentVersion,
 		Hostname: h.Hostname, Capabilities: caps, MemTotal: h.MemTotal, LastSeenAt: h.LastSeenAt,
 		CertExpiresAt: h.CertExpiresAt, CreatedAt: h.CreatedAt,

@@ -122,6 +122,7 @@ func (g *GitHub) appJWT() (string, error) {
 var scopePermissions = map[Scope]map[string]string{
 	ScopeResolve: {"metadata": "read", "contents": "read", "checks": "write"},
 	ScopeBuild:   {"metadata": "read", "contents": "read"},
+	ScopeDeploy:  {"metadata": "read", "deployments": "write"},
 }
 
 // InstallationToken implements Provider. Tokens are cached per installation and
@@ -382,6 +383,36 @@ func (g *GitHub) UpdateCheckRun(ctx context.Context, installationID int64, repoF
 	path := fmt.Sprintf("/repos/%s/check-runs/%d", repoPath(repoFullName), id)
 	return g.withToken(ctx, installationID, ScopeResolve, func(token string) error {
 		return g.call(ctx, http.MethodPatch, path, token, checkRunBody(run, false), nil)
+	})
+}
+
+// CreateDeployment implements Provider.
+func (g *GitHub) CreateDeployment(ctx context.Context, installationID int64, repoFullName string, d Deployment) (int64, error) {
+	var out struct {
+		ID int64 `json:"id"`
+	}
+	body := map[string]any{
+		"ref": d.SHA, "environment": d.Environment, "description": clip(d.Description, 140), "auto_merge": false,
+		"required_contexts": []string{}, "production_environment": d.Production, "transient_environment": !d.Production,
+	}
+	err := g.withToken(ctx, installationID, ScopeDeploy, func(token string) error {
+		return g.call(ctx, http.MethodPost, "/repos/"+repoPath(repoFullName)+"/deployments", token, body, &out)
+	})
+	return out.ID, err
+}
+
+// SetDeploymentStatus implements Provider.
+func (g *GitHub) SetDeploymentStatus(ctx context.Context, installationID int64, repoFullName string, id int64, st DeploymentStatus) error {
+	body := map[string]any{"state": st.State, "description": clip(st.Description, 140)}
+	if st.LogURL != "" {
+		body["log_url"] = st.LogURL
+	}
+	if st.EnvironmentURL != "" {
+		body["environment_url"] = st.EnvironmentURL
+	}
+	path := fmt.Sprintf("/repos/%s/deployments/%d/statuses", repoPath(repoFullName), id)
+	return g.withToken(ctx, installationID, ScopeDeploy, func(token string) error {
+		return g.call(ctx, http.MethodPost, path, token, body, nil)
 	})
 }
 

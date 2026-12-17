@@ -26,6 +26,7 @@ roles:
   edge      HTTP router                                     (not implemented yet)
   ca        create the agent CA          (transform-cp ca init ...)
   registry  create the registry token key (transform-cp registry init ...)
+  secrets   rotate the key that protects environment variables (transform-cp secrets keygen|rewrap)
   hosts     manage deploy hosts          (transform-cp hosts enroll|list|disable|enable ...)
   version   print the version
 
@@ -57,6 +58,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cpadmin.Hosts(ctx, args[1:], os.Getenv, stdout, stderr)
 	case "registry":
 		return cpadmin.Registry(args[1:], stdout, stderr)
+	case "secrets":
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return cpadmin.Secrets(ctx, args[1:], os.Getenv, stdout, stderr)
 	case "worker":
 		return runWorker(stderr)
 	case "edge":
