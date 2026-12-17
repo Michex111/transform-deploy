@@ -31,7 +31,7 @@ func TestHealthAndReadiness(t *testing.T) {
 
 func TestPublicRoutesAreOnlyTheDocumentedOnes(t *testing.T) {
 	app := support.StartApp(t)
-	for _, p := range []string{"/metrics", "/debug/pprof/", "/api/", "/api/v1", "/admin", "/internal/x", "/assets/x.js", "/index.html"} {
+	for _, p := range []string{"/", "/metrics", "/debug/pprof/", "/api/", "/api/v1", "/admin", "/internal/x"} {
 		r := app.Anonymous("GET", p, nil)
 		if r.Status != 401 && r.Status != 404 {
 			t.Errorf("GET %s: %d (want 401 or 404)", p, r.Status)
@@ -40,24 +40,11 @@ func TestPublicRoutesAreOnlyTheDocumentedOnes(t *testing.T) {
 			t.Errorf("GET %s is publicly served", p)
 		}
 	}
-	// The dashboard is the one thing served at "/": a static page that holds no data (everything it
-	// shows comes through the authenticated API) and says so in its headers.
-	for _, p := range []string{"/", "/orgs/acme", "/hosts"} {
-		r := anonymousGet(app, p)
-		if r.Status != 200 || !strings.Contains(r.Header.Get("Content-Type"), "text/html") || r.Header.Get("Content-Security-Policy") == "" {
-			t.Errorf("GET %s: %d %v", p, r.Status, r.Header)
-		}
-		if strings.Contains(r.Body, "alice") || strings.Contains(r.Body, "acme-") {
-			t.Errorf("GET %s leaks data", p)
-		}
-	}
 	// /metrics is not on the public listener at all.
 	if r := app.Anonymous("GET", "/metrics", nil); r.Status != 404 {
 		t.Errorf("/metrics on the public port: %d", r.Status)
 	}
 }
-
-func anonymousGet(app *support.App, p string) *support.Reply { return app.Anonymous("GET", p, nil) }
 
 func TestMetricsLabelsAreBounded(t *testing.T) {
 	w := newWorld(t)

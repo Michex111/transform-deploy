@@ -23,10 +23,7 @@ version.
 | Command | What it does |
 |---|---|
 | `make gen` | regenerate `gen/` from `../proto/deployer.proto` (generated files are committed) |
-| `make build` | build `transform-cp` into `bin/` (the `transform` command is in `../cli`); the dashboard is a placeholder page |
-| `make build-web` | build the dashboard (needs Node 22) and embed it: `bin/transform-cp` then serves it at `/` |
-| `make web-test` | the dashboard's type check and unit tests |
-| `make web-gen` | regenerate the dashboard's API types after changing `api/openapi.yaml` |
+| `make build` | build `transform-cp` into `bin/` (the `transform` command is in `../cli`) |
 | `make test` | tests that need no Docker |
 | `make test-docker` | everything, including Docker-backed tests (`DOCKER_TESTS=1`) |
 | `make lint` | layout check, `go vet`, golangci-lint |
@@ -292,31 +289,11 @@ only after the first deletes it; `files` mode serves one certificate (custom dom
 terminator in front); there is no rate limiting yet (Phase 11); each route has one upstream (no replicas or load
 balancing); issuing from a real CA is not covered by the tests (they use a fake issuer that signs with a test CA).
 
-### The dashboard
-
-`../web/` (the top-level `web/` folder, beside `control-plane/`, `cli/` and `core/`) is a React, Vite and TypeScript single-page app, embedded in `transform-cp` when built with
-`make build-web` (`go build -tags webdist`). A plain `go build` serves a placeholder page, so Go work
-never needs Node. It answers only its own pages (`/`, `/orgs/...`, `/hosts`) and the hashed files
-under `/assets/`; every other unknown address is still a 404. It holds no data: everything it shows
-comes through the authenticated API, with the session cookie and CSRF token like any browser client.
-
-- **Developing it:** `cd ../web && npm ci && npm run dev` serves on :5173 and proxies `/api` and `/auth`
-  to `CP_DEV_TARGET` (default `http://127.0.0.1:8080`), so cookies behave as in production.
-- **Types** come from `api/openapi.yaml` (`make web-gen`); they are committed.
-- **Adding a service page** (Deploys, Events, and later Logs, Metrics...): a folder under
-  `../web/src/features/<name>/` exporting a `feature` (section, label, path, component, and optionally the
-  plan flag it needs), plus one line in `../web/src/features/index.ts`. The navigation (Core, Monitor,
-  Manage, Direct actions), the routes and the upgrade prompt are built from that list.
-- **Live data** comes from `GET /api/v1/orgs/{org}/events` with `Accept: text/event-stream`; the page
-  loads the list and the stream continues after its newest event.
-- Tests are in `../web/tests/` (vitest, jsdom, a stubbed API). There is no browser test yet: Playwright
-  does not support this machine's OS (Ubuntu 20.04).
-
 ### Plans and the timeline
 
 Every organization is on a **plan** (`free`, `starter` or `pro`: rows of the `plans` table holding limits
 and feature flags). A platform administrator changes it with `PUT /api/v1/orgs/{org}/plan`; there is no
-billing. `GET /api/v1/orgs/{org}/plan` is what the dashboard reads to decide what to offer, and a write
+billing. `GET /api/v1/orgs/{org}/plan` is what a client reads to decide what to offer, and a write
 the plan does not allow is refused with `402 plan_required` naming the plan that does. The plan's
 `concurrent_builds` is how many builds the organization runs at once (the free plan's is the old
 platform default of 2). Instance sizes are in `internal/compute` (override with `CP_INSTANCE_TYPES`).
@@ -390,9 +367,8 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 - Docker-backed tests skip unless `DOCKER_TESTS=1`, and only create containers named
   `cp-it-*` labeled `cp-it=true`. The machine also runs unrelated `transform-*`
   containers; never touch them.
-- The dashboard's tests are in `../web/tests/`, not beside the code; `make lint` fails on a
-  `*.test.ts(x)` under `../web/src/`. It also fails on a tracked file whose name starts with `-` or
-  contains a newline, which is what a command writing its output as a path leaves behind.
+- `make lint` also fails on a tracked file whose name starts with `-` or contains a newline, which is what
+  a command writing its output as a path leaves behind.
 - The shared proto is not edited from here. `buf.gen.yaml` supplies `go_package`.
 
 ## Dev stack ports (all on 127.0.0.1)

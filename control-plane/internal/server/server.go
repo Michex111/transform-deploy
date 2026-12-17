@@ -28,7 +28,6 @@ import (
 	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
-	"transform-deploy/control-plane/internal/web"
 	"transform-deploy/core/gitmirror"
 )
 
@@ -156,8 +155,6 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		return nil, fmt.Errorf("api handler: %w", err)
 	}
 	mux.Handle("/api/", api.Authenticate(authn, cfg, log, apiHandler))
-	// The dashboard answers only its own pages; every other unknown address stays a 404.
-	mux.Handle("/", web.Handler(web.Assets()))
 
 	app.Metrics = api.NewMetrics()
 	if app.Gateway != nil {
