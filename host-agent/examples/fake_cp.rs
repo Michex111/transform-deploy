@@ -103,7 +103,9 @@ fn log_stream(c: &LogChunk) -> log_chunk::Stream {
 }
 
 const HELP: &str = "\
-deploy <app> <image> [host:container] [http:/path]   deploy a container (optional port map and HTTP health check)
+deploy <app> <image> [host:container] [http:/path] [bind:IP] [net:GROUP] [mem:MB] [cpu:N]
+                                                     deploy a container (optional port map, HTTP health check,
+                                                     address to publish on, isolation group, limits)
 status <app>
 stop <app> [rm]
 logs <app> [follow]
@@ -125,8 +127,18 @@ fn parse(line: &str) -> Result<In, String> {
                         timeout_secs: 30,
                         interval_secs: 1,
                     });
+                } else if let Some(ip) = extra.strip_prefix("bind:") {
+                    for p in &mut d.ports {
+                        p.host_ip = ip.into();
+                    }
+                } else if let Some(net) = extra.strip_prefix("net:") {
+                    d.network = net.into();
+                } else if let Some(mb) = extra.strip_prefix("mem:") {
+                    d.resources.get_or_insert_with(Default::default).memory_bytes = mb.parse::<u64>().map_err(|_| "bad mem")? << 20;
+                } else if let Some(cpu) = extra.strip_prefix("cpu:") {
+                    d.resources.get_or_insert_with(Default::default).nano_cpus = (cpu.parse::<f64>().map_err(|_| "bad cpu")? * 1e9) as u64;
                 } else if let Some((h, c)) = extra.split_once(':') {
-                    d.ports.push(PortMapping { host_port: h.parse().map_err(|_| "bad host port")?, container_port: c.parse().map_err(|_| "bad container port")? });
+                    d.ports.push(PortMapping { host_port: h.parse().map_err(|_| "bad host port")?, container_port: c.parse().map_err(|_| "bad container port")?, host_ip: String::new() });
                 }
             }
             In::DeployContainer(d)

@@ -45,8 +45,12 @@ func toHost(h db.Host) apigen.Host {
 		v := h.PrivateIp.String()
 		ip = &v
 	}
+	overrides := make([]apigen.HostOverrides, 0, len(h.Overridden))
+	for _, f := range h.Overridden {
+		overrides = append(overrides, apigen.HostOverrides(f))
+	}
 	return apigen.Host{
-		Cpus: cpus, PrivateIp: ip, Labels: &labels,
+		Cpus: cpus, PrivateIp: ip, Labels: &labels, Overrides: &overrides,
 		Id: h.ID, Name: h.Name, AgentId: h.AgentID, Status: apigen.HostStatus(h.Status), AgentVersion: h.AgentVersion,
 		Hostname: h.Hostname, Capabilities: caps, MemTotal: h.MemTotal, LastSeenAt: h.LastSeenAt,
 		CertExpiresAt: h.CertExpiresAt, CreatedAt: h.CreatedAt,

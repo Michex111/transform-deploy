@@ -1,6 +1,6 @@
 use clap::Parser;
 use serde::Deserialize;
-use std::{path::PathBuf, time::Duration};
+use std::{collections::BTreeMap, net::IpAddr, path::PathBuf, time::Duration};
 
 #[derive(Parser, Debug)]
 #[command(version, about = "Transform host agent")]
@@ -41,6 +41,13 @@ struct Cli {
     /// Seconds between metrics reports; 0 turns them off. Default 30.
     #[arg(long, env = "AGENT_METRICS_INTERVAL_SECS")]
     metrics_interval_secs: Option<u64>,
+    /// The address other machines reach this host on; container ports are published
+    /// there only. Default: this machine's own address, when it is a private one.
+    #[arg(long, env = "AGENT_PRIVATE_IP")]
+    private_ip: Option<IpAddr>,
+    /// Scheduling labels this host announces, `key=value,key=value`.
+    #[arg(long, env = "AGENT_LABELS")]
+    labels: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -56,6 +63,8 @@ struct File {
     state_dir: Option<PathBuf>,
     heartbeat_secs: Option<u64>,
     metrics_interval_secs: Option<u64>,
+    private_ip: Option<IpAddr>,
+    labels: Option<BTreeMap<String, String>>,
 }
 
 #[derive(Clone, Debug)]
@@ -76,6 +85,25 @@ pub struct Config {
     pub heartbeat: Duration,
     /// `Duration::ZERO` disables metrics.
     pub metrics_interval: Duration,
+    /// Published container ports are bound here, and the control plane is told it.
+    pub private_ip: Option<IpAddr>,
+    /// Announced to the control plane for scheduling.
+    pub labels: BTreeMap<String, String>,
+}
+
+/// `key=value,key=value`. Keys and values are letters, digits and `._/-`, at most 63 characters.
+pub fn parse_labels(s: &str) -> anyhow::Result<BTreeMap<String, String>> {
+    let ok = |t: &str| !t.is_empty() && t.len() <= 63 && t.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '/' | '-'));
+    let mut out = BTreeMap::new();
+    for pair in s.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        let (k, v) = pair.split_once('=').ok_or_else(|| anyhow::anyhow!("label {pair:?} is not key=value"))?;
+        let (k, v) = (k.trim(), v.trim());
+        if !ok(k) || !ok(v) {
+            anyhow::bail!("label {pair:?}: keys and values are 1-63 characters of letters, digits and . _ / -");
+        }
+        out.insert(k.to_string(), v.to_string());
+    }
+    Ok(out)
 }
 
 impl Config {
@@ -124,6 +152,14 @@ impl Config {
                 .unwrap_or_else(|| PathBuf::from("/var/lib/transform-agent")),
             heartbeat: Duration::from_secs(cli.heartbeat_secs.or(file.heartbeat_secs).unwrap_or(15)),
             metrics_interval: Duration::from_secs(cli.metrics_interval_secs.or(file.metrics_interval_secs).unwrap_or(30)),
+            private_ip: cli.private_ip.or(file.private_ip),
+            labels: match cli.labels {
+                Some(l) => parse_labels(&l)?,
+                None => match file.labels {
+                    Some(l) => parse_labels(&l.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(","))?,
+                    None => BTreeMap::new(),
+                },
+            },
         })
     }
 }

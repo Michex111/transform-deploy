@@ -72,6 +72,8 @@ A full commented example is in [`deploy/config.example.toml`](deploy/config.exam
 | `--state-dir` | `AGENT_STATE_DIR` | `state_dir` | `/var/lib/transform-agent` |
 | `--heartbeat-secs` | `AGENT_HEARTBEAT_SECS` | `heartbeat_secs` | 15 |
 | `--metrics-interval-secs` | `AGENT_METRICS_INTERVAL_SECS` | `metrics_interval_secs` | 30 (0 = off) |
+| `--private-ip` | `AGENT_PRIVATE_IP` | `private_ip` | this machine's address, if it is a private one (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7) |
+| `--labels` | `AGENT_LABELS` | `labels` (a table) | none; `key=value,key=value` |
 
 Log level comes from `RUST_LOG` (default `info`). Static site deploys read S3 credentials from the
 standard AWS chain (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`, a profile, or an instance role).
@@ -98,7 +100,7 @@ no capabilities, a read-only filesystem except its state directory, and only uni
 
 | Command | Behavior |
 |---|---|
-| `DeployContainer` | Pulls the image, stops the current container and holds it aside as `transform-<app>-PREV`, starts the new one, and waits for its health check (HTTP, TCP, the image's own `HEALTHCHECK`, or "still running after 5 s"). On failure, timeout or cancel it removes the new container and restores the old one; the error carries the last 50 log lines with secrets masked. Containers get an `unless-stopped` restart policy. |
+| `DeployContainer` | Validates the request (nothing is touched if it is refused), pulls the image, stops the current container and holds it aside as `transform-<app>-PREV`, starts the new one, and waits for its health check (HTTP, TCP, the image's own `HEALTHCHECK`, or "still running after 5 s"). On failure, timeout or cancel it removes the new container and restores the old one; the error carries the last 50 log lines with secrets masked. Containers get an `unless-stopped` restart policy and the isolation described below. |
 | `StopContainer`, `ContainerStatus` | By app name. |
 | `StreamLogs` | Snapshot or follow, with `tail` and `since_unix`. Secret values from the deploy's `secret_keys` are masked as `****`, even when split across chunks. Output is batched to 64 KiB or 200 ms. |
 | `DeployStaticSite` | Downloads a `tar.gz`, verifies its sha256, extracts it defensively, hashes files with blake3, compares with the manifest stored beside the site, and uploads only what changed (assets before HTML). Removed files are deleted, then the manifest is written last, so a failed deploy retries cleanly. |
@@ -112,6 +114,26 @@ off from 1 s to 60 s with jitter. In-flight commands are cancelled when a sessio
 Containers are named `transform-<app>` and carry the labels `transform.managed=true`,
 `transform.app` and `transform.deploy_id`. **The agent only ever touches containers with that label.**
 A same-named container it did not create is left alone and the command fails with `ALREADY_EXISTS`.
+
+### Isolation for multi-tenant hosts
+
+Every container the agent starts gets, whatever the control plane asks for: `no-new-privileges`, and
+`NET_RAW`, `MKNOD`, `SYS_CHROOT`, `AUDIT_WRITE` and `SETFCAP` dropped from its capability set (the
+container keeps `NET_BIND_SERVICE` and the rest of Docker's defaults). On request, per `DeployContainer`:
+
+| Field | Effect |
+|---|---|
+| `resources` | `nano_cpus`, `memory_bytes` (hard limit; swap is disabled with it; Docker's minimum is 6 MiB) and `pids_limit`. 0 means no limit for that resource. |
+| `network` | A group name, normally an organization id. The container joins the Docker bridge network `transform-net-<network>` (created on first use, labelled `transform.managed=true`) under its app name. Containers of different groups cannot reach each other, by name or by address; one group's containers can. A network with that name that the agent did not create is refused (`ALREADY_EXISTS`). Empty = Docker's default bridge. |
+| `ports[].host_ip` | The address the host port is published on, e.g. the host's private IP so that only the edge router can reach it. Health checks connect to that address. Empty = every interface (the old behaviour). |
+| `labels` | Extra container labels. Keys under `transform.` are reserved and refused. |
+
+These do **not** stop a container from reaching the host itself, other machines on the private network
+or a cloud metadata service through NAT: put that policy in the host's firewall (for example in
+Docker's `DOCKER-USER` chain). `tests/isolation.rs` checks all of the above against real Docker.
+
+`Hello` also describes the machine (`HostInfo`): CPU count, total memory, the private address
+(`--private-ip`, or detected) and the labels from `--labels`, which the control plane uses for placement.
 
 Metrics (host CPU, memory, root disk, load; per container CPU, memory, network, restarts) are pushed
 unprompted and dropped, never queued, when the outbound queue is full.
@@ -141,7 +163,7 @@ All tests live under `tests/`; none are inline in `src/`.
 
 ```bash
 cargo test                                                       # unit, session, mTLS, config
-DOCKER_TESTS=1 cargo test --test docker -- --ignored             # needs Docker and network
+DOCKER_TESTS=1 cargo test --test docker --test isolation -- --ignored   # needs Docker and network
 S3_TESTS=1 cargo test --test static_site -- --ignored            # starts an S3 mock container
 cargo clippy --all-targets -- -D warnings
 ```
@@ -153,9 +175,10 @@ cargo clippy --all-targets -- -D warnings
 | `tests/mtls.rs` | real certificates: matching accepted, wrong CA either way rejected, plaintext refused |
 | `tests/config.rs` | the shipped example config and config rules, through the built binary |
 | `tests/docker.rs` | deploy, rollback, cancel, logs, restart recovery, foreign-container safety, metrics (opt in) |
+| `tests/isolation.rs` | limits, hardening, per-group networks, bound addresses, refused requests, foreign networks, the host description in Hello (opt in, except the last) |
 | `tests/static_site.rs` | the full site pipeline against an S3 mock (opt in) |
 
-The Docker tests only create and remove containers named `transform-agent-it-*` / `transform-agent-it-*-PREV`.
+The Docker tests only create and remove containers named `transform-agent-it-*` / `transform-agent-it-*-PREV` and networks named `transform-net-agent-it-*`.
 
 ## Troubleshooting
 

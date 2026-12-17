@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -342,6 +343,7 @@ func labels(kv ...string) hostOpt {
 			m[kv[i]] = kv[i+1]
 		}
 		p.Labels, _ = json.Marshal(m)
+		p.Overridden = append(p.Overridden, "labels")
 	}
 }
 
@@ -350,8 +352,17 @@ func capacity(cpus int32, memMiB int64) hostOpt {
 		p.Cpus.Int32, p.Cpus.Valid = cpus, true
 		m := memMiB << 20
 		p.MemTotal = &m
+		p.Overridden = append(p.Overridden, "cpus", "mem_total")
 	}
 }
+
+// reporting makes the host's agent describe the machine in its Hello.
+func reporting(info *pb.HostInfo) hostOpt {
+	return func(p *db.UpdateHostSettingsParams) { reports.Store(p.ID, info) }
+}
+
+// reports is what each enrolled host's fake agent says about itself.
+var reports sync.Map // uuid.UUID -> *pb.HostInfo
 
 // addHost enrolls a host and connects it as a scriptable agent.
 func (w *world) addHost(name string, opts ...hostOpt) *host {
@@ -365,7 +376,7 @@ func (w *world) enroll(name string, opts ...hostOpt) *host {
 	w.t.Helper()
 	e, err := hostadmin.Enroll(context.Background(), w.app.Store, w.ca, name, "", nil)
 	must(w.t, err)
-	p := db.UpdateHostSettingsParams{ID: e.Host.ID, Labels: []byte("{}")}
+	p := db.UpdateHostSettingsParams{ID: e.Host.ID, Labels: []byte("{}"), Overridden: []string{}}
 	for _, o := range opts {
 		o(&p)
 	}
@@ -376,7 +387,11 @@ func (w *world) enroll(name string, opts ...hostOpt) *host {
 
 func (h *host) connect() {
 	h.w.t.Helper()
-	a := fakeagent.Dial(h.w.t, h.w.app.AgentAddr(), h.creds, fakeagent.Hello(h.Host.AgentID))
+	hello := fakeagent.Hello(h.Host.AgentID)
+	if info, ok := reports.Load(h.Host.ID); ok {
+		hello.Host = info.(*pb.HostInfo)
+	}
+	a := fakeagent.Dial(h.w.t, h.w.app.AgentAddr(), h.creds, hello)
 	if err := a.WaitAck(); err != nil {
 		h.w.t.Fatalf("connect %s: %v", h.Host.Name, err)
 	}

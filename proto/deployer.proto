@@ -27,6 +27,17 @@ message ControlMessage {
 message PortMapping {
   uint32 host_port = 1;
   uint32 container_port = 2;
+  // Address the host port is bound to, e.g. the host's private IP so that only
+  // the edge router can reach it. Empty = all interfaces (the legacy behaviour).
+  // Health checks connect to this address.
+  string host_ip = 3;
+}
+
+// Limits for one container. 0 = no limit for that resource.
+message Resources {
+  uint64 nano_cpus = 1;       // 1_000_000_000 = one CPU
+  uint64 memory_bytes = 2;    // hard limit; swap is disabled when this is set
+  uint32 pids_limit = 3;
 }
 
 message HttpCheck {
@@ -55,6 +66,14 @@ message DeployContainer {
   repeated PortMapping ports = 5;
   HealthCheck health = 6;            // absent = "still running after 5s"
   string registry_auth = 7;          // optional: base64 JSON {username,password,serveraddress}
+  Resources resources = 8;           // absent = no limits
+  // Isolation group, normally an organization id: [a-z0-9-], 1-48 chars. The
+  // container joins the Docker network "transform-net-<network>", which the agent
+  // creates on first use; containers of different networks cannot reach each
+  // other. Empty = Docker's default bridge (the legacy behaviour).
+  string network = 9;
+  // Extra container labels. Keys under "transform." are reserved and refused.
+  map<string, string> labels = 10;
 }
 
 message StopContainer {
@@ -114,6 +133,14 @@ message ManagedApp {
   string state = 4;
 }
 
+// What the host is, as far as the agent can tell. Zero / empty = unknown.
+message HostInfo {
+  uint32 cpus = 1;
+  uint64 mem_total = 2;       // bytes
+  string private_ip = 3;      // the address other machines reach this host on
+  map<string, string> labels = 4;  // from the agent's configuration
+}
+
 // First message on every (re)connect so the control plane can reconcile.
 message Hello {
   string agent_id = 1;
@@ -121,6 +148,7 @@ message Hello {
   string hostname = 3;
   repeated string capabilities = 4;
   repeated ManagedApp apps = 5;
+  HostInfo host = 6;
 }
 
 message Heartbeat {

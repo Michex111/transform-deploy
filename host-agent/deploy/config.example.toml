@@ -30,3 +30,13 @@ state_dir = "/var/lib/transform-agent"
 
 # Seconds between metrics reports; 0 turns them off. Default 30.
 # metrics_interval_secs = 30
+
+# The address other machines reach this host on. Container ports are published
+# there and nowhere else, and the control plane learns it from Hello. Default:
+# this machine's own address when it is a private one.
+# private_ip = "10.0.0.12"
+
+# Labels this host announces for scheduling (environments can require them).
+# [labels]
+# pool = "general"
+# zone = "eu-1"

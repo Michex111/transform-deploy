@@ -7,10 +7,42 @@ package db
 
 import (
 	"context"
+	"net/netip"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const applyHostReport = `-- name: ApplyHostReport :exec
+update hosts set
+    cpus       = case when 'cpus' = any(overridden) or $1::integer is null then cpus else $1::integer end,
+    mem_total  = case when 'mem_total' = any(overridden) or $2::bigint is null then mem_total else $2::bigint end,
+    private_ip = case when 'private_ip' = any(overridden) or $3::inet is null then private_ip else $3::inet end,
+    labels     = case when 'labels' = any(overridden) or $4::jsonb is null then labels else $4::jsonb end
+where id = $5
+`
+
+type ApplyHostReportParams struct {
+	Cpus      pgtype.Int4
+	MemTotal  *int64
+	PrivateIp *netip.Addr
+	Labels    []byte
+	ID        uuid.UUID
+}
+
+// What the agent says about its machine. A fact the agent does not know (null) and a field an
+// administrator set by hand both stay as they are.
+func (q *Queries) ApplyHostReport(ctx context.Context, arg ApplyHostReportParams) error {
+	_, err := q.db.Exec(ctx, applyHostReport,
+		arg.Cpus,
+		arg.MemTotal,
+		arg.PrivateIp,
+		arg.Labels,
+		arg.ID,
+	)
+	return err
+}
 
 const cancelPendingCommand = `-- name: CancelPendingCommand :one
 update agent_commands set status = 'canceled', done_at = now(), payload = ''::bytea
@@ -98,7 +130,7 @@ func (q *Queries) CompleteCommand(ctx context.Context, arg CompleteCommandParams
 const createHost = `-- name: CreateHost :one
 insert into hosts (agent_id, name, labels, cert_fingerprint, cert_expires_at)
 values ($1, $2, $3, $4, $5)
-returning id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at
+returning id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at, overridden
 `
 
 type CreateHostParams struct {
@@ -134,6 +166,7 @@ func (q *Queries) CreateHost(ctx context.Context, arg CreateHostParams) (Host, e
 		&i.Hostname,
 		&i.Capabilities,
 		&i.CertExpiresAt,
+		&i.Overridden,
 	)
 	return i, err
 }
@@ -315,7 +348,7 @@ func (q *Queries) GetCommand(ctx context.Context, requestID string) (AgentComman
 }
 
 const getHost = `-- name: GetHost :one
-select id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at from hosts where id = $1
+select id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at, overridden from hosts where id = $1
 `
 
 func (q *Queries) GetHost(ctx context.Context, id uuid.UUID) (Host, error) {
@@ -337,12 +370,13 @@ func (q *Queries) GetHost(ctx context.Context, id uuid.UUID) (Host, error) {
 		&i.Hostname,
 		&i.Capabilities,
 		&i.CertExpiresAt,
+		&i.Overridden,
 	)
 	return i, err
 }
 
 const getHostByAgentID = `-- name: GetHostByAgentID :one
-select id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at from hosts where agent_id = $1
+select id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at, overridden from hosts where agent_id = $1
 `
 
 func (q *Queries) GetHostByAgentID(ctx context.Context, agentID string) (Host, error) {
@@ -364,12 +398,13 @@ func (q *Queries) GetHostByAgentID(ctx context.Context, agentID string) (Host, e
 		&i.Hostname,
 		&i.Capabilities,
 		&i.CertExpiresAt,
+		&i.Overridden,
 	)
 	return i, err
 }
 
 const getHostByName = `-- name: GetHostByName :one
-select id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at from hosts where name = $1
+select id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at, overridden from hosts where name = $1
 `
 
 func (q *Queries) GetHostByName(ctx context.Context, name string) (Host, error) {
@@ -391,6 +426,7 @@ func (q *Queries) GetHostByName(ctx context.Context, name string) (Host, error) 
 		&i.Hostname,
 		&i.Capabilities,
 		&i.CertExpiresAt,
+		&i.Overridden,
 	)
 	return i, err
 }
@@ -653,7 +689,7 @@ func (q *Queries) ListHostEvents(ctx context.Context, arg ListHostEventsParams) 
 }
 
 const listHosts = `-- name: ListHosts :many
-select id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at from hosts order by name
+select id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at, overridden from hosts order by name
 `
 
 func (q *Queries) ListHosts(ctx context.Context) ([]Host, error) {
@@ -681,6 +717,7 @@ func (q *Queries) ListHosts(ctx context.Context) ([]Host, error) {
 			&i.Hostname,
 			&i.Capabilities,
 			&i.CertExpiresAt,
+			&i.Overridden,
 		); err != nil {
 			return nil, err
 		}
@@ -930,7 +967,7 @@ func (q *Queries) SetCommandProgress(ctx context.Context, arg SetCommandProgress
 }
 
 const setHostCert = `-- name: SetHostCert :one
-update hosts set cert_fingerprint = $2, cert_expires_at = $3 where id = $1 returning id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at
+update hosts set cert_fingerprint = $2, cert_expires_at = $3 where id = $1 returning id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at, overridden
 `
 
 type SetHostCertParams struct {
@@ -959,6 +996,7 @@ func (q *Queries) SetHostCert(ctx context.Context, arg SetHostCertParams) (Host,
 		&i.Hostname,
 		&i.Capabilities,
 		&i.CertExpiresAt,
+		&i.Overridden,
 	)
 	return i, err
 }
@@ -967,7 +1005,7 @@ const setHostDisabled = `-- name: SetHostDisabled :one
 update hosts
 set status = case when $2::boolean then 'disabled' else 'pending' end
 where id = $1
-returning id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at
+returning id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at, overridden
 `
 
 type SetHostDisabledParams struct {
@@ -995,12 +1033,13 @@ func (q *Queries) SetHostDisabled(ctx context.Context, arg SetHostDisabledParams
 		&i.Hostname,
 		&i.Capabilities,
 		&i.CertExpiresAt,
+		&i.Overridden,
 	)
 	return i, err
 }
 
 const setHostResources = `-- name: SetHostResources :exec
-update hosts set mem_total = $2 where id = $1
+update hosts set mem_total = $2 where id = $1 and not ('mem_total' = any(overridden))
 `
 
 type SetHostResourcesParams struct {

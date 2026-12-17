@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"time"
+	"transform-deploy/control-plane/internal/hostinfo"
 
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -185,6 +186,7 @@ func (g *Gateway) attach(ctx context.Context, sess *session, hello *pb.Hello) er
 		ID: host.ID, AgentVersion: version, Hostname: clip(hello.GetHostname(), 253), Capabilities: caps}); err != nil {
 		return err
 	}
+	g.applyHostReport(ctx, host.ID, hello.GetHost())
 	// Anything the previous connection was running was cancelled by the agent when it ended.
 	g.interrupt(ctx, host.ID)
 	apps := cleanApps(hello.GetApps())
@@ -244,4 +246,17 @@ func clip(s string, n int) string {
 		return s
 	}
 	return strings.ToValidUTF8(s[:n], "")
+}
+
+// applyHostReport stores what the agent says about its machine. It never fails the connection: a
+// host that cannot describe itself still runs what it is told to.
+func (g *Gateway) applyHostReport(ctx context.Context, host uuid.UUID, h *pb.HostInfo) {
+	r, dropped := hostinfo.Clean(h)
+	if dropped {
+		g.Log.WarnContext(ctx, "agent gateway: part of the host description was refused", "host_id", host.String())
+	}
+	p := db.ApplyHostReportParams{ID: host, Cpus: r.CPUs, MemTotal: r.MemTotal, PrivateIp: r.PrivateIP, Labels: r.Labels}
+	if err := g.Store.ApplyHostReport(ctx, p); err != nil {
+		g.Log.ErrorContext(ctx, "agent gateway: store the host description", "host_id", host.String(), "err", err)
+	}
 }

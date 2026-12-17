@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	pb "transform-deploy/control-plane/gen/deployer/v1"
 	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/deploy"
 	"transform-deploy/control-plane/internal/registry"
@@ -271,4 +272,57 @@ func mustJSON(t *testing.T, v any) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// ---------------------------------------------------------------- isolation (Phase 7)
+
+func containerOf(t *testing.T, in deploy.Input) *pb.DeployContainer {
+	t.Helper()
+	cmd, err := deploy.Assemble(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cmd.Msg.GetDeployContainer()
+}
+
+func TestPortsArePublishedOnTheHostsPrivateAddressOnly(t *testing.T) {
+	in := input(t, apiYAML, deploy.Var{Key: "DATABASE_URL", Value: "x", Secret: true}, deploy.Var{Key: "API_TOKEN", Value: "y", Secret: true})
+	in.HostIP = "10.1.2.3"
+	if got := containerOf(t, in).Ports[0].HostIp; got != "10.1.2.3" {
+		t.Fatalf("%q", got)
+	}
+	// A host with no known private address publishes on this machine only, never on every interface.
+	in.HostIP = ""
+	if got := containerOf(t, in).Ports[0].HostIp; got != "127.0.0.1" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestEveryContainerIsLimitedAndJoinsItsOrganizationsNetwork(t *testing.T) {
+	in := input(t, apiYAML, deploy.Var{Key: "DATABASE_URL", Value: "x"}, deploy.Var{Key: "API_TOKEN", Value: "y"})
+	in.Pids = 777
+	dc := containerOf(t, in)
+	// No resources declared: the defaults placement reserved are also the limits.
+	if dc.Resources.NanoCpus != uint64(deploy.DefaultCPU*1e9) || dc.Resources.MemoryBytes != deploy.DefaultMemory || dc.Resources.PidsLimit != 777 {
+		t.Fatalf("%+v", dc.Resources)
+	}
+	if dc.Network != in.OrgID.String() {
+		t.Fatalf("%q", dc.Network)
+	}
+	// Two organizations never share a network.
+	other := in
+	other.OrgID = uuid.New()
+	if containerOf(t, other).Network == dc.Network {
+		t.Fatal("organizations share a network")
+	}
+	// Declared resources are the limits.
+	in.Spec.NanoCPUs, in.Spec.MemoryBytes = 1_500_000_000, 1<<30
+	dc = containerOf(t, in)
+	if dc.Resources.NanoCpus != 1_500_000_000 || dc.Resources.MemoryBytes != 1<<30 {
+		t.Fatalf("%+v", dc.Resources)
+	}
+	// Users cannot choose their network, labels or bind address through variables or the spec.
+	if len(dc.Labels) != 0 {
+		t.Fatalf("%v", dc.Labels)
+	}
 }

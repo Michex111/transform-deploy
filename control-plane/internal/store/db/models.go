@@ -216,6 +216,7 @@ type Host struct {
 	Hostname        string
 	Capabilities    []string
 	CertExpiresAt   *time.Time
+	Overridden      []string
 }
 
 type HostApp struct {

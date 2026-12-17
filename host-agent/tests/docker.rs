@@ -81,7 +81,7 @@ async fn deploy_status_reconnect_stop() {
         image: "nginx:alpine".into(),
         env: [("PUBLIC".to_string(), "1".to_string()), ("SECRET".to_string(), "s3cr3t-value".to_string())].into(),
         secret_keys: vec!["SECRET".into()],
-        ports: vec![PortMapping { host_port: host_port as u32, container_port: 80 }],
+        ports: vec![PortMapping { host_port: host_port as u32, container_port: 80, ..Default::default() }],
         ..Default::default()
     };
     let reply = run(&mut cp, "d1", In::DeployContainer(deploy)).await;
@@ -106,7 +106,7 @@ async fn deploy_status_reconnect_stop() {
     let again = DeployContainer {
         app: app.clone(),
         image: "nginx:alpine".into(),
-        ports: vec![PortMapping { host_port: host_port as u32, container_port: 80 }],
+        ports: vec![PortMapping { host_port: host_port as u32, container_port: 80, ..Default::default() }],
         ..Default::default()
     };
     let reply = run(&mut cp, "d2", In::DeployContainer(again)).await;
@@ -214,7 +214,7 @@ impl Env {
             image: image.into(),
             env: [("SECRET".to_string(), "s3cr3t-value".to_string())].into(),
             secret_keys: vec!["SECRET".into()],
-            ports: vec![PortMapping { host_port: host_port as u32, container_port: 80 }],
+            ports: vec![PortMapping { host_port: host_port as u32, container_port: 80, ..Default::default() }],
             health,
             ..Default::default()
         })

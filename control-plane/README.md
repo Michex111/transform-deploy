@@ -220,8 +220,18 @@ transform-cp secrets rewrap                         # moves every organization's
 Static sites are uploaded to `CP_SITES_BUCKET` under `<CP_SITES_PREFIX>/<org id>/<service env id>` (the bucket and
 region default to the object storage above, so this needs S3: the directory store cannot presign downloads for the agent).
 
-Known limits at this point: containers get no CPU or memory limits yet and orgs share a network (the agent protocol
-adds both in Phase 7), and nothing routes traffic to a service yet (Phase 8, the edge). A deployment interrupted by
+**Isolation on the host.** Every container is limited (the service's `run.resources`, else 0.25 CPU and 256 MiB;
+processes: `CP_CONTAINER_PIDS`, default 1024; no swap), runs with `no-new-privileges` and without `NET_RAW`, `MKNOD`,
+`SYS_CHROOT`, `AUDIT_WRITE` and `SETFCAP`, and joins a Docker network of its organization only, so one
+organization's containers cannot reach another's. Its port is published on the host's **private address** and
+nowhere else (`127.0.0.1` if the host has none), so only the edge router can reach it. A host tells the control plane
+its CPU count, memory, private address and labels when it connects (the agent's `--private-ip` / `--labels`); a
+platform admin can set any of these by hand with `PATCH /api/v1/hosts/{id}/settings` and then they stay set (setting a
+value to `0` or `""` gives it back to the host; `overrides` in the host's JSON lists what is set by hand). Keep
+containers away from the host itself, the private network and cloud metadata with the host's firewall: the agent
+does not manage it.
+
+Known limits at this point: nothing routes traffic to a service yet (Phase 8, the edge). A deployment interrupted by
 a lost connection is reported failed and not retried on its own; the next push or a manual deploy tries again.
 
 ### Configuration
@@ -264,6 +274,7 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_SECRETS_KEYS` | unset | `id:base64key,...` (32-byte keys, first one wraps); turns on environment variables |
 | `CP_DEPLOY_QUEUE_TIMEOUT` / `_TIMEOUT` | `5m` / `10m` | how long a deployment may wait for a host or for the agent to take it / for the agent to finish it |
 | `CP_DEPLOY_CONCURRENCY` / `_POLL` | `20` / `1s` | deployments carried out at once per api replica / how often a running one checks its command |
+| `CP_CONTAINER_PIDS` | `1024` | process limit per container |
 | `CP_PORT_MIN` / `_MAX` | `20000` / `29999` | host ports handed to services (per host) |
 | `CP_SITES_BUCKET` / `_REGION` / `_ENDPOINT` / `_PREFIX` | the S3 settings above / `sites` | where agents publish static sites |
 | `CP_LOG_LEVEL` | `info` | |

@@ -17,6 +17,9 @@ type Querier interface {
 	AdvanceServiceEnv(ctx context.Context, arg AdvanceServiceEnvParams) error
 	// The lowest free port of the range on the host, or no row when the range is full.
 	AllocatePort(ctx context.Context, arg AllocatePortParams) (PortAllocation, error)
+	// What the agent says about its machine. A fact the agent does not know (null) and a field an
+	// administrator set by hand both stay as they are.
+	ApplyHostReport(ctx context.Context, arg ApplyHostReportParams) error
 	ArchiveProject(ctx context.Context, arg ArchiveProjectParams) (int64, error)
 	BumpEnvVersion(ctx context.Context, arg BumpEnvVersionParams) (ServiceEnv, error)
 	CancelPendingCommand(ctx context.Context, requestID string) (AgentCommand, error)

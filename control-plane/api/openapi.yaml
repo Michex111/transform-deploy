@@ -1146,6 +1146,10 @@ components:
         labels:
           type: object
           additionalProperties: { type: string }
+        overrides:
+          type: array
+          description: Fields an administrator set by hand; the host's own report does not replace them.
+          items: { type: string, enum: [cpus, mem_total, private_ip, labels] }
         last_seen_at: { type: string, format: date-time, nullable: true }
         cert_expires_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }

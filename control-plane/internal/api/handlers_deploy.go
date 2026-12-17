@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -18,14 +17,13 @@ import (
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/deploy"
 	"transform-deploy/control-plane/internal/gitprovider"
+	"transform-deploy/control-plane/internal/hostinfo"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
 )
 
 const maxEnvVars = 200
-
-var reLabel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,62}$`)
 
 func errUnprocessable(code, detail string) *Error {
 	return newErr(http.StatusUnprocessableEntity, code, "Unprocessable request", detail)
@@ -569,17 +567,7 @@ func (s *Server) DeployProject(ctx context.Context, req apigen.DeployProjectRequ
 	return apigen.DeployProject202JSONResponse(apigen.DeployProjectResponse{PushId: push.ID, Sha: head}), nil
 }
 
-func validSelector(m map[string]string) bool {
-	if len(m) > 16 {
-		return false
-	}
-	for k, v := range m {
-		if !reLabel.MatchString(k) || (v != "" && !reLabel.MatchString(v)) {
-			return false
-		}
-	}
-	return true
-}
+func validSelector(m map[string]string) bool { return hostinfo.ValidLabels(m, true) }
 
 func (s *Server) UpdateEnvironment(ctx context.Context, req apigen.UpdateEnvironmentRequestObject) (apigen.UpdateEnvironmentResponseObject, error) {
 	a, err := s.requireOrg(ctx, req.Org, auth.RoleAdmin)
@@ -636,9 +624,19 @@ func (s *Server) UpdateHost(ctx context.Context, req apigen.UpdateHostRequestObj
 		}
 		labels = *req.Body.Labels
 	}
+	// A value set here is the administrator's and the host's own report no longer replaces it;
+	// clearing a value (0 or "") hands the field back to the host.
+	overridden := map[string]bool{}
+	for _, f := range h.Overridden {
+		overridden[f] = true
+	}
 	cpus, mem, ip := h.Cpus, h.MemTotal, h.PrivateIp
+	if req.Body.Labels != nil {
+		overridden[hostinfo.FieldLabels] = true
+	}
 	if req.Body.Cpus != nil {
 		cpus.Int32, cpus.Valid = int32(min(*req.Body.Cpus, 4096)), *req.Body.Cpus > 0 //nolint:gosec // bounded by the schema
+		overridden[hostinfo.FieldCPUs] = cpus.Valid
 	}
 	if req.Body.MemTotal != nil {
 		if *req.Body.MemTotal > 0 {
@@ -647,6 +645,7 @@ func (s *Server) UpdateHost(ctx context.Context, req apigen.UpdateHostRequestObj
 		} else {
 			mem = nil
 		}
+		overridden[hostinfo.FieldMemTotal] = mem != nil
 	}
 	if req.Body.PrivateIp != nil {
 		if *req.Body.PrivateIp == "" {
@@ -658,12 +657,20 @@ func (s *Server) UpdateHost(ctx context.Context, req apigen.UpdateHostRequestObj
 			}
 			ip = &addr
 		}
+		overridden[hostinfo.FieldPrivateIP] = ip != nil
 	}
+	names := make([]string, 0, len(overridden))
+	for f, on := range overridden {
+		if on {
+			names = append(names, f)
+		}
+	}
+	sort.Strings(names)
 	raw, _ := json.Marshal(labels)
 	var out db.Host
 	err = s.Store.WithTx(ctx, func(q *db.Queries) error {
 		var err error
-		if out, err = q.UpdateHostSettings(ctx, db.UpdateHostSettingsParams{ID: h.ID, Labels: raw, Cpus: cpus, MemTotal: mem, PrivateIp: ip}); err != nil {
+		if out, err = q.UpdateHostSettings(ctx, db.UpdateHostSettingsParams{ID: h.ID, Labels: raw, Cpus: cpus, MemTotal: mem, PrivateIp: ip, Overridden: names}); err != nil {
 			return err
 		}
 		return s.audit(ctx, q, uuid.Nil, p, "host.update", "host", h.ID.String(), map[string]any{"name": h.Name, "labels": labels})

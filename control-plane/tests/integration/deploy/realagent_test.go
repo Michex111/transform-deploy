@@ -135,6 +135,9 @@ func TestARealAgentRunsWhatTheControlPlaneDeploys(t *testing.T) {
 	_, _ = w.pushHead(zero)
 	w.giveAPISecrets()
 	se := w.serviceEnv("worker")
+	// The organization's network is made by the agent; it is this test's own (named after its org id).
+	network := "transform-net-" + w.org.ID.String()
+	t.Cleanup(func() { _ = exec.CommandContext(context.Background(), "docker", "network", "rm", network).Run() }) //nolint:gosec // this test's own network
 	// The agent names the container "transform-<app>" (and keeps the previous one as "-PREV" during a replacement).
 	// These names derive from this test's own service environment, so they belong to no one else.
 	app := "transform-" + agentgw.AppName(se.ID)
@@ -171,7 +174,33 @@ func TestARealAgentRunsWhatTheControlPlaneDeploys(t *testing.T) {
 	}
 	var port int
 	w.q(`select port from deployment_targets where deployment_id = $1`, d.ID).scan(&port)
-	conn, err := dial(port)
+	// The port is published on the host's own address (what the agent reported), not on every interface.
+	var addr string
+	w.q(`select coalesce(host(private_ip), '127.0.0.1') from hosts where id = $1`, h.Host.ID).scan(&addr)
+	if got := dockerOut(t, "port", app, "9000/tcp"); strings.TrimSpace(got) != addr+":"+strconv.Itoa(port) {
+		t.Fatalf("published on %q, want %s:%d", got, addr, port)
+	}
+	if addr != "127.0.0.1" {
+		if c, err := dial("127.0.0.1", port); err == nil {
+			_ = c.Close()
+			t.Fatalf("the service also answers on 127.0.0.1:%d although it is published on %s", port, addr)
+		}
+	}
+	// Limits, hardening and the organization's network, as the agent applied them.
+	for format, want := range map[string]string{
+		"{{.HostConfig.Memory}}":      strconv.FormatInt(256<<20, 10),
+		"{{.HostConfig.NanoCpus}}":    "250000000",
+		"{{.HostConfig.PidsLimit}}":   "1024",
+		"{{.HostConfig.SecurityOpt}}": "[no-new-privileges]",
+	} {
+		if got := dockerOut(t, "inspect", "-f", format, app); got != want {
+			t.Errorf("%s = %s, want %s", format, got, want)
+		}
+	}
+	if got := dockerOut(t, "inspect", "-f", "{{json .NetworkSettings.Networks}}", app); !strings.Contains(got, network) {
+		t.Errorf("the container is not on %s: %s", network, got)
+	}
+	conn, err := dial(addr, port)
 	if err != nil {
 		t.Fatalf("the service does not listen on its host port %d: %v", port, err)
 	}
@@ -225,7 +254,7 @@ func TestARealAgentRunsWhatTheControlPlaneDeploys(t *testing.T) {
 	if got := dockerOut(t, "inspect", "-f", "{{.State.Running}} {{.Config.Image}}", app); !strings.HasPrefix(got, "true ") || !strings.HasSuffix(got, good) {
 		t.Fatalf("the previous version is not running any more: %s", got)
 	}
-	conn, err = dial(port)
+	conn, err = dial(addr, port)
 	if err != nil {
 		t.Fatalf("the previous version stopped listening: %v", err)
 	}
@@ -249,6 +278,6 @@ func (w *world) waitStatusLong(id uuid.UUID, d time.Duration, want ...string) (o
 	return out
 }
 
-func dial(port int) (net.Conn, error) {
-	return (&net.Dialer{Timeout: 3 * time.Second}).DialContext(context.Background(), "tcp", "127.0.0.1:"+strconv.Itoa(port))
+func dial(addr string, port int) (net.Conn, error) {
+	return (&net.Dialer{Timeout: 3 * time.Second}).DialContext(context.Background(), "tcp", net.JoinHostPort(addr, strconv.Itoa(port)))
 }

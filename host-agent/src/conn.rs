@@ -97,6 +97,7 @@ async fn hello(agent: &Agent) -> AgentMessage {
             hostname: hostname::get().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default(),
             capabilities: vec!["container".into(), "logs".into(), "static_site".into(), "metrics".into()],
             apps: managed_apps(agent).await,
+            host: Some(crate::host::info(&agent.cfg)),
         }),
     )
 }

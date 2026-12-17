@@ -1,6 +1,9 @@
 use bollard::{
     auth::DockerCredentials,
-    models::{ContainerCreateBody, HostConfig, PortBinding, RestartPolicy, RestartPolicyNameEnum},
+    models::{
+        ContainerCreateBody, EndpointSettings, HostConfig, NetworkCreateRequest, NetworkingConfig, PortBinding,
+        RestartPolicy, RestartPolicyNameEnum,
+    },
     query_parameters::{
         CreateContainerOptionsBuilder, CreateImageOptionsBuilder, InspectContainerOptions,
         ListContainersOptionsBuilder, LogsOptionsBuilder, RemoveContainerOptionsBuilder,
@@ -15,6 +18,9 @@ use std::collections::HashMap;
 pub enum DockerError {
     #[error("not found: {0}")]
     NotFound(String),
+    /// Something with the name we need exists and is not ours.
+    #[error("{0}")]
+    Foreign(String),
     #[error(transparent)]
     Api(#[from] bollard::errors::Error),
 }
@@ -50,7 +56,14 @@ pub struct DeploySpec {
     pub image: String,
     pub env: HashMap<String, String>,
     pub ports: Vec<(u16, u16)>, // (host, container)
+    /// Address each port is bound to, in the order of `ports`; `None` = every interface.
+    pub bind: Vec<Option<std::net::IpAddr>>,
     pub labels: HashMap<String, String>,
+    pub limits: crate::isolation::Limits,
+    /// Docker network to join (made by `ensure_network`); `None` = the default bridge.
+    pub network: Option<String>,
+    /// Name other containers on `network` reach this one by.
+    pub alias: String,
 }
 
 #[derive(Clone)]
@@ -69,7 +82,13 @@ impl Engine {
 
     pub async fn pull(&self, image: &str, creds: Option<DockerCredentials>) -> Result<(), DockerError> {
         let (repo, tag) = split_image(image);
-        let opts = CreateImageOptionsBuilder::default().from_image(repo).tag(tag).build();
+        let builder = CreateImageOptionsBuilder::default().from_image(repo);
+        // A reference pinned by digest names its own version: it takes no tag.
+        let opts = match tag {
+            Some(tag) => builder.tag(tag),
+            None => builder,
+        }
+        .build();
         let mut pull = self.docker.create_image(Some(opts), None, creds);
         while let Some(item) = pull.next().await {
             item?;
@@ -90,21 +109,39 @@ impl Engine {
     pub async fn create_and_start(&self, spec: DeploySpec) -> Result<String, DockerError> {
         let mut bindings = HashMap::new();
         let mut exposed = Vec::new();
-        for (host, cont) in &spec.ports {
+        for (i, (host, cont)) in spec.ports.iter().enumerate() {
             let key = format!("{cont}/tcp");
             exposed.push(key.clone());
-            bindings.insert(
-                key,
-                Some(vec![PortBinding { host_ip: None, host_port: Some(host.to_string()) }]),
-            );
+            let host_ip = spec.bind.get(i).copied().flatten().map(|ip| ip.to_string());
+            bindings
+                .entry(key)
+                .or_insert_with(|| Some(Vec::new()))
+                .get_or_insert_with(Vec::new)
+                .push(PortBinding { host_ip, host_port: Some(host.to_string()) });
         }
+        let networking_config = spec.network.as_ref().map(|net| NetworkingConfig {
+            endpoints_config: Some(HashMap::from([(
+                net.clone(),
+                EndpointSettings { aliases: Some(vec![spec.alias.clone()]), ..Default::default() },
+            )])),
+        });
         let body = ContainerCreateBody {
             image: Some(spec.image.clone()),
             env: Some(spec.env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
             exposed_ports: Some(exposed),
             labels: Some(spec.labels),
+            networking_config,
             host_config: Some(HostConfig {
                 port_bindings: Some(bindings),
+                network_mode: spec.network.clone(),
+                nano_cpus: spec.limits.nano_cpus,
+                memory: spec.limits.memory,
+                memory_swap: spec.limits.memory_swap,
+                pids_limit: spec.limits.pids,
+                // Whatever the image's user does, it cannot gain privileges through setuid or file capabilities,
+                // and it never has the capabilities that only an attacker wants.
+                security_opt: Some(vec!["no-new-privileges".to_string()]),
+                cap_drop: Some(crate::isolation::DROPPED_CAPS.iter().map(|c| (*c).to_string()).collect()),
                 // Containers should survive agent and host restarts.
                 restart_policy: Some(RestartPolicy {
                     name: Some(RestartPolicyNameEnum::UNLESS_STOPPED),
@@ -127,6 +164,44 @@ impl Engine {
             return Err(e.into());
         }
         Ok(create.id)
+    }
+
+    /// Makes sure the network `name` exists and is ours. Two deploys racing to create it both succeed.
+    pub async fn ensure_network(&self, name: &str) -> Result<(), DockerError> {
+        use crate::isolation::LABEL_NETWORK;
+        match self.docker.inspect_network(name, None).await {
+            Ok(n) => return self.check_network(name, n),
+            Err(bollard::errors::Error::DockerResponseServerError { status_code: 404, .. }) => {}
+            Err(e) => return Err(e.into()),
+        }
+        let req = NetworkCreateRequest {
+            name: name.to_string(),
+            driver: Some("bridge".into()),
+            labels: Some(HashMap::from([(LABEL_MANAGED.to_string(), "true".to_string()), (LABEL_NETWORK.to_string(), name.to_string())])),
+            // Containers on this network may talk to each other (one group, one trust domain), and
+            // to the internet through NAT, but not to containers on any other network.
+            ..Default::default()
+        };
+        match self.docker.create_network(req).await {
+            Ok(_) => Ok(()),
+            // Lost the race, or a same-named network appeared: verify what is there.
+            Err(bollard::errors::Error::DockerResponseServerError { status_code: 409, .. }) => {
+                let n = self.docker.inspect_network(name, None).await?;
+                self.check_network(name, n)
+            }
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// A network with our name that we did not make is not ours to put containers on.
+    fn check_network(&self, name: &str, n: bollard::models::NetworkInspect) -> Result<(), DockerError> {
+        let ours = n.labels.as_ref().and_then(|l| l.get(LABEL_MANAGED)).is_some_and(|v| v == "true");
+        let sane = n.driver.as_deref() == Some("bridge") && n.internal != Some(true);
+        if ours && sane {
+            Ok(())
+        } else {
+            Err(DockerError::Foreign(format!("network {name} exists but is not a bridge network created by this agent; refusing to use it")))
+        }
     }
 
     /// The container's environment as configured at creation.
@@ -300,10 +375,17 @@ impl Engine {
     }
 }
 
-fn split_image(image: &str) -> (&str, &str) {
-    // Tag is after the last ':' unless that colon belongs to a registry port.
+/// Splits an image reference into what to pull and the tag to ask for.
+///
+/// `repo@sha256:...` is pinned by digest and has no tag. Otherwise the tag is
+/// after the last ':' unless that colon belongs to a registry port, and a
+/// reference without one means `latest`.
+pub fn split_image(image: &str) -> (&str, Option<&str>) {
+    if image.contains('@') {
+        return (image, None);
+    }
     match image.rsplit_once(':') {
-        Some((repo, tag)) if !tag.contains('/') => (repo, tag),
-        _ => (image, "latest"),
+        Some((repo, tag)) if !tag.contains('/') => (repo, Some(tag)),
+        _ => (image, Some("latest")),
     }
 }

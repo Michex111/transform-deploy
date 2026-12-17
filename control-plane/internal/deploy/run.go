@@ -287,6 +287,14 @@ func (d *Deployer) dispatch(ctx context.Context, dep db.Deployment, tg db.Deploy
 	if tg.Port.Valid {
 		in.HostPort = int(tg.Port.Int32)
 	}
+	in.Pids = d.Cfg.ContainerPids
+	host, err := d.Store.GetHost(ctx, tg.HostID)
+	if err != nil {
+		return err
+	}
+	if host.PrivateIp != nil {
+		in.HostIP = host.PrivateIp.String()
+	}
 	secrets := secretValues(vars, rs)
 	ttl := d.Cfg.QueueTimeout + d.Cfg.RunTimeout + time.Minute
 	switch dep.ServiceType {

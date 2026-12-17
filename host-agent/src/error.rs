@@ -44,6 +44,7 @@ impl From<DockerError> for AgentError {
     fn from(e: DockerError) -> Self {
         match e {
             DockerError::NotFound(n) => Self::NotFound(n),
+            DockerError::Foreign(m) => Self::AlreadyExists(m),
             DockerError::Api(e) => Self::Internal(e.to_string()),
         }
     }

@@ -23,7 +23,7 @@ fn container_names_are_prefixed() {
 
 #[test]
 fn ports_reject_zero_and_overflow() {
-    let pm = |h, c| PortMapping { host_port: h, container_port: c };
+    let pm = |h, c| PortMapping { host_port: h, container_port: c, host_ip: String::new() };
     assert_eq!(parse_ports(&[pm(8080, 80)]).unwrap(), vec![(8080, 80)]);
     assert!(parse_ports(&[pm(0, 80)]).is_err());
     assert!(parse_ports(&[pm(8080, 70000)]).is_err());
@@ -94,4 +94,12 @@ fn registry_auth_parsing() {
     assert_eq!(c.username.as_deref(), Some("u"));
     assert!(parse_registry_auth("%%%").is_err());
     assert!(parse_registry_auth(&base64::engine::general_purpose::STANDARD.encode("nope")).is_err());
+}
+
+#[test]
+fn health_checks_reach_the_container_where_it_is_published() {
+    let plan = HealthPlan::from_request(Some(&http(0, "/", 0, 0)), &[(8080, 80)]).unwrap();
+    assert_eq!(plan.host, "127.0.0.1");
+    assert_eq!(plan.reaching("10.1.2.3".into()).host, "10.1.2.3");
+    assert_eq!(HealthPlan::from_request(None, &[]).unwrap().host, "127.0.0.1");
 }

@@ -35,7 +35,17 @@ where id = $1 and status <> 'disabled';
 update hosts set status = 'offline' where id = $1 and status = 'online';
 
 -- name: SetHostResources :exec
-update hosts set mem_total = $2 where id = $1;
+update hosts set mem_total = $2 where id = $1 and not ('mem_total' = any(overridden));
+
+-- name: ApplyHostReport :exec
+-- What the agent says about its machine. A fact the agent does not know (null) and a field an
+-- administrator set by hand both stay as they are.
+update hosts set
+    cpus       = case when 'cpus' = any(overridden) or sqlc.narg('cpus')::integer is null then cpus else sqlc.narg('cpus')::integer end,
+    mem_total  = case when 'mem_total' = any(overridden) or sqlc.narg('mem_total')::bigint is null then mem_total else sqlc.narg('mem_total')::bigint end,
+    private_ip = case when 'private_ip' = any(overridden) or sqlc.narg('private_ip')::inet is null then private_ip else sqlc.narg('private_ip')::inet end,
+    labels     = case when 'labels' = any(overridden) or sqlc.narg('labels')::jsonb is null then labels else sqlc.narg('labels')::jsonb end
+where id = sqlc.arg('id');
 
 -- name: TouchHostSeen :exec
 update hosts set last_seen_at = now() where id = $1;

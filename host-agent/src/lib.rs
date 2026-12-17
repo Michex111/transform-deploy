@@ -4,6 +4,8 @@ pub mod deploy;
 pub mod dispatch;
 pub mod docker;
 pub mod error;
+pub mod host;
+pub mod isolation;
 pub mod logs;
 pub mod metrics;
 pub mod redact;

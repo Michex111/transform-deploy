@@ -18,6 +18,8 @@ type Deploy struct {
 	PortMin, PortMax int
 	// Concurrency is how many deployments one replica drives at once.
 	Concurrency int
+	// ContainerPids caps the processes in one container (fork bombs).
+	ContainerPids int
 	// Poll is how often a running deployment looks at its command.
 	Poll time.Duration
 	// SitesBucket, SitesRegion and SitesEndpoint say where hosts publish static sites.
@@ -37,6 +39,7 @@ func (r *reader) loadDeploy() Deploy {
 		PortMax:       r.integer("CP_PORT_MAX", 29999),
 		Concurrency:   r.integer("CP_DEPLOY_CONCURRENCY", 20),
 		Poll:          r.dur("CP_DEPLOY_POLL", time.Second),
+		ContainerPids: r.integer("CP_CONTAINER_PIDS", 1024),
 		SitesBucket:   r.str("CP_SITES_BUCKET", ""),
 		SitesRegion:   r.str("CP_SITES_REGION", ""),
 		SitesEndpoint: r.str("CP_SITES_ENDPOINT", ""),
@@ -54,6 +57,9 @@ func (d Deploy) validate() []error {
 	}
 	if d.Concurrency < 1 || d.Concurrency > 500 {
 		errs = append(errs, errors.New("CP_DEPLOY_CONCURRENCY must be between 1 and 500"))
+	}
+	if d.ContainerPids < 16 || d.ContainerPids > 65536 {
+		errs = append(errs, errors.New("CP_CONTAINER_PIDS must be between 16 and 65536"))
 	}
 	if d.Poll < 10*time.Millisecond || d.Poll > time.Minute {
 		errs = append(errs, errors.New("CP_DEPLOY_POLL must be between 10ms and 1m"))

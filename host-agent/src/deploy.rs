@@ -8,6 +8,7 @@ use crate::{
     dispatch::Ctx,
     docker::{Container, DeploySpec, LABEL_APP, LABEL_DEPLOY_ID, LABEL_MANAGED, PREV_SUFFIX},
     error::AgentError,
+    isolation,
     pb::{command_result::Detail, *},
     redact::Redactor,
     state::AppRecord,
@@ -81,6 +82,7 @@ pub fn prev_name(name: &str) -> String {
     format!("{name}{PREV_SUFFIX}")
 }
 
+const LOCALHOST: &str = "127.0.0.1";
 const DEFAULT_TIMEOUT_SECS: u64 = 60;
 const DEFAULT_INTERVAL_SECS: u64 = 2;
 /// With no health check configured, the container must still be running after this.
@@ -92,14 +94,22 @@ pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<Command
         return Err(AgentError::InvalidArgument("image is required".into()));
     }
     let ports = parse_ports(&req.ports)?;
+    let bind = isolation::bind_addresses(&req.ports)?;
+    let limits = isolation::limits(req.resources.as_ref())?;
+    let network = isolation::network_name(&req.network)?;
+    let extra = isolation::extra_labels(&req.labels)?;
     let creds = parse_registry_auth(&req.registry_auth)?;
-    let health = HealthPlan::from_request(req.health.as_ref(), &ports)?;
+    let health = HealthPlan::from_request(req.health.as_ref(), &ports)?.reaching(isolation::probe_host(&bind));
     let agent = &ctx.agent;
     let _guard = agent.lock_app(&req.app).await;
 
     let name = container_name(&req.app);
     let prev = prev_name(&name);
     find_ours(ctx, &name).await?; // fail before pulling anything
+    if let Some(net) = &network {
+        // Also before pulling: a network we cannot use is a reason to stop now.
+        agent.docker.ensure_network(net).await?;
+    }
 
     // Pulling changes nothing on the host yet, so cancelling here is free.
     ctx.progress("pulling", &req.image).await;
@@ -113,7 +123,9 @@ pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<Command
     // Point of no return: from here every failure path restores the old container.
     ctx.progress("starting", &name).await;
     let had_old = hold_old_aside(ctx, &name, &prev).await?;
-    let labels = HashMap::from([
+    // The agent's own labels go last, so nothing the control plane sent can replace them.
+    let mut labels = extra;
+    labels.extend([
         (LABEL_MANAGED.to_string(), "true".to_string()),
         (LABEL_APP.to_string(), req.app.clone()),
         (LABEL_DEPLOY_ID.to_string(), ctx.request_id.clone()),
@@ -125,7 +137,11 @@ pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<Command
             image: req.image.clone(),
             env: req.env.clone(),
             ports: ports.clone(),
+            bind,
             labels,
+            limits,
+            network,
+            alias: req.app.clone(),
         })
         .await;
 
@@ -262,12 +278,14 @@ pub struct HealthPlan {
     pub probe: Probe,
     pub timeout: Duration,
     pub interval: Duration,
+    /// Address the probe connects to: where the container's port is published.
+    pub host: String,
 }
 
 impl HealthPlan {
     pub fn from_request(h: Option<&HealthCheck>, ports: &[(u16, u16)]) -> Result<Self, AgentError> {
         let Some(h) = h else {
-            return Ok(Self { probe: Probe::Settle, timeout: SETTLE, interval: Duration::from_secs(1) });
+            return Ok(Self { probe: Probe::Settle, timeout: SETTLE, interval: Duration::from_secs(1), host: LOCALHOST.into() });
         };
         let probe = match &h.check {
             None => Probe::Settle,
@@ -290,7 +308,14 @@ impl HealthPlan {
             timeout: if matches!(probe, Probe::Settle) { SETTLE } else { secs(h.timeout_secs, DEFAULT_TIMEOUT_SECS) },
             interval: secs(h.interval_secs, DEFAULT_INTERVAL_SECS),
             probe,
+            host: LOCALHOST.into(),
         })
+    }
+
+    /// Probe the container at `host` instead of this machine's loopback.
+    pub fn reaching(mut self, host: String) -> Self {
+        self.host = host;
+        self
     }
 
     fn describe(&self) -> String {
@@ -312,6 +337,15 @@ fn host_port(port: u32, ports: &[(u16, u16)]) -> Result<u16, AgentError> {
             .ok_or_else(|| AgentError::InvalidArgument("health check needs a port, and the deploy maps none".into()));
     }
     self::port(port, "health port")
+}
+
+/// An IPv6 address needs brackets in a URL.
+fn url_host(host: &str) -> String {
+    if host.contains(':') {
+        format!("[{host}]")
+    } else {
+        host.to_string()
+    }
 }
 
 /// 0 means any 2xx.
@@ -352,14 +386,14 @@ async fn wait_healthy(ctx: &Ctx, name: &str, plan: &HealthPlan) -> Result<(), Fa
                 }
             }
             Probe::Http { port, path, expect_status } => {
-                match http.get(format!("http://127.0.0.1:{port}{path}")).send().await {
+                match http.get(format!("http://{}:{port}{path}", url_host(&plan.host))).send().await {
                     Ok(r) if status_matches(*expect_status, r.status().as_u16()) => return Ok(()),
                     Ok(r) => last = format!("GET {path} returned {}", r.status().as_u16()),
                     Err(e) => last = format!("GET {path} failed: {}", e.without_url()),
                 }
             }
             Probe::Tcp { port } => {
-                match tokio::time::timeout(Duration::from_secs(3), tokio::net::TcpStream::connect(("127.0.0.1", *port))).await {
+                match tokio::time::timeout(Duration::from_secs(3), tokio::net::TcpStream::connect((plan.host.as_str(), *port))).await {
                     Ok(Ok(_)) => return Ok(()),
                     Ok(Err(e)) => last = format!("tcp :{port} failed: {e}"),
                     Err(_) => last = format!("tcp :{port} timed out"),

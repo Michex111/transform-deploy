@@ -121,7 +121,7 @@ async fn invalid_container_arguments_are_rejected_before_touching_docker() {
     let bad_port = DeployContainer {
         app: "web".into(),
         image: "busybox".into(),
-        ports: vec![PortMapping { host_port: 0, container_port: 80 }],
+        ports: vec![PortMapping { host_port: 0, container_port: 80, ..Default::default() }],
         ..Default::default()
     };
     cp.send(command("v3", Some(In::DeployContainer(bad_port)))).await;

@@ -1446,15 +1446,16 @@ func (q *Queries) UpdateEnvironmentSelector(ctx context.Context, arg UpdateEnvir
 }
 
 const updateHostSettings = `-- name: UpdateHostSettings :one
-update hosts set labels = $2, cpus = $3, mem_total = $4, private_ip = $5 where id = $1 returning id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at
+update hosts set labels = $2, cpus = $3, mem_total = $4, private_ip = $5, overridden = $6 where id = $1 returning id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at, overridden
 `
 
 type UpdateHostSettingsParams struct {
-	ID        uuid.UUID
-	Labels    []byte
-	Cpus      pgtype.Int4
-	MemTotal  *int64
-	PrivateIp *netip.Addr
+	ID         uuid.UUID
+	Labels     []byte
+	Cpus       pgtype.Int4
+	MemTotal   *int64
+	PrivateIp  *netip.Addr
+	Overridden []string
 }
 
 func (q *Queries) UpdateHostSettings(ctx context.Context, arg UpdateHostSettingsParams) (Host, error) {
@@ -1464,6 +1465,7 @@ func (q *Queries) UpdateHostSettings(ctx context.Context, arg UpdateHostSettings
 		arg.Cpus,
 		arg.MemTotal,
 		arg.PrivateIp,
+		arg.Overridden,
 	)
 	var i Host
 	err := row.Scan(
@@ -1482,6 +1484,7 @@ func (q *Queries) UpdateHostSettings(ctx context.Context, arg UpdateHostSettings
 		&i.Hostname,
 		&i.Capabilities,
 		&i.CertExpiresAt,
+		&i.Overridden,
 	)
 	return i, err
 }

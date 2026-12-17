@@ -390,3 +390,125 @@ func TestWithoutAKeyRingEnvironmentVariablesAreUnavailable(t *testing.T) {
 	}
 	_ = db.Deployment{}
 }
+
+// ---------------------------------------------------------------- Phase 7: what a host says about itself
+
+func ptrTo[T any](v T) *T { return &v }
+
+func TestAHostDescribesItselfAndAnAdminCanOverrideIt(t *testing.T) {
+	w := newWorld(t, withEnv("CP_BOOTSTRAP_ADMIN_SUBS", "sub-root"))
+	rootAdmin := newActor(t, w.app, "root")
+	info := &pb.HostInfo{Cpus: 16, MemTotal: 32 << 30, PrivateIp: "10.4.5.6", Labels: map[string]string{"pool": "gpu"}}
+	h := w.addHost("reporter", reporting(info))
+	got, err := w.app.Store.GetHost(context.Background(), h.Host.ID)
+	must(t, err)
+	if !got.Cpus.Valid || got.Cpus.Int32 != 16 || got.MemTotal == nil || *got.MemTotal != 32<<30 || got.PrivateIp == nil || got.PrivateIp.String() != "10.4.5.6" || !strings.Contains(string(got.Labels), "gpu") {
+		t.Fatalf("%+v", got)
+	}
+	if len(got.Overridden) != 0 {
+		t.Fatalf("a report is not an override: %v", got.Overridden)
+	}
+
+	// An administrator's value wins over the report, and keeps winning when the host reconnects.
+	patch := "/api/v1/hosts/" + h.Host.ID.String() + "/settings"
+	if r := rootAdmin.Do("PATCH", patch, map[string]any{"private_ip": "10.9.9.9", "cpus": 4}); r.Status != 200 || !strings.Contains(r.Body, `"overrides":["cpus","private_ip"]`) {
+		t.Fatalf("%d %s", r.Status, r.Body)
+	}
+	h.disconnect()
+	h.connect()
+	got, _ = w.app.Store.GetHost(context.Background(), h.Host.ID)
+	if got.PrivateIp.String() != "10.9.9.9" || got.Cpus.Int32 != 4 {
+		t.Fatalf("a report replaced an administrator's value: %v %v", got.PrivateIp, got.Cpus)
+	}
+	if *got.MemTotal != 32<<30 || !strings.Contains(string(got.Labels), "gpu") {
+		t.Fatalf("what nobody overrode must follow the host: %+v", got)
+	}
+	// Even the metrics report, which also carries the memory size, leaves an override alone.
+	must(t, w.app.Store.SetHostResources(context.Background(), db.SetHostResourcesParams{ID: h.Host.ID, MemTotal: ptrTo(int64(64 << 30))}))
+	if got, _ = w.app.Store.GetHost(context.Background(), h.Host.ID); *got.MemTotal != 64<<30 {
+		t.Fatal("metrics should still update memory that nobody overrode")
+	}
+	if r := rootAdmin.Do("PATCH", patch, map[string]any{"mem_total": int64(8 << 30)}); r.Status != 200 {
+		t.Fatal(r.Body)
+	}
+	must(t, w.app.Store.SetHostResources(context.Background(), db.SetHostResourcesParams{ID: h.Host.ID, MemTotal: ptrTo(int64(64 << 30))}))
+	if got, _ = w.app.Store.GetHost(context.Background(), h.Host.ID); *got.MemTotal != 8<<30 {
+		t.Fatal("metrics replaced an override")
+	}
+
+	// Clearing a value hands the field back to the host, which fills it at its next Hello.
+	if r := rootAdmin.Do("PATCH", patch, map[string]any{"private_ip": "", "cpus": 0}); r.Status != 200 || strings.Contains(r.Body, `"private_ip":"10.9.9.9"`) {
+		t.Fatalf("%d %s", r.Status, r.Body)
+	}
+	h.disconnect()
+	h.connect()
+	got, _ = w.app.Store.GetHost(context.Background(), h.Host.ID)
+	if got.PrivateIp.String() != "10.4.5.6" || got.Cpus.Int32 != 16 {
+		t.Fatalf("%v %v", got.PrivateIp, got.Cpus)
+	}
+}
+
+func TestNonsenseInAHelloIsIgnoredAndTheHostStillWorks(t *testing.T) {
+	w := newWorld(t)
+	bad := &pb.HostInfo{Cpus: 1 << 30, MemTotal: 1 << 63, PrivateIp: "169.254.169.254", Labels: map[string]string{"bad label": "x"}}
+	h := w.addHost("liar", reporting(bad))
+	got, _ := w.app.Store.GetHost(context.Background(), h.Host.ID)
+	if got.Status != "online" || got.Cpus.Valid || got.MemTotal != nil || got.PrivateIp != nil || strings.ReplaceAll(string(got.Labels), " ", "") != "{}" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestContainersArePublishedOnThePrivateAddressLimitedAndIsolated(t *testing.T) {
+	w := newWorld(t)
+	h := w.addHost("private", reporting(&pb.HostInfo{PrivateIp: "10.4.5.6"}), capacity(8, 16384))
+	_, _ = w.pushHead(zero)
+	w.giveAPISecrets()
+	w.finishBuild(w.lastBuild("api").ID)
+	cmd := h.next()
+	dc := cmd.GetDeployContainer()
+	if dc.Ports[0].HostIp != "10.4.5.6" {
+		t.Fatalf("%+v", dc.Ports)
+	}
+	if dc.Network != w.org.ID.String() || dc.Resources == nil || dc.Resources.MemoryBytes == 0 || dc.Resources.NanoCpus == 0 || dc.Resources.PidsLimit != 1024 {
+		t.Fatalf("%+v %q", dc.Resources, dc.Network)
+	}
+	h.succeed(cmd)
+	w.settled()
+
+	// A host that has told us no address publishes on this machine only.
+	h2 := w.addHost("anonymous", capacity(8, 16384))
+	w.finishBuild(w.lastBuild("worker").ID)
+	var got *pb.DeployContainer
+	for _, hh := range []*host{h, h2} {
+		if m, err := hh.Agent.Next(5 * time.Second); err == nil && m.GetDeployContainer() != nil {
+			got = m.GetDeployContainer()
+			hh.succeed(m)
+		}
+	}
+	if got == nil {
+		t.Fatal("the worker was not deployed anywhere")
+	}
+	if got.Ports[0].HostIp != "10.4.5.6" && got.Ports[0].HostIp != "127.0.0.1" {
+		t.Fatalf("%q: a service must never be published on every interface", got.Ports[0].HostIp)
+	}
+}
+
+func TestAHostThatCannotReadItsMachineAnymoreKeepsWhatWeKnew(t *testing.T) {
+	w := newWorld(t)
+	h := w.addHost("forgetful", reporting(&pb.HostInfo{Cpus: 8, MemTotal: 8 << 30, PrivateIp: "10.4.5.6", Labels: map[string]string{"pool": "a"}}))
+	// The next time it connects it says nothing at all (an older agent, or a failed read).
+	reports.Store(h.Host.ID, &pb.HostInfo{})
+	h.disconnect()
+	h.connect()
+	got, _ := w.app.Store.GetHost(context.Background(), h.Host.ID)
+	if !got.Cpus.Valid || got.MemTotal == nil || got.PrivateIp == nil || !strings.Contains(string(got.Labels), `"pool"`) {
+		t.Fatalf("silence erased what the host had reported: %+v", got)
+	}
+	// Labels the host reports change when the host's labels change.
+	reports.Store(h.Host.ID, &pb.HostInfo{Labels: map[string]string{"pool": "b"}})
+	h.disconnect()
+	h.connect()
+	if got, _ = w.app.Store.GetHost(context.Background(), h.Host.ID); !strings.Contains(string(got.Labels), `"b"`) {
+		t.Fatalf("%s", got.Labels)
+	}
+}

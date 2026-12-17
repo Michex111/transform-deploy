@@ -42,7 +42,12 @@ type Input struct {
 	Artifact                       string // image digest, or the static archive's sha256
 	Spec                           spec.RuntimeSpec
 	HostPort                       int
-	Vars                           []Var
+	// HostIP is the address the host publishes the port on: the host's private address, so that
+	// only the edge router (and not the internet) reaches it. Empty means this machine only.
+	HostIP string
+	// Pids caps the processes of a container; 0 = no cap.
+	Pids int
+	Vars []Var
 
 	// Container services.
 	RegistryAddr string
@@ -134,8 +139,21 @@ func Assemble(in Input) (*Command, error) {
 		RegistryAuth: registry.DockerAuth(in.RegistryAddr, in.Ticket),
 	}
 	if in.Spec.Port > 0 {
-		dc.Ports = []*pb.PortMapping{{HostPort: uint32(in.HostPort), ContainerPort: uint32(in.Spec.Port)}} //nolint:gosec // validated ranges
+		hostIP := in.HostIP
+		if hostIP == "" {
+			hostIP = "127.0.0.1" // never "every interface": a service nobody can route to is safer than one anybody can reach
+		}
+		dc.Ports = []*pb.PortMapping{{HostPort: uint32(in.HostPort), ContainerPort: uint32(in.Spec.Port), HostIp: hostIP}} //nolint:gosec // validated ranges
 	}
+	// Limits are the reservation placement counted on, so a host is never promised more than it can give.
+	need := needOf(in.Spec)
+	dc.Resources = &pb.Resources{
+		NanoCpus:    uint64(need.CPU * 1e9), //nolint:gosec // positive, small
+		MemoryBytes: uint64(need.Memory),    //nolint:gosec // positive
+		PidsLimit:   uint32(in.Pids),        //nolint:gosec // validated range
+	}
+	// One network per organization: its services reach each other and nobody else's.
+	dc.Network = in.OrgID.String()
 	dc.Health = healthFor(in.Spec, in.HostPort)
 	return &Command{Msg: &pb.ControlMessage{Payload: &pb.ControlMessage_DeployContainer{DeployContainer: dc}}, Secrets: secrets}, nil
 }

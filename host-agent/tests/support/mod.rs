@@ -146,6 +146,8 @@ pub fn test_config(addr: SocketAddr) -> Config {
         heartbeat: Duration::from_millis(100),
         // Off unless a test asks for metrics, to keep other tests quiet.
         metrics_interval: Duration::ZERO,
+        private_ip: None,
+        labels: Default::default(),
     }
 }
 

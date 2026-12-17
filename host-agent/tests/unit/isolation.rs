@@ -1,0 +1,122 @@
+//! The rules a multi-tenant host depends on, without Docker.
+use std::{collections::HashMap, net::IpAddr};
+use transform_agent::{
+    config::parse_labels,
+    isolation::*,
+    pb::{PortMapping, Resources},
+};
+
+fn res(nano_cpus: u64, memory_bytes: u64, pids_limit: u32) -> Resources {
+    Resources { nano_cpus, memory_bytes, pids_limit }
+}
+
+#[test]
+fn no_resources_means_no_limits() {
+    assert_eq!(limits(None).unwrap(), Limits::default());
+    assert_eq!(limits(Some(&res(0, 0, 0))).unwrap(), Limits::default(), "zero is 'unlimited', not 'zero'");
+}
+
+#[test]
+fn limits_are_passed_through_and_swap_is_disabled() {
+    let l = limits(Some(&res(500_000_000, 256 << 20, 512))).unwrap();
+    assert_eq!(l.nano_cpus, Some(500_000_000));
+    assert_eq!(l.memory, Some(256 << 20));
+    assert_eq!(l.memory_swap, l.memory, "swap equal to memory means no swap");
+    assert_eq!(l.pids, Some(512));
+    // Only some limits: the others stay off, and swap is not touched without a memory limit.
+    let l = limits(Some(&res(0, 0, 100))).unwrap();
+    assert_eq!((l.nano_cpus, l.memory, l.memory_swap, l.pids), (None, None, None, Some(100)));
+}
+
+#[test]
+fn absurd_limits_are_refused() {
+    assert!(limits(Some(&res(0, MIN_MEMORY - 1, 0))).is_err(), "Docker's minimum is 6 MiB");
+    assert!(limits(Some(&res(0, MIN_MEMORY, 0))).is_ok());
+    assert!(limits(Some(&res(u64::MAX, 0, 0))).is_err());
+    assert!(limits(Some(&res(0, u64::MAX, 0))).is_err(), "must not wrap into a negative i64");
+    assert!(limits(Some(&res(0, 0, u32::MAX))).is_err());
+}
+
+#[test]
+fn networks_are_named_from_a_safe_alphabet() {
+    assert_eq!(network_name("").unwrap(), None);
+    assert_eq!(network_name("0c4e-9f").unwrap().as_deref(), Some("transform-net-0c4e-9f"));
+    let uuid = "7b1f0f3e-8f4a-4c55-9a71-0d0c5f6f2a11";
+    assert!(network_name(uuid).is_ok(), "an organization id fits");
+    for bad in ["-a", "A", "a_b", "a.b", "a b", "a/b", "../x", "a:b", &"x".repeat(49), "bridge\n"] {
+        assert!(network_name(bad).is_err(), "{bad:?}");
+    }
+}
+
+fn pm(ip: &str) -> PortMapping {
+    PortMapping { host_port: 20000, container_port: 80, host_ip: ip.into() }
+}
+
+#[test]
+fn ports_bind_where_they_are_told() {
+    let all = bind_addresses(&[pm(""), pm("10.1.2.3"), pm("::1"), pm("0.0.0.0")]).unwrap();
+    assert_eq!(all[0], None);
+    assert_eq!(all[1], Some("10.1.2.3".parse().unwrap()));
+    assert_eq!(all[2], Some("::1".parse().unwrap()));
+    assert_eq!(all[3], Some("0.0.0.0".parse().unwrap()));
+    for bad in ["localhost", "10.1.2", "10.1.2.3:80", "224.0.0.1", " 10.1.2.3", "10.1.2.3/8"] {
+        assert!(bind_addresses(&[pm(bad)]).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn health_checks_follow_the_bound_address() {
+    let ip = |s: &str| Some(s.parse::<IpAddr>().unwrap());
+    assert_eq!(probe_host(&[]), "127.0.0.1");
+    assert_eq!(probe_host(&[None]), "127.0.0.1");
+    assert_eq!(probe_host(&[ip("0.0.0.0")]), "127.0.0.1", "'every interface' includes loopback");
+    assert_eq!(probe_host(&[ip("::")]), "127.0.0.1");
+    assert_eq!(probe_host(&[ip("10.1.2.3"), None]), "10.1.2.3");
+    assert_eq!(probe_host(&[ip("fd00::5")]), "fd00::5");
+}
+
+#[test]
+fn the_transform_label_prefix_is_the_agents() {
+    let l = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect::<HashMap<_, _>>();
+    assert!(extra_labels(&l(&[("team", "payments"), ("com.example/x", "1")])).is_ok());
+    for k in ["transform.managed", "transform.app", "Transform.Managed", "transform.anything"] {
+        assert!(extra_labels(&l(&[(k, "false")])).is_err(), "{k}");
+    }
+    assert!(extra_labels(&l(&[("transformer", "ok")])).is_ok(), "only the dotted prefix is reserved");
+    assert!(extra_labels(&l(&[("", "x")])).is_err());
+    assert!(extra_labels(&l(&[("k", "line\nbreak")])).is_err());
+    assert!(extra_labels(&l(&[(&"k".repeat(129), "v")])).is_err());
+    assert!(extra_labels(&l(&[("k", &"v".repeat(257))])).is_err());
+    let many: HashMap<String, String> = (0..33).map(|i| (format!("k{i}"), "v".into())).collect();
+    assert!(extra_labels(&many).is_err());
+}
+
+#[test]
+fn only_private_addresses_are_picked_automatically() {
+    for ip in ["10.0.0.5", "172.16.3.4", "172.31.255.1", "192.168.1.9", "100.64.0.1", "100.127.255.254", "fd12:3456::1"] {
+        assert!(is_private(ip.parse().unwrap()), "{ip}");
+    }
+    for ip in ["8.8.8.8", "172.32.0.1", "100.128.0.1", "100.63.0.1", "127.0.0.1", "169.254.169.254", "2001:db8::1", "::1"] {
+        assert!(!is_private(ip.parse().unwrap()), "{ip}");
+    }
+}
+
+#[test]
+fn every_container_loses_the_capabilities_attackers_use() {
+    for cap in ["NET_RAW", "MKNOD", "SYS_CHROOT", "AUDIT_WRITE", "SETFCAP"] {
+        assert!(DROPPED_CAPS.contains(&cap), "{cap}");
+    }
+    assert!(!DROPPED_CAPS.contains(&"NET_BIND_SERVICE"), "applications bind low ports");
+}
+
+#[test]
+fn labels_in_the_agent_config() {
+    let l = parse_labels("pool=prod, zone=eu-1,disk=ssd").unwrap();
+    assert_eq!(l.len(), 3);
+    assert_eq!(l["zone"], "eu-1");
+    assert!(parse_labels("").unwrap().is_empty());
+    assert!(parse_labels("a=b,,c=d").unwrap().len() == 2);
+    for bad in ["novalue", "=x", "x=", "a b=c", "a=b c", "a=b=c", &format!("k={}", "v".repeat(64))] {
+        assert!(parse_labels(bad).is_err(), "{bad:?}");
+    }
+}
