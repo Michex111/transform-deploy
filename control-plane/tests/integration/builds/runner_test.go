@@ -575,3 +575,76 @@ func dirEntries(t *testing.T, dir string) int {
 	must(t, err)
 	return len(m)
 }
+
+// The plan's limit, not the platform setting, decides how many builds one organization runs at once.
+func TestTheOrganizationsOwnLimitOverridesThePlatformSetting(t *testing.T) {
+	// The platform setting would allow two; the limit function says one for alpha and unlimited for globex.
+	var alphaID uuid.UUID
+	r := newRig(t, func(c *build.RunnerConfig) {
+		c.OrgConcurrency = 2
+		c.OrgLimit = func(_ context.Context, org uuid.UUID) (int, error) {
+			if org == alphaID {
+				return 1, nil
+			}
+			return -1, nil
+		}
+	})
+	alphaID = r.a.org.ID
+	globex := r.newOrg("globex", "globex/app")
+	release := make(chan struct{})
+	started := make(chan uuid.UUID, 8)
+	var digest string
+	good := writeImage(t, &digest)
+	a1 := r.queued(r.a, "api", containerSpec)
+	a2 := r.queued(r.a, "worker", containerSpec)
+	g1 := r.queued(globex, "api", containerSpec)
+	g2 := r.queued(globex, "worker", containerSpec)
+	g3 := r.queued(globex, "web", containerSpec)
+	r.builder.fn = func(ctx context.Context, req build.Request) error {
+		id, _ := uuid.Parse(req.ID)
+		started <- id
+		if id != a2.ID {
+			<-release
+		}
+		return good(ctx, req)
+	}
+
+	done := make(chan error, 4)
+	for _, id := range []uuid.UUID{a1.ID, g1.ID, g2.ID, g3.ID} {
+		go func() { done <- r.run(id, false) }()
+	}
+	for range 4 { // three unlimited builds and alpha's one are all running together
+		select {
+		case <-started:
+		case <-time.After(10 * time.Second):
+			t.Fatal("builds did not start; the unlimited organization is being held back")
+		}
+	}
+	var sn *build.SnoozeError
+	if err := r.run(a2.ID, false); !errors.As(err, &sn) {
+		t.Fatalf("alpha's second build must wait at its own limit of one, got %v", err)
+	}
+	close(release)
+	for range 4 {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.run(a2.ID, false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A limit that cannot be looked up must not let a build through unchecked, and must not lose it either.
+func TestAFailedLimitLookupDefersTheBuild(t *testing.T) {
+	r := newRig(t, func(c *build.RunnerConfig) {
+		c.OrgLimit = func(context.Context, uuid.UUID) (int, error) { return 0, errors.New("plans unavailable") }
+	})
+	b := r.queued(r.a, "api", containerSpec)
+	if err := r.run(b.ID, false); err == nil {
+		t.Fatal("a build ran although its limit could not be read")
+	}
+	if got := r.get(b.ID); got.Status != "queued" || r.builder.count() != 0 {
+		t.Fatalf("%+v, builder called %d times", got, r.builder.count())
+	}
+}

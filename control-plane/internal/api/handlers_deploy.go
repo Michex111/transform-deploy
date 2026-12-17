@@ -16,6 +16,7 @@ import (
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/deploy"
+	"transform-deploy/control-plane/internal/events"
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/hostinfo"
 	"transform-deploy/control-plane/internal/secrets"
@@ -210,6 +211,12 @@ func (s *Server) CancelDeployment(ctx context.Context, req apigen.CancelDeployme
 				return err
 			}
 			if err := q.InsertDeploymentEvent(ctx, db.InsertDeploymentEventParams{OrgID: a.Org.ID, DeploymentID: d.ID, Kind: "canceled", Message: msg}); err != nil {
+				return err
+			}
+			if _, err := events.Record(ctx, q, events.Event{
+				OrgID: a.Org.ID, ServiceEnvID: d.ServiceEnvID, Kind: events.DeployCanceled, Actor: eventActor(a.P),
+				Payload: map[string]any{"deployment_id": d.ID.String(), "build_id": d.BuildID.String(), "trigger": d.Trigger, "message": msg},
+			}); err != nil {
 				return err
 			}
 		case "in_progress":

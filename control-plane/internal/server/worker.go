@@ -10,12 +10,14 @@ import (
 	"os"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"transform-deploy/control-plane/internal/build"
 	"transform-deploy/control-plane/internal/config"
+	"transform-deploy/control-plane/internal/entitlements"
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/jobs"
 	"transform-deploy/control-plane/internal/registry"
@@ -64,10 +66,20 @@ func NewWorker(cfg *config.Worker, log *slog.Logger, st *store.Store) (*Worker, 
 		return nil, err
 	}
 	host, _ := os.Hostname()
+	plans := entitlements.New(entitlements.StoreSource{Q: st.Queries})
 	r := &build.Runner{
 		Cfg: build.RunnerConfig{
 			WorkerID: fmt.Sprintf("%s-%d-%s", host, os.Getpid(), time.Now().Format("150405")), WorkDir: b.WorkDir,
 			OrgConcurrency: b.OrgConcurrency, LogMaxBytes: int64(b.LogMaxKB) << 10, Limits: builder.Limits(),
+			// The plan decides how many builds an organization runs at once; the setting above
+			// only applies if the plan cannot be read.
+			OrgLimit: func(ctx context.Context, org uuid.UUID) (int, error) {
+				p, err := plans.PlanOf(ctx, org)
+				if err != nil {
+					return 0, err
+				}
+				return p.Limits.ConcurrentBuilds, nil
+			},
 		},
 		Store: st, Log: log, Provider: prov, Builder: builder,
 		Mirror:   &gitmirror.Mirror{AllowInsecureHTTP: cfg.AllowInsecureHTTP},

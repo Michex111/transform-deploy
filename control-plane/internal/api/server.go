@@ -16,9 +16,13 @@ import (
 	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/billing"
 	"transform-deploy/control-plane/internal/blob"
+	"transform-deploy/control-plane/internal/compute"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/deploy"
+	"transform-deploy/control-plane/internal/entitlements"
+	"transform-deploy/control-plane/internal/events"
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
@@ -44,6 +48,36 @@ type Server struct {
 	Deploys *deploy.Deployer
 	// TXT checks domain ownership; nil uses the system resolver.
 	TXT TXTResolver
+	// Plans answers what an organization's plan allows; nil reads plans from the store.
+	Plans entitlements.Checker
+	// Instances is the catalog of instance types; nil means the built-in one.
+	Instances *compute.Catalog
+	// Events wakes live event streams; nil makes them poll.
+	Events *events.Bus
+	// Billing applies plan changes; nil means billing.Manual.
+	Billing billing.Provider
+}
+
+// plans returns the entitlement checker.
+func (s *Server) plans() entitlements.Checker {
+	if s.Plans != nil {
+		return s.Plans
+	}
+	return entitlements.New(entitlements.StoreSource{Q: s.Store.Queries})
+}
+
+func (s *Server) instances() *compute.Catalog {
+	if s.Instances != nil {
+		return s.Instances
+	}
+	return compute.Default()
+}
+
+func (s *Server) billing() billing.Provider {
+	if s.Billing != nil {
+		return s.Billing
+	}
+	return billing.Manual{}
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)
@@ -78,21 +112,29 @@ func (s *Server) Handler() (http.Handler, error) {
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			writeProblem(w, r, errBadRequest("invalid_request", "the request could not be read"))
 		},
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			var ae *Error
-			if errors.As(err, &ae) {
-				writeProblem(w, r, ae)
-				return
-			}
-			s.Log.ErrorContext(r.Context(), "handler error", "request_id", RequestID(r.Context()), "err", err)
-			writeProblem(w, r, newErr(http.StatusInternalServerError, "internal", "Internal error", "something went wrong"))
-		},
+		ResponseErrorHandlerFunc: s.WriteError,
 	})
 	return validator(apigen.HandlerWithOptions(strict, apigen.StdHTTPServerOptions{
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			writeProblem(w, r, errBadRequest("invalid_request", "the request is malformed"))
 		},
 	})), nil
+}
+
+// WriteError answers a request whose handler returned err: the client-visible errors
+// become their problem+json, a plan refusal becomes 402, and anything else is an opaque 500.
+func (s *Server) WriteError(w http.ResponseWriter, r *http.Request, err error) {
+	var ae *Error
+	if errors.As(err, &ae) {
+		writeProblem(w, r, ae)
+		return
+	}
+	if re, ok := entitlements.IsRequired(err); ok {
+		writeProblem(w, r, errPlanRequired(re))
+		return
+	}
+	s.Log.ErrorContext(r.Context(), "handler error", "request_id", RequestID(r.Context()), "err", err)
+	writeProblem(w, r, newErr(http.StatusInternalServerError, "internal", "Internal error", "something went wrong"))
 }
 
 // validationError turns the OpenAPI validator's error into a problem. Messages

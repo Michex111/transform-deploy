@@ -59,7 +59,7 @@ func (q *Queries) CountOwners(ctx context.Context, orgID uuid.UUID) (int64, erro
 }
 
 const createOrg = `-- name: CreateOrg :one
-insert into orgs (slug, name, created_by) values ($1, $2, $3) returning id, slug, name, created_by, created_at
+insert into orgs (slug, name, created_by) values ($1, $2, $3) returning id, slug, name, created_by, created_at, plan_id
 `
 
 type CreateOrgParams struct {
@@ -77,6 +77,7 @@ func (q *Queries) CreateOrg(ctx context.Context, arg CreateOrgParams) (Org, erro
 		&i.Name,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.PlanID,
 	)
 	return i, err
 }
@@ -238,7 +239,7 @@ func (q *Queries) GetMemberRole(ctx context.Context, arg GetMemberRoleParams) (s
 }
 
 const getOrg = `-- name: GetOrg :one
-select id, slug, name, created_by, created_at from orgs where id = $1
+select id, slug, name, created_by, created_at, plan_id from orgs where id = $1
 `
 
 func (q *Queries) GetOrg(ctx context.Context, id uuid.UUID) (Org, error) {
@@ -250,12 +251,13 @@ func (q *Queries) GetOrg(ctx context.Context, id uuid.UUID) (Org, error) {
 		&i.Name,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.PlanID,
 	)
 	return i, err
 }
 
 const getOrgBySlug = `-- name: GetOrgBySlug :one
-select id, slug, name, created_by, created_at from orgs where slug = $1
+select id, slug, name, created_by, created_at, plan_id from orgs where slug = $1
 `
 
 func (q *Queries) GetOrgBySlug(ctx context.Context, slug string) (Org, error) {
@@ -267,6 +269,7 @@ func (q *Queries) GetOrgBySlug(ctx context.Context, slug string) (Org, error) {
 		&i.Name,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.PlanID,
 	)
 	return i, err
 }

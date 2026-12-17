@@ -93,6 +93,8 @@ type Querier interface {
 	GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error)
 	GetOrgBySlug(ctx context.Context, slug string) (Org, error)
 	GetOrgKey(ctx context.Context, orgID uuid.UUID) (OrgKey, error)
+	GetOrgPlan(ctx context.Context, id uuid.UUID) (Plan, error)
+	GetPlan(ctx context.Context, id string) (Plan, error)
 	GetPlatformDomain(ctx context.Context, serviceEnvID uuid.UUID) (Domain, error)
 	// What a platform hostname is made of.
 	GetPlatformNameParts(ctx context.Context, id uuid.UUID) (GetPlatformNamePartsRow, error)
@@ -136,11 +138,15 @@ type Querier interface {
 	// Takes the name unless somebody else already holds it (then it returns no row).
 	InsertPlatformDomain(ctx context.Context, arg InsertPlatformDomainParams) (Domain, error)
 	InsertPush(ctx context.Context, arg InsertPushParams) (Push, error)
+	// The project is taken from the service environment when one is given, so callers cannot
+	// disagree with the database about which project it belongs to.
+	InsertServiceEvent(ctx context.Context, arg InsertServiceEventParams) (ServiceEvent, error)
 	InterruptAccepted(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	IsPlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
 	// How a build was last configured to run in this service environment, for rolling back to it.
 	LastRuntimeSpecForBuild(ctx context.Context, arg LastRuntimeSpecForBuildParams) ([]byte, error)
 	LatestHostMetrics(ctx context.Context, hostID uuid.UUID) (HostMetric, error)
+	LatestServiceEventID(ctx context.Context, orgID uuid.UUID) (int64, error)
 	LinkGitHubAccount(ctx context.Context, arg LinkGitHubAccountParams) (int64, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
 	ListBuildLogs(ctx context.Context, arg ListBuildLogsParams) ([]ListBuildLogsRow, error)
@@ -163,6 +169,7 @@ type Querier interface {
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
 	ListOrgKeys(ctx context.Context) ([]OrgKey, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
+	ListPlans(ctx context.Context) ([]Plan, error)
 	ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]ListProjectRepoIDsRow, error)
 	ListProjects(ctx context.Context, arg ListProjectsParams) ([]Project, error)
 	ListPushes(ctx context.Context, arg ListPushesParams) ([]Push, error)
@@ -178,6 +185,10 @@ type Querier interface {
 	ListServiceEnvViews(ctx context.Context, arg ListServiceEnvViewsParams) ([]ListServiceEnvViewsRow, error)
 	ListServiceEnvsForProject(ctx context.Context, arg ListServiceEnvsForProjectParams) ([]ListServiceEnvsForProjectRow, error)
 	ListServiceEnvsWithoutPlatformDomain(ctx context.Context, limit int32) ([]ListServiceEnvsWithoutPlatformDomainRow, error)
+	// Newest first. After and Before are exclusive cursors on the id; 0 means unbounded.
+	ListServiceEvents(ctx context.Context, arg ListServiceEventsParams) ([]ServiceEvent, error)
+	// Oldest first, for following a stream: everything newer than the cursor.
+	ListServiceEventsAfter(ctx context.Context, arg ListServiceEventsAfterParams) ([]ServiceEvent, error)
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
 	// Deployments a job should be handling but may not be (a crashed replica, a lost job).
 	ListStuckDeployments(ctx context.Context, dollar_1 float64) ([]uuid.UUID, error)
@@ -223,6 +234,7 @@ type Querier interface {
 	SetInstallationState(ctx context.Context, arg SetInstallationStateParams) error
 	SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (int64, error)
 	SetOrgKey(ctx context.Context, arg SetOrgKeyParams) error
+	SetOrgPlan(ctx context.Context, arg SetOrgPlanParams) (Org, error)
 	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
 	SetPushStatus(ctx context.Context, arg SetPushStatusParams) error
 	StartDeployment(ctx context.Context, arg StartDeploymentParams) (Deployment, error)

@@ -2,6 +2,7 @@ package deploy
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -22,6 +23,11 @@ const (
 type Need struct {
 	CPU    float64
 	Memory int64
+	// Capabilities the host's agent must have advertised in its Hello (for example "exec"
+	// for a service that offers a shell). An older agent lacks newer ones, so a service that
+	// needs one is placed only on hosts that have it, instead of being sent a command the
+	// agent would answer with UNIMPLEMENTED.
+	Capabilities []string
 }
 
 // Candidate is a host as placement sees it.
@@ -29,7 +35,9 @@ type Candidate struct {
 	ID     uuid.UUID
 	Name   string
 	Labels map[string]string
-	Online bool
+	// Capabilities is what the agent advertised.
+	Capabilities []string
+	Online       bool
 	// CPUs and Memory are the host's capacity; 0 means unknown, and unknown
 	// dimensions are not enforced.
 	CPUs   float64
@@ -67,6 +75,9 @@ func Place(cands []Candidate, selector map[string]string, need Need) (Candidate,
 			reasons = append(reasons, c.Name+" is offline")
 		case !matches(c.Labels, selector):
 			reasons = append(reasons, c.Name+" does not match the environment's host labels")
+		case len(missingCapabilities(c.Capabilities, need.Capabilities)) > 0:
+			reasons = append(reasons, c.Name+" lacks the capabilities this service needs: "+
+				strings.Join(missingCapabilities(c.Capabilities, need.Capabilities), ", "))
 		default:
 			if why := noRoom(c, need); why != "" {
 				reasons = append(reasons, c.Name+" "+why)
@@ -96,6 +107,17 @@ func Place(cands []Candidate, selector map[string]string, need Need) (Candidate,
 		return a.Name < b.Name
 	})
 	return ok[0], nil
+}
+
+// missingCapabilities returns the required capabilities that have is without, in the order required.
+func missingCapabilities(have, required []string) []string {
+	var missing []string
+	for _, r := range required {
+		if !slices.Contains(have, r) {
+			missing = append(missing, r)
+		}
+	}
+	return missing
 }
 
 func matches(labels, selector map[string]string) bool {

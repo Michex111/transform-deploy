@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"transform-deploy/control-plane/internal/compute"
 )
 
 // Config is the validated configuration of one process.
@@ -25,37 +27,39 @@ type Config struct {
 	MaxBodyBytes int64
 
 	// Identity (transform-identity) as the OIDC provider.
-	IssuerURL            string
-	Audiences            []string // accepted `aud` values for bearer tokens
-	OIDCClientID         string
-	OIDCClientSecret     string
-	IntrospectClientID   string
-	IntrospectSecret     string
-	JWTClockSkew         time.Duration
-	APIKeyCacheTTL       time.Duration
-	APIKeyNegativeTTL    time.Duration
-	RequiredAPIScope     string
-	BootstrapAdminSubs   []string // identity subjects made platform admins at startup
-	SessionSecret        []byte   // seals the login-state cookie
-	SessionTTL           time.Duration
-	SessionIdleTTL       time.Duration
-	AllowInsecureHTTP    bool // development only: plain-http issuer and cookies without Secure
-	AutoMigrate          bool // apply migrations when the api role starts
-	LoginStateTTL        time.Duration
-	ReadHeaderTimeout    time.Duration
-	ShutdownGracePeriod  time.Duration
-	DefaultPageSize      int
-	MaxPageSize          int
-	SecureCookies        bool
-	SessionCookieName    string
-	CSRFHeaderName       string
-	GitHub               GitHub
-	MirrorDir            string // blobless git mirrors live here
-	Gateway              Gateway
-	Registry             Registry
-	Deploy               Deploy
-	Edge                 Edge
-	Blob                 Blob
+	IssuerURL           string
+	Audiences           []string // accepted `aud` values for bearer tokens
+	OIDCClientID        string
+	OIDCClientSecret    string
+	IntrospectClientID  string
+	IntrospectSecret    string
+	JWTClockSkew        time.Duration
+	APIKeyCacheTTL      time.Duration
+	APIKeyNegativeTTL   time.Duration
+	RequiredAPIScope    string
+	BootstrapAdminSubs  []string // identity subjects made platform admins at startup
+	SessionSecret       []byte   // seals the login-state cookie
+	SessionTTL          time.Duration
+	SessionIdleTTL      time.Duration
+	AllowInsecureHTTP   bool // development only: plain-http issuer and cookies without Secure
+	AutoMigrate         bool // apply migrations when the api role starts
+	LoginStateTTL       time.Duration
+	ReadHeaderTimeout   time.Duration
+	ShutdownGracePeriod time.Duration
+	DefaultPageSize     int
+	MaxPageSize         int
+	SecureCookies       bool
+	SessionCookieName   string
+	CSRFHeaderName      string
+	GitHub              GitHub
+	MirrorDir           string // blobless git mirrors live here
+	Gateway             Gateway
+	Registry            Registry
+	Deploy              Deploy
+	Edge                Edge
+	Blob                Blob
+	// InstanceTypes is the catalog of service sizes (CP_INSTANCE_TYPES, a JSON array; built-in if unset).
+	InstanceTypes        *compute.Catalog
 	LoginStateCookieName string
 }
 
@@ -149,6 +153,7 @@ func Load(get Getenv) (*Config, error) {
 	c.Registry, c.Blob = r.loadRegistry(), r.loadBlob()
 	c.Deploy = r.loadDeploy()
 	c.Edge = r.loadEdge()
+	c.InstanceTypes = r.loadInstanceTypes()
 	pub := r.str("CP_PUBLIC_URL", "")
 	lvl := r.str("CP_LOG_LEVEL", "info")
 
@@ -422,4 +427,17 @@ func DatabaseURL(get Getenv) (string, error) {
 		return "", errors.New("CP_DATABASE_URL is required")
 	}
 	return u, nil
+}
+
+func (r *reader) loadInstanceTypes() *compute.Catalog {
+	raw := r.str("CP_INSTANCE_TYPES", "")
+	if raw == "" {
+		return compute.Default()
+	}
+	c, err := compute.ParseCatalog(raw)
+	if err != nil {
+		r.errs = append(r.errs, fmt.Errorf("CP_INSTANCE_TYPES: %w", err))
+		return compute.Default()
+	}
+	return c
 }

@@ -166,3 +166,48 @@ func TestNoHostsAtAll(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func caps(c ...string) func(*deploy.Candidate) {
+	return func(h *deploy.Candidate) { h.Capabilities = c }
+}
+
+func needing(n deploy.Need, c ...string) deploy.Need { n.Capabilities = c; return n }
+
+func TestAServiceIsOnlyPlacedOnHostsThatHaveWhatItNeeds(t *testing.T) {
+	cands := []deploy.Candidate{
+		// The idle host is an older agent: it would win on load, but cannot run the service.
+		host("old-agent", capacity(8, 16384), caps("metrics")),
+		host("new-busy", capacity(8, 16384), reserved(4, 8000, 3), caps("metrics", "exec", "volumes")),
+		host("new-idle-but-no-volumes", capacity(8, 16384), caps("metrics", "exec")),
+	}
+	got, err := deploy.Place(cands, nil, needing(need(0.5, 256), "exec", "volumes"))
+	if err != nil || got.Name != "new-busy" {
+		t.Fatalf("%v %v", got.Name, err)
+	}
+	// Without a requirement, placement is unchanged and the idle old agent is fine.
+	got, err = deploy.Place(cands, nil, need(0.5, 256))
+	if err != nil || got.Name == "new-busy" {
+		t.Fatalf("a service that needs nothing should go to the least loaded host, got %v %v", got.Name, err)
+	}
+}
+
+func TestPlacementSaysWhichCapabilityIsMissing(t *testing.T) {
+	cands := []deploy.Candidate{
+		host("a", capacity(4, 4096), caps()),
+		host("b", capacity(4, 4096), caps("exec")),
+	}
+	_, err := deploy.Place(cands, nil, needing(need(0.5, 256), "exec", "volumes"))
+	var nh *deploy.NoHostError
+	if !errors.As(err, &nh) {
+		t.Fatalf("%v", err)
+	}
+	for _, want := range []string{"a lacks the capabilities this service needs: exec, volumes", "b lacks the capabilities this service needs: volumes"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("missing %q in %s", want, err)
+		}
+	}
+	// A host that does not advertise anything at all has none.
+	if _, err := deploy.Place([]deploy.Candidate{host("bare", capacity(4, 4096))}, nil, needing(need(0.5, 256), "exec")); err == nil {
+		t.Error("a host with no advertised capabilities was used")
+	}
+}

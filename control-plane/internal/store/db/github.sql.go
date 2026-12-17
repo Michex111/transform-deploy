@@ -386,7 +386,7 @@ func (q *Queries) GetInstallationByProviderID(ctx context.Context, arg GetInstal
 }
 
 const getOrgByID = `-- name: GetOrgByID :one
-select id, slug, name, created_by, created_at from orgs where id = $1
+select id, slug, name, created_by, created_at, plan_id from orgs where id = $1
 `
 
 func (q *Queries) GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error) {
@@ -398,6 +398,7 @@ func (q *Queries) GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error) {
 		&i.Name,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.PlanID,
 	)
 	return i, err
 }

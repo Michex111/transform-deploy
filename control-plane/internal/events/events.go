@@ -1,0 +1,126 @@
+package events
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+
+	"github.com/google/uuid"
+
+	"transform-deploy/control-plane/internal/store/db"
+)
+
+// Kind names what happened. Kinds are dotted, lower case: <subject>.<what happened>.
+type Kind string
+
+// Kinds in use. Later phases add their own next to the code that records them.
+const (
+	DeployStarted   Kind = "deploy.started"
+	DeploySucceeded Kind = "deploy.succeeded"
+	DeployFailed    Kind = "deploy.failed"
+	DeployCanceled  Kind = "deploy.canceled"
+	DeploySkipped   Kind = "deploy.skipped"
+	PlanChanged     Kind = "org.plan_changed"
+)
+
+// kinds is the registry: every Kind and what it means, for the API's documentation and for
+// refusing a mistyped kind at the point of writing.
+var kinds = map[Kind]string{
+	DeployStarted:   "A deployment was placed on a host and sent to it",
+	DeploySucceeded: "A deployment finished and is now serving",
+	DeployFailed:    "A deployment failed; the previous release, if any, keeps serving",
+	DeployCanceled:  "A deployment was canceled before it finished",
+	DeploySkipped:   "A deployment was not needed because the release is already running",
+	PlanChanged:     "The organization moved to another plan",
+}
+
+// Kinds returns every registered kind, sorted.
+func Kinds() []Kind {
+	out := make([]Kind, 0, len(kinds))
+	for k := range kinds {
+		out = append(out, k)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
+// Known reports whether k is a registered kind.
+func Known(k Kind) bool { _, ok := kinds[k]; return ok }
+
+// Describe returns what a kind means, or "" if it is not registered.
+func Describe(k Kind) string { return kinds[k] }
+
+// Actor is who caused an event.
+type Actor struct {
+	Kind string    // "user", "api_key" or "system"
+	ID   uuid.UUID // the user; zero for the system
+}
+
+// System is the actor for things the platform does by itself.
+var System = Actor{Kind: "system"}
+
+// Event is one entry to record.
+type Event struct {
+	OrgID uuid.UUID
+	// ProjectID may be set on its own for project-level events. When ServiceEnvID is set the
+	// project is taken from it.
+	ProjectID    uuid.UUID
+	ServiceEnvID uuid.UUID
+	Kind         Kind
+	Actor        Actor
+	// Payload is shown to every member of the organization who can read events, so it must
+	// hold no secret values, addresses or tokens: ids, names and short messages only.
+	Payload map[string]any
+}
+
+// MaxPayloadBytes bounds one event's payload.
+const MaxPayloadBytes = 4 << 10
+
+// Errors from Record. They are programming errors, not conditions to handle at runtime.
+var (
+	ErrUnknownKind = errors.New("events: kind is not registered")
+	ErrNoOrg       = errors.New("events: an event needs an organization")
+	ErrBadActor    = errors.New("events: actor kind must be user, api_key or system")
+	ErrPayloadSize = errors.New("events: payload is too large")
+)
+
+// Writer is the part of the generated queries that Record needs. *db.Queries satisfies it,
+// including the transaction-scoped copy.
+type Writer interface {
+	InsertServiceEvent(ctx context.Context, arg db.InsertServiceEventParams) (db.ServiceEvent, error)
+}
+
+// Record writes e. Call it with the queries of the transaction that makes the change.
+func Record(ctx context.Context, w Writer, e Event) (int64, error) {
+	switch {
+	case !Known(e.Kind):
+		return 0, fmt.Errorf("%w: %q", ErrUnknownKind, e.Kind)
+	case e.OrgID == uuid.Nil:
+		return 0, ErrNoOrg
+	case e.Actor.Kind != "user" && e.Actor.Kind != "api_key" && e.Actor.Kind != "system":
+		return 0, ErrBadActor
+	}
+	payload := e.Payload
+	if payload == nil {
+		payload = map[string]any{}
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return 0, fmt.Errorf("events: payload: %w", err)
+	}
+	if len(raw) > MaxPayloadBytes {
+		return 0, fmt.Errorf("%w: %d bytes", ErrPayloadSize, len(raw))
+	}
+	row, err := w.InsertServiceEvent(ctx, db.InsertServiceEventParams{
+		OrgID: e.OrgID, ProjectID: nullUUID(e.ProjectID), ServiceEnvID: nullUUID(e.ServiceEnvID),
+		Kind: string(e.Kind), ActorKind: e.Actor.Kind, ActorID: nullUUID(e.Actor.ID), Payload: raw,
+	})
+	if err != nil {
+		return 0, err
+	}
+	return row.ID, nil
+}
+
+func nullUUID(id uuid.UUID) uuid.NullUUID { return uuid.NullUUID{UUID: id, Valid: id != uuid.Nil} }

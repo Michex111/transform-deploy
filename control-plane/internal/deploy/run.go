@@ -15,6 +15,7 @@ import (
 
 	pb "transform-deploy/control-plane/gen/deployer/v1"
 	"transform-deploy/control-plane/internal/agentgw"
+	"transform-deploy/control-plane/internal/events"
 	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
@@ -95,6 +96,9 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 				return err
 			}
 			out, final, finalMsg = started{dep: dep, ended: true}, status, msg
+			if err := recordStatus(ctx, q, dep, status, msg); err != nil {
+				return err
+			}
 			return q.InsertDeploymentEvent(ctx, db.InsertDeploymentEventParams{OrgID: dep.OrgID, DeploymentID: id, Kind: status, Message: msg})
 		}
 		if cur.CancelRequestedAt != nil {
@@ -150,6 +154,9 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 		out = started{dep: dep, target: tg}
+		if err := recordLifecycle(ctx, q, dep, events.DeployStarted, "assigned to host "+host.Name); err != nil {
+			return err
+		}
 		return q.InsertDeploymentEvent(ctx, db.InsertDeploymentEventParams{
 			OrgID: dep.OrgID, DeploymentID: id, Kind: "placed", Message: "assigned to host " + host.Name})
 	})
@@ -194,7 +201,7 @@ func (d *Deployer) place(ctx context.Context, q *db.Queries, se db.GetServiceEnv
 	byID := map[uuid.UUID]db.Host{}
 	for _, h := range hosts {
 		byID[h.ID] = h
-		c := Candidate{ID: h.ID, Name: h.Name, Online: h.Status == "online", Sticky: h.ID == live}
+		c := Candidate{ID: h.ID, Name: h.Name, Online: h.Status == "online", Sticky: h.ID == live, Capabilities: h.Capabilities}
 		if h.Cpus.Valid {
 			c.CPUs = float64(h.Cpus.Int32)
 		}
@@ -562,6 +569,9 @@ func (d *Deployer) complete(ctx context.Context, dep db.Deployment, tg db.Deploy
 				return err
 			}
 		}
+		if err := recordStatus(ctx, q, dep, status, msg); err != nil {
+			return err
+		}
 		return q.InsertDeploymentEvent(ctx, db.InsertDeploymentEventParams{OrgID: dep.OrgID, DeploymentID: dep.ID, Kind: status, Message: msg})
 	})
 	if errors.Is(err, errEnded) {
@@ -615,6 +625,9 @@ func (d *Deployer) Abandon(ctx context.Context, id uuid.UUID, cause error) {
 	if err != nil {
 		m := msg
 		if fin, err := d.Store.FinishDeployment(ctx, db.FinishDeploymentParams{ID: id, Status: "failed", Error: &m}); err == nil {
+			if err := recordStatus(ctx, d.Store.Queries, fin, "failed", msg); err != nil {
+				d.Log.ErrorContext(ctx, "record the end of an abandoned deployment", "deployment_id", id.String(), "err", err)
+			}
 			d.report(ctx, fin, "error", msg)
 		}
 		return

@@ -136,6 +136,12 @@ func StartApp(t testing.TB, opts ...AppOption) *App {
 		defer scancel()
 		_ = app.StopJobs(sctx)
 	})
+	app.StartEvents(context.Background())
+	t.Cleanup(func() {
+		sctx, scancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer scancel()
+		_ = app.StopEvents(sctx)
+	})
 	if err := app.StartGateway(context.Background()); err != nil {
 		t.Fatalf("start gateway: %v", err)
 	}

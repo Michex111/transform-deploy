@@ -250,3 +250,26 @@ func TestDatabaseURLAlone(t *testing.T) {
 		t.Fatalf("%q %v", u, err)
 	}
 }
+
+func TestInstanceTypesDefaultAndOverride(t *testing.T) {
+	c, err := load(base())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := c.InstanceTypes.Get("starter"); !ok || len(c.InstanceTypes.All()) != 4 {
+		t.Fatalf("built-in catalog: %+v", c.InstanceTypes.All())
+	}
+	m := base()
+	m["CP_INSTANCE_TYPES"] = `[{"id":"only","cpu":1,"memory":1073741824}]`
+	c, err = load(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all := c.InstanceTypes.All(); len(all) != 1 || all[0].ID != "only" {
+		t.Fatalf("override: %+v", all)
+	}
+	m["CP_INSTANCE_TYPES"] = `[{"id":"bad","cpu":0,"memory":1}]`
+	if _, err := load(m); err == nil || !strings.Contains(err.Error(), "CP_INSTANCE_TYPES") {
+		t.Fatalf("a bad catalog must be named in the error: %v", err)
+	}
+}

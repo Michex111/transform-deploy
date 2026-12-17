@@ -257,12 +257,21 @@ type Org struct {
 	Name      string
 	CreatedBy uuid.NullUUID
 	CreatedAt time.Time
+	PlanID    string
 }
 
 type OrgKey struct {
 	OrgID     uuid.UUID
 	KeyID     string
 	Wrapped   []byte
+	CreatedAt time.Time
+}
+
+type Plan struct {
+	ID        string
+	Name      string
+	Rank      int32
+	Limits    []byte
 	CreatedAt time.Time
 }
 
@@ -335,6 +344,18 @@ type ServiceEnv struct {
 	CurrentDeploymentID uuid.NullUUID
 	EnvVersion          int64
 	CreatedAt           time.Time
+}
+
+type ServiceEvent struct {
+	ID           int64
+	OrgID        uuid.UUID
+	ProjectID    uuid.NullUUID
+	ServiceEnvID uuid.NullUUID
+	Kind         string
+	ActorKind    string
+	ActorID      uuid.NullUUID
+	Payload      []byte
+	CreatedAt    time.Time
 }
 
 type Session struct {

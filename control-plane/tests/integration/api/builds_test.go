@@ -215,9 +215,15 @@ func TestOnlyDevelopersCancelBuilds(t *testing.T) {
 // stream opens a log request and returns the lines of its body as they arrive.
 func stream(t *testing.T, w *buildWorld, a *actor, path string, headers ...string) (streamHead, <-chan string) {
 	t.Helper()
+	return streamApp(t, w.app, a, path, headers...)
+}
+
+// streamApp is stream for any app.
+func streamApp(t *testing.T, app *support.App, a *actor, path string, headers ...string) (streamHead, <-chan string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	t.Cleanup(cancel)
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, w.app.URL+path, nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, app.URL+path, nil)
 	req.Header.Set("Authorization", "Bearer "+a.Token)
 	for i := 0; i+1 < len(headers); i += 2 {
 		req.Header.Set(headers[i], headers[i+1])

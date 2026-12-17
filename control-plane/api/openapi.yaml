@@ -719,6 +719,88 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AuditList" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/plan:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+    get:
+      operationId: getOrgPlan
+      tags: [orgs]
+      summary: The organization's plan with its limits, feature flags and the instance types it may use (viewer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlanState" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setOrgPlan
+      tags: [orgs]
+      summary: Move an organization to another plan (platform admin; audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetPlanRequest" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlanState" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/plans:
+    get:
+      operationId: listPlans
+      tags: [orgs]
+      summary: Every plan, smallest first, so a client can show what an upgrade would add (any signed-in user)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlanList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/events:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+    get:
+      operationId: listEvents
+      tags: [events]
+      summary: >-
+        What happened to the organization's services, newest first (viewer). With `Accept - text/event-stream` it
+        follows the timeline live instead: events come as server-sent events whose id is the event id, and a client
+        that reconnects with `Last-Event-ID` (or `after`) continues without gaps or repeats.
+      parameters:
+        - name: project
+          in: query
+          description: Only events of this project
+          schema: { type: string, format: uuid }
+        - name: service_env
+          in: query
+          description: Only events of this service environment
+          schema: { type: string, format: uuid }
+        - name: kind
+          in: query
+          description: Only these kinds (repeat the parameter for several)
+          schema: { type: array, items: { $ref: "#/components/schemas/EventKind" }, maxItems: 20 }
+          style: form
+          explode: true
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: after
+          in: query
+          description: Streaming only. Start after this event id; without it, and without Last-Event-ID, only new events are sent.
+          schema: { type: integer, format: int64, minimum: 0 }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventList" }
+            text/event-stream:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, description: "transform-identity access token or API key" }
@@ -782,6 +864,8 @@ components:
         detail: { type: string }
         code: { type: string, description: Stable machine-readable error code }
         request_id: { type: string }
+        feature: { type: string, description: "For code plan_required: the feature or limit the plan does not allow" }
+        required_plan: { type: string, description: "For code plan_required: the smallest plan that allows it, if any" }
         errors:
           type: array
           items:
@@ -790,6 +874,60 @@ components:
             properties:
               field: { type: string }
               message: { type: string }
+    PlanLimits:
+      type: object
+      required: [max_services, max_instances, instance_types, shell, disk_max_gb, log_retention_days, metrics_retention_days, concurrent_builds]
+      properties:
+        max_services: { type: integer, description: "-1 means unlimited" }
+        max_instances: { type: integer, description: "-1 means unlimited" }
+        instance_types: { type: array, items: { type: string } }
+        shell: { type: boolean }
+        disk_max_gb: { type: integer, description: "0 means no disk" }
+        log_retention_days: { type: integer }
+        metrics_retention_days: { type: integer }
+        concurrent_builds: { type: integer }
+    Plan:
+      type: object
+      required: [id, name, rank, limits]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        rank: { type: integer }
+        limits: { $ref: "#/components/schemas/PlanLimits" }
+    InstanceType:
+      type: object
+      required: [id, name, cpu, memory_bytes]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        cpu: { type: number }
+        memory_bytes: { type: integer, format: int64 }
+    PlanState:
+      type: object
+      required: [plan, features, instance_types]
+      properties:
+        plan: { $ref: "#/components/schemas/Plan" }
+        features:
+          type: object
+          description: Each feature flag and whether this plan includes it
+          additionalProperties: { type: boolean }
+        instance_types:
+          type: array
+          description: The instance types this plan may use, smallest first
+          items: { $ref: "#/components/schemas/InstanceType" }
+    PlanList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Plan" }
+    SetPlanRequest:
+      type: object
+      required: [plan]
+      additionalProperties: false
+      properties:
+        plan: { type: string, minLength: 1, maxLength: 30 }
     Role:
       type: string
       enum: [viewer, developer, admin, owner]
@@ -1330,6 +1468,30 @@ components:
         target_id: { type: string }
         metadata: { type: object, additionalProperties: true }
         created_at: { type: string, format: date-time }
+    EventKind:
+      type: string
+      description: What happened. The list grows with the platform; clients should show an unknown kind rather than fail.
+      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed]
+    Event:
+      type: object
+      required: [id, kind, actor_kind, payload, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { $ref: "#/components/schemas/EventKind" }
+        project_id: { type: string, format: uuid, nullable: true }
+        service_env_id: { type: string, format: uuid, nullable: true }
+        actor_kind: { type: string, enum: [user, api_key, system] }
+        actor_id: { type: string, format: uuid, nullable: true }
+        payload: { type: object, additionalProperties: true }
+        created_at: { type: string, format: date-time }
+    EventList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Event" }
+        next_cursor: { type: string, nullable: true }
     AuditList:
       type: object
       required: [items]

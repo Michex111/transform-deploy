@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+
+	"transform-deploy/control-plane/internal/entitlements"
 )
 
 // FieldError points at one invalid input.
@@ -26,6 +28,9 @@ type Error struct {
 	Detail  string
 	Fields  []FieldError
 	Headers map[string]string
+	// Feature and RequiredPlan are set on 402 plan_required.
+	Feature      string
+	RequiredPlan string
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Detail }
@@ -56,6 +61,17 @@ func errUnavailable(detail string) *Error {
 	return newErr(http.StatusServiceUnavailable, "unavailable", "Service unavailable", detail)
 }
 
+// errPlanRequired is 402: the organization's plan does not include what was asked for.
+func errPlanRequired(re *entitlements.RequiredError) *Error {
+	detail := re.Detail
+	if re.Required != "" {
+		detail += "; the " + re.Required + " plan includes it"
+	}
+	e := newErr(http.StatusPaymentRequired, "plan_required", "Plan upgrade required", detail)
+	e.Feature, e.RequiredPlan = re.What, re.Required
+	return e
+}
+
 type problemBody struct {
 	Type      string       `json:"type"`
 	Title     string       `json:"title"`
@@ -64,6 +80,9 @@ type problemBody struct {
 	Code      string       `json:"code,omitempty"`
 	RequestID string       `json:"request_id,omitempty"`
 	Errors    []FieldError `json:"errors,omitempty"`
+	// plan_required only.
+	Feature      string `json:"feature,omitempty"`
+	RequiredPlan string `json:"required_plan,omitempty"`
 }
 
 func writeProblem(w http.ResponseWriter, r *http.Request, e *Error) {
@@ -75,6 +94,7 @@ func writeProblem(w http.ResponseWriter, r *http.Request, e *Error) {
 	_ = json.NewEncoder(w).Encode(problemBody{
 		Type: "about:blank", Title: e.Title, Status: e.Status, Detail: e.Detail,
 		Code: e.Code, RequestID: RequestID(r.Context()), Errors: e.Fields,
+		Feature: e.Feature, RequiredPlan: e.RequiredPlan,
 	})
 }
 

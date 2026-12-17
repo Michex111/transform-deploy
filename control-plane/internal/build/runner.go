@@ -36,8 +36,11 @@ var (
 // RunnerConfig holds a worker's settings.
 type RunnerConfig struct {
 	WorkerID       string
-	WorkDir        string        // checkouts and build outputs live under here
-	OrgConcurrency int           // builds one organization may have running at once, across all workers
+	WorkDir        string // checkouts and build outputs live under here
+	OrgConcurrency int    // builds one organization may have running at once, across all workers
+	// OrgLimit, when set, gives an organization's own cap (its plan's); a negative
+	// answer means no cap. OrgConcurrency applies when it is nil.
+	OrgLimit       func(ctx context.Context, org uuid.UUID) (int, error)
 	StaleAfter     time.Duration // a running build whose heartbeat is older than this is abandoned
 	HeartbeatEvery time.Duration
 	PushTTL        time.Duration // lifetime of the registry ticket used to push
@@ -138,7 +141,17 @@ func (r *Runner) claim(ctx context.Context, src db.GetBuildSourceRow) (db.Build,
 		if err != nil {
 			return err
 		}
-		if int(n) >= r.Cfg.OrgConcurrency {
+		limit := r.Cfg.OrgConcurrency
+		if r.Cfg.OrgLimit != nil {
+			if limit, err = r.Cfg.OrgLimit(ctx, src.OrgID); err != nil {
+				return err
+			}
+			// A plan that allows no builds at all would park every build forever.
+			if limit == 0 {
+				limit = 1
+			}
+		}
+		if limit > 0 && int(n) >= limit {
 			state = orgBusy
 			return nil
 		}

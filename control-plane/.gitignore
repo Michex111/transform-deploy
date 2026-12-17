@@ -1,6 +1,5 @@
 /bin/
-/web/node_modules/
-/web/dist/
 .env
 *.pem
 *.key
+/internal/web/dist/

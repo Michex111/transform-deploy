@@ -18,6 +18,7 @@ import (
 	"transform-deploy/control-plane/internal/blob"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/deploy"
+	"transform-deploy/control-plane/internal/events"
 	"transform-deploy/control-plane/internal/githubauth"
 	"transform-deploy/control-plane/internal/githubhook"
 	"transform-deploy/control-plane/internal/gitprovider"
@@ -27,6 +28,7 @@ import (
 	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
+	"transform-deploy/control-plane/internal/web"
 	"transform-deploy/core/gitmirror"
 )
 
@@ -50,6 +52,11 @@ type App struct {
 	Deploys *deploy.Deployer
 	// API is the REST server (tests replace its DNS resolver).
 	API *api.Server
+	// Events wakes live event streams across replicas.
+	Events *events.Bus
+
+	stopEvents context.CancelFunc
+	eventsDone chan struct{}
 }
 
 // New builds the application. It does not listen and does not contact identity:
@@ -101,9 +108,11 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	mux.HandleFunc("GET /auth/callback", login.Callback)
 
 	app := &App{Cfg: cfg, Log: log, Store: st}
-	apiServer := &api.Server{Cfg: cfg, Store: st, Sessions: sessions, Log: log}
+	apiServer := &api.Server{Cfg: cfg, Store: st, Sessions: sessions, Log: log, Instances: cfg.InstanceTypes}
 	mux.HandleFunc("GET /api/v1/cli/config", apiServer.CLIConfig)
 	app.API = apiServer
+	app.Events = &events.Bus{Pool: st.Pool, Log: log}
+	apiServer.Events = app.Events
 	if cfg.GitHub.Enabled() {
 		if err := app.setupGitHub(mux, sessions); err != nil {
 			return nil, err
@@ -147,6 +156,8 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		return nil, fmt.Errorf("api handler: %w", err)
 	}
 	mux.Handle("/api/", api.Authenticate(authn, cfg, log, apiHandler))
+	// The dashboard answers only its own pages; every other unknown address stays a 404.
+	mux.Handle("/", web.Handler(web.Assets()))
 
 	app.Metrics = api.NewMetrics()
 	if app.Gateway != nil {
@@ -326,6 +337,7 @@ func (a *App) Run(ctx context.Context) error {
 		return fmt.Errorf("start agent gateway: %w", err)
 	}
 	go a.pruneLoop(ctx)
+	a.StartEvents(ctx)
 	errc := make(chan error, len(servers))
 	for _, s := range servers {
 		ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", s.Addr)
@@ -352,6 +364,34 @@ func (a *App) Run(ctx context.Context) error {
 	for _, s := range servers {
 		errs = append(errs, s.Shutdown(sctx))
 	}
-	errs = append(errs, a.StopGateway(sctx), a.StopJobs(sctx))
+	errs = append(errs, a.StopGateway(sctx), a.StopJobs(sctx), a.StopEvents(sctx))
 	return errors.Join(errs...)
+}
+
+// StartEvents begins listening for new timeline events so live streams wake at once. It is
+// called by Run and by the test harness, like StartJobs and StartGateway.
+func (a *App) StartEvents(ctx context.Context) {
+	if a.Events == nil || a.stopEvents != nil {
+		return
+	}
+	ctx, a.stopEvents = context.WithCancel(ctx)
+	a.eventsDone = make(chan struct{})
+	go func() {
+		defer close(a.eventsDone)
+		a.Events.Run(ctx)
+	}()
+}
+
+// StopEvents stops listening and waits for the listener to finish.
+func (a *App) StopEvents(ctx context.Context) error {
+	if a.stopEvents == nil {
+		return nil
+	}
+	a.stopEvents()
+	select {
+	case <-a.eventsDone:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
