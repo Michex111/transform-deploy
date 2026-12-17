@@ -552,6 +552,27 @@ random bytes and cost one indexed lookup).
   - Cross-org isolation of queries.
   - An end-to-end run with the real agent: a busybox container echoes a secret, the stored lines are masked, and the search finds them.
 
+**Phase 14 status: DONE.** What a service uses and serves is stored at three resolutions, read as named series, and shown by `transform metrics`.
+- *Resources:* the agent reports `mem_limit` with each container (additive proto field). The gateway stores a sample per service environment at its
+  existing 5 s per host rate, only for apps that hold a port on the reporting host (`ListHostServiceEnvs`), into `service_metrics`.
+- *Requests:* the router counts per service (status class, 11 latency buckets, bytes) in memory and reports every `CP_EDGE_METRICS_FLUSH` (10 s) to
+  `POST /internal/edge/metrics` on the api role, with a shared bearer token (`CP_EDGE_INGEST_TOKEN`; constant-time compare; the route does not exist
+  without it). A failed report is kept for the next one (bounded), a redirect is never followed with the token. The endpoint believes the router only that far: the
+  service environment must exist, its organization comes from the database, the time is the control plane's, counts are clamped. The router stays a plain
+  reader of the main schema; nothing else was given write access.
+- *Storage and rollups* (`internal/metricstore`, migration `00018_metrics.sql`): one table per kind with a `res` column (0 as measured, 60, 3600); the gateway's
+  janitor (one replica at a time, every minute) rolls whole minutes and hours up (idempotently, over the last 3 h), keeps raw for 24 h and minutes for 7 d, and
+  expires hours per organization by `metrics_retention_days`. Latency buckets are summed with a small SQL aggregate (`sum_bigint_array`).
+  A first version of the per-organization expiry forgot `res = 3600` and deleted minute points of short plans: found by the rollup test.
+- *API:* `GET .../service-envs/{id}/metrics?series&from&to&step&instance`, series `cpu memory memory_limit network_rx network_tx restarts requests status_2xx..5xx
+  latency_p50/p95/p99` (a test keeps the list equal to the OpenAPI enum). Rates come from counter differences (a counter that went down is a container that started
+  over), instances are summed unless one is asked for, missing data is `null`, the step is raised to what the data has and to at most 1000 points, the newest
+  (unfinished) step is included, and nothing older than the plan keeps is served.
+- *CLI:* `transform metrics <service> [--since --until --series --instance --step --width --watch --every --json]`: a row per series with now, average, peak and a
+  sparkline of the window; gaps stay gaps.
+- *Not done on purpose:* per-instance series in one answer (an `instance` filter only; Phase 15 gives instances), event markers on charts and the dashboard, request
+  telemetry for hosts behind more than one router flush interval of clock skew (the control plane's clock is used), percentiles beyond what the 11 buckets resolve.
+
 #### Phase 14: Metrics (resources and requests)
 - **Ingestion:** when gateway metrics arrive, map containers to service envs and write `service_metrics(service_env_id, instance, ts, cpu_pct, mem_bytes, mem_limit, net_rx, net_tx, restarts)` at the existing 5 s per host limit. Send `mem_limit` from the agent: add it to `ContainerMetrics`, additively.
 - **Request telemetry:**

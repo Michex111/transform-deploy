@@ -120,6 +120,7 @@ func (g *Gateway) ingestMetrics(ctx context.Context, s *session, m *pb.Metrics) 
 		NetRx    uint64  `json:"net_rx"`
 		NetTx    uint64  `json:"net_tx"`
 		Restarts uint32  `json:"restarts"`
+		MemLimit uint64  `json:"mem_limit"`
 	}
 	h := m.GetHost()
 	out := struct {
@@ -139,7 +140,7 @@ func (g *Gateway) ingestMetrics(ctx context.Context, s *session, m *pb.Metrics) 
 		if len(out.Containers) >= maxApps {
 			break
 		}
-		out.Containers = append(out.Containers, cm{clip(c.GetApp(), 128), c.GetCpuPct(), c.GetMemBytes(), c.GetNetRx(), c.GetNetTx(), c.GetRestarts()})
+		out.Containers = append(out.Containers, cm{clip(c.GetApp(), 128), c.GetCpuPct(), c.GetMemBytes(), c.GetNetRx(), c.GetNetTx(), c.GetRestarts(), c.GetMemLimit()})
 	}
 	raw, err := json.Marshal(out)
 	if err != nil {
@@ -149,6 +150,7 @@ func (g *Gateway) ingestMetrics(ctx context.Context, s *session, m *pb.Metrics) 
 		g.Log.ErrorContext(ctx, "agent gateway: store metrics", "err", err)
 		return
 	}
+	g.recordSamples(ctx, s, m, now)
 	if h.GetMemTotal() > 0 && h.GetMemTotal() < 1<<62 {
 		_ = g.Store.SetHostResources(ctx, db.SetHostResourcesParams{ID: s.host.ID, MemTotal: ptr(int64(h.GetMemTotal()))}) //nolint:gosec // bounded above
 	}

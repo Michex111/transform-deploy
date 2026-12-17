@@ -33,6 +33,8 @@ pub struct RawSample {
     pub mem_usage: u64,
     /// Reclaimable page cache; excluded from "used" the way `docker stats` does.
     pub mem_inactive: u64,
+    /// The container's memory limit; Docker reports the host's memory when there is none.
+    pub mem_limit: u64,
     pub net_rx: u64,
     pub net_tx: u64,
 }
@@ -63,6 +65,7 @@ impl RawSample {
             online_cpus: r.cpu_stats.as_ref().and_then(|c| c.online_cpus).unwrap_or(0),
             mem_usage: mem.and_then(|m| m.usage).unwrap_or(0),
             mem_inactive: inactive,
+            mem_limit: mem.and_then(|m| m.limit).unwrap_or(0),
             net_rx,
             net_tx,
         }
@@ -170,6 +173,7 @@ async fn one_container(docker: &Engine, c: ManagedContainer) -> ContainerMetrics
                 let raw = RawSample::from_response(&resp);
                 m.cpu_pct = raw.cpu_pct();
                 m.mem_bytes = raw.mem_bytes();
+                m.mem_limit = raw.mem_limit;
                 m.net_rx = raw.net_rx;
                 m.net_tx = raw.net_tx;
             }

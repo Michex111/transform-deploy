@@ -23,6 +23,7 @@ import (
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/entitlements"
 	"transform-deploy/control-plane/internal/logstore"
+	"transform-deploy/control-plane/internal/metricstore"
 	"transform-deploy/control-plane/internal/pki"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
@@ -63,6 +64,8 @@ type Gateway struct {
 	Log   *slog.Logger
 	CA    *pki.CA
 	Cfg   config.Gateway
+	// Metrics stores what services use; nil drops it.
+	Metrics *metricstore.Store
 	// Logs stores the log lines agents ship; nil drops them.
 	Logs *logstore.Store
 	// Secret derives the key that seals command payloads at rest.
@@ -395,7 +398,7 @@ func (g *Gateway) local(hostID uuid.UUID) *session {
 func (g *Gateway) janitor(ctx context.Context) {
 	t := time.NewTicker(sweepEvery * 3)
 	defer t.Stop()
-	lastPrune, lastLogs := time.Time{}, time.Time{}
+	lastPrune, lastLogs, lastRoll := time.Time{}, time.Time{}, time.Time{}
 	for {
 		select {
 		case <-ctx.Done():
@@ -409,6 +412,14 @@ func (g *Gateway) janitor(ctx context.Context) {
 				g.Log.ErrorContext(ctx, "agent gateway: maintain runtime logs", "err", err)
 			} else if rep.Dropped+rep.Deleted+rep.Archived > 0 {
 				g.Log.InfoContext(ctx, "agent gateway: expired runtime logs", "archived", rep.Archived, "deleted", rep.Deleted, "dropped_partitions", rep.Dropped)
+			}
+		}
+		if g.Metrics != nil && g.now().Sub(lastRoll) > time.Minute {
+			lastRoll = g.now()
+			if rep, err := g.Metrics.Maintain(ctx, g.metricsRetention); err != nil {
+				g.Log.ErrorContext(ctx, "agent gateway: maintain metrics", "err", err)
+			} else if rep.Rolled+rep.Expired > 0 {
+				g.Log.DebugContext(ctx, "agent gateway: rolled up metrics", "rolled", rep.Rolled, "expired", rep.Expired)
 			}
 		}
 		if g.now().Sub(lastPrune) > 10*time.Minute {
@@ -425,6 +436,11 @@ func (g *Gateway) janitor(ctx context.Context) {
 // logRetention is how long an organization's plan keeps its logs.
 func (g *Gateway) logRetention(ctx context.Context, org uuid.UUID) (int, bool, error) {
 	return logstore.PlanRetention(entitlements.StoreSource{Q: g.Store.Queries})(ctx, org)
+}
+
+// metricsRetention is how long an organization's plan keeps its metrics.
+func (g *Gateway) metricsRetention(ctx context.Context, org uuid.UUID) (int, bool, error) {
+	return metricstore.PlanRetention(entitlements.StoreSource{Q: g.Store.Queries})(ctx, org)
 }
 
 // Sweep runs the janitor's checks once (the janitor does this every few seconds).

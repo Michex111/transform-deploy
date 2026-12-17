@@ -2327,6 +2327,7 @@ type ContainerMetrics struct {
 	NetRx         uint64                 `protobuf:"varint,4,opt,name=net_rx,json=netRx,proto3" json:"net_rx,omitempty"`
 	NetTx         uint64                 `protobuf:"varint,5,opt,name=net_tx,json=netTx,proto3" json:"net_tx,omitempty"`
 	Restarts      uint32                 `protobuf:"varint,6,opt,name=restarts,proto3" json:"restarts,omitempty"`
+	MemLimit      uint64                 `protobuf:"varint,7,opt,name=mem_limit,json=memLimit,proto3" json:"mem_limit,omitempty"` // bytes; 0 = unknown or none
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2399,6 +2400,13 @@ func (x *ContainerMetrics) GetNetTx() uint64 {
 func (x *ContainerMetrics) GetRestarts() uint32 {
 	if x != nil {
 		return x.Restarts
+	}
+	return 0
+}
+
+func (x *ContainerMetrics) GetMemLimit() uint64 {
+	if x != nil {
+		return x.MemLimit
 	}
 	return 0
 }
@@ -2844,14 +2852,15 @@ const file_deployer_proto_rawDesc = "" +
 	"\tdisk_used\x18\x04 \x01(\x04R\bdiskUsed\x12\x1d\n" +
 	"\n" +
 	"disk_total\x18\x05 \x01(\x04R\tdiskTotal\x12\x14\n" +
-	"\x05load1\x18\x06 \x01(\x01R\x05load1\"\xa4\x01\n" +
+	"\x05load1\x18\x06 \x01(\x01R\x05load1\"\xc1\x01\n" +
 	"\x10ContainerMetrics\x12\x10\n" +
 	"\x03app\x18\x01 \x01(\tR\x03app\x12\x17\n" +
 	"\acpu_pct\x18\x02 \x01(\x01R\x06cpuPct\x12\x1b\n" +
 	"\tmem_bytes\x18\x03 \x01(\x04R\bmemBytes\x12\x15\n" +
 	"\x06net_rx\x18\x04 \x01(\x04R\x05netRx\x12\x15\n" +
 	"\x06net_tx\x18\x05 \x01(\x04R\x05netTx\x12\x1a\n" +
-	"\brestarts\x18\x06 \x01(\rR\brestarts\"v\n" +
+	"\brestarts\x18\x06 \x01(\rR\brestarts\x12\x1b\n" +
+	"\tmem_limit\x18\a \x01(\x04R\bmemLimit\"v\n" +
 	"\aMetrics\x12,\n" +
 	"\x04host\x18\x01 \x01(\v2\x18.deployer.v1.HostMetricsR\x04host\x12=\n" +
 	"\n" +

@@ -38,6 +38,7 @@ transform deploy-hooks            # the hooks (never their addresses); revoke <n
 transform deploys api             # recent deployments
 transform rollback api            # back to the last good build (--to <deployment id>)
 transform logs api -f             # running output; --build for the latest build's log
+transform metrics api             # CPU, memory, network, requests, latency: now, average, peak and a chart; --since 6h, --watch
 transform logs api --since 2h --grep timeout --stream stderr   # search the stored history
 transform logs api --deploy <deployment-id>                    # what one release wrote
 transform env list api

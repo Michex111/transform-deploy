@@ -84,6 +84,9 @@ func (s *Server) build() {
 		},
 	}
 	s.openGauge = func() { m.open.Set(float64(len(br.Open()))) }
+	if e.IngestURL != "" && e.IngestToken != "" {
+		s.Handler.Telemetry = &Telemetry{URL: e.IngestURL, Token: e.IngestToken, Log: s.Log, Every: e.MetricsFlush}
+	}
 }
 
 // Run listens on the configured addresses and serves until ctx ends.
@@ -146,6 +149,9 @@ func (s *Server) Serve(ctx context.Context, lns Listeners) error {
 	servers := []*http.Server{newServer(plain)}
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return s.Loader.Run(gctx) })
+	if tel := s.Handler.Telemetry; tel != nil {
+		g.Go(func() error { tel.Run(gctx); return nil })
+	}
 	g.Go(func() error {
 		t := time.NewTicker(5 * time.Second)
 		defer t.Stop()

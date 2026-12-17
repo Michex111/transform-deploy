@@ -715,6 +715,36 @@ func (q *Queries) ListHostEvents(ctx context.Context, arg ListHostEventsParams) 
 	return items, nil
 }
 
+const listHostServiceEnvs = `-- name: ListHostServiceEnvs :many
+select se.id, se.org_id from service_envs se join port_allocations pa on pa.service_env_id = se.id where pa.host_id = $1
+`
+
+type ListHostServiceEnvsRow struct {
+	ID    uuid.UUID
+	OrgID uuid.UUID
+}
+
+// The service environments that hold a port on a host, with their organizations.
+func (q *Queries) ListHostServiceEnvs(ctx context.Context, hostID uuid.UUID) ([]ListHostServiceEnvsRow, error) {
+	rows, err := q.db.Query(ctx, listHostServiceEnvs, hostID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListHostServiceEnvsRow{}
+	for rows.Next() {
+		var i ListHostServiceEnvsRow
+		if err := rows.Scan(&i.ID, &i.OrgID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listHosts = `-- name: ListHosts :many
 select id, agent_id, name, labels, cpus, mem_total, private_ip, cert_fingerprint, status, last_seen_at, created_at, agent_version, hostname, capabilities, cert_expires_at, overridden from hosts order by name
 `

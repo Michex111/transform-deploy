@@ -513,6 +513,7 @@ async fn metrics_report_the_deployed_container_and_only_ours() {
     let ours = metrics.containers.iter().find(|c| c.app == env.app).unwrap();
     assert!(ours.cpu_pct >= 0.0 && ours.cpu_pct.is_finite(), "{ours:?}");
     assert_eq!(ours.restarts, 0);
+    assert!(ours.mem_limit > 0, "the memory limit should be reported: {ours:?}");
     assert!(ours.net_rx > 0, "the warm-up request should show up as received bytes: {ours:?}");
     // The host runs other containers; only ones carrying our label may be reported.
     assert!(

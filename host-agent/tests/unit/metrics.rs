@@ -68,6 +68,7 @@ fn net(rx: u64, tx: u64) -> ContainerNetworkStats {
 fn mem(usage: u64, stats: &[(&str, u64)]) -> Option<ContainerMemoryStats> {
     Some(ContainerMemoryStats {
         usage: Some(usage),
+        limit: Some(2_000),
         stats: Some(stats.iter().map(|(k, v)| (k.to_string(), *v)).collect::<HashMap<_, _>>()),
         ..Default::default()
     })
@@ -93,6 +94,7 @@ fn sample_is_read_from_a_docker_response() {
             online_cpus: 4,
             mem_usage: 1_000,
             mem_inactive: 250,
+            mem_limit: 2_000,
             net_rx: 11,
             net_tx: 22,
         }

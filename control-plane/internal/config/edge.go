@@ -40,6 +40,15 @@ type Edge struct {
 	ResponseWait  time.Duration // how long an upstream may take to start answering
 	ReloadEvery   time.Duration // full route reload even without notifications
 	MaxHeaderSize int
+
+	// IngestToken is the shared secret the router proves itself to the control plane with when it reports
+	// request counts (CP_EDGE_INGEST_TOKEN, the same on both). The api role turns the endpoint on when it is set;
+	// the router reports when it and IngestURL are set.
+	IngestToken string
+	// IngestURL is where the router reports, the api role's address (CP_EDGE_INGEST_URL).
+	IngestURL string
+	// MetricsFlush is how often the router reports (CP_EDGE_METRICS_FLUSH).
+	MetricsFlush time.Duration
 }
 
 // Enabled reports whether platform names are on.
@@ -65,6 +74,9 @@ func (r *reader) loadEdge() Edge {
 		ResponseWait:   r.dur("CP_EDGE_RESPONSE_TIMEOUT", 60*time.Second),
 		ReloadEvery:    r.dur("CP_EDGE_RELOAD_INTERVAL", time.Minute),
 		MaxHeaderSize:  r.integer("CP_EDGE_MAX_HEADER_BYTES", 64<<10),
+		IngestToken:    r.secret("CP_EDGE_INGEST_TOKEN"),
+		IngestURL:      strings.TrimRight(r.str("CP_EDGE_INGEST_URL", ""), "/"),
+		MetricsFlush:   r.dur("CP_EDGE_METRICS_FLUSH", 10*time.Second),
 	}
 	if e.CNAMETarget == "" && e.Domain != "" {
 		e.CNAMETarget = "edge." + e.Domain
@@ -74,13 +86,23 @@ func (r *reader) loadEdge() Edge {
 
 // validateDomain checks what the api role needs.
 func (e Edge) validateDomain() []error {
+	var errs []error
+	if e.IngestToken != "" && len(e.IngestToken) < 16 {
+		errs = append(errs, errors.New("CP_EDGE_INGEST_TOKEN must be at least 16 characters"))
+	}
+	if e.IngestURL != "" && e.IngestToken == "" {
+		errs = append(errs, errors.New("CP_EDGE_INGEST_URL needs CP_EDGE_INGEST_TOKEN"))
+	}
+	if e.MetricsFlush < time.Second {
+		errs = append(errs, errors.New("CP_EDGE_METRICS_FLUSH must be at least 1s"))
+	}
 	if e.Domain == "" {
-		return nil
+		return errs
 	}
 	if !validDomain(e.Domain) || strings.Count(e.Domain, ".") < 1 {
-		return []error{fmt.Errorf("CP_EDGE_DOMAIN %q is not a domain name with at least two labels", e.Domain)}
+		errs = append(errs, fmt.Errorf("CP_EDGE_DOMAIN %q is not a domain name with at least two labels", e.Domain))
 	}
-	return nil
+	return errs
 }
 
 func validDomain(d string) bool {

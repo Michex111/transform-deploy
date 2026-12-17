@@ -28,6 +28,8 @@ type Handler struct {
 	// TrustForwarded keeps a client-supplied X-Forwarded-For (a trusted load balancer set it).
 	TrustForwarded bool
 	Metrics        *Metrics
+	// Telemetry counts requests per service for the control plane; nil counts nothing.
+	Telemetry *Telemetry
 }
 
 // Metrics are the router's counters.
@@ -129,6 +131,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if h.Metrics != nil {
 		h.Metrics.requests.WithLabelValues(kind, strconv.Itoa(rec.status/100)+"xx").Inc()
 		h.Metrics.duration.WithLabelValues(kind).Observe(elapsed.Seconds())
+	}
+	if h.Telemetry != nil && route != nil && (kind == "container" || kind == "static") {
+		h.Telemetry.Record(route.ServiceEnvID, rec.status, r.ContentLength, rec.bytes, elapsed)
 	}
 	h.access(r, rec, route, id, kind, upstream, elapsed)
 }

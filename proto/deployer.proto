@@ -236,6 +236,7 @@ message ContainerMetrics {
   uint64 net_rx = 4;
   uint64 net_tx = 5;
   uint32 restarts = 6;
+  uint64 mem_limit = 7;      // bytes; 0 = unknown or none
 }
 
 message Metrics {

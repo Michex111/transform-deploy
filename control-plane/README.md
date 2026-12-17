@@ -355,6 +355,9 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_EDGE_ACME_EMAIL` / `_AGREE` / `_CA` / `_DIR` | unset / `false` / Let's Encrypt / `data/acme` | `acme` mode; `_AGREE=true` accepts the CA's terms |
 | `CP_EDGE_DNS_PROVIDER` / `_TOKEN` | unset | `cloudflare`: issues the platform wildcard certificate with DNS-01 |
 | `CP_EDGE_TRUST_FORWARDED` | `false` | keep a client's `X-Forwarded-For` / `-Proto` (only behind a load balancer you trust) |
+| `CP_EDGE_INGEST_TOKEN` | – | shared secret (16+ characters) the router proves itself with when it reports request counts; set on the api role to turn the endpoint on and on the router to report |
+| `CP_EDGE_INGEST_URL` | – | router only: the api role's address, where request counts are reported |
+| `CP_EDGE_METRICS_FLUSH` | `10s` | router only: how often request counts are reported |
 | `CP_EDGE_METRICS_ADDR` | `127.0.0.1:9466` | `/healthz`, `/readyz`, `/metrics` |
 | `CP_EDGE_RESPONSE_TIMEOUT` / `_RELOAD_INTERVAL` / `_MAX_HEADER_BYTES` | `60s` / `1m` / `65536` | upstream response wait / full route resync / request header cap |
 | `CP_LOG_LEVEL` | `info` | |

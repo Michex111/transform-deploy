@@ -167,6 +167,10 @@ from service_envs se
 join port_allocations pa on pa.service_env_id = se.id
 where pa.host_id = $1 and left(replace(se.id::text, '-', ''), 12) = $2::text;
 
+-- name: ListHostServiceEnvs :many
+-- The service environments that hold a port on a host, with their organizations.
+select se.id, se.org_id from service_envs se join port_allocations pa on pa.service_env_id = se.id where pa.host_id = $1;
+
 -- name: InsertHostEvent :exec
 insert into host_events (host_id, kind, detail) values ($1, $2, $3);
 

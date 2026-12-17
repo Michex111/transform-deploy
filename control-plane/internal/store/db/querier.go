@@ -176,6 +176,8 @@ type Querier interface {
 	ListEnvironmentsForBranch(ctx context.Context, arg ListEnvironmentsForBranchParams) ([]Environment, error)
 	ListHostApps(ctx context.Context, hostID uuid.UUID) ([]HostApp, error)
 	ListHostEvents(ctx context.Context, arg ListHostEventsParams) ([]HostEvent, error)
+	// The service environments that hold a port on a host, with their organizations.
+	ListHostServiceEnvs(ctx context.Context, hostID uuid.UUID) ([]ListHostServiceEnvsRow, error)
 	ListHosts(ctx context.Context) ([]Host, error)
 	ListInstallations(ctx context.Context, orgID uuid.UUID) ([]GitInstallation, error)
 	// For the janitor: of the given builds, the ones a live worker is running.

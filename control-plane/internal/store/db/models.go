@@ -338,6 +338,30 @@ type Push struct {
 	OnlyEnvironment *string
 }
 
+type RequestMetric struct {
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	Res          int32
+	Ts           time.Time
+	C2xx         int64
+	C3xx         int64
+	C4xx         int64
+	C5xx         int64
+	Lat          []int64
+	BytesIn      int64
+	BytesOut     int64
+}
+
+type RuntimeLog struct {
+	ID           int64
+	OrgID        uuid.UUID
+	ServiceEnvID uuid.UUID
+	Instance     int32
+	Stream       int16
+	Ts           time.Time
+	Line         string
+}
+
 type Service struct {
 	ID        uuid.UUID
 	OrgID     uuid.UUID
@@ -385,6 +409,23 @@ type ServiceEvent struct {
 	ActorID      uuid.NullUUID
 	Payload      []byte
 	CreatedAt    time.Time
+}
+
+type ServiceMetric struct {
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	Instance     int32
+	Res          int32
+	Ts           time.Time
+	CpuAvg       float64
+	CpuMax       float64
+	MemAvg       int64
+	MemMax       int64
+	MemLimit     int64
+	NetRx        int64
+	NetTx        int64
+	Restarts     int32
+	Samples      int32
 }
 
 type Session struct {

@@ -25,6 +25,7 @@ import (
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/jobs"
 	"transform-deploy/control-plane/internal/logstore"
+	"transform-deploy/control-plane/internal/metricstore"
 	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/pki"
 	"transform-deploy/control-plane/internal/registry"
@@ -45,6 +46,8 @@ type App struct {
 	GitHub gitprovider.Provider
 	// Gateway is nil unless the agent gateway is configured.
 	Gateway *agentgw.Gateway
+	// MetricStore holds what services use and serve; nil unless the agent gateway is configured.
+	MetricStore *metricstore.Store
 	// Logs stores runtime logs; nil unless the agent gateway is configured.
 	Logs *logstore.Store
 	// Blob is nil unless object storage is configured.
@@ -114,6 +117,9 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	apiServer := &api.Server{Cfg: cfg, Store: st, Sessions: sessions, Log: log, Instances: cfg.InstanceTypes}
 	mux.HandleFunc("GET /api/v1/cli/config", apiServer.CLIConfig)
 	mux.HandleFunc("POST /hooks/deploy/{token}", apiServer.DeployHook)
+	if cfg.Edge.IngestToken != "" {
+		mux.HandleFunc("POST /internal/edge/metrics", apiServer.EdgeMetrics)
+	}
 	app.API = apiServer
 	app.Events = &events.Bus{Pool: st.Pool, Log: log}
 	apiServer.Events = app.Events
@@ -132,6 +138,8 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		apiServer.Gateway = app.Gateway
 		app.Logs = logstore.New(st.Pool)
 		app.Gateway.Logs, apiServer.Logs = app.Logs, app.Logs
+		app.MetricStore = metricstore.New(st.Pool)
+		app.Gateway.Metrics, apiServer.MetricStore = app.MetricStore, app.MetricStore
 	}
 	if cfg.Blob.Enabled() {
 		bs, err := OpenBlob(context.Background(), cfg.Blob, cfg.AllowInsecureHTTP)
