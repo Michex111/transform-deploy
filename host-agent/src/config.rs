@@ -41,6 +41,10 @@ struct Cli {
     /// Seconds between metrics reports; 0 turns them off. Default 30.
     #[arg(long, env = "AGENT_METRICS_INTERVAL_SECS")]
     metrics_interval_secs: Option<u64>,
+    /// Most log lines per second shipped for one app, the rest are counted and dropped; 0 turns log
+    /// shipping off. Default 500.
+    #[arg(long, env = "AGENT_LOG_LINES_PER_SEC")]
+    log_lines_per_sec: Option<u32>,
     /// The address other machines reach this host on; container ports are published
     /// there only. Default: this machine's own address, when it is a private one.
     #[arg(long, env = "AGENT_PRIVATE_IP")]
@@ -63,6 +67,7 @@ struct File {
     state_dir: Option<PathBuf>,
     heartbeat_secs: Option<u64>,
     metrics_interval_secs: Option<u64>,
+    log_lines_per_sec: Option<u32>,
     private_ip: Option<IpAddr>,
     labels: Option<BTreeMap<String, String>>,
 }
@@ -85,6 +90,8 @@ pub struct Config {
     pub heartbeat: Duration,
     /// `Duration::ZERO` disables metrics.
     pub metrics_interval: Duration,
+    /// Most log lines shipped per second for one app; 0 = log shipping is off.
+    pub log_lines_per_sec: u32,
     /// Published container ports are bound here, and the control plane is told it.
     pub private_ip: Option<IpAddr>,
     /// Announced to the control plane for scheduling.
@@ -152,6 +159,7 @@ impl Config {
                 .unwrap_or_else(|| PathBuf::from("/var/lib/transform-agent")),
             heartbeat: Duration::from_secs(cli.heartbeat_secs.or(file.heartbeat_secs).unwrap_or(15)),
             metrics_interval: Duration::from_secs(cli.metrics_interval_secs.or(file.metrics_interval_secs).unwrap_or(30)),
+            log_lines_per_sec: cli.log_lines_per_sec.or(file.log_lines_per_sec).unwrap_or(500),
             private_ip: cli.private_ip.or(file.private_ip),
             labels: match cli.labels {
                 Some(l) => parse_labels(&l)?,

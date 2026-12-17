@@ -31,6 +31,9 @@ pub const PREV_SUFFIX: &str = "-PREV";
 pub const LABEL_MANAGED: &str = "transform.managed";
 pub const LABEL_APP: &str = "transform.app";
 pub const LABEL_DEPLOY_ID: &str = "transform.deploy_id";
+/// The names (never the values) of the container's secret env vars, comma separated, possibly empty. It
+/// lets anything that reads this container's output know what to mask without waiting for a deploy to finish.
+pub const LABEL_SECRET_KEYS: &str = "transform.secret_keys";
 
 pub struct Container {
     pub id: String,
@@ -207,6 +210,29 @@ impl Engine {
         }
     }
 
+    /// The values of the container's own secret env vars, from the key names it was labelled with.
+    /// `None` when it carries no such label (made by an older agent).
+    pub async fn secret_values(&self, name: &str) -> Result<Option<Vec<String>>, DockerError> {
+        let r = match self.docker.inspect_container(name, None::<InspectContainerOptions>).await {
+            Ok(r) => r,
+            Err(bollard::errors::Error::DockerResponseServerError { status_code: 404, .. }) => {
+                return Err(DockerError::NotFound(name.to_string()))
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let Some(keys) = r.config.as_ref().and_then(|c| c.labels.as_ref()).and_then(|l| l.get(LABEL_SECRET_KEYS)).cloned() else {
+            return Ok(None);
+        };
+        let env: HashMap<String, String> = r
+            .config
+            .and_then(|c| c.env)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|kv| kv.split_once('=').map(|(k, v)| (k.to_string(), v.to_string())))
+            .collect();
+        Ok(Some(keys.split(',').filter(|k| !k.is_empty()).filter_map(|k| env.get(k).cloned()).collect()))
+    }
+
     /// The container's environment as configured at creation.
     pub async fn env(&self, name: &str) -> Result<HashMap<String, String>, DockerError> {
         let r = match self.docker.inspect_container(name, None::<InspectContainerOptions>).await {
@@ -362,6 +388,35 @@ impl Engine {
             }
             Err(e) => Err(e.into()),
         }
+    }
+
+    /// Like `logs`, but Docker stamps each record with its time (`2026-01-02T03:04:05.123456789Z `) and
+    /// `since_nanos` is Unix nanoseconds, rounded down to the second Docker understands, so the first
+    /// few records may be ones already seen. Following ends when the container stops.
+    pub fn logs_stamped(
+        &self,
+        name: &str,
+        follow: bool,
+        tail: u32,
+        since_nanos: i64,
+    ) -> impl Stream<Item = Result<(bool, Vec<u8>), DockerError>> {
+        let tail = if tail == 0 { "all".to_string() } else { tail.to_string() };
+        let since = (since_nanos.max(0) / 1_000_000_000).clamp(0, i32::MAX as i64) as i32;
+        let opts = LogsOptionsBuilder::default()
+            .stdout(true)
+            .stderr(true)
+            .follow(follow)
+            .timestamps(true)
+            .since(since)
+            .tail(&tail)
+            .build();
+        self.docker.logs(name, Some(opts)).map(|r| {
+            use bollard::container::LogOutput::*;
+            match r? {
+                StdErr { message } => Ok((true, message.to_vec())),
+                StdOut { message } | Console { message } | StdIn { message } => Ok((false, message.to_vec())),
+            }
+        })
     }
 
     /// Yields (is_stderr, bytes) per log record.

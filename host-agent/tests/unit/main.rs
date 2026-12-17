@@ -6,6 +6,7 @@ mod hash;
 mod host;
 mod image_ref;
 mod isolation;
+mod logship;
 mod mem_store;
 mod metrics;
 mod redact;

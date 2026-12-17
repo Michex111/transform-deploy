@@ -8,6 +8,7 @@ pub mod events;
 pub mod host;
 pub mod isolation;
 pub mod logs;
+pub mod logship;
 pub mod metrics;
 pub mod redact;
 pub mod state;

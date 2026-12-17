@@ -28,8 +28,9 @@ type runtimeLogs struct {
 	stream *agentgw.LogStream
 }
 
-// GetServiceEnvLogs streams what the running container wrote, read live from its host's agent.
-// Nothing is stored: a host that is not connected cannot be read, and says so.
+// GetServiceEnvLogs streams what the service's container wrote: from the store when its host ships logs
+// (history, search, ranges), otherwise read live from the host's agent, where a host that is not
+// connected cannot be read, and says so.
 func (s *Server) GetServiceEnvLogs(ctx context.Context, req apigen.GetServiceEnvLogsRequestObject) (apigen.GetServiceEnvLogsResponseObject, error) {
 	a, err := s.requireOrg(ctx, req.Org, auth.RoleViewer)
 	if err != nil {
@@ -38,6 +39,13 @@ func (s *Server) GetServiceEnvLogs(ctx context.Context, req apigen.GetServiceEnv
 	se, err := s.serviceEnv(ctx, a.Org.ID, req.ServiceEnvId)
 	if err != nil {
 		return nil, err
+	}
+	stored, err := s.wantStoredLogs(ctx, se, req.Params)
+	if err != nil {
+		return nil, err
+	}
+	if stored {
+		return s.storedLogs(ctx, a.Org.ID, se, req.Params)
 	}
 	if s.Gateway == nil {
 		return nil, errUnavailable("the agent gateway is not configured, so logs cannot be read")

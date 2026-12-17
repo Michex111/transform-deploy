@@ -24,6 +24,7 @@ import (
 	"transform-deploy/control-plane/internal/githubhook"
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/jobs"
+	"transform-deploy/control-plane/internal/logstore"
 	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/pki"
 	"transform-deploy/control-plane/internal/registry"
@@ -44,6 +45,8 @@ type App struct {
 	GitHub gitprovider.Provider
 	// Gateway is nil unless the agent gateway is configured.
 	Gateway *agentgw.Gateway
+	// Logs stores runtime logs; nil unless the agent gateway is configured.
+	Logs *logstore.Store
 	// Blob is nil unless object storage is configured.
 	Blob blob.Store
 	// Vault is nil unless CP_SECRETS_KEYS is set.
@@ -127,6 +130,8 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		}
 		app.Gateway = agentgw.New(st, log, ca, cfg.Gateway, cfg.SessionSecret)
 		apiServer.Gateway = app.Gateway
+		app.Logs = logstore.New(st.Pool)
+		app.Gateway.Logs, apiServer.Logs = app.Logs, app.Logs
 	}
 	if cfg.Blob.Enabled() {
 		bs, err := OpenBlob(context.Background(), cfg.Blob, cfg.AllowInsecureHTTP)
@@ -134,6 +139,9 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 			return nil, err
 		}
 		app.Blob, apiServer.Blob = bs, bs
+		if app.Logs != nil {
+			app.Logs.Archive = bs
+		}
 	}
 	if cfg.Registry.KeyDir != "" {
 		key, err := registry.LoadKey(cfg.Registry.KeyDir)

@@ -32,7 +32,7 @@ in a repository:
   suspend|resume <service> stop a service (it answers 503) or start it again
   delete|restore <service> take a service out of use, or bring it back (--yes to skip the question)
   environments             the branches that deploy, and add / set / remove them
-  logs <service>           what the service printed (-f to follow, --build for the build log)
+  logs <service>           what the service printed (-f follow, --since/--until/--grep to search history, --build for the build log)
   env list|set|unset       a service's environment variables and secrets
   settings <service>       build and start settings, and where each value comes from; set / unset to override
   domains list|add|verify|remove   custom domains of a service

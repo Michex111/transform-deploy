@@ -87,6 +87,8 @@ type Gateway struct {
 	// EventGap is the least time between two timeline events of one kind for one service
 	// environment that an agent reports (a crash loop would otherwise fill the timeline).
 	EventGap time.Duration
+	// LogLinesPerSec is the most log lines one host may add per second (0 = the default, 3000).
+	LogLinesPerSec int
 }
 
 // Enabled reports whether the gateway is configured.
@@ -144,6 +146,7 @@ func Load(get Getenv) (*Config, error) {
 		HeartbeatTimeout: r.dur("CP_AGENT_HEARTBEAT_TIMEOUT", 45*time.Second),
 		HelloTimeout:     r.dur("CP_AGENT_HELLO_TIMEOUT", 10*time.Second),
 		EventGap:         r.dur("CP_AGENT_EVENT_GAP", 30*time.Second),
+		LogLinesPerSec:   r.integer("CP_AGENT_LOG_LINES_PER_SEC", 0),
 		PeerAddr:         r.str("CP_PEER_ADDR", ""),
 		PeerAdvertise:    strings.TrimRight(r.str("CP_PEER_ADVERTISE", ""), "/"),
 		PeerToken:        r.secret("CP_PEER_TOKEN"),

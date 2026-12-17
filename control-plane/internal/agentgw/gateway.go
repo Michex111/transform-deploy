@@ -21,6 +21,8 @@ import (
 	pb "transform-deploy/control-plane/gen/deployer/v1"
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/config"
+	"transform-deploy/control-plane/internal/entitlements"
+	"transform-deploy/control-plane/internal/logstore"
 	"transform-deploy/control-plane/internal/pki"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
@@ -61,6 +63,8 @@ type Gateway struct {
 	Log   *slog.Logger
 	CA    *pki.CA
 	Cfg   config.Gateway
+	// Logs stores the log lines agents ship; nil drops them.
+	Logs *logstore.Store
 	// Secret derives the key that seals command payloads at rest.
 	Secret []byte
 	Now    func() time.Time
@@ -391,7 +395,7 @@ func (g *Gateway) local(hostID uuid.UUID) *session {
 func (g *Gateway) janitor(ctx context.Context) {
 	t := time.NewTicker(sweepEvery * 3)
 	defer t.Stop()
-	lastPrune := time.Time{}
+	lastPrune, lastLogs := time.Time{}, time.Time{}
 	for {
 		select {
 		case <-ctx.Done():
@@ -399,6 +403,14 @@ func (g *Gateway) janitor(ctx context.Context) {
 		case <-t.C:
 		}
 		g.sweepOnce(ctx)
+		if g.Logs != nil && g.now().Sub(lastLogs) > 15*time.Minute {
+			lastLogs = g.now()
+			if rep, err := g.Logs.Maintain(ctx, g.logRetention); err != nil {
+				g.Log.ErrorContext(ctx, "agent gateway: maintain runtime logs", "err", err)
+			} else if rep.Dropped+rep.Deleted+rep.Archived > 0 {
+				g.Log.InfoContext(ctx, "agent gateway: expired runtime logs", "archived", rep.Archived, "deleted", rep.Deleted, "dropped_partitions", rep.Dropped)
+			}
+		}
 		if g.now().Sub(lastPrune) > 10*time.Minute {
 			lastPrune = g.now()
 			if n, err := g.Store.PruneHostMetrics(ctx, g.now().Add(-metricsKeep)); err != nil {
@@ -408,6 +420,11 @@ func (g *Gateway) janitor(ctx context.Context) {
 			}
 		}
 	}
+}
+
+// logRetention is how long an organization's plan keeps its logs.
+func (g *Gateway) logRetention(ctx context.Context, org uuid.UUID) (int, bool, error) {
+	return logstore.PlanRetention(entitlements.StoreSource{Q: g.Store.Queries})(ctx, org)
 }
 
 // Sweep runs the janitor's checks once (the janitor does this every few seconds).

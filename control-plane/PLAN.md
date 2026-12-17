@@ -503,6 +503,32 @@ random bytes and cost one indexed lookup).
 - **UI:** an Events page with a filterable timeline, live updates, and links to the related deploy, log time range or metrics window.
 - **Tests:** a real-Docker agent test where a container exits non-zero, gets OOM-killed under a small memory limit, and restarts. The fake agent drives the mapping and rate limiting.
 
+**Phase 13 status: DONE.** Hosts ship what containers write; the control plane stores, searches and expires it; `transform logs` reads it.
+- *Agent* (`host-agent/src/logship.rs`, capability `log_ship`, `AGENT_LOG_LINES_PER_SEC`, default 500, 0 = off): a scan every 2 s starts one
+  shipper per running managed container. It follows `docker logs --timestamps` from a cursor kept per app in `state.json`
+  (only moves forward, survives restarts), masks secrets line by line (`Redactor::for_lines`: a multi-line secret is also masked
+  one of its lines at a time), masks **before** cutting a line to 4 KiB, and sends `LogBatch` with `try_send`. A full queue or the
+  per-second cap costs lines, counted in `dropped`. A resumed shipper asks Docker from the cursor's whole second and skips what it already sent.
+- *What to mask comes from the container.* Containers carry `transform.secret_keys` (names only); the shipper reads the values from the
+  container's own environment. The first version used the deploy's saved record and leaked a secret in the window between the container
+  starting and the deploy recording its secrets (found by the real-Docker test); a container without the label (an older agent) is not shipped until its record exists.
+- *Control plane* (`internal/logstore`, migration `00017_runtime_logs.sql`): `runtime_logs` partitioned by UTC day with a `(service_env_id, ts, id)`
+  index and a trigram index on `line`. Partitions are made on demand (under an advisory lock) and three days ahead by the janitor. No foreign keys:
+  rows of a deleted organization are expired like any other. The gateway ingests with `COPY`, only for an app that is a service environment holding
+  a port on that host, at most 2000 lines per batch and `CP_AGENT_LOG_LINES_PER_SEC` (default 3000) lines per host per second, lines over `MaxPast`
+  (7 days) refused; what is dropped is said in the log itself as a `system` line. `Maintain` (every 15 min in the gateway janitor, one replica at a time)
+  archives a day to `logs/<org>/runtime/<service env>/<date>.ndjson.gz` and deletes it only when every plan's retention has passed
+  for that organization, and drops an empty partition. A failed archive deletes nothing.
+- *API:* `GET .../service-envs/{id}/logs` gained `source`, `q`, `until`, `stream`, `instance`, `deployment_id`, `cursor`, `limit`. Hosts with `log_ship`
+  (or any stored-only parameter) are answered from the store; others live from the host as before. Reads never go further back than the plan's
+  `log_retention_days`. Without `follow` a page ends with `{"done":true,"next":CURSOR}` while more lines match; with `follow` the server pages through
+  history and then polls every second by arrival id. `deployment_id` is the span in which that deployment was the newest of its service.
+- *CLI:* `logs --since/--until` (span, RFC 3339 or unix), `--grep`, `--stream`, `--instance`, `--deploy`, `--live`; stored history is paged by cursor.
+  A search or range with no `--tail` returns every match instead of the last 100. The program's stderr and the platform's notes go to the command's stderr.
+- *Not done on purpose:* `source=build|deploy` on this endpoint (builds keep `--build`; deployments `transform deployment`); a per-line `deployment_id`
+  (the agent's deploy label is a command id, so `--deploy` uses time spans); the instance column is always 0 until Phase 15; archived days are not
+  readable through the API; follow polls instead of using the event bus; the log viewer (the dashboard is on hold).
+
 #### Phase 13: Logs (history and search)
 - **Agent** (`host-agent/src/logship.rs`):
   - For each managed running container, follow `docker logs` with timestamps from a cursor (last shipped timestamp per container in `state.json`, using the atomic write in `state.rs`).

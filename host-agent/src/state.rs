@@ -48,6 +48,9 @@ impl AppRecord {
 #[derive(Default, Serialize, Deserialize)]
 struct Data {
     apps: BTreeMap<String, AppRecord>,
+    /// Unix nanoseconds of the last log line shipped for each app.
+    #[serde(default)]
+    log_cursors: BTreeMap<String, i64>,
 }
 
 pub struct StateStore {
@@ -87,10 +90,26 @@ impl StateStore {
 
     pub async fn remove(&self, app: &str) -> anyhow::Result<()> {
         let mut data = self.data.lock().await;
-        if data.apps.remove(app).is_some() {
+        let removed = data.apps.remove(app).is_some() | data.log_cursors.remove(app).is_some();
+        if removed {
             self.save(&data)?;
         }
         Ok(())
+    }
+
+    /// Where log shipping for `app` left off, as Unix nanoseconds.
+    pub async fn log_cursor(&self, app: &str) -> Option<i64> {
+        self.data.lock().await.log_cursors.get(app).copied()
+    }
+
+    /// Records how far logs have been shipped. Only moves forward.
+    pub async fn set_log_cursor(&self, app: &str, nanos: i64) -> anyhow::Result<()> {
+        let mut data = self.data.lock().await;
+        if data.log_cursors.get(app).is_some_and(|&c| c >= nanos) {
+            return Ok(());
+        }
+        data.log_cursors.insert(app.to_string(), nanos);
+        self.save(&data)
     }
 
     /// Write to a temp file, fsync, then rename, so a crash leaves either the

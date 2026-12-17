@@ -6,7 +6,7 @@
 
 use crate::{
     dispatch::Ctx,
-    docker::{Container, DeploySpec, LABEL_APP, LABEL_DEPLOY_ID, LABEL_MANAGED, PREV_SUFFIX},
+    docker::{Container, DeploySpec, LABEL_APP, LABEL_DEPLOY_ID, LABEL_MANAGED, LABEL_SECRET_KEYS, PREV_SUFFIX},
     error::AgentError,
     isolation,
     pb::{command_result::Detail, *},
@@ -130,6 +130,7 @@ pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<Command
         (LABEL_MANAGED.to_string(), "true".to_string()),
         (LABEL_APP.to_string(), req.app.clone()),
         (LABEL_DEPLOY_ID.to_string(), ctx.request_id.clone()),
+        (LABEL_SECRET_KEYS.to_string(), req.secret_keys.join(",")),
     ]);
     let started = agent
         .docker

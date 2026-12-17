@@ -1262,6 +1262,7 @@ type AgentMessage struct {
 	//	*AgentMessage_LogChunk
 	//	*AgentMessage_Metrics
 	//	*AgentMessage_ContainerEvent
+	//	*AgentMessage_LogBatch
 	Payload       isAgentMessage_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1392,6 +1393,15 @@ func (x *AgentMessage) GetContainerEvent() *ContainerEvent {
 	return nil
 }
 
+func (x *AgentMessage) GetLogBatch() *LogBatch {
+	if x != nil {
+		if x, ok := x.Payload.(*AgentMessage_LogBatch); ok {
+			return x.LogBatch
+		}
+	}
+	return nil
+}
+
 type isAgentMessage_Payload interface {
 	isAgentMessage_Payload()
 }
@@ -1432,6 +1442,10 @@ type AgentMessage_ContainerEvent struct {
 	ContainerEvent *ContainerEvent `protobuf:"bytes,18,opt,name=container_event,json=containerEvent,proto3,oneof"`
 }
 
+type AgentMessage_LogBatch struct {
+	LogBatch *LogBatch `protobuf:"bytes,19,opt,name=log_batch,json=logBatch,proto3,oneof"`
+}
+
 func (*AgentMessage_Hello) isAgentMessage_Payload() {}
 
 func (*AgentMessage_Heartbeat) isAgentMessage_Payload() {}
@@ -1449,6 +1463,8 @@ func (*AgentMessage_LogChunk) isAgentMessage_Payload() {}
 func (*AgentMessage_Metrics) isAgentMessage_Payload() {}
 
 func (*AgentMessage_ContainerEvent) isAgentMessage_Payload() {}
+
+func (*AgentMessage_LogBatch) isAgentMessage_Payload() {}
 
 type ManagedApp struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2527,6 +2543,138 @@ func (x *ContainerEvent) GetSuppressed() uint32 {
 	return 0
 }
 
+// Lines a container wrote, shipped by the agent without being asked so that history survives the
+// container and can be searched. Secret values are already masked. Needs the "log_ship" capability.
+type LogRecord struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Stream        LogChunk_Stream        `protobuf:"varint,1,opt,name=stream,proto3,enum=deployer.v1.LogChunk_Stream" json:"stream,omitempty"`
+	TsUnixNanos   int64                  `protobuf:"varint,2,opt,name=ts_unix_nanos,json=tsUnixNanos,proto3" json:"ts_unix_nanos,omitempty"` // when the container wrote it, by Docker's clock
+	Line          string                 `protobuf:"bytes,3,opt,name=line,proto3" json:"line,omitempty"`                                     // one line, without its newline, at most 4 KiB, valid UTF-8
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogRecord) Reset() {
+	*x = LogRecord{}
+	mi := &file_deployer_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogRecord) ProtoMessage() {}
+
+func (x *LogRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_deployer_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogRecord.ProtoReflect.Descriptor instead.
+func (*LogRecord) Descriptor() ([]byte, []int) {
+	return file_deployer_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *LogRecord) GetStream() LogChunk_Stream {
+	if x != nil {
+		return x.Stream
+	}
+	return LogChunk_STDOUT
+}
+
+func (x *LogRecord) GetTsUnixNanos() int64 {
+	if x != nil {
+		return x.TsUnixNanos
+	}
+	return 0
+}
+
+func (x *LogRecord) GetLine() string {
+	if x != nil {
+		return x.Line
+	}
+	return ""
+}
+
+type LogBatch struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	App         string                 `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
+	ContainerId string                 `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
+	Records     []*LogRecord           `protobuf:"bytes,3,rep,name=records,proto3" json:"records,omitempty"`
+	// Lines of this app the agent left out since its last batch: over its per-second cap, or the
+	// outbound queue was full.
+	Dropped       uint32 `protobuf:"varint,4,opt,name=dropped,proto3" json:"dropped,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogBatch) Reset() {
+	*x = LogBatch{}
+	mi := &file_deployer_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogBatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogBatch) ProtoMessage() {}
+
+func (x *LogBatch) ProtoReflect() protoreflect.Message {
+	mi := &file_deployer_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogBatch.ProtoReflect.Descriptor instead.
+func (*LogBatch) Descriptor() ([]byte, []int) {
+	return file_deployer_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *LogBatch) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+func (x *LogBatch) GetContainerId() string {
+	if x != nil {
+		return x.ContainerId
+	}
+	return ""
+}
+
+func (x *LogBatch) GetRecords() []*LogRecord {
+	if x != nil {
+		return x.Records
+	}
+	return nil
+}
+
+func (x *LogBatch) GetDropped() uint32 {
+	if x != nil {
+		return x.Dropped
+	}
+	return 0
+}
+
 var File_deployer_proto protoreflect.FileDescriptor
 
 const file_deployer_proto_rawDesc = "" +
@@ -2612,7 +2760,7 @@ const file_deployer_proto_rawDesc = "" +
 	"\x06target\x18\x04 \x01(\v2\x15.deployer.v1.S3TargetR\x06target\"4\n" +
 	"\x06Cancel\x12*\n" +
 	"\x11target_request_id\x18\x01 \x01(\tR\x0ftargetRequestId\"\x05\n" +
-	"\x03Ack\"\xa6\x04\n" +
+	"\x03Ack\"\xdc\x04\n" +
 	"\fAgentMessage\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12*\n" +
@@ -2625,7 +2773,8 @@ const file_deployer_proto_rawDesc = "" +
 	"\x05error\x18\x0f \x01(\v2\x19.deployer.v1.CommandErrorH\x00R\x05error\x124\n" +
 	"\tlog_chunk\x18\x10 \x01(\v2\x15.deployer.v1.LogChunkH\x00R\blogChunk\x120\n" +
 	"\ametrics\x18\x11 \x01(\v2\x14.deployer.v1.MetricsH\x00R\ametrics\x12F\n" +
-	"\x0fcontainer_event\x18\x12 \x01(\v2\x1b.deployer.v1.ContainerEventH\x00R\x0econtainerEventB\t\n" +
+	"\x0fcontainer_event\x18\x12 \x01(\v2\x1b.deployer.v1.ContainerEventH\x00R\x0econtainerEvent\x124\n" +
+	"\tlog_batch\x18\x13 \x01(\v2\x15.deployer.v1.LogBatchH\x00R\blogBatchB\t\n" +
 	"\apayload\"m\n" +
 	"\n" +
 	"ManagedApp\x12\x10\n" +
@@ -2722,7 +2871,16 @@ const file_deployer_proto_rawDesc = "" +
 	"\aCRASHED\x10\x01\x12\a\n" +
 	"\x03OOM\x10\x02\x12\r\n" +
 	"\tRESTARTED\x10\x03\x12\r\n" +
-	"\tUNHEALTHY\x10\x04*\x9a\x01\n" +
+	"\tUNHEALTHY\x10\x04\"y\n" +
+	"\tLogRecord\x124\n" +
+	"\x06stream\x18\x01 \x01(\x0e2\x1c.deployer.v1.LogChunk.StreamR\x06stream\x12\"\n" +
+	"\rts_unix_nanos\x18\x02 \x01(\x03R\vtsUnixNanos\x12\x12\n" +
+	"\x04line\x18\x03 \x01(\tR\x04line\"\x8b\x01\n" +
+	"\bLogBatch\x12\x10\n" +
+	"\x03app\x18\x01 \x01(\tR\x03app\x12!\n" +
+	"\fcontainer_id\x18\x02 \x01(\tR\vcontainerId\x120\n" +
+	"\arecords\x18\x03 \x03(\v2\x16.deployer.v1.LogRecordR\arecords\x12\x18\n" +
+	"\adropped\x18\x04 \x01(\rR\adropped*\x9a\x01\n" +
 	"\tErrorCode\x12\v\n" +
 	"\aUNKNOWN\x10\x00\x12\x14\n" +
 	"\x10INVALID_ARGUMENT\x10\x01\x12\x11\n" +
@@ -2749,7 +2907,7 @@ func file_deployer_proto_rawDescGZIP() []byte {
 }
 
 var file_deployer_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_deployer_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_deployer_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_deployer_proto_goTypes = []any{
 	(ErrorCode)(0),            // 0: deployer.v1.ErrorCode
 	(LogChunk_Stream)(0),      // 1: deployer.v1.LogChunk.Stream
@@ -2786,9 +2944,11 @@ var file_deployer_proto_goTypes = []any{
 	(*ContainerMetrics)(nil),  // 32: deployer.v1.ContainerMetrics
 	(*Metrics)(nil),           // 33: deployer.v1.Metrics
 	(*ContainerEvent)(nil),    // 34: deployer.v1.ContainerEvent
-	nil,                       // 35: deployer.v1.DeployContainer.EnvEntry
-	nil,                       // 36: deployer.v1.DeployContainer.LabelsEntry
-	nil,                       // 37: deployer.v1.HostInfo.LabelsEntry
+	(*LogRecord)(nil),         // 35: deployer.v1.LogRecord
+	(*LogBatch)(nil),          // 36: deployer.v1.LogBatch
+	nil,                       // 37: deployer.v1.DeployContainer.EnvEntry
+	nil,                       // 38: deployer.v1.DeployContainer.LabelsEntry
+	nil,                       // 39: deployer.v1.HostInfo.LabelsEntry
 }
 var file_deployer_proto_depIdxs = []int32{
 	10, // 0: deployer.v1.ControlMessage.deploy_container:type_name -> deployer.v1.DeployContainer
@@ -2801,11 +2961,11 @@ var file_deployer_proto_depIdxs = []int32{
 	6,  // 7: deployer.v1.HealthCheck.http:type_name -> deployer.v1.HttpCheck
 	7,  // 8: deployer.v1.HealthCheck.tcp:type_name -> deployer.v1.TcpCheck
 	8,  // 9: deployer.v1.HealthCheck.docker:type_name -> deployer.v1.DockerHealthCheck
-	35, // 10: deployer.v1.DeployContainer.env:type_name -> deployer.v1.DeployContainer.EnvEntry
+	37, // 10: deployer.v1.DeployContainer.env:type_name -> deployer.v1.DeployContainer.EnvEntry
 	4,  // 11: deployer.v1.DeployContainer.ports:type_name -> deployer.v1.PortMapping
 	9,  // 12: deployer.v1.DeployContainer.health:type_name -> deployer.v1.HealthCheck
 	5,  // 13: deployer.v1.DeployContainer.resources:type_name -> deployer.v1.Resources
-	36, // 14: deployer.v1.DeployContainer.labels:type_name -> deployer.v1.DeployContainer.LabelsEntry
+	38, // 14: deployer.v1.DeployContainer.labels:type_name -> deployer.v1.DeployContainer.LabelsEntry
 	14, // 15: deployer.v1.DeployStaticSite.target:type_name -> deployer.v1.S3Target
 	21, // 16: deployer.v1.AgentMessage.hello:type_name -> deployer.v1.Hello
 	22, // 17: deployer.v1.AgentMessage.heartbeat:type_name -> deployer.v1.Heartbeat
@@ -2816,24 +2976,27 @@ var file_deployer_proto_depIdxs = []int32{
 	30, // 22: deployer.v1.AgentMessage.log_chunk:type_name -> deployer.v1.LogChunk
 	33, // 23: deployer.v1.AgentMessage.metrics:type_name -> deployer.v1.Metrics
 	34, // 24: deployer.v1.AgentMessage.container_event:type_name -> deployer.v1.ContainerEvent
-	37, // 25: deployer.v1.HostInfo.labels:type_name -> deployer.v1.HostInfo.LabelsEntry
-	19, // 26: deployer.v1.Hello.apps:type_name -> deployer.v1.ManagedApp
-	20, // 27: deployer.v1.Hello.host:type_name -> deployer.v1.HostInfo
-	25, // 28: deployer.v1.CommandResult.deploy:type_name -> deployer.v1.DeployResult
-	26, // 29: deployer.v1.CommandResult.status:type_name -> deployer.v1.StatusResult
-	27, // 30: deployer.v1.CommandResult.static_site:type_name -> deployer.v1.StaticSiteResult
-	0,  // 31: deployer.v1.CommandError.code:type_name -> deployer.v1.ErrorCode
-	1,  // 32: deployer.v1.LogChunk.stream:type_name -> deployer.v1.LogChunk.Stream
-	31, // 33: deployer.v1.Metrics.host:type_name -> deployer.v1.HostMetrics
-	32, // 34: deployer.v1.Metrics.containers:type_name -> deployer.v1.ContainerMetrics
-	2,  // 35: deployer.v1.ContainerEvent.kind:type_name -> deployer.v1.ContainerEvent.Kind
-	18, // 36: deployer.v1.ControlPlane.Session:input_type -> deployer.v1.AgentMessage
-	3,  // 37: deployer.v1.ControlPlane.Session:output_type -> deployer.v1.ControlMessage
-	37, // [37:38] is the sub-list for method output_type
-	36, // [36:37] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	36, // 25: deployer.v1.AgentMessage.log_batch:type_name -> deployer.v1.LogBatch
+	39, // 26: deployer.v1.HostInfo.labels:type_name -> deployer.v1.HostInfo.LabelsEntry
+	19, // 27: deployer.v1.Hello.apps:type_name -> deployer.v1.ManagedApp
+	20, // 28: deployer.v1.Hello.host:type_name -> deployer.v1.HostInfo
+	25, // 29: deployer.v1.CommandResult.deploy:type_name -> deployer.v1.DeployResult
+	26, // 30: deployer.v1.CommandResult.status:type_name -> deployer.v1.StatusResult
+	27, // 31: deployer.v1.CommandResult.static_site:type_name -> deployer.v1.StaticSiteResult
+	0,  // 32: deployer.v1.CommandError.code:type_name -> deployer.v1.ErrorCode
+	1,  // 33: deployer.v1.LogChunk.stream:type_name -> deployer.v1.LogChunk.Stream
+	31, // 34: deployer.v1.Metrics.host:type_name -> deployer.v1.HostMetrics
+	32, // 35: deployer.v1.Metrics.containers:type_name -> deployer.v1.ContainerMetrics
+	2,  // 36: deployer.v1.ContainerEvent.kind:type_name -> deployer.v1.ContainerEvent.Kind
+	1,  // 37: deployer.v1.LogRecord.stream:type_name -> deployer.v1.LogChunk.Stream
+	35, // 38: deployer.v1.LogBatch.records:type_name -> deployer.v1.LogRecord
+	18, // 39: deployer.v1.ControlPlane.Session:input_type -> deployer.v1.AgentMessage
+	3,  // 40: deployer.v1.ControlPlane.Session:output_type -> deployer.v1.ControlMessage
+	40, // [40:41] is the sub-list for method output_type
+	39, // [39:40] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_deployer_proto_init() }
@@ -2865,6 +3028,7 @@ func file_deployer_proto_init() {
 		(*AgentMessage_LogChunk)(nil),
 		(*AgentMessage_Metrics)(nil),
 		(*AgentMessage_ContainerEvent)(nil),
+		(*AgentMessage_LogBatch)(nil),
 	}
 	file_deployer_proto_msgTypes[25].OneofWrappers = []any{
 		(*CommandResult_Deploy)(nil),
@@ -2877,7 +3041,7 @@ func file_deployer_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_deployer_proto_rawDesc), len(file_deployer_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   35,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

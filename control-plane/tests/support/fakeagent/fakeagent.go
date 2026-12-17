@@ -158,6 +158,8 @@ func (a *Agent) Reply(requestID string, p any) {
 		m.Payload = &pb.AgentMessage_Heartbeat{Heartbeat: v}
 	case *pb.Metrics:
 		m.Payload = &pb.AgentMessage_Metrics{Metrics: v}
+	case *pb.LogBatch:
+		m.Payload = &pb.AgentMessage_LogBatch{LogBatch: v}
 	case *pb.ContainerEvent:
 		m.Payload = &pb.AgentMessage_ContainerEvent{ContainerEvent: v}
 	default:

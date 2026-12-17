@@ -47,3 +47,25 @@ fn tempdir(tag: &str) -> PathBuf {
     std::fs::remove_dir_all(&dir).ok();
     dir
 }
+
+#[tokio::test]
+async fn the_log_cursor_survives_a_restart_only_moves_forward_and_goes_with_the_app() {
+    let dir = tempdir("cursor");
+    let store = StateStore::open(&dir).unwrap();
+    assert_eq!(store.log_cursor("web").await, None);
+    store.set_log_cursor("web", 500).await.unwrap();
+    store.set_log_cursor("web", 300).await.unwrap(); // late and out of order: ignored
+    drop(store);
+    let again = StateStore::open(&dir).unwrap();
+    assert_eq!(again.log_cursor("web").await, Some(500));
+    again.remove("web").await.unwrap();
+    assert_eq!(StateStore::open(&dir).unwrap().log_cursor("web").await, None);
+}
+
+#[tokio::test]
+async fn a_state_file_from_before_log_cursors_still_opens() {
+    let dir = tempdir("oldfile");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("state.json"), r#"{"apps":{}}"#).unwrap();
+    assert_eq!(StateStore::open(&dir).unwrap().log_cursor("web").await, None);
+}

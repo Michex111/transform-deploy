@@ -685,19 +685,59 @@ paths:
     get:
       operationId: getServiceEnvLogs
       tags: [deployments]
-      summary: The running container's output, read from its host (viewer). Secret values are masked by the host agent. One JSON object per line; with follow the response stays open until the client leaves or the container's logs end.
+      summary: What the service's container wrote (viewer). Secret values are masked by the host agent. One JSON object per line; with follow the response stays open until the client leaves or the logs end.
+      description: |
+        Hosts that ship their logs (capability `log_ship`) have them stored: history outlives the container, can be
+        searched (`q`, a case-insensitive substring) and is kept as long as the plan's `log_retention_days`. Lines
+        arrive within a few seconds of being written. Other hosts are read live from the container, where only
+        `tail`, `follow` and `since` apply. Each stored line has `id`, `ts`, `stream` (stdout, stderr or system),
+        `instance` and `data` (the line and its newline). A stored response without `follow` ends with a line
+        `{"done":true,"ok":true,"next":"CURSOR"}` when more lines match: send `cursor=CURSOR` for the next page.
+        `search` is `substring`.
       parameters:
         - name: tail
           in: query
-          description: Only the last N lines (default 100, at most 5000; 0 means from the start of what Docker kept)
+          description: Only the last N matching lines (at most 5000). Without it, 100 when nothing narrows the request and every matching line (in pages) when something does. 0 is every matching line.
           schema: { type: integer, minimum: 0, maximum: 5000 }
         - name: follow
           in: query
           schema: { type: boolean }
         - name: since
           in: query
-          description: Only output after this Unix time (seconds)
+          description: Only output at or after this Unix time (seconds)
           schema: { type: integer, format: int64, minimum: 0 }
+        - name: until
+          in: query
+          description: Stored logs only. Only output before this Unix time (seconds)
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: source
+          in: query
+          description: "`stored` or `live`. Default: stored when the host ships logs or when a stored-only parameter is given, otherwise live."
+          schema: { type: string, enum: [stored, live] }
+        - name: q
+          in: query
+          description: Stored logs only. Only lines containing this text, ignoring case (at most 200 characters)
+          schema: { type: string, maxLength: 200 }
+        - name: stream
+          in: query
+          description: Stored logs only
+          schema: { type: string, enum: [stdout, stderr] }
+        - name: instance
+          in: query
+          description: Stored logs only
+          schema: { type: integer, minimum: 0, maximum: 999 }
+        - name: deployment_id
+          in: query
+          description: Stored logs only. Only lines written while this deployment was the newest of the service
+          schema: { type: string, format: uuid }
+        - name: cursor
+          in: query
+          description: Stored logs only. Continue after the `next` of the previous page
+          schema: { type: string, maxLength: 64 }
+        - name: limit
+          in: query
+          description: Stored logs only. Lines per page (default 1000, at most 5000)
+          schema: { type: integer, minimum: 1, maximum: 5000 }
       responses:
         "200":
           description: ok

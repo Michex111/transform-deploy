@@ -41,6 +41,25 @@ impl Redactor {
         Self { secrets, ac, max_len, carry: Vec::new() }
     }
 
+    /// A redactor for text that is masked one line at a time (shipped logs). A secret that spans
+    /// several lines, like a private key, never appears whole in a single line, so each of its lines
+    /// is masked on its own as well. A line shorter than `MIN_LEN` stays as it is.
+    pub fn for_lines<I, S>(secrets: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<[u8]>,
+    {
+        let mut all: Vec<Vec<u8>> = Vec::new();
+        for s in secrets {
+            let s = s.as_ref();
+            all.push(s.to_vec());
+            if s.contains(&b'\n') {
+                all.extend(s.split(|&b| b == b'\n').map(|l| l.strip_suffix(b"\r").unwrap_or(l).to_vec()));
+            }
+        }
+        Self::new(all)
+    }
+
     pub fn is_noop(&self) -> bool {
         self.ac.is_none()
     }

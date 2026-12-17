@@ -9,6 +9,7 @@ fn cfg() -> Config {
         state_dir: std::env::temp_dir(),
         heartbeat: std::time::Duration::from_secs(1),
         metrics_interval: std::time::Duration::ZERO,
+        log_lines_per_sec: 0,
         private_ip: None,
         labels: Default::default(),
     }

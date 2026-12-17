@@ -24,6 +24,7 @@ import (
 	"transform-deploy/control-plane/internal/entitlements"
 	"transform-deploy/control-plane/internal/events"
 	"transform-deploy/control-plane/internal/gitprovider"
+	"transform-deploy/control-plane/internal/logstore"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
@@ -54,6 +55,8 @@ type Server struct {
 	Instances *compute.Catalog
 	// Events wakes live event streams; nil makes them poll.
 	Events *events.Bus
+	// Logs holds the lines containers wrote; nil means only live logs can be read.
+	Logs *logstore.Store
 	// Billing applies plan changes; nil means billing.Manual.
 	Billing billing.Provider
 }

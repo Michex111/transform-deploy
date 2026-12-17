@@ -127,6 +127,7 @@ message AgentMessage {
     LogChunk log_chunk = 16;
     Metrics metrics = 17;
     ContainerEvent container_event = 18;
+    LogBatch log_batch = 19;
   }
 }
 
@@ -260,4 +261,21 @@ message ContainerEvent {
   int32 exit_code = 5;      // CRASHED only; -1 when unknown
   // Events of this app and kind the agent left out because they came too fast (a crash loop).
   uint32 suppressed = 6;
+}
+
+// Lines a container wrote, shipped by the agent without being asked so that history survives the
+// container and can be searched. Secret values are already masked. Needs the "log_ship" capability.
+message LogRecord {
+  LogChunk.Stream stream = 1;
+  int64 ts_unix_nanos = 2;  // when the container wrote it, by Docker's clock
+  string line = 3;          // one line, without its newline, at most 4 KiB, valid UTF-8
+}
+
+message LogBatch {
+  string app = 1;
+  string container_id = 2;
+  repeated LogRecord records = 3;
+  // Lines of this app the agent left out since its last batch: over its per-second cap, or the
+  // outbound queue was full.
+  uint32 dropped = 4;
 }

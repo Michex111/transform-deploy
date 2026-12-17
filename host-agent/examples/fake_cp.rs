@@ -95,6 +95,7 @@ fn describe(m: &AgentMessage, verbose: bool) -> Option<String> {
         Out::Result(r) => format!("[{id}] result: {} {:?}", r.summary, r.detail),
         Out::Error(e) => format!("[{id}] ERROR {:?}: {}{}", ErrorCode::try_from(e.code).unwrap_or(ErrorCode::Unknown), e.message, if e.detail.is_empty() { String::new() } else { format!("\n--- detail ---\n{}", e.detail) }),
         Out::LogChunk(c) => format!("[{id}] log {:?}: {}", log_stream(c), String::from_utf8_lossy(&c.data).trim_end()),
+        Out::LogBatch(b) => format!("log batch {} lines={} dropped={}", b.app, b.records.len(), b.dropped),
         Out::ContainerEvent(e) => format!("container event {} {:?} exit={} suppressed={}", e.app, container_event::Kind::try_from(e.kind).unwrap_or(container_event::Kind::Unspecified), e.exit_code, e.suppressed),
     })
 }

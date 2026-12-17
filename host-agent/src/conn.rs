@@ -89,13 +89,18 @@ async fn managed_apps(agent: &Agent) -> Vec<ManagedApp> {
 }
 
 async fn hello(agent: &Agent) -> AgentMessage {
+    let mut capabilities: Vec<String> =
+        ["container", "logs", "static_site", "metrics", "command", "container_events"].map(String::from).to_vec();
+    if agent.cfg.log_lines_per_sec > 0 {
+        capabilities.push("log_ship".into());
+    }
     message(
         "",
         Out::Hello(Hello {
             agent_id: agent.cfg.agent_id.clone(),
             agent_version: env!("CARGO_PKG_VERSION").to_string(),
             hostname: hostname::get().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default(),
-            capabilities: vec!["container".into(), "logs".into(), "static_site".into(), "metrics".into(), "command".into(), "container_events".into()],
+            capabilities,
             apps: managed_apps(agent).await,
             host: Some(crate::host::info(&agent.cfg)),
         }),
@@ -116,6 +121,7 @@ async fn session(agent: &Arc<Agent>, shutdown: &CancellationToken) -> anyhow::Re
     let session_token = shutdown.child_token();
     let dispatcher = Dispatcher::new(agent.clone(), tx.clone(), session_token.clone());
     tokio::spawn(crate::metrics::run(agent.clone(), tx.clone(), session_token.clone()));
+    tokio::spawn(crate::logship::run(agent.clone(), tx.clone(), session_token.clone()));
     tokio::spawn(crate::events::run(agent.clone(), tx.clone(), session_token.clone()));
     let mut beat = time::interval(agent.cfg.heartbeat);
     beat.set_missed_tick_behavior(time::MissedTickBehavior::Delay);

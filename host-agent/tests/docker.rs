@@ -658,3 +658,100 @@ async fn running_out_of_memory_is_one_oom_report_and_the_agent_advertises_the_ca
     shutdown.cancel();
     std::fs::remove_dir_all(state_dir).ok();
 }
+
+// ---------------------------------------------------------------- shipped logs
+
+fn batch_lines(m: &AgentMessage) -> Vec<LogRecord> {
+    match &m.payload {
+        Some(Out::LogBatch(b)) => b.records.clone(),
+        other => panic!("expected a log batch, got {other:?}"),
+    }
+}
+
+/// Collects shipped lines until `want` have arrived (or time runs out).
+async fn collect_lines(cp: &mut FakeCp, want: usize, secs: u64) -> Vec<LogRecord> {
+    let mut out = Vec::new();
+    let deadline = std::time::Instant::now() + Duration::from_secs(secs);
+    while out.len() < want && std::time::Instant::now() < deadline {
+        let m = cp.recv_where(secs, |p| matches!(p, Out::LogBatch(_))).await;
+        out.extend(batch_lines(&m));
+    }
+    out
+}
+
+#[tokio::test]
+#[ignore = "needs Docker: DOCKER_TESTS=1 cargo test --test docker -- --ignored"]
+async fn shipped_logs_are_masked_and_resume_after_an_agent_restart_without_a_gap_or_a_repeat() {
+    if !enabled() {
+        eprintln!("skipped: DOCKER_TESTS != 1");
+        return;
+    }
+    let app = format!("agent-it-logs-{}", std::process::id());
+    let _cleanup = Cleanup(app.clone());
+    let mut cp = FakeCp::start(None).await;
+    let mut cfg = test_config(cp.addr);
+    cfg.log_lines_per_sec = 500;
+    let state_dir = cfg.state_dir.clone();
+    let first = CancellationToken::new();
+    tokio::spawn(conn::run(Agent::new(cfg).unwrap(), first.clone()));
+    let hello = cp.recv_where(10, |p| matches!(p, Out::Hello(_))).await;
+    match hello.payload {
+        Some(Out::Hello(h)) => assert!(h.capabilities.iter().any(|c| c == "log_ship"), "{:?}", h.capabilities),
+        other => panic!("{other:?}"),
+    }
+
+    // Numbers its lines, one every 200 ms, and prints a secret (and a long line) with each.
+    let deploy = DeployContainer {
+        app: app.clone(),
+        image: "busybox".into(),
+        env: [("SEC".to_string(), "hunter2hunter2".to_string())].into(),
+        secret_keys: vec!["SEC".into()],
+        command: vec![
+            "sh".into(),
+            "-c".into(),
+            "sleep 6; i=0; while true; do i=$((i+1)); echo \"n$i token=$SEC\"; if [ $((i % 5)) = 0 ]; then echo \"n$i.err on stderr\" >&2; fi; sleep 0.2; done".into(),
+        ],
+        ..Default::default()
+    };
+    let reply = run(&mut cp, "l1", In::DeployContainer(deploy)).await;
+    assert!(matches!(reply.payload, Some(Out::Result(_))), "{reply:?}");
+
+    let before = collect_lines(&mut cp, 8, 30).await;
+    assert!(before.len() >= 8, "only {} lines shipped", before.len());
+    let leaked: Vec<_> = before.iter().filter(|l| l.line.contains("hunter2")).collect();
+    assert!(leaked.is_empty(), "a secret was shipped: {leaked:?}");
+    assert!(before.iter().any(|l| l.line.contains("token=****")), "{before:?}");
+    assert!(
+        before.iter().any(|l| l.line.ends_with("on stderr") && l.stream == log_chunk::Stream::Stderr as i32),
+        "stderr lines should say so: {before:?}"
+    );
+    assert!(before.iter().all(|l| l.ts_unix_nanos > 1_600_000_000_000_000_000), "{before:?}");
+
+    // The agent goes away for a few seconds while the container keeps writing.
+    first.cancel();
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    let _ = cp.drain(0).await;
+    let mut cfg2 = test_config(cp.addr);
+    cfg2.log_lines_per_sec = 500;
+    cfg2.state_dir = state_dir.clone();
+    let second = CancellationToken::new();
+    tokio::spawn(conn::run(Agent::new(cfg2).unwrap(), second.clone()));
+    cp.recv_where(15, |p| matches!(p, Out::Hello(_))).await;
+    let after = collect_lines(&mut cp, 25, 40).await;
+    second.cancel();
+
+    // One unbroken run of numbers across the restart: nothing repeated, nothing missing.
+    // Lines of stderr share a number with a stdout line (n5 and n5.err): look at stdout alone.
+    let stdout: Vec<u32> = before
+        .iter()
+        .chain(after.iter())
+        .filter(|l| l.stream == log_chunk::Stream::Stdout as i32)
+        .filter_map(|l| l.line.strip_prefix('n')?.split(' ').next()?.parse().ok())
+        .collect();
+    assert!(stdout.len() >= 20, "{stdout:?}");
+    for pair in stdout.windows(2) {
+        assert_eq!(pair[1], pair[0] + 1, "a gap or a repeat across the restart: {stdout:?}");
+    }
+    assert!(after.iter().all(|l| !l.line.contains("hunter2")), "a secret was shipped after the restart");
+    std::fs::remove_dir_all(state_dir).ok();
+}

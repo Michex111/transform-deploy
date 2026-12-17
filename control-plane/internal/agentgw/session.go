@@ -33,6 +33,7 @@ type session struct {
 
 	lastMetrics  time.Time
 	eventGates   map[eventKey]eventGate
+	logBucket    bucket
 	lastProgress time.Time
 }
 
@@ -216,6 +217,9 @@ func (g *Gateway) handle(ctx context.Context, s *session, m *pb.AgentMessage) {
 	case *pb.AgentMessage_Metrics:
 		g.metrics.messages.WithLabelValues("metrics").Inc()
 		g.ingestMetrics(ctx, s, p.Metrics)
+	case *pb.AgentMessage_LogBatch:
+		g.metrics.messages.WithLabelValues("log_batch").Inc()
+		g.logBatch(ctx, s, p.LogBatch)
 	case *pb.AgentMessage_ContainerEvent:
 		g.metrics.messages.WithLabelValues("container_event").Inc()
 		g.containerEvent(ctx, s, p.ContainerEvent)
