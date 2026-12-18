@@ -30,6 +30,8 @@ type Handler struct {
 	Metrics        *Metrics
 	// Telemetry counts requests per service for the control plane; nil counts nothing.
 	Telemetry *Telemetry
+	// Limits refuses requests past an organization's plan or one client's share; nil limits nothing.
+	Limits *Limits
 }
 
 // Metrics are the router's counters.
@@ -117,6 +119,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		kind = "suspended"
 		w.Header().Set("Retry-After", "300")
 		http.Error(rec, "this service is suspended", http.StatusServiceUnavailable)
+	case h.refused(rec, r, route):
+		kind = "limited"
 	case route.Static:
 		kind = "static"
 		h.serveSite(rec, r, route)
@@ -132,10 +136,20 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Metrics.requests.WithLabelValues(kind, strconv.Itoa(rec.status/100)+"xx").Inc()
 		h.Metrics.duration.WithLabelValues(kind).Observe(elapsed.Seconds())
 	}
-	if h.Telemetry != nil && route != nil && (kind == "container" || kind == "static") {
+	if h.Telemetry != nil && route != nil && (kind == "container" || kind == "static" || kind == "limited") {
 		h.Telemetry.Record(route.ServiceEnvID, rec.status, r.ContentLength, rec.bytes, elapsed)
 	}
 	h.access(r, rec, route, id, kind, upstream, elapsed)
+}
+
+// refused answers 429 and says so when a limit refuses the request.
+func (h *Handler) refused(w http.ResponseWriter, r *http.Request, rt *Route) bool {
+	ok, retry, scope := h.Limits.Allow(rt, r)
+	if ok {
+		return false
+	}
+	refuse(w, retry, scope)
+	return true
 }
 
 // access writes the access log: one line per request. Query strings, headers, cookies and bodies are

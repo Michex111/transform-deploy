@@ -3,6 +3,7 @@ package edge_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -61,10 +62,42 @@ func TestTelemetryCountsByStatusClassLatencyAndBytes(t *testing.T) {
 	if byID[b].Status[0] != 1 {
 		t.Errorf("%v", byID[b])
 	}
-	// What was reported is not reported again, and an empty flush sends nothing.
+	// What was reported is not reported again. An idle router still reports, with nothing in it: that is how
+	// the control plane knows it is alive.
 	got = metricstore.IngestBatch{}
 	if err := tel.Flush(context.Background()); err != nil || len(got.Items) != 0 {
 		t.Errorf("%v %+v", err, got)
+	}
+}
+
+func TestAnIdleRouterStillReportsAndLearnsHowManyRoutersAreAlive(t *testing.T) {
+	var posts atomic.Int32
+	var live atomic.Int64
+	live.Store(3)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		posts.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, fmt.Sprintf(`{"edges_live": %d}`, live.Load()))
+	}))
+	defer srv.Close()
+	tel := &edge.Telemetry{URL: srv.URL, Token: "a-long-shared-secret"}
+	if tel.Live() != 1 {
+		t.Fatalf("before any report a router assumes it is alone: %d", tel.Live())
+	}
+	if err := tel.Flush(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if posts.Load() != 1 || tel.Live() != 3 {
+		t.Fatalf("an empty flush must still report: posts=%d live=%d", posts.Load(), tel.Live())
+	}
+	live.Store(2)
+	if err := tel.Flush(context.Background()); err != nil || tel.Live() != 2 {
+		t.Fatalf("the count follows the control plane: %v live=%d", err, tel.Live())
+	}
+	// An old control plane answers 204 with no body: the router keeps what it knew, never less than 1.
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	if err := tel.Flush(context.Background()); err != nil || tel.Live() != 2 {
+		t.Fatalf("%v live=%d", err, tel.Live())
 	}
 }
 

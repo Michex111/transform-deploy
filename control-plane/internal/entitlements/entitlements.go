@@ -25,6 +25,9 @@ type Limits struct {
 	ConcurrentBuilds     int      `json:"concurrent_builds"`
 	BuildsPerDay         int      `json:"builds_per_day"`
 	MaxDomains           int      `json:"max_domains"`
+	// EdgeRequestsPerSec is how many requests a second the routers serve for the organization together; 0 or
+	// Unlimited means no limit (the one limit where a missing key must not mean "none allowed").
+	EdgeRequestsPerSec int `json:"edge_requests_per_sec"`
 }
 
 // Plan is one row of the plans table.

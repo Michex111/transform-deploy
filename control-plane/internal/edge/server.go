@@ -87,6 +87,10 @@ func (s *Server) build() {
 	if e.IngestURL != "" && e.IngestToken != "" {
 		s.Handler.Telemetry = &Telemetry{URL: e.IngestURL, Token: e.IngestToken, Log: s.Log, Every: e.MetricsFlush}
 	}
+	s.Handler.Limits = &Limits{ClientPerSec: e.ClientPerSec, TrustForwarded: e.TrustForwarded}
+	if tel := s.Handler.Telemetry; tel != nil {
+		s.Handler.Limits.Live = tel.Live // a router that reports learns how many others there are
+	}
 }
 
 // Run listens on the configured addresses and serves until ctx ends.

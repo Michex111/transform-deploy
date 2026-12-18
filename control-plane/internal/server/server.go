@@ -119,9 +119,8 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	apiServer := &api.Server{Cfg: cfg, Store: st, Sessions: sessions, Log: log, Instances: cfg.InstanceTypes}
 	mux.HandleFunc("GET /api/v1/cli/config", apiServer.CLIConfig)
 	mux.HandleFunc("POST /hooks/deploy/{token}", apiServer.DeployHook)
-	if cfg.Edge.IngestToken != "" {
-		mux.HandleFunc("POST /internal/edge/metrics", apiServer.EdgeMetrics)
-	}
+	// Routers report here with a token of their own (see `transform-cp edges`); keep the path off the internet.
+	mux.HandleFunc("POST /internal/edge/metrics", apiServer.EdgeMetrics)
 	app.API = apiServer
 	app.Events = &events.Bus{Pool: st.Pool, Log: log}
 	apiServer.Events = app.Events
@@ -176,6 +175,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		return nil, err
 	}
 	apiServer.Rates, app.rates = rates, rates
+	apiServer.Metrics = app.Metrics
 	app.Metrics.Registry.MustRegister(&opsmetrics.Collector{Pool: st.Pool})
 	apiHandler, err := apiServer.Handler()
 	if err != nil {

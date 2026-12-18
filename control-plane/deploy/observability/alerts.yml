@@ -145,6 +145,22 @@ groups:
           summary: "The edge has stopped sending traffic to {{ $value }} upstream(s)"
           runbook: "docs/runbook.md#edgebreakersopen"
 
+      - alert: EdgeRateLimiting
+        expr: sum by (instance) (rate(edge_requests_total{kind="limited"}[10m])) > 1
+        for: 15m
+        labels: { severity: info }
+        annotations:
+          summary: "The edge keeps refusing requests with 429 because an organization or a client is over its limit"
+          runbook: "docs/runbook.md#edgeratelimiting"
+
+      - alert: EdgeLegacyToken
+        expr: sum(rate(cp_edge_ingest_legacy_total[15m])) > 0
+        for: 1h
+        labels: { severity: info }
+        annotations:
+          summary: "An edge router still reports with the shared ingest token instead of its own"
+          runbook: "docs/runbook.md#edgelegacytoken"
+
   - name: transform-abuse
     rules:
       - alert: CredentialGuessing

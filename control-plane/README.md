@@ -118,6 +118,11 @@ this CA, its CN equals the agent id in the agent's Hello, the host is enrolled a
 certificate the host was last issued** (`hosts enroll NAME --rotate` revokes the old one at once). Certificates
 last a year; rotate before then. `hosts list|disable|enable` manage hosts; disabling drops a connected agent.
 
+Edge routers report request counts with a token of their own: `transform-cp edges add edge-1` prints it once (only a hash
+is kept), `edges list` shows each router and its last report, `edges revoke edge-1` refuses it at once. The reply to each
+report says how many routers are alive, so that each takes its share of an organization's plan limit
+(`edge_requests_per_sec`, shown by `transform plan`).
+
 Several replicas can run against one database. Each host's session lives on exactly one replica; the others
 reach it through the peer API (`CP_PEER_ADDR`, `CP_PEER_ADVERTISE`, `CP_PEER_TOKEN`): keep it on a private
 network or give it an https advertise URL. A replica that dies is noticed by the others within about a minute
@@ -335,7 +340,7 @@ two equal.
   with the reason, not dropped silently. `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS` cap the rest.
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
-- **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 18 alert rules with their own
+- **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 20 alert rules with their own
   tests, a Grafana dashboard). `docker compose -f deploy/compose.dev.yaml --profile observability up` starts them locally.
 - **Backups:** `deploy/backup/backup.sh`, `restore-check.sh` and `restore.sh` (tested against a real PostgreSQL).
 - **Documents:** [`docs/threat-model.md`](docs/threat-model.md) says what is defended and what is not (including the shell,
@@ -395,7 +400,9 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_EDGE_ACME_EMAIL` / `_AGREE` / `_CA` / `_DIR` | unset / `false` / Let's Encrypt / `data/acme` | `acme` mode; `_AGREE=true` accepts the CA's terms |
 | `CP_EDGE_DNS_PROVIDER` / `_TOKEN` | unset | `cloudflare`: issues the platform wildcard certificate with DNS-01 |
 | `CP_EDGE_TRUST_FORWARDED` | `false` | keep a client's `X-Forwarded-For` / `-Proto` (only behind a load balancer you trust) |
-| `CP_EDGE_INGEST_TOKEN` | – | shared secret (16+ characters) the router proves itself with when it reports request counts; set on the api role to turn the endpoint on and on the router to report |
+| `CP_EDGE_INGEST_TOKEN` | – | router: that router's own token (`transform-cp edges add NAME` prints it once), with which it reports request counts and learns how many routers are alive. Api: the old shared secret (16+ characters), still accepted unless `CP_EDGE_INGEST_LEGACY=false` |
+| `CP_EDGE_INGEST_LEGACY` | true | api only: accept the old shared `CP_EDGE_INGEST_TOKEN` next to per-router tokens |
+| `CP_EDGE_CLIENT_PER_SEC` | 100 | router only: most requests a second one client address may send to one hostname (burst twice that, 429 beyond); `0` turns it off |
 | `CP_EDGE_INGEST_URL` | – | router only: the api role's address, where request counts are reported |
 | `CP_EDGE_METRICS_FLUSH` | `10s` | router only: how often request counts are reported |
 | `CP_EDGE_METRICS_ADDR` | `127.0.0.1:9466` | `/healthz`, `/readyz`, `/metrics` |

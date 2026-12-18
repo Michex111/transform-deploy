@@ -21,7 +21,7 @@ func toPlanLimits(l entitlements.Limits) apigen.PlanLimits {
 		MaxServices: l.MaxServices, MaxInstances: l.MaxInstances, InstanceTypes: types, Shell: l.Shell,
 		DiskMaxGb: l.DiskMaxGB, LogRetentionDays: l.LogRetentionDays,
 		MetricsRetentionDays: l.MetricsRetentionDays, ConcurrentBuilds: l.ConcurrentBuilds,
-		BuildsPerDay: l.BuildsPerDay, MaxDomains: l.MaxDomains,
+		BuildsPerDay: l.BuildsPerDay, MaxDomains: l.MaxDomains, EdgeRequestsPerSec: l.EdgeRequestsPerSec,
 	}
 }
 

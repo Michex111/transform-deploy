@@ -419,7 +419,7 @@ func TestARoutersReportNeedsItsTokenAndIsBelievedOnlyAsFarAsTheDatabaseAgrees(t 
 	}
 	huge := item(se, 1<<62, -5)
 	r := w.post(ingestToken, map[string]any{"items": []any{item(se, 3, 1), item(uuid.New(), 100, 100), huge}})
-	if r != 204 {
+	if r != 200 {
 		t.Fatalf("%d", r)
 	}
 	if n := w.count(`select count(*) from request_metrics`); n != 1 {
@@ -436,9 +436,9 @@ func TestARoutersReportNeedsItsTokenAndIsBelievedOnlyAsFarAsTheDatabaseAgrees(t 
 	}
 }
 
-func TestWithoutAnIngestTokenThereIsNoIngestEndpoint(t *testing.T) {
+func TestWithoutAnyRegisteredRouterNoTokenIsAccepted(t *testing.T) {
 	w := newWorld(t)
-	if r := w.post("anything-at-all-long-enough", map[string]any{"items": []any{}}); r != 404 && r != 405 {
+	if r := w.post("anything-at-all-long-enough", map[string]any{"items": []any{}}); r != 401 {
 		t.Fatalf("%d", r)
 	}
 }

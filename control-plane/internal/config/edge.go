@@ -41,14 +41,20 @@ type Edge struct {
 	ReloadEvery   time.Duration // full route reload even without notifications
 	MaxHeaderSize int
 
-	// IngestToken is the shared secret the router proves itself to the control plane with when it reports
-	// request counts (CP_EDGE_INGEST_TOKEN, the same on both). The api role turns the endpoint on when it is set;
-	// the router reports when it and IngestURL are set.
+	// IngestToken is the router's own credential (made by `transform-cp edges add`) on the router role, which
+	// reports when it and IngestURL are set (CP_EDGE_INGEST_TOKEN). On the api role it is the old shared secret,
+	// still accepted unless IngestLegacy is off.
 	IngestToken string
+	// IngestLegacy keeps accepting the shared IngestToken on the api role (CP_EDGE_INGEST_LEGACY, default
+	// true) next to the per-edge tokens made by `transform-cp edges add`. Turn it off once every router has its own.
+	IngestLegacy bool
 	// IngestURL is where the router reports, the api role's address (CP_EDGE_INGEST_URL).
 	IngestURL string
 	// MetricsFlush is how often the router reports (CP_EDGE_METRICS_FLUSH).
 	MetricsFlush time.Duration
+	// ClientPerSec is the most requests a second one client address may send to one hostname (CP_EDGE_CLIENT_PER_SEC,
+	// default 100); 0 turns the limit off.
+	ClientPerSec int
 }
 
 // Enabled reports whether platform names are on.
@@ -75,8 +81,10 @@ func (r *reader) loadEdge() Edge {
 		ReloadEvery:    r.dur("CP_EDGE_RELOAD_INTERVAL", time.Minute),
 		MaxHeaderSize:  r.integer("CP_EDGE_MAX_HEADER_BYTES", 64<<10),
 		IngestToken:    r.secret("CP_EDGE_INGEST_TOKEN"),
+		IngestLegacy:   r.boolean("CP_EDGE_INGEST_LEGACY", true),
 		IngestURL:      strings.TrimRight(r.str("CP_EDGE_INGEST_URL", ""), "/"),
 		MetricsFlush:   r.dur("CP_EDGE_METRICS_FLUSH", 10*time.Second),
+		ClientPerSec:   r.nonNegative("CP_EDGE_CLIENT_PER_SEC", 100),
 	}
 	if e.CNAMETarget == "" && e.Domain != "" {
 		e.CNAMETarget = "edge." + e.Domain
@@ -95,6 +103,10 @@ func (e Edge) validateDomain() []error {
 	}
 	if e.MetricsFlush < time.Second {
 		errs = append(errs, errors.New("CP_EDGE_METRICS_FLUSH must be at least 1s"))
+	}
+	if e.MetricsFlush > time.Minute {
+		// The control plane counts a router as alive for 90 seconds after its last report.
+		errs = append(errs, errors.New("CP_EDGE_METRICS_FLUSH must be at most 1m: the control plane counts a router that is silent for longer as gone"))
 	}
 	if e.Domain == "" {
 		return errs

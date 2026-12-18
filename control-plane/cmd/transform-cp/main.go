@@ -29,6 +29,7 @@ roles:
   registry  create the registry token key (transform-cp registry init ...)
   secrets   rotate the key that protects environment variables (transform-cp secrets keygen|rewrap)
   hosts     manage deploy hosts          (transform-cp hosts enroll|list|disable|enable ...)
+  edges     manage edge routers' tokens  (transform-cp edges add|list|revoke ...)
   version   print the version
 
 Configuration is read from CP_* environment variables; see README.md.
@@ -57,6 +58,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return cpadmin.Hosts(ctx, args[1:], os.Getenv, stdout, stderr)
+	case "edges":
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return cpadmin.Edges(ctx, args[1:], os.Getenv, stdout, stderr)
 	case "registry":
 		return cpadmin.Registry(args[1:], stdout, stderr)
 	case "secrets":

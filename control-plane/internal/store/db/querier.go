@@ -46,6 +46,8 @@ type Querier interface {
 	CountCustomDomains(ctx context.Context, arg CountCustomDomainsParams) (int64, error)
 	CountDeployHooks(ctx context.Context, projectID uuid.UUID) (int64, error)
 	CountEnvVars(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
+	// Edges that reported in the last 90 seconds.
+	CountLiveEdges(ctx context.Context) (int64, error)
 	CountLiveServiceEnvsInEnvironment(ctx context.Context, environmentID uuid.UUID) (int64, error)
 	CountOrgCustomDomains(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
@@ -101,6 +103,8 @@ type Querier interface {
 	GetDeploymentTarget(ctx context.Context, deploymentID uuid.UUID) (DeploymentTarget, error)
 	GetDeploymentTargetOfInstance(ctx context.Context, arg GetDeploymentTargetOfInstanceParams) (DeploymentTarget, error)
 	GetDomain(ctx context.Context, arg GetDomainParams) (Domain, error)
+	// Revoked edges are not found: a revoked credential looks like one that never existed.
+	GetEdgeByTokenHash(ctx context.Context, tokenHash []byte) (Edge, error)
 	// What a changed environment should redeploy: the newest deployment that is running or ran.
 	GetEnvChangeBase(ctx context.Context, serviceEnvID uuid.UUID) (Deployment, error)
 	GetEnvironment(ctx context.Context, arg GetEnvironmentParams) (Environment, error)
@@ -162,6 +166,7 @@ type Querier interface {
 	// seconds is one line in its history, not hundreds.
 	InsertDeploymentEventOnce(ctx context.Context, arg InsertDeploymentEventOnceParams) error
 	InsertDeploymentTarget(ctx context.Context, arg InsertDeploymentTargetParams) (DeploymentTarget, error)
+	InsertEdge(ctx context.Context, arg InsertEdgeParams) (Edge, error)
 	// $2 is a JSON array of {app, container_id, image, state}.
 	InsertHostApps(ctx context.Context, arg InsertHostAppsParams) error
 	InsertHostEvent(ctx context.Context, arg InsertHostEventParams) error
@@ -197,6 +202,7 @@ type Querier interface {
 	ListDeploymentEvents(ctx context.Context, arg ListDeploymentEventsParams) ([]DeploymentEvent, error)
 	ListDeploymentTargets(ctx context.Context, deploymentID uuid.UUID) ([]ListDeploymentTargetsRow, error)
 	ListDomains(ctx context.Context, arg ListDomainsParams) ([]Domain, error)
+	ListEdges(ctx context.Context) ([]Edge, error)
 	ListEnvVars(ctx context.Context, arg ListEnvVarsParams) ([]EnvVar, error)
 	ListEnvironments(ctx context.Context, arg ListEnvironmentsParams) ([]Environment, error)
 	ListEnvironmentsForBranch(ctx context.Context, arg ListEnvironmentsForBranchParams) ([]Environment, error)
@@ -279,6 +285,7 @@ type Querier interface {
 	ReviveInstallation(ctx context.Context, arg ReviveInstallationParams) (GitInstallation, error)
 	ReviveProject(ctx context.Context, arg ReviveProjectParams) (Project, error)
 	RevokeDeployHook(ctx context.Context, arg RevokeDeployHookParams) (int64, error)
+	RevokeEdge(ctx context.Context, name string) (int64, error)
 	SetBuildLogKey(ctx context.Context, arg SetBuildLogKeyParams) error
 	SetCommandProgress(ctx context.Context, arg SetCommandProgressParams) (AgentCommand, error)
 	SetDeploymentProviderID(ctx context.Context, arg SetDeploymentProviderIDParams) error
@@ -310,6 +317,8 @@ type Querier interface {
 	TouchAgentSession(ctx context.Context, arg TouchAgentSessionParams) (int64, error)
 	// Claims a call: at most one per interval, so a stuck loop on the caller's side cannot flood the queue.
 	TouchDeployHook(ctx context.Context, arg TouchDeployHookParams) (uuid.UUID, error)
+	// At most once every 20 seconds: a report arrives every few seconds and this is the only write on that path.
+	TouchEdge(ctx context.Context, id uuid.UUID) error
 	TouchHostSeen(ctx context.Context, id uuid.UUID) error
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
 	UpdateEnvironment(ctx context.Context, arg UpdateEnvironmentParams) (Environment, error)

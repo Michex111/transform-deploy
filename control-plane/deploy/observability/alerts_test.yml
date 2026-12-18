@@ -103,6 +103,46 @@ tests:
               runbook: "docs/runbook.md#ratelimitstoredown"
 
   - interval: 1m
+    name: edge refusals are reported only when they last
+    input_series:
+      - series: 'edge_requests_total{kind="limited",class="4xx",instance="edge-1"}'
+        values: "0+300x40"
+      - series: 'edge_requests_total{kind="limited",class="4xx",instance="edge-2"}'
+        values: "0 0 0 0 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600"
+      - series: 'edge_requests_total{kind="container",class="2xx",instance="edge-1"}'
+        values: "0+6000x40"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: EdgeRateLimiting
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: EdgeRateLimiting
+        exp_alerts:
+          - exp_labels: { severity: info, instance: edge-1 }
+            exp_annotations:
+              summary: "The edge keeps refusing requests with 429 because an organization or a client is over its limit"
+              runbook: "docs/runbook.md#edgeratelimiting"
+
+  - interval: 1m
+    name: a router on the shared token is reported after an hour, a one-off is not
+    input_series:
+      - series: 'cp_edge_ingest_legacy_total{instance="api-1"}'
+        values: "0+6x120"
+      - series: 'cp_edge_ingest_legacy_total{instance="api-2"}'
+        values: "0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: EdgeLegacyToken
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: EdgeLegacyToken
+        exp_alerts:
+          - exp_labels: { severity: info }
+            exp_annotations:
+              summary: "An edge router still reports with the shared ingest token instead of its own"
+              runbook: "docs/runbook.md#edgelegacytoken"
+
+  - interval: 1m
     name: a healthy installation raises nothing
     input_series:
       - series: 'up{job="transform-cp-api",instance="api-1"}'

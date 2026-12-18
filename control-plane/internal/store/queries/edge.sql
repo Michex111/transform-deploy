@@ -12,11 +12,13 @@ select dom.hostname,
        s.type      as service_type,
        t.host_ip   as upstream_ip,
        t.port      as upstream_port,
-       (se.suspended_at is not null)::bool as suspended
+       (se.suspended_at is not null)::bool as suspended,
+       coalesce((p.limits ->> 'edge_requests_per_sec')::integer, 0)::integer as org_rate
 from domains dom
 join service_envs se on se.id = dom.service_env_id
 join services s on s.id = se.service_id
 join orgs o on o.id = dom.org_id
+left join plans p on p.id = o.plan_id
 join deployment_targets t on t.deployment_id = se.current_deployment_id
 where dom.verified_at is not null
   and se.deleted_at is null

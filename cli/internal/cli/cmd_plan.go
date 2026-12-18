@@ -88,6 +88,7 @@ func (e *Env) printPlan(org string, st PlanState) {
 		{"concurrent builds", count(l.ConcurrentBuilds)},
 		{"builds per day", count(l.BuildsPerDay)},
 		{"custom domains", count(l.MaxDomains)},
+		{"requests per second", rate(l.EdgeRequestsPerSec)},
 		{"disk", diskLimit(l.DiskMaxGB)},
 		{"log retention", days(l.LogRetentionDays)},
 		{"metrics retention", days(l.MetricsRetentionDays)},
@@ -166,4 +167,12 @@ func memory(b int64) string {
 		return fmt.Sprintf("%d MiB", b>>20)
 	}
 	return fmt.Sprintf("%d B", b)
+}
+
+// rate is a requests-a-second limit, where 0 (a plan that has none) and -1 both mean no limit.
+func rate(n int) string {
+	if n <= 0 {
+		return "unlimited"
+	}
+	return strconv.Itoa(n)
 }

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -34,7 +35,13 @@ type Telemetry struct {
 	cur map[uuid.UUID]*metricstore.IngestItem
 
 	sent, failed int64
+
+	// live is how many routers the control plane last said were alive (this one included).
+	live atomic.Int64
 }
+
+// Live is how many routers share the platform's traffic, as the control plane last reported it; 1 until it has.
+func (t *Telemetry) Live() int { return int(max(t.live.Load(), 1)) }
 
 // Record counts one request. status is the HTTP status, in and out the bytes of the request and response bodies.
 func (t *Telemetry) Record(serviceEnv uuid.UUID, status int, in, out int64, d time.Duration) {
@@ -106,9 +113,7 @@ func (t *Telemetry) putBack(items map[uuid.UUID]*metricstore.IngestItem) {
 // Flush reports what has been counted. On failure the counts are kept for the next report.
 func (t *Telemetry) Flush(ctx context.Context) error {
 	items := t.take()
-	if len(items) == 0 {
-		return nil
-	}
+	// An idle router still reports: that is how the control plane knows it is alive, and how it learns how many others are.
 	batch := metricstore.IngestBatch{Items: make([]metricstore.IngestItem, 0, len(items))}
 	for _, it := range items {
 		batch.Items = append(batch.Items, *it)
@@ -148,9 +153,15 @@ func (t *Telemetry) post(ctx context.Context, body []byte) error {
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
+	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("the control plane answered %d", resp.StatusCode)
+	}
+	var reply struct {
+		Live int64 `json:"edges_live"`
+	}
+	if json.Unmarshal(answer, &reply) == nil && reply.Live > 0 {
+		t.live.Store(reply.Live)
 	}
 	return nil
 }

@@ -185,6 +185,16 @@ type Domain struct {
 	Kind              string
 }
 
+type Edge struct {
+	ID         uuid.UUID
+	Name       string
+	TokenHash  []byte
+	TokenHint  string
+	CreatedAt  time.Time
+	LastSeenAt *time.Time
+	RevokedAt  *time.Time
+}
+
 type EnvVar struct {
 	ID           uuid.UUID
 	OrgID        uuid.UUID

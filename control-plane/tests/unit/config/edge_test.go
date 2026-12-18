@@ -111,3 +111,27 @@ func TestStaticSitesNeedObjectStorageTheRouterCanRead(t *testing.T) {
 		t.Fatalf("%v %+v", err, c)
 	}
 }
+
+func TestEdgeLimitsAndLegacyTokenSettings(t *testing.T) {
+	c, err := loadEdge(edgeEnv())
+	if err != nil || c.Edge.ClientPerSec != 100 || !c.Edge.IngestLegacy {
+		t.Fatalf("defaults: %v %+v", err, c.Edge)
+	}
+	m := edgeEnv()
+	m["CP_EDGE_CLIENT_PER_SEC"] = "0"
+	m["CP_EDGE_INGEST_LEGACY"] = "false"
+	if c, err := loadEdge(m); err != nil || c.Edge.ClientPerSec != 0 || c.Edge.IngestLegacy {
+		t.Fatalf("zero turns the client limit off, legacy can be refused: %v %+v", err, c.Edge)
+	}
+	for _, bad := range []string{"-1", "ten", "1.5"} {
+		m["CP_EDGE_CLIENT_PER_SEC"] = bad
+		if _, err := loadEdge(m); err == nil || !strings.Contains(err.Error(), "CP_EDGE_CLIENT_PER_SEC") {
+			t.Errorf("%q accepted: %v", bad, err)
+		}
+	}
+	m = edgeEnv()
+	m["CP_EDGE_METRICS_FLUSH"] = "5m"
+	if _, err := loadEdge(m); err == nil || !strings.Contains(err.Error(), "CP_EDGE_METRICS_FLUSH") {
+		t.Errorf("a router that reports less often than it is counted alive: %v", err)
+	}
+}

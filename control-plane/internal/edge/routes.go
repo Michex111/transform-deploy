@@ -25,6 +25,7 @@ type Route struct {
 	Org, Service string
 	Static       bool
 	Suspended    bool   // stopped by a person: answered with 503
+	OrgRate      int    // requests a second the routers serve for the organization together (0: no limit)
 	Upstream     string // host:port of a container service (the first of Upstreams)
 	SitePrefix   string // object key prefix of a static site
 	// Upstreams is every instance of a container service that takes requests, in instance order. A
@@ -154,6 +155,7 @@ func (l *Loader) Reload(ctx context.Context) error {
 		rt := &Route{
 			Host: r.Hostname, Custom: r.Kind == "custom", OrgID: r.OrgID, ServiceEnvID: r.ServiceEnvID,
 			Org: r.OrgSlug, Service: r.ServiceName, Static: r.ServiceType == "static", rr: new(atomic.Uint64),
+			OrgRate: int(max(r.OrgRate, 0)),
 		}
 		switch {
 		case r.Suspended:

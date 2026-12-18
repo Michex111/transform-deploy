@@ -42,9 +42,11 @@ const (
 //     guessing API keys or tokens is slow.
 type Rates struct {
 	anon, api, heavy, authFail ratelimit.Store
-	trusted                    []netip.Prefix
-	limited                    *prometheus.CounterVec
-	client                     *redis.Client
+	// edgeIngest limits each router's reports; a router reports every few seconds.
+	edgeIngest ratelimit.Store
+	trusted    []netip.Prefix
+	limited    *prometheus.CounterVec
+	client     *redis.Client
 }
 
 // NewRates builds the limiter from the configuration and registers its counters on m. With
@@ -52,6 +54,7 @@ type Rates struct {
 // logged and counted, never a refusal); without it each process limits on its own.
 func NewRates(l config.Limits, m *Metrics, log *slog.Logger) (*Rates, error) {
 	r := &Rates{trusted: l.TrustedProxies}
+	r.edgeIngest = ratelimit.Local(ratelimit.New(ratelimit.Rule{PerMinute: 120, Burst: 10}))
 	if m != nil {
 		r.limited = m.rateLimited
 	}

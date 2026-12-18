@@ -177,6 +177,7 @@ type PlanLimits struct {
 	ConcurrentBuilds     int      `json:"concurrent_builds"`
 	BuildsPerDay         int      `json:"builds_per_day"`
 	MaxDomains           int      `json:"max_domains"`
+	EdgeRequestsPerSec   int      `json:"edge_requests_per_sec"`
 }
 
 // Plan is a named set of limits.

@@ -86,3 +86,17 @@ func (r *reader) prefixes(name string) []netip.Prefix {
 	}
 	return out
 }
+
+// nonNegative reads an integer that may be zero (zero turns the thing off).
+func (r *reader) nonNegative(name string, def int) int {
+	v := r.str(name, "")
+	if v == "" {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		r.errs = append(r.errs, fmt.Errorf("%s: %q is not zero or a positive integer", name, v))
+		return def
+	}
+	return n
+}

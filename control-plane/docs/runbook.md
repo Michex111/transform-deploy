@@ -96,6 +96,14 @@ ADMIN_DATABASE_URL=postgres://admin@db/postgres BACKUP_DIR=/var/backups/transfor
    a mixed fleet works; features that need a capability wait for hosts that have it.
 5. After: watch `ApiErrorRateHigh`, `BuildQueueStuck` and `HostOffline` for ten minutes.
 
+## Moving routers to their own tokens
+Every router proves itself to the api with a token of its own, so that one that is stolen or retired is revoked alone and the api knows how many routers are alive (each divides an organization's request limit by that count).
+1. On a machine with `CP_DATABASE_URL`: `transform-cp edges add edge-1`. It prints `CP_EDGE_INGEST_TOKEN=edg_...` once; only a hash is stored. Repeat for each router (`transform-cp edges list` shows them and when each last reported).
+2. Put each token in that router's environment (the variable has the same name as before, but now means *that router's own* token), and restart the router. The api needs no restart.
+3. Watch `cp_edge_ingest_legacy_total` stop growing, then set `CP_EDGE_INGEST_LEGACY=false` on the api (and unset its `CP_EDGE_INGEST_TOKEN`). From then on the shared token is refused.
+4. A router that is lost or stolen: `transform-cp edges revoke edge-1`. Its token answers 401 at once, and the router stops counting as alive 90 seconds after its last report.
+Keep the ingest path (`/internal/edge/metrics`) off the internet: route it on the internal network only. A router reports every `CP_EDGE_METRICS_FLUSH` (default 10s, at most 1m) even when idle.
+
 ## Rotating keys
 | Key | How | Effect |
 |---|---|---|
@@ -105,10 +113,11 @@ ADMIN_DATABASE_URL=postgres://admin@db/postgres BACKUP_DIR=/var/backups/transfor
 | **Registry key** | `transform-cp registry init --dir NEWDIR`, point `CP_REGISTRY_KEY_DIR` at it, give the registry the trusted-key file that command writes, roll | in-flight builds fail once; retry them |
 | **`CP_SESSION_SECRET`** | change it on **all** replicas at once | everyone is signed out; sign-in state, registry tickets and commands waiting in the agent outbox sealed with the old value are no longer readable, so do it when no deployment is running |
 | **Deploy hook** | create a new hook, change the caller, revoke the old one (`transform deploy-hooks revoke`) | the old URL answers 404 immediately |
-| **Edge ingest token** | set the new `CP_EDGE_INGEST_TOKEN` on the api and the edge | counts are lost for the minutes between the two restarts |
+| **A router's ingest token** | `transform-cp edges add NEWNAME`, set the printed token as `CP_EDGE_INGEST_TOKEN` on that router and restart it, then `transform-cp edges revoke OLDNAME` | none: the old token is refused at once, the new one works at once |
+| **The old shared ingest token** | see "Moving routers to their own tokens" below, then unset `CP_EDGE_INGEST_TOKEN` on the api | none once every router has its own |
 
 ## Setting up metrics and alerts
-Everything is in `deploy/observability/`: `prometheus.yml` (scrape jobs), `alerts.yml` (18 rules), and a
+Everything is in `deploy/observability/`: `prometheus.yml` (scrape jobs), `alerts.yml` (20 rules), and a
 Grafana dashboard with its provisioning. Locally, `docker compose -f deploy/compose.dev.yaml --profile observability up`
 starts Prometheus on `127.0.0.1:19091` and Grafana on `127.0.0.1:13000`. In production, add the three jobs to
 your Prometheus (edit the targets), load `alerts.yml`, route `severity: critical` to a pager and `warning` to a chat
@@ -131,6 +140,8 @@ Set per process in the environment; `0` turns a rate class off.
 | `CP_RATE_AUTH_FAIL_PER_MIN`, `_BURST` | 30, 10 | requests with bad credentials, per client address |
 | `CP_REDIS_URL` | unset | share the four classes between api replicas through Redis (`redis://` or `rediss://`; a secret, `_FILE` works). Unset: each process limits on its own. |
 | `CP_RATE_REDIS_TIMEOUT` | 50ms | longest one call to Redis may take; past it the request is allowed under the process's own limit |
+| `CP_EDGE_CLIENT_PER_SEC` | 100 | router: most requests a second one client address may send to one hostname (burst twice that); `0` turns it off |
+| `CP_EDGE_INGEST_LEGACY` | true | api: keep accepting the shared `CP_EDGE_INGEST_TOKEN`; set `false` once every router has its own token |
 | `CP_TRUSTED_PROXIES` | none | addresses (CIDR) whose `X-Forwarded-For` is believed. **Set this behind a load balancer**, or all clients share the balancer's bucket. |
 | `CP_MAX_OWNED_ORGS` | 10 | organizations one user may own |
 | `CP_MAX_DEPLOY_HOOKS` | 20 | hooks per project |
@@ -138,7 +149,7 @@ Set per process in the environment; `0` turns a rate class off.
 | `CP_BUILD_CONCURRENCY`, `CP_BUILD_ORG_CONCURRENCY` | see README | builds at once per worker, and per organization |
 | `CP_DISK_RETENTION` | 168h | how long a detached or deleted disk's data is kept |
 
-Plan limits (services, instances, instance types, disk, concurrent builds, **builds per day**, **custom domains**,
+Plan limits (services, instances, instance types, disk, concurrent builds, **builds per day**, **custom domains**, **requests per second at the edge**,
 shell, log and metrics retention) are rows of the `plans` table: `transform plan` shows an organization's, and
 `transform plan set <plan> --org <slug>` (platform administrators) moves it. A refused request is 429 `rate_limited`
 with `Retry-After`; a plan refusal is 402 `plan_required` and names the plan that allows it.
@@ -234,6 +245,17 @@ More than 5% of edge responses are 5xx. *Look:* `edge_requests_total` by `kind` 
 ### EdgeBreakersOpen
 The router stopped sending traffic to some upstreams after repeated failures. *Look:* which services are failing (the 5xx panel by route kind) and their hosts. *Causes:* a crashed or overloaded container, a host down.
 *Do:* usually self-heals when the upstream answers again. A breaker that stays open for a healthy service means the route points at a port nothing listens on: redeploy it.
+
+### EdgeRateLimiting
+A router has refused requests with 429 for a quarter of an hour. Two limits do it: an organization over its plan's `edge_requests_per_sec` (the message says "more requests than its plan allows"), and one client
+address over `CP_EDGE_CLIENT_PER_SEC` to one hostname. *Look:* the router's access log lines with `kind=limited` (host, client address); `edge_requests_total{kind="limited"}`; `transform plan` for the organization
+(`requests per second`). A tenant sees the refusals as 4xx in `transform metrics`. *Causes:* a real traffic peak, a crawler or a script, an attack on one site, or a router that carries more than its share (the plan's rate
+is divided by the routers alive, which is exact only when the load balancer spreads requests evenly: use round-robin or least-connections, not sticky sessions). *Do:* a legitimate tenant: move it up a plan
+(`transform plan set <plan> --org <slug>`, effective within a minute when the routers reload routes). A client address: block it at the load balancer; to stop limiting clients, set `CP_EDGE_CLIENT_PER_SEC=0`.
+Behind a load balancer set `CP_EDGE_TRUST_FORWARDED=true`, or every client looks like the balancer and shares one bucket.
+
+### EdgeLegacyToken
+A router is reporting request counts with the old shared token (`CP_EDGE_INGEST_TOKEN` on the api), which cannot be revoked per router. *Do:* follow "Moving routers to their own tokens".
 
 ### CredentialGuessing
 Clients keep failing authentication past the limit, which is what guessing tokens or API keys looks like (or a script with a revoked key in a retry loop).

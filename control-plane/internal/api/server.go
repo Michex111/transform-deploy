@@ -58,6 +58,8 @@ type Server struct {
 	Rates *Rates
 	// Events wakes live event streams; nil makes them poll.
 	Events *events.Bus
+	// Metrics are the process metrics; nil counts nothing.
+	Metrics *Metrics
 	// MetricStore holds what services use and serve; nil means metrics cannot be read.
 	MetricStore *metricstore.Store
 	// Logs holds the lines containers wrote; nil means only live logs can be read.

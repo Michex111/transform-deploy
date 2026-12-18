@@ -806,6 +806,23 @@ Quotas beyond entitlements, rate limits, backups, Grafana, the threat model (add
   a real Redis: **two api replicas on one database share one anonymous burst**, a user's limit follows them from one replica to the other, a stopped Redis leaves the api limiting locally (and counts the errors), and `anon` and `auth_fail`
   (both keyed by address) do not share a bucket. 9 mutation checks, all caught: the burst arithmetic, the spend, the key prefix and the class prefix, fail-open for `Take` and for `Blocked`, the local pre-filter, the error counter, and the TTL.
 
+#### Phase 21: Per-router credentials and per-tenant limits at the edge (closes two Phase 19 gaps)
+**Phase 21 status: DONE.** Each router has a token of its own, and each organization's plan limits the requests a second it may send through the routers.
+- *Credentials:* a table `edges` (migration 00023): name, SHA-256 hash of a 256-bit token, a four-character hint, last report, revocation. `transform-cp edges add NAME` prints the token once (nothing else holds it), `edges list`, `edges revoke NAME`
+  (a name can be reused after revocation). `POST /internal/edge/metrics` is now always registered and looks the token up by hash: unknown or revoked is a plain 401, a client that keeps failing is refused first (the `auth_fail` class), and
+  each router may report twice a second. `last_seen_at` is written at most every 20 s. The reply is `200 {"edges_live": N}` (routers heard from in the last 90 s, at least 1) instead of 204. The old shared `CP_EDGE_INGEST_TOKEN` is still
+  accepted with a warning (at most one a minute) and `cp_edge_ingest_legacy_total`, until `CP_EDGE_INGEST_LEGACY=false`; on a router the same variable now means that router's own token. A router reports even when idle (that is how it is counted
+  alive), so `CP_EDGE_METRICS_FLUSH` is now limited to 1 minute.
+- *Limits:* plan limit `edge_requests_per_sec` (migration 00024: free 50, starter 500, pro 5000; 0 or a missing key means no limit, because a router that refused everything for a plan without the key would be an outage). `ListRoutes` joins the plan and
+  `Route.OrgRate` carries it. `edge.Limits` runs before a request is proxied or a site served: the organization's bucket (burst twice the rate, the rate divided by `edges_live`, rounded up) and a client bucket per hostname and address
+  (`CP_EDGE_CLIENT_PER_SEC`, 100; the address is the connection, or the last `X-Forwarded-For` entry only with `CP_EDGE_TRUST_FORWARDED`). A refusal is 429 with `Retry-After`, counted as `kind="limited"` and in the tenant's own request metrics.
+  `transform plan` shows "requests per second"; OpenAPI `PlanLimits` has the field.
+- *Ops:* alerts `EdgeRateLimiting` and `EdgeLegacyToken` (both info, with promtool cases and runbook sections), a runbook section "Moving routers to their own tokens", updated key-rotation rows and settings table, README, and the threat model (5.7, 5.12; the two gaps-table rows are replaced by "Routers do not use mutual TLS").
+- *Tests:* unit (route table rates, division by live routers and rounding up, organizations with their own buckets, per-client and per-host keys, forged `X-Forwarded-For`, no limits configured, concurrency, idle report and the live count read from the reply, config); integration: tokens (live
+  count, hash only stored, unknown/missing/revoked, name reuse, legacy on and off, repeated bad tokens, per-router report limit, touch throttle), and through real routers: an organization over its plan gets 429 and Retry-After and sees it in its metrics, a bigger plan lifts it after a reload,
+  two routers learn that there are two and one learns it is alone again. 20 mutation checks (hash lookup, revocation, legacy switch, ingest limit, touch throttle, live window, legacy counter, rate division and rounding, org and client keys, forwarded address handling,
+  plan read, limiter order, Retry-After, live count, idle reporting): all caught but one equivalent (an empty shared token cannot match, because an empty bearer is refused earlier).
+
 ### Ordering and parallelism
 - **Phase 10 first.** Everything depends on its event bus, entitlements, capabilities and dashboard shell.
 - **Phase 11 next.** It establishes `Merge` and the effective-spec flow, which Phases 15 and 18 extend.
