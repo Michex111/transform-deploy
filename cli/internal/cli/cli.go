@@ -33,6 +33,7 @@ in a repository:
   delete|restore <service> take a service out of use, or bring it back (--yes to skip the question)
   environments             the branches that deploy, and add / set / remove them
   metrics <service>        CPU, memory, network, requests and latency over time (--since, --series, --watch)
+  shell <service> [-- cmd]  a shell (or one command) inside a running instance; ~. at the start of a line disconnects
   connect <service>        how to reach a service: its address, DNS records to create, deploy hooks, commands to copy
   instances <service>      the copies of a service: size, and each one's host, state, uptime and restarts
   scale <service> <n>      run n copies of a service (a rolling change; the ones that run are not restarted)
@@ -136,6 +137,8 @@ func (e *Env) Run(args []string) int {
 		return e.pushesCmd(rest)
 	case "metrics":
 		return e.metricsCmd(rest)
+	case "shell":
+		return e.shellCmd(rest)
 	case "connect":
 		return e.connectCmd(rest)
 	case "instances":

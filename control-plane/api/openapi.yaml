@@ -836,6 +836,37 @@ paths:
               schema: { $ref: "#/components/schemas/ConnectInfo" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/shell-tickets:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    post:
+      operationId: createShellTicket
+      tags: [deployments]
+      summary: Ask to open a shell in a running instance (developer; the plan must include shells)
+      description: |
+        Returns a ticket that is good for one connection in the next 30 seconds, from the same credential that asked
+        for it. Connect with `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/shell?ticket=...` as a WebSocket
+        (subprotocol `transform.shell.v1`). The first message the client sends is text JSON
+        `{"type":"start","command":[...],"tty":true,"cols":80,"rows":24}` (an empty command opens the container's own
+        shell). After that: binary frames are standard input; text JSON `{"type":"resize","cols":..,"rows":..}` and
+        `{"type":"eof"}`. The server sends binary frames whose first byte says the stream (1 standard output, 2
+        standard error) and the rest is the output, and text JSON `{"type":"started"}`, then
+        `{"type":"exit","code":N}` or `{"type":"error","code":"...","message":"..."}` as the last message.
+        What is typed and printed is not stored or logged; opening and closing are recorded with who, which
+        instance and for how long.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateShellTicketRequest" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShellTicket" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/service-envs/{service_env_id}/env:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -1848,6 +1879,19 @@ components:
           format: uuid
           nullable: true
           description: The push that applies the change (follow it like a deploy's); null when nothing is deployed yet
+    CreateShellTicketRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        instance: { type: integer, minimum: 0, maximum: 999, description: Which copy of the service (default 0). }
+    ShellTicket:
+      type: object
+      required: [ticket, expires_at, instance, path]
+      properties:
+        ticket: { type: string, description: Shown once. Present it to the shell connection. }
+        expires_at: { type: string, format: date-time }
+        instance: { type: integer }
+        path: { type: string, description: The WebSocket path to connect to; add `?ticket=` and the ticket. }
     ConnectInfo:
       type: object
       required: [service, environment, type, deployed, domains, snippets]
@@ -1939,7 +1983,7 @@ components:
     EventKind:
       type: string
       description: What happened. The list grows with the platform; clients should show an unknown kind rather than fail.
-      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, settings.changed, service.suspended, service.resumed, service.deleted, service.restored, instance.crashed, instance.oom, instance.restarted, instance.unhealthy]
+      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, settings.changed, service.suspended, service.resumed, service.deleted, service.restored, instance.crashed, instance.oom, instance.restarted, instance.unhealthy, shell.opened, shell.closed]
     Event:
       type: object
       required: [id, kind, actor_kind, payload, created_at]

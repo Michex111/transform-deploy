@@ -72,8 +72,17 @@ A full commented example is in [`deploy/config.example.toml`](deploy/config.exam
 | `--state-dir` | `AGENT_STATE_DIR` | `state_dir` | `/var/lib/transform-agent` |
 | `--heartbeat-secs` | `AGENT_HEARTBEAT_SECS` | `heartbeat_secs` | 15 |
 | `--metrics-interval-secs` | `AGENT_METRICS_INTERVAL_SECS` | `metrics_interval_secs` | 30 (0 = off) |
+| `--exec` | `AGENT_EXEC` | `exec` | on; `--exec=false` stops the agent offering shells (the `exec` capability) |
+| `--exec-idle-secs` | `AGENT_EXEC_IDLE_SECS` | `exec_idle_secs` | 1800: a shell with no input and no output for this long is ended |
+| `--exec-max-secs` | `AGENT_EXEC_MAX_SECS` | `exec_max_secs` | 7200: a shell is ended after this long whatever it is doing |
 | `--private-ip` | `AGENT_PRIVATE_IP` | `private_ip` | this machine's address, if it is a private one (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7) |
 | `--labels` | `AGENT_LABELS` | `labels` (a table) | none; `key=value,key=value` |
+
+**Shells.** `ExecStart` runs a command inside a running container this agent manages (never any other container), with
+its input and output streamed through the control plane: with a terminal (`tty`) or without, resizes, and the command's
+exit status. It runs as the container's own user with the container's limits and restrictions (no extra privileges).
+At most 4 shells are open per app, output is held to about 1 MiB a second, and Cancel (or the session ending) kills the
+command. What passes through is not stored, logged or redacted by the agent.
 
 Log level comes from `RUST_LOG` (default `info`). Static site deploys read S3 credentials from the
 standard AWS chain (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`, a profile, or an instance role).

@@ -45,6 +45,15 @@ struct Cli {
     /// shipping off. Default 500.
     #[arg(long, env = "AGENT_LOG_LINES_PER_SEC")]
     log_lines_per_sec: Option<u32>,
+    /// Seconds an exec may sit with no input and no output before it is ended. Default 1800.
+    #[arg(long, env = "AGENT_EXEC_IDLE_SECS")]
+    exec_idle_secs: Option<u64>,
+    /// Seconds an exec may run in all. Default 7200.
+    #[arg(long, env = "AGENT_EXEC_MAX_SECS")]
+    exec_max_secs: Option<u64>,
+    /// Turn off running commands inside containers (the "exec" capability). On by default.
+    #[arg(long, env = "AGENT_EXEC", num_args = 0..=1, default_missing_value = "true")]
+    exec: Option<bool>,
     /// The address other machines reach this host on; container ports are published
     /// there only. Default: this machine's own address, when it is a private one.
     #[arg(long, env = "AGENT_PRIVATE_IP")]
@@ -68,6 +77,9 @@ struct File {
     heartbeat_secs: Option<u64>,
     metrics_interval_secs: Option<u64>,
     log_lines_per_sec: Option<u32>,
+    exec_idle_secs: Option<u64>,
+    exec_max_secs: Option<u64>,
+    exec: Option<bool>,
     private_ip: Option<IpAddr>,
     labels: Option<BTreeMap<String, String>>,
 }
@@ -92,6 +104,12 @@ pub struct Config {
     pub metrics_interval: Duration,
     /// Most log lines shipped per second for one app; 0 = log shipping is off.
     pub log_lines_per_sec: u32,
+    /// Commands run inside containers on request (a shell). Off removes the "exec" capability.
+    pub exec: bool,
+    /// An exec with no input and no output for this long is ended.
+    pub exec_idle: Duration,
+    /// An exec is ended after this long whatever it is doing.
+    pub exec_max: Duration,
     /// Published container ports are bound here, and the control plane is told it.
     pub private_ip: Option<IpAddr>,
     /// Announced to the control plane for scheduling.
@@ -160,6 +178,9 @@ impl Config {
             heartbeat: Duration::from_secs(cli.heartbeat_secs.or(file.heartbeat_secs).unwrap_or(15)),
             metrics_interval: Duration::from_secs(cli.metrics_interval_secs.or(file.metrics_interval_secs).unwrap_or(30)),
             log_lines_per_sec: cli.log_lines_per_sec.or(file.log_lines_per_sec).unwrap_or(500),
+            exec: cli.exec.or(file.exec).unwrap_or(true),
+            exec_idle: Duration::from_secs(cli.exec_idle_secs.or(file.exec_idle_secs).unwrap_or(1800)),
+            exec_max: Duration::from_secs(cli.exec_max_secs.or(file.exec_max_secs).unwrap_or(7200)),
             private_ip: cli.private_ip.or(file.private_ip),
             labels: match cli.labels {
                 Some(l) => parse_labels(&l)?,

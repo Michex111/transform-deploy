@@ -38,6 +38,8 @@ transform deploy-hooks            # the hooks (never their addresses); revoke <n
 transform deploys api             # recent deployments
 transform rollback api            # back to the last good build (--to <deployment id>)
 transform logs api -f             # running output; --build for the latest build's log
+transform shell api                    # a shell in the running service (needs a plan with shells); `~.` at the start of a line disconnects
+transform shell api -- ls -l /app      # one command, with its output and its exit status; --instance N picks a copy; -t / -T force or refuse a terminal
 transform connect api            # where it is reached, the DNS records still to create, its deploy hooks, commands to copy
 transform instances api           # the copies of a service: size, and each one's host, state, uptime and restarts
 transform scale api 3             # run 3 copies; the ones that run are not restarted (--wait=false to not follow)

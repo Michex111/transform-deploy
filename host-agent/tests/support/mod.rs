@@ -148,6 +148,9 @@ pub fn test_config(addr: SocketAddr) -> Config {
         metrics_interval: Duration::ZERO,
         // Off unless a test asks for shipped logs.
         log_lines_per_sec: 0,
+        exec: true,
+        exec_idle: Duration::from_secs(1800),
+        exec_max: Duration::from_secs(7200),
         private_ip: None,
         labels: Default::default(),
     }

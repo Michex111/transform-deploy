@@ -1,3 +1,4 @@
+use std::time::Duration;
 use transform_agent::{config::Config, host};
 
 fn cfg() -> Config {
@@ -10,6 +11,9 @@ fn cfg() -> Config {
         heartbeat: std::time::Duration::from_secs(1),
         metrics_interval: std::time::Duration::ZERO,
         log_lines_per_sec: 0,
+        exec: true,
+        exec_idle: Duration::from_secs(1800),
+        exec_max: Duration::from_secs(7200),
         private_ip: None,
         labels: Default::default(),
     }

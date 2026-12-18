@@ -294,6 +294,14 @@ func describeEvent(ev Event) string {
 			out += fmt.Sprintf(" (and %d more left out)", int64(n))
 		}
 		return out
+	case ev.Kind == "shell.opened":
+		return fmt.Sprintf("a shell was opened in instance %v", ev.Payload["instance"])
+	case ev.Kind == "shell.closed":
+		out := fmt.Sprintf("the shell in instance %v ended after %v s (%s)", ev.Payload["instance"], ev.Payload["seconds"], clean(strings.ReplaceAll(str("reason"), "_", " ")))
+		if code, ok := ev.Payload["exit_code"].(float64); ok {
+			out += fmt.Sprintf(", exit status %d", int64(code))
+		}
+		return out
 	case strings.HasPrefix(ev.Kind, "deploy."):
 		out := ""
 		if id := str("deployment_id"); id != "" {

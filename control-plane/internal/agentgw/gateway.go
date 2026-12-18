@@ -79,6 +79,8 @@ type Gateway struct {
 	sessions  map[uuid.UUID]*session
 	observers []Observer
 	peerHTTP  *http.Client
+	// peerExecs are sessions this replica opened for another one, by the id it was told.
+	peerExecs map[string]*ExecSession
 
 	grpcSrv  *grpc.Server
 	grpcAddr string
@@ -94,7 +96,7 @@ type Gateway struct {
 func New(st *store.Store, log *slog.Logger, ca *pki.CA, cfg config.Gateway, secret []byte) *Gateway {
 	g := &Gateway{
 		Store: st, Log: log, CA: ca, Cfg: cfg, Secret: secret,
-		sessions: map[uuid.UUID]*session{}, selfID: uuid.NewString(),
+		sessions: map[uuid.UUID]*session{}, selfID: uuid.NewString(), peerExecs: map[string]*ExecSession{},
 		peerHTTP: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		metrics:  newMetrics(),
 	}

@@ -15,6 +15,8 @@ pub enum AgentError {
     HealthCheckFailed { message: String, detail: String },
     #[error("cancelled")]
     Cancelled,
+    #[error("timed out: {0}")]
+    TimedOut(String),
     #[error("internal: {0}")]
     Internal(String),
 }
@@ -28,6 +30,7 @@ impl AgentError {
             Self::AlreadyExists(_) => ErrorCode::AlreadyExists,
             Self::HealthCheckFailed { .. } => ErrorCode::HealthCheckFailed,
             Self::Cancelled => ErrorCode::Cancelled,
+            Self::TimedOut(_) => ErrorCode::TimedOut,
             Self::Internal(_) => ErrorCode::Internal,
         }
     }

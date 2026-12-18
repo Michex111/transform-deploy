@@ -94,6 +94,9 @@ async fn hello(agent: &Agent) -> AgentMessage {
     if agent.cfg.log_lines_per_sec > 0 {
         capabilities.push("log_ship".into());
     }
+    if agent.cfg.exec {
+        capabilities.push("exec".into());
+    }
     message(
         "",
         Out::Hello(Hello {

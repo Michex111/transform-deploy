@@ -33,6 +33,9 @@ const (
 	InstanceOOM       Kind = "instance.oom"
 	InstanceRestarted Kind = "instance.restarted"
 	InstanceUnhealthy Kind = "instance.unhealthy"
+
+	ShellOpened Kind = "shell.opened"
+	ShellClosed Kind = "shell.closed"
 )
 
 // kinds is the registry: every Kind and what it means, for the API's documentation and for
@@ -54,6 +57,9 @@ var kinds = map[Kind]string{
 	InstanceOOM:       "The service was killed for using more memory than its limit",
 	InstanceRestarted: "The service's container was started again after it stopped",
 	InstanceUnhealthy: "The service's health check started failing",
+
+	ShellOpened: "A person opened a shell in an instance (who and which instance; never what was typed)",
+	ShellClosed: "A shell ended (how long it was open and how it ended; never what was typed)",
 }
 
 // Kinds returns every registered kind, sorted.

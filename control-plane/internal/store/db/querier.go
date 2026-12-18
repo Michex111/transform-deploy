@@ -59,6 +59,7 @@ type Querier interface {
 	DeleteEnvVar(ctx context.Context, arg DeleteEnvVarParams) (int64, error)
 	DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentParams) (int64, error)
 	DeleteExpiredSessions(ctx context.Context) (int64, error)
+	DeleteOldShellTickets(ctx context.Context) error
 	DeletePortAllocation(ctx context.Context, arg DeletePortAllocationParams) error
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
@@ -166,6 +167,7 @@ type Querier interface {
 	// The project is taken from the service environment when one is given, so callers cannot
 	// disagree with the database about which project it belongs to.
 	InsertServiceEvent(ctx context.Context, arg InsertServiceEventParams) (ServiceEvent, error)
+	InsertShellTicket(ctx context.Context, arg InsertShellTicketParams) error
 	InterruptAccepted(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	IsPlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
 	// How a build was last configured to run in this service environment, for rolling back to it.
@@ -301,6 +303,8 @@ type Querier interface {
 	// The version counts edits. An empty set of overrides is kept (as {}) so the history of edits stays.
 	UpsertServiceEnvSettings(ctx context.Context, arg UpsertServiceEnvSettingsParams) (ServiceEnvSetting, error)
 	UpsertUserBySub(ctx context.Context, arg UpsertUserBySubParams) (User, error)
+	// Spends a ticket: only the first caller with an unexpired one gets it.
+	UseShellTicket(ctx context.Context, tokenHash []byte) (ShellTicket, error)
 	// Fails with a unique violation when another claim of the name is already verified.
 	VerifyDomain(ctx context.Context, id uuid.UUID) (Domain, error)
 }

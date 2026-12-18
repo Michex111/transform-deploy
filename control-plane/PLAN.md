@@ -670,6 +670,35 @@ random bytes and cost one indexed lookup).
 - **Internal service-to-service addresses:** per-host org bridges cannot cross hosts, so these are **not offered yet**. Supporting them needs a private overlay (WireGuard mesh, or an internal edge listener with service tokens). Write it up as a follow-up design note in `PLAN.md`; don't show a URL that only works by accident of co-location.
 - **Tests:** batch env versioning (one redeploy); the connect payload per role; DNS instructions for an unverified domain.
 
+**Phase 17 status: DONE.** `transform shell` opens a shell, or runs one command, in a running instance of a service.
+- *Proto* (additive): `ExecStart{app, command[], tty, cols, rows}`, `ExecInput{target_request_id, data, eof}`, `ExecResize`, `ExecOutput{stream, data}`,
+  `CommandResult.exec = ExecResult{exit_code}` and the error code `TIMED_OUT`. Capability `exec`.
+- *Agent* (`host-agent/src/exec.rs`): bollard `create_exec` and `start_exec` on a **running container this agent manages** (an unmanaged one is refused
+  with the same rule as every other command; a stopped one is `INVALID_ARGUMENT`). It runs unprivileged, as the container's user, under the container's limits. Limits: 30 min
+  idle (no input and no output), 2 h in all, 4 per app, output held to about 1 MiB a second (the container's own writes wait), all but the first configurable
+  (`AGENT_EXEC_IDLE_SECS`, `AGENT_EXEC_MAX_SECS`, `AGENT_EXEC=false` removes the capability). Cancel, a timeout and the session ending kill the command:
+  closing a terminal hangs it up, and for one without a terminal the agent finds the process's id inside the container (`NSpid`) and runs `kill -KILL` there.
+  The dispatcher's only change is `inputs`, a map from request id to the running exec's input channel, which any later streaming-input command can use; an exec
+  whose input queue overflows is ended rather than buffered without limit. For a terminal, the end of input is Ctrl-D (closing the connection's write side would also end what
+  the terminal prints: a test found that). Nothing the command reads or writes is stored, logged or redacted.
+- *Gateway:* `OpenExec` is live like `OpenLogs` (not the outbox): `ExecSession{C, Input, Resize, Close}`, at most 64 per host, a reader that cannot keep up loses
+  the session and the command is killed, never output dropped from the middle of it. A host held by another replica is reached through the peer API
+  (`/internal/v1/exec` streams output as JSON lines; input and resizes are small separate requests that name the session, one at a time and in order).
+- *API:* `POST .../shell-tickets` (developer; `shell` entitlement: 402 names the plan that has it) and `GET .../shell?ticket=`, a WebSocket (`github.com/coder/websocket`).
+  A ticket is random, stored as a hash, valid 30 s, spent by the first connection that presents it (even a refused one), and bound to the credential that asked
+  (session, API key, or the bearer token): another login of the same person cannot use it. The connection is authenticated like any API call **and** needs the
+  ticket; the role, plan, host and capability are checked again at the door; a browser's `Origin` must be the installation's. The first message the client
+  sends is `start{command, tty, cols, rows}`, so what a person types as a command never appears in a URL. Binary frames are input (client to server) and output with a stream byte (server to
+  client). Opening and closing are events (`shell.opened`, `shell.closed`) and audit entries (`shell.open`, `shell.close`) with actor, instance, seconds, how it ended and the exit
+  status. Tests scan every table and the captured log for what was typed and printed, and for the ticket.
+- *CLI:* `transform shell <service> [--env] [--instance N] [-t|-T] [-- command...]`. With a terminal on both ends it uses one (raw mode, resizes follow the window, `~.` at the start of
+  a line disconnects, as in ssh); otherwise it pipes standard input and output, sends standard error to standard error and exits with the command's own status (130 when
+  interrupted, which also kills the command). The ticket is never printed. `transform events` describes the shell events.
+- *Decisions to know about:* (1) A shell can read the container's environment, so a **developer can read secret values** that the API never returns; the plan said developer, and that is what is
+  enforced. Raising it to admin is one constant (`auth.RoleDeveloper` in `handlers_shell.go`) if that is not wanted. (2) The agent does not redact shell output (it would hold back bytes and break
+  interactive use). (3) Only the instance's own container is reachable: no host shell. (4) Docker answers a program that does not exist with status 127, which is what the command returns.
+- *Not done:* the dashboard's terminal (xterm.js), a Windows raw-mode resize (the size is read once there), recording or replaying sessions (on purpose).
+
 #### Phase 17: Shell
 - **Proto** (additive):
   - `ControlMessage`: `ExecStart{app, command[], tty, cols, rows}`, `ExecInput{target_request_id, data, eof}`, `ExecResize{target_request_id, cols, rows}`.

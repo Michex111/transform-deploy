@@ -213,6 +213,7 @@ func (g *Gateway) detach(sess *session, reason string) {
 	g.mu.Unlock()
 	g.metrics.connected.Dec()
 	sess.closeLogs()
+	sess.closeExecs()
 
 	n, err := g.Store.DeleteAgentSession(ctx, db.DeleteAgentSessionParams{HostID: host, SessionID: sess.id})
 	if err != nil {

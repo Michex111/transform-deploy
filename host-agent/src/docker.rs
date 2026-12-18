@@ -12,6 +12,8 @@ use bollard::{
     Docker,
 };
 use futures::{Stream, StreamExt};
+use std::pin::Pin;
+use tokio::io::AsyncWrite;
 use std::collections::HashMap;
 
 #[derive(Debug, thiserror::Error)]
@@ -69,6 +71,15 @@ pub struct DeploySpec {
     pub alias: String,
     /// Replaces the image's default command; empty keeps it.
     pub command: Vec<String>,
+}
+
+/// What an exec writes, as `(is_stderr, bytes)`.
+pub type ExecOutputStream = Pin<Box<dyn Stream<Item = Result<(bool, Vec<u8>), DockerError>> + Send>>;
+
+/// A running exec: what it writes as `(is_stderr, bytes)`, and where its standard input goes.
+pub struct ExecStreams {
+    pub output: ExecOutputStream,
+    pub input: Pin<Box<dyn AsyncWrite + Send>>,
 }
 
 #[derive(Clone)]
@@ -388,6 +399,61 @@ impl Engine {
             }
             Err(e) => Err(e.into()),
         }
+    }
+
+    /// Makes a command to run inside a running container, with standard input, output and (when
+    /// `tty`) a pseudo-terminal. It runs unprivileged, with the container's own limits and restrictions.
+    pub async fn exec_create(&self, name: &str, cmd: Vec<String>, tty: bool, env: Vec<String>) -> Result<String, DockerError> {
+        let opts = bollard::exec::CreateExecOptions {
+            attach_stdin: Some(true),
+            attach_stdout: Some(true),
+            attach_stderr: Some(true),
+            tty: Some(tty),
+            cmd: Some(cmd),
+            env: (!env.is_empty()).then_some(env),
+            ..Default::default()
+        };
+        match self.docker.create_exec(name, opts).await {
+            Ok(r) => Ok(r.id),
+            Err(bollard::errors::Error::DockerResponseServerError { status_code: 404, .. }) => Err(DockerError::NotFound(name.to_string())),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Runs the command made by `exec_create`: what it writes (stderr marked) and where its input goes.
+    pub async fn exec_start(&self, id: &str, tty: bool) -> Result<ExecStreams, DockerError> {
+        let opts = bollard::exec::StartExecOptions { detach: false, tty, output_capacity: Some(64 * 1024) };
+        match self.docker.start_exec(id, Some(opts)).await? {
+            bollard::exec::StartExecResults::Attached { output, input } => Ok(ExecStreams {
+                output: Box::pin(output.map(|item| {
+                    item.map(|o| match o {
+                        bollard::container::LogOutput::StdErr { message } => (true, message.to_vec()),
+                        other => (false, other.into_bytes().to_vec()),
+                    })
+                    .map_err(DockerError::from)
+                })),
+                input,
+            }),
+            bollard::exec::StartExecResults::Detached => Err(DockerError::Foreign("the command started detached".into())),
+        }
+    }
+
+    pub async fn exec_resize(&self, id: &str, cols: u16, rows: u16) -> Result<(), DockerError> {
+        Ok(self.docker.resize_exec(id, bollard::exec::ResizeExecOptions { height: rows, width: cols }).await?)
+    }
+
+    /// Whether the command still runs, its exit code and its pid on the host (0 when unknown).
+    pub async fn exec_inspect(&self, id: &str) -> Result<(bool, Option<i64>, i64), DockerError> {
+        let r = self.docker.inspect_exec(id).await?;
+        Ok((r.running.unwrap_or(false), r.exit_code, r.pid.unwrap_or(0)))
+    }
+
+    /// Runs `cmd` in the container without attaching to it, and waits for it to finish.
+    pub async fn exec_quiet(&self, name: &str, cmd: Vec<String>) -> Result<(), DockerError> {
+        let id = self.exec_create(name, cmd, false, Vec::new()).await?;
+        let opts = bollard::exec::StartExecOptions { detach: true, tty: false, output_capacity: None };
+        self.docker.start_exec(&id, Some(opts)).await?;
+        Ok(())
     }
 
     /// Like `logs`, but Docker stamps each record with its time (`2026-01-02T03:04:05.123456789Z `) and

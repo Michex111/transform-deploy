@@ -82,7 +82,7 @@ func Dial(t testing.TB, addr string, c Creds, hello *pb.Hello) *Agent {
 
 // Capabilities is what the real agent advertises, so tests place work on hosts the way production does.
 func Capabilities() []string {
-	return []string{"container", "logs", "static_site", "metrics", "command", "container_events"}
+	return []string{"container", "logs", "static_site", "metrics", "command", "container_events", "exec"}
 }
 
 // Hello builds a Hello for an agent id.
@@ -162,6 +162,8 @@ func (a *Agent) Reply(requestID string, p any) {
 		m.Payload = &pb.AgentMessage_LogBatch{LogBatch: v}
 	case *pb.ContainerEvent:
 		m.Payload = &pb.AgentMessage_ContainerEvent{ContainerEvent: v}
+	case *pb.ExecOutput:
+		m.Payload = &pb.AgentMessage_ExecOutput{ExecOutput: v}
 	default:
 		a.t.Fatalf("unsupported reply %T", p)
 	}

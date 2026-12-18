@@ -21,6 +21,9 @@ message ControlMessage {
     DeployStaticSite deploy_static_site = 14;
     Cancel cancel = 15;
     Ack ack = 16;
+    ExecStart exec_start = 17;
+    ExecInput exec_input = 18;
+    ExecResize exec_resize = 19;
   }
 }
 
@@ -107,6 +110,33 @@ message DeployStaticSite {
   S3Target target = 4;
 }
 
+// Runs a command inside a running container this agent manages, with its input and output
+// streamed: the answer to the request is ExecOutput messages, then a CommandResult whose detail is
+// an ExecResult. Cancel kills the command. Needs the "exec" capability. Nothing the command reads or
+// writes is stored or logged by the agent.
+message ExecStart {
+  string app = 1;
+  repeated string command = 2;  // empty = the container's own shell (/bin/sh)
+  bool tty = 3;                 // a pseudo-terminal: one combined output stream, echo, line editing, signals from the keyboard
+  uint32 cols = 4;              // the terminal's size; 0 = 80
+  uint32 rows = 5;              // 0 = 24
+}
+
+// Bytes for a running ExecStart's standard input. It has no reply of its own. Input for a command
+// that is not running is dropped.
+message ExecInput {
+  string target_request_id = 1;
+  bytes data = 2;               // at most 64 KiB
+  bool eof = 3;                 // after data: nothing more will be sent
+}
+
+// The terminal of a running ExecStart changed size.
+message ExecResize {
+  string target_request_id = 1;
+  uint32 cols = 2;
+  uint32 rows = 3;
+}
+
 // Cancel an in-flight command.
 message Cancel { string target_request_id = 1; }
 
@@ -128,6 +158,7 @@ message AgentMessage {
     Metrics metrics = 17;
     ContainerEvent container_event = 18;
     LogBatch log_batch = 19;
+    ExecOutput exec_output = 20;
   }
 }
 
@@ -193,7 +224,12 @@ message CommandResult {
     DeployResult deploy = 2;
     StatusResult status = 3;
     StaticSiteResult static_site = 4;
+    ExecResult exec = 5;
   }
+}
+
+message ExecResult {
+  int32 exit_code = 1;        // -1 when the command was killed or its status is unknown
 }
 
 enum ErrorCode {
@@ -205,6 +241,7 @@ enum ErrorCode {
   HEALTH_CHECK_FAILED = 5;
   CANCELLED = 6;
   INTERNAL = 7;
+  TIMED_OUT = 8;              // an exec ran past its idle or total time
 }
 
 message CommandError {
@@ -279,4 +316,10 @@ message LogBatch {
   // Lines of this app the agent left out since its last batch: over its per-second cap, or the
   // outbound queue was full.
   uint32 dropped = 4;
+}
+
+// What a running ExecStart wrote. With a terminal there is one stream (stdout).
+message ExecOutput {
+  LogChunk.Stream stream = 1;
+  bytes data = 2;
 }

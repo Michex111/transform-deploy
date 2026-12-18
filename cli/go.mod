@@ -2,7 +2,11 @@ module transform-deploy/cli
 
 go 1.27.5
 
-require transform-deploy/core v0.0.0
+require (
+	github.com/coder/websocket v1.8.15
+	golang.org/x/term v0.48.0
+	transform-deploy/core v0.0.0
+)
 
 require (
 	4d63.com/gocheckcompilerdirectives v1.4.0 // indirect

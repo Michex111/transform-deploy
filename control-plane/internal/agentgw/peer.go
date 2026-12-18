@@ -30,6 +30,15 @@ type peerRequest struct {
 	Follow    bool      `json:"follow,omitempty"`
 	Tail      uint32    `json:"tail,omitempty"`
 	Since     int64     `json:"since_unix,omitempty"`
+
+	// exec: the command to run, then the id of the session this replica holds, and what to feed it.
+	Command []string `json:"command,omitempty"`
+	TTY     bool     `json:"tty,omitempty"`
+	Cols    uint32   `json:"cols,omitempty"`
+	Rows    uint32   `json:"rows,omitempty"`
+	ExecID  string   `json:"exec_id,omitempty"`
+	Data    []byte   `json:"data,omitempty"`
+	EOF     bool     `json:"eof,omitempty"`
 }
 
 type peerLine struct {
@@ -74,6 +83,9 @@ func (g *Gateway) startPeer(ctx context.Context) error {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.HandleFunc("POST /internal/v1/logs", g.peerAuth(g.peerServeLogs))
+	mux.HandleFunc("POST /internal/v1/exec", g.peerAuthLimit(4<<10, g.peerServeExec))
+	mux.HandleFunc("POST /internal/v1/exec/input", g.peerAuthLimit(256<<10, g.peerExecInput))
+	mux.HandleFunc("POST /internal/v1/exec/resize", g.peerAuthLimit(4<<10, g.peerExecResize))
 
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", g.Cfg.PeerAddr)
 	if err != nil {
@@ -93,6 +105,11 @@ func (g *Gateway) startPeer(ctx context.Context) error {
 
 // peerAuth checks the bearer token and decodes the (small) request.
 func (g *Gateway) peerAuth(h func(http.ResponseWriter, *http.Request, peerRequest)) http.HandlerFunc {
+	return g.peerAuthLimit(4<<10, h)
+}
+
+// peerAuthLimit is peerAuth for a request that may be larger than a few lines.
+func (g *Gateway) peerAuthLimit(limit int64, h func(http.ResponseWriter, *http.Request, peerRequest)) http.HandlerFunc {
 	want := []byte("Bearer " + g.Cfg.PeerToken)
 	return func(w http.ResponseWriter, r *http.Request) {
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), want) != 1 {
@@ -100,7 +117,7 @@ func (g *Gateway) peerAuth(h func(http.ResponseWriter, *http.Request, peerReques
 			return
 		}
 		var req peerRequest
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(&req); err != nil {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}

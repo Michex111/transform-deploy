@@ -444,6 +444,19 @@ type Session struct {
 	UserAgent     string
 }
 
+type ShellTicket struct {
+	ID           uuid.UUID
+	OrgID        uuid.UUID
+	ServiceEnvID uuid.UUID
+	UserID       uuid.UUID
+	Credential   string
+	Instance     int32
+	TokenHash    []byte
+	CreatedAt    time.Time
+	ExpiresAt    time.Time
+	UsedAt       *time.Time
+}
+
 type User struct {
 	ID           uuid.UUID
 	IdentitySub  string

@@ -31,6 +31,9 @@ type session struct {
 	logMu sync.Mutex
 	logs  map[string]*logSub
 
+	execMu sync.Mutex
+	execs  map[string]*execSub
+
 	lastMetrics  time.Time
 	eventGates   map[eventKey]eventGate
 	logBucket    bucket
@@ -40,7 +43,7 @@ type session struct {
 func newSession(h db.Host, cancel context.CancelCauseFunc) *session {
 	return &session{
 		id: uuid.New(), host: h, cancel: cancel,
-		wake: make(chan struct{}, 1), direct: make(chan *pb.ControlMessage, 64), logs: map[string]*logSub{}, eventGates: map[eventKey]eventGate{},
+		wake: make(chan struct{}, 1), direct: make(chan *pb.ControlMessage, 64), logs: map[string]*logSub{}, execs: map[string]*execSub{}, eventGates: map[eventKey]eventGate{},
 	}
 }
 
@@ -199,11 +202,17 @@ func (g *Gateway) handle(ctx context.Context, s *session, m *pb.AgentMessage) {
 		if s.finishLog(m.GetRequestId(), LogDone{OK: true, Summary: clip(p.Result.GetSummary(), 500)}) {
 			return
 		}
+		if s.finishExec(m.GetRequestId(), ExecDone{OK: true, ExitCode: p.Result.GetExec().GetExitCode(), Message: clip(p.Result.GetSummary(), 200)}) {
+			return
+		}
 		g.complete(ctx, s, m.GetRequestId(), "succeeded", resultJSON(p.Result), nil)
 	case *pb.AgentMessage_Error:
 		g.metrics.messages.WithLabelValues("error").Inc()
 		e := errorJSON(p.Error)
 		if s.finishLog(m.GetRequestId(), LogDone{Code: p.Error.GetCode().String(), Message: clip(p.Error.GetMessage(), 500)}) {
+			return
+		}
+		if s.finishExec(m.GetRequestId(), ExecDone{Code: p.Error.GetCode().String(), Message: clip(p.Error.GetMessage(), 300)}) {
 			return
 		}
 		state := "failed"
@@ -214,6 +223,9 @@ func (g *Gateway) handle(ctx context.Context, s *session, m *pb.AgentMessage) {
 	case *pb.AgentMessage_LogChunk:
 		g.metrics.messages.WithLabelValues("log_chunk").Inc()
 		s.routeLog(m.GetRequestId(), p.LogChunk)
+	case *pb.AgentMessage_ExecOutput:
+		g.metrics.messages.WithLabelValues("exec_output").Inc()
+		s.routeExec(m.GetRequestId(), p.ExecOutput)
 	case *pb.AgentMessage_Metrics:
 		g.metrics.messages.WithLabelValues("metrics").Inc()
 		g.ingestMetrics(ctx, s, p.Metrics)

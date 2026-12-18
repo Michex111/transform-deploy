@@ -198,6 +198,14 @@ unhealthy, so a failed deployment leaves what runs, and what the control plane s
   makes a new release and redeploys the current build with no rebuild. One request may set and remove up to 200
   variables (a service environment holds at most 200): that is one new version and one redeploy, so importing a `.env`
   file is one request. `deployed_version` in the response is the version the running deployment was started with.
+- **Shell.** `POST .../service-envs/{id}/shell-tickets` (developer, and the plan must include `shell`) returns a ticket good for
+  one connection within 30 seconds from the same login; `GET .../service-envs/{id}/shell?ticket=` upgrades to a
+  WebSocket (subprotocol `transform.shell.v1`, described on the ticket operation in `api/openapi.yaml`) that carries
+  standard input, output, resizes and the exit status to a command run in the instance's container. The role, the plan
+  and where the instance runs are checked again when the connection opens, and a browser's `Origin` must be this
+  installation's. Opening and closing a shell are recorded as events and audit entries (who, which instance, how long,
+  how it ended); what was typed or printed is never stored or logged. It needs the host's agent to advertise `exec`.
+  The connection reaches a host held by another replica through the peer API.
 - **Connect.** `GET /api/v1/orgs/{org}/service-envs/{id}/connect` (viewer) gives a service's address, port and protocol, its
   domains with the DNS records still to create, its deploy hooks (developers and above) and commands to copy. Addresses
   between services are not offered: the hosts share no private network (see `PLAN.md`, Phase 16).

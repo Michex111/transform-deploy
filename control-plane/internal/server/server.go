@@ -172,6 +172,8 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("api handler: %w", err)
 	}
+	// The terminal connection upgrades to a WebSocket, which the generated handlers cannot do.
+	mux.Handle("GET /api/v1/orgs/{org}/service-envs/{service_env_id}/shell", api.Authenticate(authn, cfg, log, http.HandlerFunc(apiServer.ShellSocket)))
 	mux.Handle("/api/", api.Authenticate(authn, cfg, log, apiHandler))
 
 	app.Metrics = api.NewMetrics()
