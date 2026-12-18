@@ -58,6 +58,7 @@ type Config struct {
 	Deploy              Deploy
 	Edge                Edge
 	Blob                Blob
+	Limits              Limits
 	// InstanceTypes is the catalog of service sizes (CP_INSTANCE_TYPES, a JSON array; built-in if unset).
 	InstanceTypes        *compute.Catalog
 	LoginStateCookieName string
@@ -160,6 +161,7 @@ func Load(get Getenv) (*Config, error) {
 	c.Registry, c.Blob = r.loadRegistry(), r.loadBlob()
 	c.Deploy = r.loadDeploy()
 	c.Edge = r.loadEdge()
+	c.Limits = r.loadLimits()
 	c.InstanceTypes = r.loadInstanceTypes()
 	pub := r.str("CP_PUBLIC_URL", "")
 	lvl := r.str("CP_LOG_LEVEL", "info")

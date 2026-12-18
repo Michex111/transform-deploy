@@ -95,6 +95,11 @@ func StartApp(t testing.TB, opts ...AppOption) *App {
 		"CP_METRICS_ADDR":                "",
 		"CP_SECRETS_KEYS":                TestSecretsKey,
 		"CP_LOG_LEVEL":                   "debug",
+		// Tests poll hard and fail logins on purpose; the rate-limit tests turn the limits back on.
+		"CP_RATE_ANON_PER_MIN":      "0",
+		"CP_RATE_API_PER_MIN":       "0",
+		"CP_RATE_HEAVY_PER_MIN":     "0",
+		"CP_RATE_AUTH_FAIL_PER_MIN": "0",
 	}
 	for _, o := range opts {
 		o(env)

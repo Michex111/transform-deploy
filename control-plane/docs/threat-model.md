@@ -1,0 +1,180 @@
+# Threat model
+
+What the platform defends, against whom, where the trust boundaries are, and what it does not
+defend. It is written for the person deciding whether to run this with other people's code, and
+for the person changing a feature that crosses a boundary. Each rule below names the code or the
+test that holds it, so a change that breaks a rule is a change someone has to argue for.
+
+If you add a feature that takes input from outside a boundary, add a section here in the same
+change. The sections for the shell, deploy hooks, log ingestion and the edge metrics path were
+added with Phase 19 and are the model for that.
+
+## 1. What is being protected
+
+| Asset | Why it matters |
+|---|---|
+| **Customer source and build outputs** (mirrors, images, static sites) | one organization's code must never reach another's builds, containers or logs |
+| **Environment variables and secrets** | API keys and database passwords of customers |
+| **Customer data on disks** (persistent volumes) | the only copy of it may be on one host |
+| **The control plane's own keys**: `CP_SECRETS_KEYS`, the agent CA, the registry signing key, the GitHub App key, `CP_SESSION_SECRET` | whoever holds them can read secrets, impersonate hosts or push images |
+| **The hosts** | a container escape is root on a machine that runs other tenants |
+| **Availability** of the API, the edge and deploys | one tenant must not take the platform down for the rest |
+
+## 2. Who might attack, and from where
+
+| Actor | Starts with | Wants |
+|---|---|---|
+| **Anonymous internet client** | the edge, the sign-in pages, the webhook and hook URLs, the registry token endpoint | to get in, to guess a credential, to cost us money |
+| **Customer (member of an organization)** | a role in one organization, a CLI or API key | to reach another organization's data, or the host |
+| **Customer's code** | it runs in a build container, then in a service container | to escape, to scan the network, to reach the cloud metadata address, to starve neighbours |
+| **A stolen API key, session or deploy hook** | whatever that credential allows | to do it quietly, and to keep doing it |
+| **A compromised host** | the agent's certificate and everything on that machine | to read other tenants' data through the control plane |
+| **A malicious or careless operator** | shell access to a role | out of scope: an operator is trusted, but their actions are in the audit log where the API made them |
+
+## 3. Trust boundaries
+
+```
+ internet ──► edge ───────────► service containers (customer code, per-group network, host-local port)
+    │          │
+    │          └─ route table, read from the database; TLS certificates for verified domains only
+    ├──► api  ── login, API (JWT / API key / cookie) ── PostgreSQL ── object storage (S3)
+    │     │
+    │     ├──► gateway (gRPC, mutual TLS) ◄──────────── agent on each host ──► Docker
+    │     └──► registry token endpoint ───────────────► registry ◄── builders
+    └──► webhooks (GitHub, signed)         worker ──► BuildKit (one rootless container per build, no route to the platform)
+```
+
+The boundaries that matter, and who is trusted on each side:
+
+1. **Internet → api, edge:** nobody is trusted. Credentials are checked on every request; rate limits apply (section 5.13).
+2. **api → agent (gateway):** the host is trusted to be *itself* and no further. Every message from an agent is attributed to the host whose certificate signed the session, and each reference in it (an app name, a volume, a log line) is looked up *for that host* in the database.
+3. **Customer code → everything:** nothing from a container is trusted. Containers run unprivileged on their own network, and builders have no route to the platform.
+4. **Role → role** (api, worker, edge): they share the database and the object store. A compromised worker can read what builds read; it cannot read secrets unless it also holds `CP_SECRETS_KEYS`, and the worker role does not need it.
+
+## 4. Assumptions we make
+
+- TLS terminates where the configuration says (`CP_EDGE_TLS`, a load balancer in front of the api). The api role is not meant to face the internet without TLS: cookies are `Secure` unless `CP_ALLOW_INSECURE_HTTP` is set, which only development should do.
+- The operator keeps `CP_SECRETS_KEYS`, the CA directory and the registry key outside the database and out of backups of it (section 7.1).
+- Hosts run only this agent and the containers it starts. A host shared with other workloads is not covered.
+- PostgreSQL and the object store are reachable only from the roles.
+- The identity provider (transform-identity) is honest and signs tokens correctly.
+
+## 5. Threats and what answers them
+
+### 5.1 Sign-in, sessions and API credentials
+- **Forged or replayed token.** Bearer tokens are verified locally against the provider's keys (RS256/ES256 only; issuer, audience, expiry and scope required). An API key is introspected and cached for 60 s, so a revoked key works for at most that long.
+- **Cookie CSRF.** An `Authorization` header never falls back to a cookie. Cookie requests that change state must carry the per-session CSRF header and a matching `Origin`.
+- **Guessing credentials.** Requests that arrive with bad credentials are counted per client address; past the limit the address is refused *before* its credentials are looked at (`auth_fail`, 30 a minute, burst 10). All token failures return the same body.
+- **Account takeover by sign-in replay.** Login state is a sealed, short-lived cookie bound to the browser.
+
+*Held by:* `tests/integration/api` (auth, login, rate limit), `tests/unit/auth`.
+
+### 5.2 Tenant isolation in the API
+- Every query is scoped by the organization the *caller's role* was resolved for, not by an id in the request. Reading another organization's service, build, log, metric, event, disk or deploy hook returns 404.
+- Roles are checked per operation: viewer reads, developer deploys, edits variables and opens a shell, admin manages members, domains and deploy hooks. Platform administration (`hosts`, plan assignment) is a separate flag.
+- Pagination and filters are bounded; list endpoints never take an organization id from the body.
+
+*Held by:* the role matrix in `tests/integration/api/rbac_test.go` and the cross-organization cases of each feature's tests.
+
+### 5.3 Secrets
+- Variables are sealed per organization with a data key, which is wrapped by the key ring in `CP_SECRETS_KEYS`. The database alone does not reveal a value. Secret values are write-only: the API never returns them.
+- Values never go to the audit log, events, logs or error messages (the audit log records key names). Build and runtime logs pass through a redactor that masks the values of variables set as secret.
+- **Residual:** a service's own process can print its secrets; redaction masks exact values, it does not understand transformations (base64, partial prints).
+
+### 5.4 Source code and builds
+- A build runs the customer's Dockerfile: it is **arbitrary code**. Each build gets its own rootless BuildKit container with CPU, memory, disk, process and time limits, and no route to the platform: not to the database, the control plane, the registry's private side, other builders, or the host and metadata addresses (every egress route class is tested).
+- GitHub installation tokens handed to the build are scoped to read contents only, and are separate from the ones the control plane uses to write checks.
+- A build's output is read back as an image digest or an archive hash, never run by the control plane.
+- Archives are validated (path escape, symlinks, size caps) before use.
+- **Residual (accepted):** the worker needs the Docker socket, which is root on its host, and the builder runs with `seccomp=unconfined` and `apparmor=unconfined` because rootless BuildKit needs user namespaces. A BuildKit or kernel escape reaches the worker's host. Run workers on **dedicated machines** that hold nothing else. A microVM builder behind `build.Builder` would remove this; it is not built (section 8).
+
+### 5.5 Agent gateway and hosts
+- Agents connect with mutual TLS under a CA the operator creates. A host's certificate is bound to its record; re-enrolling a host (`hosts enroll --rotate`) revokes the previous certificate, and `hosts disable` refuses it at once.
+- A host may only act on apps placed on it: logs, metrics, container events, volume usage and command results are matched against `this host + this app` in the database, and anything else is counted and dropped.
+- Commands to a host wait in a durable outbox sealed with a key derived from `CP_SESSION_SECRET`; a capability the agent did not advertise is never sent to it.
+- **Residual:** a compromised host can lie about *its own* tenants' containers (metrics, logs, state) and read their data and secrets, because it runs them. It cannot name another host's apps.
+
+### 5.6 Customer containers
+- Dropped capabilities (`NET_RAW`, `MKNOD`, `SYS_CHROOT`, `AUDIT_WRITE`, `SETFCAP`), `no-new-privileges`, memory without swap, a process limit, CPU shares, and a per-group network. Published ports bind to the host's private address, not to all interfaces. Names, labels and mount paths from the control plane are validated by the agent before Docker sees them.
+- The agent only touches containers, networks and volumes that carry its managed label. It removes a volume only on an explicit `RemoveVolume`, and never one that is in use.
+- **Residual (accepted):** containers share the host kernel. A kernel exploit breaks isolation. Do not put mutually hostile tenants on the same host without a stronger sandbox (gVisor, Kata) under the Docker runtime.
+
+### 5.7 The edge and custom domains
+- A hostname routes only if it is a platform subdomain or a custom domain **verified** by a DNS TXT record; the first verified claim wins and a squatter's later claim fails. On-demand TLS issues certificates only for hostnames in the route table, so an attacker cannot make us request certificates for arbitrary names.
+- The router adds its own `X-Forwarded-For` and does not trust a client's unless `CP_EDGE_TRUST_FORWARDED` is set (only behind a load balancer you control). Header sizes and response times are bounded.
+- The number of custom domains per organization is a plan limit (`max_domains`), because each asks a certificate authority for a certificate.
+- **Residual:** one upstream cannot be made to serve another tenant's hostname, but two tenants share the router's CPU; there is no per-tenant request limit at the edge.
+
+### 5.8 Webhooks (GitHub)
+- The body is limited and its HMAC is checked in constant time before anything is parsed; a bad signature gets a bare 401. Deliveries are deduplicated by id.
+- A push is attributed to the repository's installation, so one organization's repository cannot trigger another's deploy.
+
+### 5.9 Shell (a terminal in a running container)
+A shell is remote code execution as the service's user, by design. It is the most dangerous feature a developer role has, so:
+- **Who:** the `developer` role or above, and the plan must include `shell`. Viewers cannot. This is checked when the ticket is requested and again when the connection opens.
+- **How:** a request for a ticket returns a single-use ticket valid for 30 seconds, bound to the user, the service environment, one instance and the **credential that asked for it** (the API key, the session or the exact bearer token). It is stored hashed, spent atomically, and never printed by the CLI. The WebSocket must come from the platform's own origin.
+- **What it reaches:** only a container of that service environment on its host. The command runs with the container's own isolation (same user, capabilities and limits), so a shell is no more powerful than the service itself; it can read that service's secrets, because the service can.
+- **Limits:** at most four sessions per app, an idle timeout and a total time limit, an output rate limit, and caps on the number and length of arguments.
+- **Record:** the audit log and the service's events record that a shell was opened and closed, by whom, on which instance. **What was typed or printed is never stored**, logged or put in an event.
+- **Residual:** a developer with a shell can read their service's environment and copy data out. That is the trade the plan flag exists for; the audit entry is the control.
+
+*Held by:* `tests/integration/deploy` shell tests (role and plan gates, ticket reuse, a ticket spent by a different credential, expiry, output never stored); mutation checks on each.
+
+### 5.10 Deploy hooks (a URL that deploys)
+- **The URL is the credential**, so it is treated like a password: 256 random bits, stored only as a hash, shown once at creation, never written to the audit log, events or logs (the access log records the route pattern, not the path), and revocable at once.
+- A request with a malformed or unknown token gets the same 404 as a revoked one, so tokens cannot be probed for existence. Lookups are by hash.
+- A hook can do exactly one thing: deploy its own project's environment, optionally at a commit of that branch and for named services. It cannot read anything and cannot change settings.
+- Abuse limits: a hook may fire once every few seconds (`hook_rate_limited`), an address that sprays unknown tokens hits the `anon` limit, and a project may have only `CP_MAX_DEPLOY_HOOKS` (default 20).
+- **Residual:** a URL in a CI system's logs or a browser history is as good as the secret. Anyone with it can trigger deploys (not choose code outside the branch) until it is revoked. Rotate by creating a new hook and revoking the old.
+
+### 5.11 Log ingestion (what agents ship)
+- Lines arrive over the mutually authenticated gateway, are attributed to a service environment *on that host*, and are stored under that organization only.
+- A host may add 3000 lines a second (`CP_AGENT_LOG_LINES_PER_SEC`) and a batch holds at most 2000. Excess is dropped, counted (`cp_runtime_log_lines_total{result}`), and a visible `[transform]` line says lines were lost, so a noisy service cannot fill the database or hide that it did. Lines older than the retention window are refused.
+- The agent masks secret values before shipping, and the stored text is searched by substring only, with the search term passed as a query parameter (LIKE wildcards escaped), never spliced into SQL. Log text is untrusted: the CLI strips control sequences before showing it to a terminal.
+- Storage is bounded by the plan's `log_retention_days`; days are archived to object storage and then dropped.
+- **Residual:** one noisy tenant can use up its host's line budget and starve its neighbours on that host of *log* delivery (not of running). The per-app cap in the agent limits it.
+
+### 5.12 The edge metrics path (request counts from the router)
+- `POST /internal/edge/metrics` is only registered when `CP_EDGE_INGEST_TOKEN` is set. It requires `Authorization: Bearer <token>` compared in constant time; there is no other authentication, so the token must be long and private, and the endpoint should not be reachable from the internet (route it only on the internal network).
+- A report is believed no further than the token: every service environment id must exist, the organization comes from the database and not from the report, the timestamp is ours, counts are clamped, and a batch is at most 2 MiB and 5000 items.
+- **Residual:** anyone with the token (a compromised edge) can inflate or zero any service's request counts. Metrics are informational; they gate nothing.
+
+### 5.13 Denial of service and abuse
+- **Request rates** (per process, `internal/ratelimit`): `anon` (sign-in, token endpoint, hooks; per address), `api` (per user), `heavy` (deploys, imports, shell tickets, settings, domains; per user), `auth_fail` (per address). A refused request is `429` with `Retry-After`, and counted in `cp_rate_limited_total{class}`.
+- **Quotas by plan:** services, instances, instance types, disk size, concurrent builds, **builds per day** and **custom domains**, with the platform-wide caps `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS`, and a build concurrency per organization so one tenant cannot hold every worker.
+- **Bounds:** request bodies (`CP_MAX_BODY_BYTES`), header size, page sizes, log retention, and build limits on source, image, artifact, log, time, memory and disk.
+- **Residual:** the limiter lives in each process, so with N api replicas a client gets N times the allowance. Behind a load balancer, set `CP_TRUSTED_PROXIES` to the balancer's addresses, otherwise every client appears to be the balancer and shares one `anon` bucket. There is no limit on the edge itself; use the front load balancer for that. Volumetric floods are for the network provider.
+
+### 5.14 Persistent disks
+- A volume is mounted only into the service it was made for, on the host that holds it. The agent refuses a volume that does not carry its managed label, and removes one only on an explicit command from the control plane's janitor after the retention period.
+- A deleted service's data waits `CP_DISK_RETENTION` (7 days) before removal, so an accidental delete can be undone.
+- **Residual (accepted):** the limit is soft: a service can fill the host's disk, and a host's disk metric is the only guard. A fresh volume is owned by root. A hard quota needs a filesystem with project quotas.
+
+## 6. Data we keep, and for how long
+| Data | Where | Kept |
+|---|---|---|
+| Accounts, organizations, membership, projects, deployments, events, audit log | PostgreSQL | until the organization is deleted (events and audit: forever, today) |
+| Environment variables | PostgreSQL, sealed | until unset or the service environment is deleted |
+| Runtime logs | PostgreSQL partitions, then object storage | the plan's `log_retention_days` |
+| Build logs | object storage | with the build |
+| Metrics | PostgreSQL rollups | the plan's `metrics_retention_days` |
+| Disk contents | the host's Docker volume | until deleted; then `CP_DISK_RETENTION` |
+| Shell sessions | audit entry and event only (who, when, which instance) | with the audit log |
+
+## 7. Operational duties the design leans on
+1. **Back up the keys separately from the database** (runbook: "What a backup must also contain"). A database backup without `CP_SECRETS_KEYS` loses every variable; a key without the database restores nothing; both in one place defeat the sealing.
+2. **Rotate** secrets keys, host certificates and the registry key on a schedule and after any suspected leak (runbook: "Rotating keys").
+3. **Watch the alerts.** `CredentialGuessing`, `JobsDiscarded`, `HostOffline` and `BuildQueueStuck` are the early signs of the problems above (`deploy/observability/alerts.yml`).
+4. **Keep workers and hosts patched**, and workers on their own machines.
+
+## 8. Known gaps and what would close them
+| Gap | Consequence | Would close it |
+|---|---|---|
+| Builders share a kernel with the worker's host | a BuildKit or kernel escape reaches that host | **microVM builders** (Firecracker or similar) behind `build.Builder`; needs KVM on the builder hosts and an image pipeline. Not built. |
+| Containers share the host kernel | a kernel exploit crosses tenants on one host | a sandboxed runtime (gVisor, Kata) in Docker, or one tenant per host |
+| Disk limit is soft | a service can fill its host's disk | XFS project quotas (`XfsQuotaDriver`) |
+| Rate limits are per process | N replicas allow N times the rate | a shared limiter behind `ratelimit.Limiter` (Redis or Postgres) |
+| No per-tenant limit at the edge | one tenant's traffic can crowd the router | limits at the front load balancer, or per-route limits in the edge |
+| Audit log and events never expire | growth, and personal data held forever | a retention job per organization |
+| No organization suspension | an abusive tenant is stopped by setting their plan to `free` and deleting or suspending their services | an org-level `suspended` state that the edge and deployer honour |
+| Edge ingest token is shared | a compromised edge can falsify counts | per-edge credentials, mTLS like the agents |

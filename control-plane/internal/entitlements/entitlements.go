@@ -23,6 +23,8 @@ type Limits struct {
 	LogRetentionDays     int      `json:"log_retention_days"`
 	MetricsRetentionDays int      `json:"metrics_retention_days"`
 	ConcurrentBuilds     int      `json:"concurrent_builds"`
+	BuildsPerDay         int      `json:"builds_per_day"`
+	MaxDomains           int      `json:"max_domains"`
 }
 
 // Plan is one row of the plans table.
@@ -65,6 +67,8 @@ const (
 	LimitInstances        Limit = "instances"
 	LimitDiskGB           Limit = "disk_gb"
 	LimitConcurrentBuilds Limit = "concurrent_builds"
+	LimitBuildsPerDay     Limit = "builds_per_day"
+	LimitDomains          Limit = "domains"
 )
 
 // Cap returns the cap for a limit; Unlimited means no cap.
@@ -78,6 +82,10 @@ func (l Limits) Cap(x Limit) int {
 		return l.DiskMaxGB
 	case LimitConcurrentBuilds:
 		return l.ConcurrentBuilds
+	case LimitBuildsPerDay:
+		return l.BuildsPerDay
+	case LimitDomains:
+		return l.MaxDomains
 	}
 	return 0
 }

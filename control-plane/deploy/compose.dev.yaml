@@ -42,39 +42,6 @@ services:
       timeout: 3s
       retries: 30
 
-  # There is no BuildKit service: the worker starts one rootless BuildKit container per build
-  # (PLAN.md, Phase 5) from CP_BUILD_IMAGE, and removes it afterwards.
-
-volumes: ["pgdata:/var/lib/postgresql/data"]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cp -d cp"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-
-  registry:
-    image: registry:3
-    container_name: cp-dev-registry
-    ports: ["127.0.0.1:15000:5000"]
-    volumes: ["registry:/var/lib/registry"]
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5000/v2/"]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-
-  s3:
-    image: adobe/s3mock:latest
-    container_name: cp-dev-s3
-    environment:
-      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: cp-dev
-    ports: ["127.0.0.1:19090:9090"]
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/cp-dev?list-type=2"]
-      interval: 3s
-      timeout: 3s
-      retries: 30
-
   # Rootless BuildKit daemon for the build worker during development. Real
   # builds in production run one daemon per build (PLAN.md, Phase 5); this one
   # is only for local iteration. It needs seccomp/apparmor unconfined to create
@@ -86,6 +53,34 @@ volumes: ["pgdata:/var/lib/postgresql/data"]
     command: ["--addr", "tcp://0.0.0.0:1234", "--oci-worker-no-process-sandbox"]
     security_opt: ["seccomp=unconfined", "apparmor=unconfined"]
     ports: ["127.0.0.1:11234:1234"]
+
+  # Metrics and dashboards (`docker compose --profile observability up`). They share the host's network
+  # so they can scrape the roles' private metrics ports (127.0.0.1:9464-9466); Prometheus listens on
+  # 127.0.0.1:19091 and Grafana on 127.0.0.1:13000 (admin / admin). Real installations: see docs/runbook.md.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: cp-dev-prometheus
+    profiles: ["observability"]
+    network_mode: host
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--web.listen-address=127.0.0.1:19091", "--storage.tsdb.retention.time=2d"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    container_name: cp-dev-grafana
+    profiles: ["observability"]
+    network_mode: host
+    environment:
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_PORT: "13000"
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
 
 volumes:
   pgdata:

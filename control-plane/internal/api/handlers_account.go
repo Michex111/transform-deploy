@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -96,9 +97,6 @@ func (s *Server) ListOrgs(ctx context.Context, _ apigen.ListOrgsRequestObject) (
 	return apigen.ListOrgs200JSONResponse{Items: items}, nil
 }
 
-// maxOwnedOrgs bounds organizations one user can own until real quotas arrive (Phase 11).
-const maxOwnedOrgs = 10
-
 func (s *Server) CreateOrg(ctx context.Context, req apigen.CreateOrgRequestObject) (apigen.CreateOrgResponseObject, error) {
 	p, err := principal(ctx)
 	if err != nil {
@@ -126,8 +124,8 @@ func (s *Server) CreateOrg(ctx context.Context, req apigen.CreateOrgRequestObjec
 		if err != nil {
 			return err
 		}
-		if owned >= maxOwnedOrgs {
-			return errForbidden("org_limit", "you can own at most 10 organizations")
+		if limit := s.Cfg.Limits.MaxOwnedOrgs; limit > 0 && owned >= int64(limit) {
+			return errForbidden("org_limit", fmt.Sprintf("you can own at most %d organizations", limit))
 		}
 		org, err := q.CreateOrg(ctx, db.CreateOrgParams{Slug: slug, Name: name, CreatedBy: nullUUID(p.UserID)})
 		if err != nil {

@@ -75,6 +75,18 @@ func (q *Queries) CancelSupersededBuilds(ctx context.Context, arg CancelSupersed
 	return items, nil
 }
 
+const countBuildsInLastDay = `-- name: CountBuildsInLastDay :one
+select count(*) from builds where org_id = $1 and created_at >= now() - interval '24 hours'
+`
+
+// Builds the organization started in the last 24 hours, for the daily build quota.
+func (q *Queries) CountBuildsInLastDay(ctx context.Context, orgID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countBuildsInLastDay, orgID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createEnvironment = `-- name: CreateEnvironment :one
 insert into environments (org_id, project_id, name, branch, host_selector)
 values ($1, $2, $3, $4, coalesce($5::jsonb, '{}'::jsonb)) returning id, org_id, project_id, name, branch, created_at, host_selector, auto_deploy

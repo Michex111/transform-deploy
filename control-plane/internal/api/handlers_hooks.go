@@ -23,7 +23,6 @@ import (
 
 const (
 	hookTokenPrefix = "dh_"
-	maxDeployHooks  = 20
 	// hookMinInterval is the least time between two calls of one hook: a loop on the caller's side cannot
 	// flood the queue, and a leaked address cannot be used to.
 	hookMinInterval = 10 * time.Second
@@ -97,8 +96,8 @@ func (s *Server) CreateDeployHook(ctx context.Context, req apigen.CreateDeployHo
 		if err != nil {
 			return err
 		}
-		if n >= maxDeployHooks {
-			return errConflict("too_many_hooks", "a project can have "+strconv.Itoa(maxDeployHooks)+" deploy hooks; revoke one first")
+		if limit := s.Cfg.Limits.MaxDeployHooks; limit > 0 && n >= int64(limit) {
+			return errConflict("too_many_hooks", "a project can have "+strconv.Itoa(limit)+" deploy hooks; revoke one first")
 		}
 		row, err = q.InsertDeployHook(ctx, db.InsertDeployHookParams{
 			OrgID: a.Org.ID, ProjectID: p.ID, EnvironmentID: env.ID, Name: name, TokenHash: hashHookToken(token),

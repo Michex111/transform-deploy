@@ -160,3 +160,40 @@ func TestMissingKeysReadAsNothingAllowed(t *testing.T) {
 		t.Error("an empty plan allows an instance type")
 	}
 }
+
+func TestDailyBuildsAndDomainsAreLimitsOfThePlan(t *testing.T) {
+	ps := plans()
+	ps[0].Limits.BuildsPerDay, ps[0].Limits.MaxDomains = 50, 10
+	ps[1].Limits.BuildsPerDay, ps[1].Limits.MaxDomains = 300, 50
+	ps[2].Limits.BuildsPerDay, ps[2].Limits.MaxDomains = entitlements.Unlimited, 200
+	orgs := map[string]uuid.UUID{"free": uuid.New(), "starter": uuid.New(), "pro": uuid.New()}
+	of := map[uuid.UUID]string{}
+	for plan, id := range orgs {
+		of[id] = plan
+	}
+	c := entitlements.New(fakeSource{plans: ps, of: of})
+	ctx := context.Background()
+
+	if err := c.Limit(ctx, orgs["free"], entitlements.LimitBuildsPerDay, 50); err != nil {
+		t.Errorf("the 50th build of the day on free: %v", err)
+	}
+	err := c.Limit(ctx, orgs["free"], entitlements.LimitBuildsPerDay, 51)
+	if re, ok := entitlements.IsRequired(err); !ok || re.Required != "starter" || re.What != "builds_per_day" {
+		t.Errorf("the 51st build on free: %v", err)
+	}
+	if err := c.Limit(ctx, orgs["pro"], entitlements.LimitBuildsPerDay, 1_000_000); err != nil {
+		t.Errorf("unlimited builds: %v", err)
+	}
+	err = c.Limit(ctx, orgs["free"], entitlements.LimitDomains, 11)
+	if re, ok := entitlements.IsRequired(err); !ok || re.Required != "starter" || re.What != "domains" {
+		t.Errorf("the 11th domain on free: %v", err)
+	}
+	if err := c.Limit(ctx, orgs["starter"], entitlements.LimitDomains, 50); err != nil {
+		t.Errorf("the 50th domain on starter: %v", err)
+	}
+	// A plan written before these limits existed reads them as zero: nothing allowed.
+	var old entitlements.Limits
+	if old.Cap(entitlements.LimitBuildsPerDay) != 0 || old.Cap(entitlements.LimitDomains) != 0 {
+		t.Error("missing keys must read as zero")
+	}
+}

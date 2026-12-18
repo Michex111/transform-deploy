@@ -1,0 +1,155 @@
+# Unit tests of the alert rules, run with `promtool test rules alerts_test.yml` (the observability
+# integration test does this). Each case feeds the series an incident would produce and says which
+# alert must fire, and a healthy case says none may.
+rule_files:
+  - alerts.yml
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    name: a stuck build queue pages
+    input_series:
+      - series: 'cp_oldest_queued_build_age_seconds{instance="api-1"}'
+        values: "0 0 700+60x20"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: BuildQueueStuck
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: BuildQueueStuck
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "A build has been queued for over 10 minutes: no worker is taking builds"
+              runbook: "docs/runbook.md#buildqueuestuck"
+
+  - interval: 1m
+    name: hosts marked online with no agent connected
+    input_series:
+      - series: 'cp_hosts{status="online",instance="api-1"}'
+        values: "3x20"
+      - series: 'cp_agents_connected{instance="api-1"}'
+        values: "0x20"
+      - series: 'cp_agents_connected{instance="api-2"}'
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: NoAgentsConnected
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "Hosts are marked online but no agent is connected to any gateway"
+              runbook: "docs/runbook.md#noagentsconnected"
+
+  - interval: 1m
+    name: a new installation with no hosts has nothing to page about
+    input_series:
+      - series: 'cp_hosts{status="online",instance="api-1"}'
+        values: "0x20"
+      - series: 'cp_agents_connected{instance="api-1"}'
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: NoAgentsConnected
+        exp_alerts: []
+
+  - interval: 1m
+    name: agents connected to one replica are enough
+    input_series:
+      - series: 'cp_hosts{status="online",instance="api-1"}'
+        values: "3x20"
+      - series: 'cp_agents_connected{instance="api-1"}'
+        values: "3x20"
+      - series: 'cp_agents_connected{instance="api-2"}'
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: NoAgentsConnected
+        exp_alerts: []
+
+  - interval: 1m
+    name: credential guessing is reported, ordinary rate limiting is not
+    input_series:
+      - series: 'cp_rate_limited_total{class="auth_fail",instance="api-1"}'
+        values: "0+30x30"
+      - series: 'cp_rate_limited_total{class="api",instance="api-1"}'
+        values: "0+300x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CredentialGuessing
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Clients keep failing authentication past the limit: someone may be guessing tokens or keys"
+              runbook: "docs/runbook.md#credentialguessing"
+
+  - interval: 1m
+    name: a healthy installation raises nothing
+    input_series:
+      - series: 'up{job="transform-cp-api",instance="api-1"}'
+        values: "1x30"
+      - series: 'cp_ops_metrics_up{instance="api-1"}'
+        values: "1x30"
+      - series: 'cp_oldest_queued_build_age_seconds{instance="api-1"}'
+        values: "0x30"
+      - series: 'cp_oldest_pending_deployment_age_seconds{instance="api-1"}'
+        values: "0x30"
+      - series: 'cp_hosts{status="online",instance="api-1"}'
+        values: "2x30"
+      - series: 'cp_hosts{status="offline",instance="api-1"}'
+        values: "0x30"
+      - series: 'cp_agents_connected{instance="api-1"}'
+        values: "2x30"
+      - series: 'cp_http_requests_total{status="200",instance="api-1"}'
+        values: "0+60x30"
+      - series: 'cp_http_requests_total{status="500",instance="api-1"}'
+        values: "0+0x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ControlPlaneDown
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: BuildQueueStuck
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: HostOffline
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: ApiErrorRateHigh
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: NoAgentsConnected
+        exp_alerts: []
+
+  - interval: 1m
+    name: a scrape target that disappears pages after two minutes
+    input_series:
+      - series: 'up{job="transform-cp-worker",instance="worker-1"}'
+        values: "1 1 0x10"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ControlPlaneDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ControlPlaneDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: transform-cp-worker, instance: worker-1 }
+            exp_annotations:
+              summary: "transform-cp-worker worker-1 cannot be scraped"
+              runbook: "docs/runbook.md#controlplanedown"
+
+  - interval: 1m
+    name: five percent of requests failing is an incident
+    input_series:
+      - series: 'cp_http_requests_total{status="200",instance="api-1"}'
+        values: "0+95x30"
+      - series: 'cp_http_requests_total{status="503",instance="api-1"}'
+        values: "0+5x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ApiErrorRateHigh
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "More than 2% of API requests fail with a 5xx"
+              runbook: "docs/runbook.md#apierrorratehigh"

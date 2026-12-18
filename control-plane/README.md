@@ -323,6 +323,25 @@ kind) or follows it live; a client that reconnects with `Last-Event-ID` (or `?af
 it missed. New event kinds are registered in `internal/events` and in the OpenAPI enum; a test keeps the
 two equal.
 
+### Hardening and operations
+
+- **Rate limits** (`internal/ratelimit`, `internal/api/ratelimit.go`): four classes, each a token bucket per key.
+  `anon` and `auth_fail` are per client address, `api` and `heavy` per user. A refused request is `429 rate_limited`
+  with `Retry-After`, counted in `cp_rate_limited_total{class}`. Limits live in each process, so N api replicas allow N
+  times the rate; the `Limiter` type is where a shared one would go.
+- **Quotas beyond the plan's basics:** the plan also limits **builds per day** and **custom domains** per organization
+  (`builds_per_day`, `max_domains`); a push whose build is over the quota is recorded as a decision of outcome `error`
+  with the reason, not dropped silently. `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS` cap the rest.
+- **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
+  waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
+- **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 18 alert rules with their own
+  tests, a Grafana dashboard). `docker compose -f deploy/compose.dev.yaml --profile observability up` starts them locally.
+- **Backups:** `deploy/backup/backup.sh`, `restore-check.sh` and `restore.sh` (tested against a real PostgreSQL).
+- **Documents:** [`docs/threat-model.md`](docs/threat-model.md) says what is defended and what is not (including the shell,
+  deploy hooks, log ingestion and the edge metrics path); [`docs/runbook.md`](docs/runbook.md) says how to run it, back it up,
+  rotate its keys, and what to do for each alert. Tests keep both honest: every setting they name must exist, every metric
+  the alerts and dashboard read must be declared in the code, and every alert needs a runbook section.
+
 ### Configuration
 
 All settings are `CP_*` environment variables; any secret can instead be read from a file with
@@ -380,6 +399,12 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_EDGE_METRICS_FLUSH` | `10s` | router only: how often request counts are reported |
 | `CP_EDGE_METRICS_ADDR` | `127.0.0.1:9466` | `/healthz`, `/readyz`, `/metrics` |
 | `CP_EDGE_RESPONSE_TIMEOUT` / `_RELOAD_INTERVAL` / `_MAX_HEADER_BYTES` | `60s` / `1m` / `65536` | upstream response wait / full route resync / request header cap |
+| `CP_RATE_ANON_PER_MIN` / `_BURST` | `120` / `30` | requests a client address may make to the unauthenticated endpoints (sign-in, registry token, deploy hooks, CLI config); `0` turns the class off |
+| `CP_RATE_API_PER_MIN` / `_BURST` | `1200` / `200` | authenticated requests per user |
+| `CP_RATE_HEAVY_PER_MIN` / `_BURST` | `60` / `20` | costly operations (deploys, imports, shell tickets, settings, domains) per user |
+| `CP_RATE_AUTH_FAIL_PER_MIN` / `_BURST` | `30` / `10` | requests with bad credentials per client address; past it the address is refused before its credentials are checked |
+| `CP_TRUSTED_PROXIES` | unset | CIDRs of the load balancers whose `X-Forwarded-For` is believed (the rightmost address that is not one of them is the client); **set it behind a balancer** |
+| `CP_MAX_OWNED_ORGS` / `CP_MAX_DEPLOY_HOOKS` | `10` / `20` | organizations one user may own / deploy hooks one project may have |
 | `CP_LOG_LEVEL` | `info` | |
 
 ## Rules

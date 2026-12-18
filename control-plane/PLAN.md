@@ -764,6 +764,34 @@ random bytes and cost one indexed lookup).
   - The `LocalDriver` usage report; the quota driver is skipped when xfs is unavailable.
   - Pinned placement with the host offline; delete with retention; refusal of a disk with `instances>1`.
 
+**Phase 19 status: DONE (microVM builders and a shared rate limiter not built).** Phase 19 is hardening and operations. It adds no feature a user sees, except
+that a request can now be refused with 429 and that `transform plan` shows two more limits.
+- *Rate limits* (`internal/ratelimit`, `internal/api/ratelimit.go`, settings in `internal/config/limits.go`): a token bucket per key with bounded memory (idle buckets are swept; a flood of distinct keys evicts
+  an arbitrary one). Four classes: `anon` (sign-in, registry token, deploy hooks, CLI config; per client address), `api` (every authenticated request; per user), `heavy` (deploys, imports, shell tickets, settings,
+  domains, hooks, org and member creation; per user, on top of `api`) and `auth_fail` (requests with bad credentials; per address: past the limit an address is refused **before** its credentials are looked at, so guessing
+  is slow and a good token from a bad address waits too). A refusal is 429 `rate_limited` with `Retry-After` and counted in `cp_rate_limited_total{class}`. The client address is the connection's, and `X-Forwarded-For`
+  is believed only from `CP_TRUSTED_PROXIES`, and then read from the right. Each class is tunable or off (`CP_RATE_*_PER_MIN=0`); the test app turns them off and the rate-limit tests turn them back on.
+- *Quotas beyond entitlements:* two new plan limits (migration `00022`): **`builds_per_day`** (free 50, starter 300, pro 2000; counted over the last 24 hours when a build would be *new*, so joining a queued build is free; a
+  refused build is a decision of outcome `error` saying so, and the next push tries again) and **`max_domains`** (free 10, starter 50, pro 200; the whole organization's custom domains, because certificate authorities rate-limit
+  issuance; refused with 402 naming the plan). `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS` replace two constants.
+- *Queue gauges* (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_agent_commands_open`, `cp_jobs{queue,state}`, `cp_jobs_discarded_last_hour`, the age of the oldest queued build, pending deployment and open agent
+  command, `cp_db_pool_*` and `cp_ops_metrics_up`, from a few aggregate queries cached for 10 s. Request counters say how much work was done; these say whether it is getting done.
+- *Observability* (`deploy/observability/`): Prometheus scrape config, **18 alert rules** with their own `promtool` tests (including the healthy case and a new installation with no hosts), a Grafana dashboard (33 panels) with provisioning, and a
+  compose profile that starts both. Loaded for real into Prometheus and Grafana while building this. Tests: every metric the alerts and dashboard read must be declared in the code, and every alert needs a runbook section named after it.
+- *Backups* (`deploy/backup/`): `backup.sh` (custom-format dump, read back with `pg_restore --list`, checksum, private directory and files, old dumps pruned by name only, optional upload command), `restore-check.sh` (restore the newest
+  dump into a scratch database, verify checksum and schema version, print row counts, always drop the scratch database), `restore.sh` (into an **empty** database only). Tested in a container against a real PostgreSQL, including a changed
+  file, a truncated one, a dump older than expected, and files that must not be pruned.
+- *Documents* (`docs/`): `threat-model.md` (assets, actors, trust boundaries, one section per feature that crosses one, including **shell, deploy hooks, log ingestion and the edge metrics path**, known gaps and what closes each) and
+  `runbook.md` (roles, first install, **what a backup must also contain**, restore, release, key rotation, limits, a section per alert, incident procedures). A test checks that every `CP_*` setting named in them is read by the code.
+- *Found and fixed on the way:* `deploy/compose.dev.yaml` had been committed corrupted in Phase 5 (a block duplicated and cut in half), so `make dev` could not have worked; it is repaired and validated with `docker compose config`.
+- *Not built, on purpose:* **microVM builders** (a Firecracker-style `build.Builder`): it is a project of its own (a guest kernel and image pipeline, KVM on builder hosts, a vsock protocol) and cannot be shown working here; the threat model says what
+  the Docker builder leaves open and to run workers on dedicated machines. A **shared rate limiter**: limits are per process, so N api replicas allow N times the rate (`Limiter` is the seam). **Per-tenant limits at the edge**,
+  **audit and event retention**, an **organization suspension** state and **per-edge ingest credentials** are listed in the threat model's gaps table.
+- *Tests:* `tests/unit/{ratelimit,api,config,observability,docs,entitlements}`; `tests/integration/api` (rate limits per class, forged and trusted `X-Forwarded-For`, failed-auth lockout before credentials are read, configurable caps, queue gauges against a real
+  database); `tests/integration/deploy/quotas_test.go`; `tests/integration/observability` (`promtool check` and `promtool test` in a container); `tests/integration/backup`. 24 mutation checks on the new rules, all caught: bucket spending, refill, `Blocked`, sweep, key cap,
+  address trust and which end of the chain, each class's coverage, the failure count and the order of the lockout, the heavy list, per-user keys, the org cap, the build quota and its 24-hour window, the domain limit, an alert threshold and clause,
+  pruning by name, private directories, the empty-target rule, checksum and schema checks, and a gauge's source table. (Two first attempts were not real tests: one mutated a `.sql` file without regenerating, one changed `max` for `sum` where they are equal; both were redone.)
+
 #### Phase 19: Hardening and ops (the old Phase 11, unchanged)
 Quotas beyond entitlements, rate limits, backups, Grafana, the threat model (add sections for shell, deploy hooks, log ingestion and the edge metrics path), runbook, microVM builders.
 

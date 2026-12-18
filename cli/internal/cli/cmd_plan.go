@@ -86,6 +86,8 @@ func (e *Env) printPlan(org string, st PlanState) {
 		{"services", count(l.MaxServices)},
 		{"instances per service", count(l.MaxInstances)},
 		{"concurrent builds", count(l.ConcurrentBuilds)},
+		{"builds per day", count(l.BuildsPerDay)},
+		{"custom domains", count(l.MaxDomains)},
 		{"disk", diskLimit(l.DiskMaxGB)},
 		{"log retention", days(l.LogRetentionDays)},
 		{"metrics retention", days(l.MetricsRetentionDays)},

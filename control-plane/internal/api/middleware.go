@@ -114,10 +114,16 @@ func LimitBodyBy(limit func(*http.Request) int64, h http.Handler) http.Handler {
 }
 
 // Authenticate resolves the caller before the request reaches the API handlers.
-// Every route it wraps requires authentication.
-func Authenticate(a *auth.Authenticator, cfg *config.Config, log *slog.Logger, h http.Handler) http.Handler {
+// Every route it wraps requires authentication. rates (may be nil) slows down clients whose
+// credentials keep failing: past the limit they are refused before the credentials are looked at.
+func Authenticate(a *auth.Authenticator, cfg *config.Config, log *slog.Logger, rates *Rates, h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
+		if blocked, retry := rates.authBlocked(r); blocked {
+			rates.count(classAuthFail)
+			writeProblem(w, r, tooMany(retry))
+			return
+		}
 		p, err := a.Authenticate(r)
 		switch {
 		case err == nil:
@@ -125,6 +131,7 @@ func Authenticate(a *auth.Authenticator, cfg *config.Config, log *slog.Logger, h
 			writeProblem(w, r, errUnauthorized("authentication is required"))
 			return
 		case errors.Is(err, auth.ErrBadCredentials):
+			rates.authFailed(r)
 			// The reason stays in the log: telling a client why a token failed helps forgers.
 			log.InfoContext(r.Context(), "authentication failed", "request_id", RequestID(r.Context()), "reason", err.Error())
 			writeProblem(w, r, errUnauthorized("the credentials are invalid or expired"))

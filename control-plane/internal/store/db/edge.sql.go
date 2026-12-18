@@ -29,6 +29,17 @@ func (q *Queries) CountCustomDomains(ctx context.Context, arg CountCustomDomains
 	return count, err
 }
 
+const countOrgCustomDomains = `-- name: CountOrgCustomDomains :one
+select count(*) from domains where org_id = $1 and kind = 'custom'
+`
+
+func (q *Queries) CountOrgCustomDomains(ctx context.Context, orgID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countOrgCustomDomains, orgID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteCustomDomain = `-- name: DeleteCustomDomain :execrows
 delete from domains where org_id = $1 and id = $2 and kind = 'custom'
 `

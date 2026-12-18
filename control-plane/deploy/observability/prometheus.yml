@@ -1,0 +1,20 @@
+# Prometheus for a Transform installation. Each role serves /metrics on its own CP_METRICS_ADDR
+# (default 127.0.0.1:9464), which is private on purpose: scrape it from inside the network.
+# Replace the targets with yours; with several replicas list them all, or use service discovery.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: transform-cp-api
+    static_configs:
+      - targets: ["127.0.0.1:9464"]
+  - job_name: transform-cp-worker
+    static_configs:
+      - targets: ["127.0.0.1:9465"]
+  - job_name: transform-cp-edge
+    static_configs:
+      - targets: ["127.0.0.1:9466"]

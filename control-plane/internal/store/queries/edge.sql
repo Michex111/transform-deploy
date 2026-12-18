@@ -61,6 +61,9 @@ select * from domains where org_id = $1 and id = $2;
 -- name: CountCustomDomains :one
 select count(*) from domains where org_id = $1 and service_env_id = $2 and kind = 'custom';
 
+-- name: CountOrgCustomDomains :one
+select count(*) from domains where org_id = $1 and kind = 'custom';
+
 -- name: InsertCustomDomain :one
 insert into domains (org_id, service_env_id, hostname, kind, verification_token)
 values ($1, $2, $3, 'custom', $4)

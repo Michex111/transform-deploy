@@ -497,11 +497,16 @@ func (r *Resolver) evaluate(ctx context.Context, pc *pushCtx, res *spec.Result, 
 
 			var buildID uuid.NullUUID
 			if pl.decision.Outcome == watch.Build {
-				id, err := r.ensureBuild(ctx, tx, q, pc, pl.service, pl.key, pl.svc)
+				id, refusal, err := r.ensureBuild(ctx, tx, q, pc, pl.service, pl.key, pl.svc)
 				if err != nil {
 					return err
 				}
-				buildID = uuid.NullUUID{UUID: id, Valid: true}
+				if refusal != "" {
+					// The quota says no: the push records why instead of failing, and the next push tries again.
+					pl.decision = watch.Decision{Outcome: "error", Reason: refusal}
+				} else {
+					buildID = uuid.NullUUID{UUID: id, Valid: true}
+				}
 			} else if pl.cached != nil {
 				buildID = uuid.NullUUID{UUID: pl.cached.ID, Valid: true}
 			}
@@ -619,23 +624,53 @@ func toMatched(e watch.Explanation) matched {
 // ensureBuild returns the queued or running build for (service, key), creating
 // and enqueueing one if none exists. Concurrent pushes wanting the same inputs
 // share it.
-func (r *Resolver) ensureBuild(ctx context.Context, tx pgx.Tx, q *db.Queries, pc *pushCtx, svc db.Service, key string, s *spec.Service) (uuid.UUID, error) {
+//
+// A build that would be new counts against the plan's builds per day; joining one that is
+// already queued or running costs nothing. When the quota is spent the build is not made and
+// refusal says why (a decision of outcome "error").
+func (r *Resolver) ensureBuild(ctx context.Context, tx pgx.Tx, q *db.Queries, pc *pushCtx, svc db.Service, key string, s *spec.Service) (id uuid.UUID, refusal string, err error) {
+	if r.Plans != nil {
+		if _, err := q.GetInflightBuild(ctx, db.GetInflightBuildParams{ServiceID: svc.ID, ContentKey: key}); err != nil {
+			if !errors.Is(store.NotFound(err), store.ErrNotFound) {
+				return uuid.Nil, "", err
+			}
+			n, err := q.CountBuildsInLastDay(ctx, pc.project.OrgID)
+			if err != nil {
+				return uuid.Nil, "", err
+			}
+			if err := r.Plans.Limit(ctx, pc.project.OrgID, entitlements.LimitBuildsPerDay, int(n)+1); err != nil {
+				re, ok := entitlements.IsRequired(err)
+				if !ok {
+					return uuid.Nil, "", err
+				}
+				plan, err := r.Plans.PlanOf(ctx, pc.project.OrgID)
+				if err != nil {
+					return uuid.Nil, "", err
+				}
+				reason := fmt.Sprintf("not built: the %s plan allows %d builds in 24 hours and %d have started", plan.Name, plan.Limits.BuildsPerDay, n)
+				if re.Required != "" {
+					reason += "; the " + re.Required + " plan allows more"
+				}
+				return uuid.Nil, reason, nil
+			}
+		}
+	}
 	b, err := q.InsertBuild(ctx, db.InsertBuildParams{
 		OrgID: pc.project.OrgID, ServiceID: svc.ID, ContentKey: key, Sha: pc.push.AfterSha, BuildSpec: s.BuildSpecJSON()})
 	if err == nil {
 		if err := r.Jobs.EnqueueBuild(ctx, tx, b.ID); err != nil {
-			return uuid.Nil, fmt.Errorf("enqueue build: %w", err)
+			return uuid.Nil, "", fmt.Errorf("enqueue build: %w", err)
 		}
-		return b.ID, nil
+		return b.ID, "", nil
 	}
 	if !errors.Is(store.NotFound(err), store.ErrNotFound) {
-		return uuid.Nil, err
+		return uuid.Nil, "", err
 	}
 	existing, err := q.GetInflightBuild(ctx, db.GetInflightBuildParams{ServiceID: svc.ID, ContentKey: key})
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, "", err
 	}
-	return existing.ID, nil
+	return existing.ID, "", nil
 }
 
 // baseCache fetches base commits and their specs once per resolve.

@@ -1226,7 +1226,7 @@ components:
               message: { type: string }
     PlanLimits:
       type: object
-      required: [max_services, max_instances, instance_types, shell, disk_max_gb, log_retention_days, metrics_retention_days, concurrent_builds]
+      required: [max_services, max_instances, instance_types, shell, disk_max_gb, log_retention_days, metrics_retention_days, concurrent_builds, builds_per_day, max_domains]
       properties:
         max_services: { type: integer, description: "-1 means unlimited" }
         max_instances: { type: integer, description: "-1 means unlimited" }
@@ -1236,6 +1236,8 @@ components:
         log_retention_days: { type: integer }
         metrics_retention_days: { type: integer }
         concurrent_builds: { type: integer }
+        builds_per_day: { type: integer, description: "builds that may start in 24 hours; -1 means unlimited" }
+        max_domains: { type: integer, description: "custom domains in the whole organization; -1 means unlimited" }
     Plan:
       type: object
       required: [id, name, rank, limits]

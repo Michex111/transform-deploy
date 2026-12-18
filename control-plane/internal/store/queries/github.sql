@@ -115,6 +115,10 @@ select * from builds where service_id = $1 and content_key = $2 and status = 'su
 -- name: GetInflightBuild :one
 select * from builds where service_id = $1 and content_key = $2 and status in ('queued', 'running');
 
+-- name: CountBuildsInLastDay :one
+-- Builds the organization started in the last 24 hours, for the daily build quota.
+select count(*) from builds where org_id = $1 and created_at >= now() - interval '24 hours';
+
 -- name: InsertBuild :one
 insert into builds (org_id, service_id, content_key, sha, build_spec) values ($1, $2, $3, $4, $5)
 on conflict (service_id, content_key) where status in ('queued', 'running') do nothing

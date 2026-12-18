@@ -96,7 +96,11 @@ separately.
 Ids are the first characters `transform deploys` prints (at least 4); a whole id also works from outside a
 repository. `events -f` shows the newest events and then follows; if the connection drops it reconnects and
 continues after the last event shown, so nothing is missed or printed twice. `--json` prints one event per
-line. A request the organization's plan does not allow is answered with the plan that does.
+line. A request the organization's plan does not allow is answered with the plan that does. A client that makes too many
+requests (or whose credentials keep failing) is told to wait: the message says for how many seconds, and the command fails
+without retrying (`events -f` and other followers back off and reconnect by themselves). `transform plan` also shows the
+builds per day and custom domains the plan allows; a push whose build is over the daily quota is shown by `pushes` with
+the reason.
 
 `settings` changes only what is allowed per environment (`run.command`, `run.port`, `run.health.http`,
 `run.resources.*`; `build.command` for static sites). Values are never written to the timeline or audit log,

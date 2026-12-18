@@ -26,6 +26,7 @@ import (
 	"transform-deploy/control-plane/internal/jobs"
 	"transform-deploy/control-plane/internal/logstore"
 	"transform-deploy/control-plane/internal/metricstore"
+	"transform-deploy/control-plane/internal/opsmetrics"
 	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/pki"
 	"transform-deploy/control-plane/internal/registry"
@@ -168,15 +169,17 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	if err := app.setupDeploy(apiServer); err != nil {
 		return nil, err
 	}
+	app.Metrics = api.NewMetrics()
+	apiServer.Rates = api.NewRates(cfg.Limits, app.Metrics)
+	app.Metrics.Registry.MustRegister(&opsmetrics.Collector{Pool: st.Pool})
 	apiHandler, err := apiServer.Handler()
 	if err != nil {
 		return nil, fmt.Errorf("api handler: %w", err)
 	}
 	// The terminal connection upgrades to a WebSocket, which the generated handlers cannot do.
-	mux.Handle("GET /api/v1/orgs/{org}/service-envs/{service_env_id}/shell", api.Authenticate(authn, cfg, log, http.HandlerFunc(apiServer.ShellSocket)))
-	mux.Handle("/api/", api.Authenticate(authn, cfg, log, apiHandler))
+	mux.Handle("GET /api/v1/orgs/{org}/service-envs/{service_env_id}/shell", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(http.HandlerFunc(apiServer.ShellSocket))))
+	mux.Handle("/api/", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(apiHandler)))
 
-	app.Metrics = api.NewMetrics()
 	if app.Gateway != nil {
 		app.Gateway.Register(app.Metrics.Registry)
 	}
@@ -186,7 +189,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		}
 		return cfg.MaxBodyBytes
 	}
-	app.Handler = api.Observe(log, app.Metrics, api.LimitBodyBy(limit, mux))
+	app.Handler = api.Observe(log, app.Metrics, api.LimitBodyBy(limit, apiServer.Rates.LimitAnon(mux)))
 	return app, nil
 }
 

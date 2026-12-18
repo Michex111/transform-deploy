@@ -1,0 +1,164 @@
+# Alerts for a Transform installation. Every alert says what to look at; the runbook
+# (docs/runbook.md) has a section named by the alert for what to do. The queue gauges
+# (cp_builds, cp_deployments, cp_jobs, ...) are the same on every API replica, so these rules use
+# max() across instances, not sum().
+groups:
+  - name: transform-availability
+    rules:
+      - alert: ControlPlaneDown
+        expr: up{job=~"transform-cp-.*"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} {{ $labels.instance }} cannot be scraped"
+          runbook: "docs/runbook.md#controlplanedown"
+
+      - alert: ApiErrorRateHigh
+        expr: |
+          sum(rate(cp_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(cp_http_requests_total[5m])), 1) > 0.02
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: "More than 2% of API requests fail with a 5xx"
+          runbook: "docs/runbook.md#apierrorratehigh"
+
+      - alert: ApiLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(cp_http_request_duration_seconds_bucket{route!~"GetServiceEnvLogs|ListEvents|GetBuildLogs"}[5m]))) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "The 95th percentile of API latency is above 2 seconds (streams are excluded)"
+          runbook: "docs/runbook.md#apilatencyhigh"
+
+      - alert: DatabaseUnreachable
+        expr: min(cp_ops_metrics_up) == 0
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: "The control plane cannot read its own database"
+          runbook: "docs/runbook.md#databaseunreachable"
+
+      - alert: DatabasePoolExhausted
+        expr: sum by (instance) (increase(cp_db_pool_empty_acquires_total[5m])) > 100
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Queries on {{ $labels.instance }} keep waiting for a database connection"
+          runbook: "docs/runbook.md#databasepoolexhausted"
+
+  - name: transform-fleet
+    rules:
+      - alert: NoAgentsConnected
+        expr: max(cp_hosts{status="online"}) > 0 and sum(cp_agents_connected) == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Hosts are marked online but no agent is connected to any gateway"
+          runbook: "docs/runbook.md#noagentsconnected"
+
+      - alert: HostOffline
+        expr: max(cp_hosts{status="offline"}) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} host(s) have been offline for 10 minutes"
+          runbook: "docs/runbook.md#hostoffline"
+
+      - alert: AgentCommandsStuck
+        expr: max(cp_oldest_open_agent_command_age_seconds) > 600
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "A command to an agent has been open for over 10 minutes"
+          runbook: "docs/runbook.md#agentcommandsstuck"
+
+      - alert: ContainerCrashLoop
+        expr: sum(rate(cp_container_events_total{result=~"instance.crashed|instance.oom"}[10m])) * 600 > 20
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Containers keep crashing or running out of memory (more than 20 in 10 minutes)"
+          runbook: "docs/runbook.md#containercrashloop"
+
+  - name: transform-pipeline
+    rules:
+      - alert: BuildQueueStuck
+        expr: max(cp_oldest_queued_build_age_seconds) > 600
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "A build has been queued for over 10 minutes: no worker is taking builds"
+          runbook: "docs/runbook.md#buildqueuestuck"
+
+      - alert: BuildsFailing
+        expr: |
+          sum(increase(cp_builds_finished_total{status="failed",failure=~"internal|source"}[30m]))
+            / clamp_min(sum(increase(cp_builds_finished_total[30m])), 1) > 0.5
+          and sum(increase(cp_builds_finished_total[30m])) >= 4
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Over half of recent builds fail on our side (internal errors, or the source could not be fetched)"
+          runbook: "docs/runbook.md#buildsfailing"
+
+      - alert: DeploymentsStuck
+        expr: max(cp_oldest_pending_deployment_age_seconds) > 900
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "A deployment has waited over 15 minutes to start"
+          runbook: "docs/runbook.md#deploymentsstuck"
+
+      - alert: JobsRetrying
+        expr: max by (queue) (cp_jobs{state="retryable"}) > 20
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Jobs in queue {{ $labels.queue }} keep failing and retrying"
+          runbook: "docs/runbook.md#jobsretrying"
+
+      - alert: JobsDiscarded
+        expr: max by (queue) (cp_jobs_discarded_last_hour) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Jobs in queue {{ $labels.queue }} gave up for good in the last hour"
+          runbook: "docs/runbook.md#jobsdiscarded"
+
+  - name: transform-edge
+    rules:
+      - alert: EdgeErrorRateHigh
+        expr: |
+          sum(rate(edge_requests_total{class="5xx"}[5m]))
+            / clamp_min(sum(rate(edge_requests_total[5m])), 1) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 5% of requests through the edge end in a 5xx"
+          runbook: "docs/runbook.md#edgeerrorratehigh"
+
+      - alert: EdgeBreakersOpen
+        expr: max(edge_open_breakers) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "The edge has stopped sending traffic to {{ $value }} upstream(s)"
+          runbook: "docs/runbook.md#edgebreakersopen"
+
+  - name: transform-abuse
+    rules:
+      - alert: CredentialGuessing
+        expr: sum(rate(cp_rate_limited_total{class="auth_fail"}[5m])) > 0.2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Clients keep failing authentication past the limit: someone may be guessing tokens or keys"
+          runbook: "docs/runbook.md#credentialguessing"
+
+      - alert: LogIngestDropping
+        expr: sum(rate(cp_runtime_log_lines_total{result=~"rate_limited|dropped"}[10m])) > 0
+        for: 15m
+        labels: { severity: info }
+        annotations:
+          summary: "Runtime log lines are being dropped (a noisy service, or a host sending too fast)"
+          runbook: "docs/runbook.md#logingestdropping"

@@ -1,0 +1,274 @@
+# Runbook
+
+How to run Transform's control plane, and what to do when an alert fires. The alerts are in
+`deploy/observability/alerts.yml`; each one links to the section of this file that carries its
+name. Commands that start with `transform-cp` run on a machine that has the role's environment
+(`CP_DATABASE_URL` and the rest); `transform` is the CLI, signed in as a platform administrator
+where it says so. The threat model is `docs/threat-model.md`.
+
+## The parts
+
+| Role | Command | Needs | Scale |
+|---|---|---|---|
+| **api** | `transform-cp api` | PostgreSQL, object storage, the identity provider; the agent gateway (`CP_AGENT_ADDR`) and the peer address (`CP_PEER_ADDR`) when it serves hosts | several replicas; give them the same `CP_SESSION_SECRET` and `CP_SECRETS_KEYS` |
+| **worker** | `transform-cp worker` | PostgreSQL, object storage, the registry, **the Docker socket (root on its machine)** | several; each runs `CP_BUILD_CONCURRENCY` builds. Use dedicated machines. |
+| **edge** | `transform-cp edge` | PostgreSQL, the agents' private addresses, ports 80 and 443 | several behind a balancer |
+| **agent** | `transform-agent` (see `host-agent/README.md`) | Docker, a certificate from `hosts enroll` | one per machine that runs customer containers |
+| **migrate** | `transform-cp migrate` | PostgreSQL | run once per release, before the new roles start |
+
+`GET /healthz` says a role is alive and needs nothing (the api and edge serve it on their listeners, the worker on its
+metrics address); the api's `GET /readyz` also checks that PostgreSQL answers. Metrics are on a private address per role: `CP_METRICS_ADDR` (api, default
+`127.0.0.1:9464`), `CP_WORKER_METRICS_ADDR` (`:9465`) and `CP_EDGE_METRICS_ADDR` (`:9466`). Do not expose them.
+
+State lives in **PostgreSQL** (everything), **object storage** (build logs, archived runtime logs,
+static sites, blobs) and the **hosts' Docker volumes** (customer disks). Everything else can be
+rebuilt.
+
+## First install, in order
+1. PostgreSQL 16 and an S3-compatible bucket; the registry; the identity provider.
+2. `transform-cp ca init --dir /etc/transform/ca --server-name gateway.example.com` (the agent CA).
+3. `transform-cp registry init --dir /etc/transform/registry` (the registry token key).
+4. `transform-cp secrets keygen` and put the result in `CP_SECRETS_KEYS`.
+5. `transform-cp migrate`, then start the api, then the worker and edge.
+6. `transform-cp hosts enroll host-1 --out ./host-1` and install `agent.pem`, `agent.key`, `ca.pem` on the host.
+
+Configuration is `CP_*` environment variables, documented in `README.md` and read in `internal/config`. A secret can come from a file
+instead: set `NAME_FILE` to its path.
+
+## What a backup must also contain
+The database is not enough. Without the keys below, a restored database is unreadable or its hosts cannot connect.
+
+| What | Where it is | If it is lost |
+|---|---|---|
+| PostgreSQL | `deploy/backup/backup.sh` | everything |
+| **`CP_SECRETS_KEYS`** | your secret manager | **every environment variable is unrecoverable**; customers must set them again |
+| The agent CA directory (`CP_AGENT_CA_DIR`: `ca.key`, `ca.pem`, the gateway certificate) | a secret manager or an encrypted volume | hosts cannot connect until you create a new CA and re-enroll **every** host |
+| The registry key directory (`CP_REGISTRY_KEY_DIR`) | the same | new keys can be made, but the registry must accept them; running services are unaffected |
+| `CP_SESSION_SECRET`, `CP_PEER_TOKEN`, `CP_EDGE_INGEST_TOKEN`, the GitHub App private key and webhook secret, OIDC client secrets | the same | everyone is signed out; replace the rest from their providers |
+| Object storage | the provider's versioning or replication | build logs, archived logs and sites |
+| **Customer disks** (Docker volumes on hosts) | not covered by anything here | **the data**: back up the volume directory on hosts that carry disks, or have customers keep their own copy. A disk lives on exactly one host. |
+
+**Keep the keys and the database dump in different places with different access.** A dump with the
+`CP_SECRETS_KEYS` next to it gives up every customer secret.
+
+## Backups and restores
+`deploy/backup/` has three scripts (POSIX `sh`; they need `pg_dump`, `pg_restore` and `psql`, which
+the `postgres:16` image has).
+
+```sh
+# Hourly: dump, check the dump can be read, write its checksum, delete dumps older than KEEP_DAYS.
+DATABASE_URL=postgres://backup@db/cp BACKUP_DIR=/var/backups/transform KEEP_DAYS=14 \
+  BACKUP_UPLOAD_CMD=/usr/local/bin/copy-offsite  deploy/backup/backup.sh
+
+# Daily: restore the newest dump into a scratch database, read it back, drop the scratch database.
+ADMIN_DATABASE_URL=postgres://admin@db/postgres BACKUP_DIR=/var/backups/transform \
+  EXPECTED_SCHEMA_VERSION=22  deploy/backup/restore-check.sh
+```
+
+- `copy-offsite` is any program that takes the dump's path (`aws s3 cp`, `rclone`, `restic`). Without one,
+  the dump sits on the machine that may fail with the database.
+- Set `EXPECTED_SCHEMA_VERSION` to the newest migration number of the version you run; a dump older than
+  that fails the check.
+- **Alert on the exit status of both**, and on `backup.sh` not having run for two intervals. A backup
+  that fails quietly is the usual way to lose data.
+- Put the password in `~/.pgpass` (or `PGPASSFILE`), not in the URL: a command line is visible to every user on the machine.
+- Point-in-time recovery (WAL archiving) is the next step up if an hour of loss is too much; use your
+  PostgreSQL provider's feature or `pgBackRest`. These scripts are the minimum.
+
+### Restoring after a disaster
+1. Stop every api, worker and edge. Agents keep running their containers; they reconnect later.
+2. Create an empty database and a role for it, on a new server if the old one is gone.
+3. `TARGET_DATABASE_URL=postgres://.../cp deploy/backup/restore.sh /var/backups/transform/transform-cp-<time>.dump`.
+   It refuses a database that already has tables.
+4. Put the saved keys back (`CP_SECRETS_KEYS`, the CA and registry directories) and point `CP_DATABASE_URL` at the new database.
+5. `transform-cp migrate` if the release you run is newer than the dump, then start the api, worker and edge.
+6. `transform hosts` (as a platform administrator): hosts show `online` as agents reconnect. Containers kept running
+   throughout. Check each service with `transform status`; a deployment that was in flight when the database was lost
+   may have to be run again.
+7. Anything written after the dump is lost: pushes since then are not in the database. Push again or press
+   deploy; GitHub still has the code.
+
+## Releasing a new version
+1. Read the new migrations. They are applied once and in order; the `Down` sections in the files are for development, do not run them in production.
+2. `transform-cp migrate` against the production database (a backup first).
+3. Roll the roles one at a time, api first. Migrations are written to be applied before the new code starts, so run `migrate` first, and do not skip releases.
+4. Agents are upgraded separately and the control plane never sends a command an old agent did not advertise, so
+   a mixed fleet works; features that need a capability wait for hosts that have it.
+5. After: watch `ApiErrorRateHigh`, `BuildQueueStuck` and `HostOffline` for ten minutes.
+
+## Rotating keys
+| Key | How | Effect |
+|---|---|---|
+| **Secrets key** | `transform-cp secrets keygen`; put the new key *first* in `CP_SECRETS_KEYS` beside the old ones; roll the roles; run `transform-cp secrets rewrap`; remove the old key | none visible; do it yearly and after any suspected leak |
+| **A host's certificate** | `transform-cp hosts enroll NAME --rotate --out DIR`, install the files, restart the agent | the old certificate stops working at once |
+| **A lost or stolen host** | `transform-cp hosts disable NAME` | it is refused at its next message; services on it need another host |
+| **Registry key** | `transform-cp registry init --dir NEWDIR`, point `CP_REGISTRY_KEY_DIR` at it, give the registry the trusted-key file that command writes, roll | in-flight builds fail once; retry them |
+| **`CP_SESSION_SECRET`** | change it on **all** replicas at once | everyone is signed out; sign-in state, registry tickets and commands waiting in the agent outbox sealed with the old value are no longer readable, so do it when no deployment is running |
+| **Deploy hook** | create a new hook, change the caller, revoke the old one (`transform deploy-hooks revoke`) | the old URL answers 404 immediately |
+| **Edge ingest token** | set the new `CP_EDGE_INGEST_TOKEN` on the api and the edge | counts are lost for the minutes between the two restarts |
+
+## Setting up metrics and alerts
+Everything is in `deploy/observability/`: `prometheus.yml` (scrape jobs), `alerts.yml` (18 rules), and a
+Grafana dashboard with its provisioning. Locally, `docker compose -f deploy/compose.dev.yaml --profile observability up`
+starts Prometheus on `127.0.0.1:19091` and Grafana on `127.0.0.1:13000`. In production, add the three jobs to
+your Prometheus (edit the targets), load `alerts.yml`, route `severity: critical` to a pager and `warning` to a chat
+channel through Alertmanager, and import `grafana/dashboards/transform-overview.json`.
+
+The queue gauges (`cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, ...) are read from the database and are the same on
+every api replica: use `max()`, never `sum()`. If `cp_ops_metrics_up` is 0, the api cannot reach its database (see `DatabaseUnreachable`).
+
+Test the rules after editing them: `promtool test rules deploy/observability/alerts_test.yml` (the
+integration test `tests/integration/observability` does it).
+
+## Limits and quotas
+Set per process in the environment; `0` turns a rate class off.
+
+| Variable | Default | What |
+|---|---|---|
+| `CP_RATE_ANON_PER_MIN`, `_BURST` | 120, 30 | sign-in, token endpoint, deploy hooks, CLI config: per client address |
+| `CP_RATE_API_PER_MIN`, `_BURST` | 1200, 200 | every authenticated request, per user |
+| `CP_RATE_HEAVY_PER_MIN`, `_BURST` | 60, 20 | deploys, imports, shell tickets, settings, domains, per user |
+| `CP_RATE_AUTH_FAIL_PER_MIN`, `_BURST` | 30, 10 | requests with bad credentials, per client address |
+| `CP_TRUSTED_PROXIES` | none | addresses (CIDR) whose `X-Forwarded-For` is believed. **Set this behind a load balancer**, or all clients share the balancer's bucket. |
+| `CP_MAX_OWNED_ORGS` | 10 | organizations one user may own |
+| `CP_MAX_DEPLOY_HOOKS` | 20 | hooks per project |
+| `CP_AGENT_LOG_LINES_PER_SEC` | 3000 | log lines per host per second |
+| `CP_BUILD_CONCURRENCY`, `CP_BUILD_ORG_CONCURRENCY` | see README | builds at once per worker, and per organization |
+| `CP_DISK_RETENTION` | 168h | how long a detached or deleted disk's data is kept |
+
+Plan limits (services, instances, instance types, disk, concurrent builds, **builds per day**, **custom domains**,
+shell, log and metrics retention) are rows of the `plans` table: `transform plan` shows an organization's, and
+`transform plan set <plan> --org <slug>` (platform administrators) moves it. A refused request is 429 `rate_limited`
+with `Retry-After`; a plan refusal is 402 `plan_required` and names the plan that allows it.
+
+## Alerts
+Each section: what it means, what to look at first, what usually causes it, what to do.
+
+### ControlPlaneDown
+A role stopped answering its metrics port for two minutes. *Look:* `up{job=~"transform-cp-.*"}` to see which role and
+instance; `systemctl status` or the container's log on that machine. *Causes:* the process crashed (look for a `panic` line),
+the machine is gone, the metrics address changed. *Do:* restart it; if it crashes at start, read the first error: it is
+almost always configuration (`invalid configuration:` lists every problem at once) or the database. One replica down of
+several is not an outage; the only role with no spare is a single worker (builds stop) or a single edge (sites stop).
+
+### ApiErrorRateHigh
+More than 2% of API requests ended in a 5xx for ten minutes. *Look:* the dashboard's "Server errors" and "Latency by route"
+panels to see whether one route or all; `cp_http_requests_total{status=~"5.."}` by `route`; the api log lines with
+`level=ERROR` and the request id (the `X-Request-Id` of a failing response finds its log line). *Causes:* the database
+(see `DatabaseUnreachable`, `DatabasePoolExhausted`), the identity provider being down (that is 503, not 401), object
+storage, a bad release. *Do:* fix the dependency; if it began with a release, roll back the api.
+
+### ApiLatencyHigh
+The 95th percentile is above two seconds, streams excluded. *Look:* which route; the database pool panel; the machine's CPU.
+*Causes:* a slow query after a growth in one table (runtime logs, events), a saturated pool, a noisy neighbour on the machine.
+*Do:* if the pool is saturated, find long queries (`select pid, now() - query_start, query from pg_stat_activity where state <> 'idle' order by 2 desc`)
+and add replicas or connections; otherwise investigate the route.
+
+### DatabaseUnreachable
+The api could not read its own database for three minutes (`cp_ops_metrics_up == 0`). The api cannot serve most requests.
+*Look:* `readyz`; the database host; connection limits (`max_connections`); disk full on the database server. *Do:* restore
+the database. If it is gone, follow "Restoring after a disaster". Agents keep customer containers running meanwhile; the
+edge keeps routing from its last route table.
+
+### DatabasePoolExhausted
+Queries keep waiting for a connection on one instance. *Look:* "Database connections" panel (acquired against max).
+*Causes:* slow queries holding connections, a long-held transaction, too small a pool for the traffic. *Do:* find and fix the
+slow query; add api replicas; raise the pool if the database has headroom.
+
+### NoAgentsConnected
+The database says hosts are online but no gateway holds a session. Deploys and shells cannot work. *Look:* `cp_agents_connected` per
+replica; the gateway's address and certificate (`CP_AGENT_ADDR`, the gateway certificate's expiry and names); the agents' log
+(`journalctl -u transform-agent`). *Causes:* the gateway certificate expired or its name does not match what agents dial; a
+firewall or load balancer change; the CA directory changed. *Do:* fix the connection; `transform-cp hosts list` shows when each host was last seen.
+
+### HostOffline
+A host has not reported for ten minutes. Its services are down unless they run elsewhere; **a service with a disk cannot move** and
+waits for that host (its events say `disk.host_unavailable`). *Look:* the host (power, network, disk full, Docker); the agent's log.
+*Do:* restore the host; if it is gone for good, disk services lose their data unless the volume directory can be recovered;
+move other services by redeploying (they place on another host). `transform-cp hosts disable NAME` stops sending it work.
+
+### AgentCommandsStuck
+A command to an agent has been open for over ten minutes. *Look:* `select request_id, host_id, status, created_at from agent_commands where status in ('pending','sent','accepted') order by created_at limit 20`.
+*Causes:* the host is offline (commands wait for it by design), or the agent accepted and never finished (a stuck pull or a hung Docker).
+*Do:* if offline, see `HostOffline`. If the host is up, look at the agent's log and `docker ps` for a stuck operation; restart the agent
+(it picks up where it left off).
+
+### ContainerCrashLoop
+More than twenty crashes or out-of-memory kills in ten minutes across the platform. *Look:* the "Container events" panel; `transform events`
+for the service (as its owner) or the `events` API for a service environment; `result` labels on `cp_container_events_total`.
+*Causes:* a customer's service crashing on start (their bug), a limit set too low (`oom`), a host under memory pressure killing neighbours.
+*Do:* if it is one service, tell the owner (its events and logs show the cause). If many services on one host, treat the host as overloaded (`HostOffline`
+steps, then move work).
+
+### BuildQueueStuck
+A build has been queued for over ten minutes. *Look:* `up{job="transform-cp-worker"}`; `select id, status, created_at from builds where status = 'queued' order by created_at`;
+the worker's log. *Causes:* no worker is running; workers cannot reach Docker or pull the BuildKit image (`CP_BUILD_IMAGE`);
+all slots are taken by long builds (`CP_BUILD_CONCURRENCY`); a worker crashed with builds claimed (they are taken over after the lease expires). *Do:* start or fix workers;
+raise concurrency if the machines have room.
+
+### BuildsFailing
+More than half of recent builds fail for reasons on our side (`internal`, or `source` when the commit cannot be fetched). *Look:* `cp_builds_finished_total` by `failure`; the worker's log;
+GitHub's status; the registry; object storage; disk space on the worker (`failure=disk`). *Do:* fix the dependency. Users' own failures (`build`, `timeout`, `oom`, `limit`, `config`) do not count here.
+
+### DeploymentsStuck
+A deployment has waited over fifteen minutes to start. *Look:* `select id, service_env_id, status, error, created_at from deployments where status = 'pending' order by created_at limit 20`;
+the service's events. *Causes:* no host has room or the capability the service needs (placement says why in the deployment's events: `no host ...`);
+a disk service waiting for its host; the queue timeout (`CP_DEPLOY_QUEUE_TIMEOUT`) has not elapsed yet. *Do:* add capacity or fix the host; the deployment fails with the reason when its queue time ends.
+
+### JobsRetrying
+Background jobs in a queue keep failing and retrying. *Look:* `select queue, kind, attempt, errors[array_length(errors,1)] from river_job where state = 'retryable' order by scheduled_at limit 20`.
+*Causes:* GitHub rate limits or outage (pipeline jobs snooze, they do not burn attempts), object storage errors (log archiving), a bug in a job.
+*Do:* fix the dependency; retryable jobs recover on their own.
+
+### JobsDiscarded
+A job gave up for good in the last hour. *Look:* `select id, queue, kind, finalized_at, errors[array_length(errors,1)] from river_job where state = 'discarded' order by finalized_at desc limit 20`.
+*Causes:* a push could not be resolved (a deleted commit, an unreadable `transform.yaml`: the push's check run says why), or a defect. *Do:* decide per job: most are a single
+customer's push that will not resolve and need nothing; a pattern across customers is a bug.
+
+### EdgeErrorRateHigh
+More than 5% of edge responses are 5xx. *Look:* `edge_requests_total` by `kind` and `class`; "Edge" panels; the edge's log. *Causes:* upstream services failing (customers'), a host down (see `HostOffline`), the route table empty
+(the edge could not read the database). *Do:* if it is one service, it is the customer's; if broad, check hosts and the database.
+
+### EdgeBreakersOpen
+The router stopped sending traffic to some upstreams after repeated failures. *Look:* which services are failing (the 5xx panel by route kind) and their hosts. *Causes:* a crashed or overloaded container, a host down.
+*Do:* usually self-heals when the upstream answers again. A breaker that stays open for a healthy service means the route points at a port nothing listens on: redeploy it.
+
+### CredentialGuessing
+Clients keep failing authentication past the limit, which is what guessing tokens or API keys looks like (or a script with a revoked key in a retry loop).
+*Look:* api log lines `authentication failed` with their request ids and client addresses (the reason stays in the log, never in the response); `cp_rate_limited_total{class="auth_fail"}`.
+*Do:* a broken integration: tell its owner. A real attack: the limit already refuses those addresses before checking credentials; block them at the load balancer. If a real key may have leaked, revoke it at the identity provider (it stops working within 60 seconds).
+
+### LogIngestDropping
+Runtime log lines are being dropped for fifteen minutes. *Look:* `cp_runtime_log_lines_total` by `result` (`rate_limited` is a host over its line rate, `dropped` is a service over its own cap);
+the services' logs show a `[transform] N log lines were dropped` line. *Do:* nothing urgent: the platform is protecting itself. A noisy service should log less; raise `CP_AGENT_LOG_LINES_PER_SEC` only if the database has room.
+
+## Incidents
+
+### A deploy hook URL leaked
+`transform deploy-hooks` lists hooks (name, environment, the last four characters). Create the replacement first, update the caller, then `transform deploy-hooks revoke <name> --yes`.
+The old URL answers 404 at once. A hook only deploys its own branch, so the damage is unplanned deploys of code already in the repository.
+
+### An API key or sign-in leaked
+Revoke the key or the user's sessions at the identity provider. Keys stop working within `CP_API_KEY_CACHE_TTL` (60 seconds by default). The audit log (`GET /api/v1/orgs/{org}/audit`) shows what the credential did.
+Shell tickets are bound to the credential that asked for them and live 30 seconds, so a leaked ticket alone is useless.
+
+### A tenant is abusing the platform
+There is no organization suspension yet (threat model, section 8). To stop one: `transform plan set free --org <slug>` (limits what they can start), then have the owners suspend or delete their services
+(`transform suspend <service>` / `transform delete <service>` as a member with the right role, or as a platform administrator through the API). To cut traffic at once, remove the hostname's route by deleting its service environment.
+Keep the audit entries.
+
+### A host may be compromised
+`transform-cp hosts disable NAME` immediately: it is refused at its next message. Treat everything on it as exposed: customer secrets set on its services (rotate with the owners), its disks' data. Rebuild the host from scratch and enroll it as a new host
+with `hosts enroll`. Review the audit log and the events of the services that ran on it.
+
+### The secrets key is lost
+Restore it from your secret manager. If it is truly gone, the sealed variables are unrecoverable by design: customers set their variables again (`transform env import`). Create a new key (`secrets keygen`), start with it, and tell them.
+
+### The database is full or slow because of runtime logs
+Logs are partitioned by day and expire by plan retention. If the janitor failed (check `JobsDiscarded` and the api log for `logstore`), partitions are not dropped: archive and drop old ones by hand, oldest first, after confirming the object-storage archive exists.
+
+## Capacity notes
+- **Ports:** services get host ports from `CP_PORT_MIN` to `CP_PORT_MAX` (per host). A host runs out of ports before memory if there are many tiny services.
+- **Hosts with disks** cannot be drained: their services are pinned. Plan maintenance windows for them.
+- **Database size:** runtime logs and metrics dominate. Watch the size of `runtime_logs_*` partitions; plan retention sets the ceiling.
+- **Workers:** each build uses up to `CP_BUILD_CPUS`, `CP_BUILD_MEMORY_MB` and `CP_BUILD_DISK_MB`; size machines for `CP_BUILD_CONCURRENCY` times that.

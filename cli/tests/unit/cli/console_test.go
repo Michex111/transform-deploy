@@ -22,7 +22,7 @@ const (
 func planBody(id, name string, rank, services, instances int, sizes []string, shell bool, disk int) map[string]any {
 	return map[string]any{"id": id, "name": name, "rank": rank, "limits": map[string]any{
 		"max_services": services, "max_instances": instances, "instance_types": sizes, "shell": shell, "disk_max_gb": disk,
-		"log_retention_days": 1, "metrics_retention_days": 7, "concurrent_builds": 2}}
+		"log_retention_days": 1, "metrics_retention_days": 7, "concurrent_builds": 2, "builds_per_day": 300, "max_domains": 50}}
 }
 
 func planState(id, name string, rank, services int, shell bool) map[string]any {
@@ -43,7 +43,7 @@ func TestPlanShowsLimitsFeaturesAndSizes(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("%d %s", code, e)
 	}
-	mustContain(t, "plan", out, "Organization acme is on the Pro plan", "services", "unlimited", "instances per service", "7 days", "1 day",
+	mustContain(t, "plan", out, "Organization acme is on the Pro plan", "services", "unlimited", "instances per service", "builds per day", "300", "custom domains", "50", "7 days", "1 day",
 		"shell", "yes", "disk", "none", "free", "0.1 CPU", "256 MiB", "standard", "1 CPU", "2 GiB")
 
 	code, out, _ = r.Run("plan", "--json")
@@ -561,5 +561,19 @@ func TestEventsDescribeWhatHappenedToTheRunningContainer(t *testing.T) {
 		"instance.unhealthy", "the health check is failing")
 	if strings.Contains(out, "\x1b") || strings.Contains(out, "container_id") {
 		t.Fatalf("raw payload or control sequence leaked: %q", out)
+	}
+}
+
+func TestAThrottledRequestSaysHowLongToWait(t *testing.T) {
+	r, cp := shop(t)
+	cp.Mux.HandleFunc("GET /api/v1/orgs/acme/plan", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.Header().Set("Retry-After", "10")
+		w.WriteHeader(429)
+		_, _ = fmt.Fprint(w, `{"title":"Too many requests","status":429,"detail":"too many requests; try again in 10 seconds","code":"rate_limited"}`)
+	})
+	code, out, e := r.Run("plan")
+	if code != 1 || out != "" || !strings.Contains(e, "try again in 10 seconds") {
+		t.Fatalf("%d %q %q", code, out, e)
 	}
 }

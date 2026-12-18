@@ -41,10 +41,13 @@ type Querier interface {
 	// Only the host the command belongs to can complete it, and only once.
 	CompleteCommand(ctx context.Context, arg CompleteCommandParams) (AgentCommand, error)
 	CountActiveServices(ctx context.Context, orgID uuid.UUID) (int64, error)
+	// Builds the organization started in the last 24 hours, for the daily build quota.
+	CountBuildsInLastDay(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CountCustomDomains(ctx context.Context, arg CountCustomDomainsParams) (int64, error)
 	CountDeployHooks(ctx context.Context, projectID uuid.UUID) (int64, error)
 	CountEnvVars(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
 	CountLiveServiceEnvsInEnvironment(ctx context.Context, environmentID uuid.UUID) (int64, error)
+	CountOrgCustomDomains(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
 	// Builds of the organization that a live worker is on, other than this one.

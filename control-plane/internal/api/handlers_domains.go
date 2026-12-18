@@ -12,6 +12,7 @@ import (
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/edge"
+	"transform-deploy/control-plane/internal/entitlements"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
 
@@ -103,6 +104,14 @@ func (s *Server) CreateDomain(ctx context.Context, req apigen.CreateDomainReques
 		}
 		if n >= maxCustomDomains {
 			return errConflict("too_many_domains", "a service environment can have at most 10 domains of its own")
+		}
+		// The whole organization's count: certificate authorities limit how many we may ask for.
+		all, err := q.CountOrgCustomDomains(ctx, a.Org.ID)
+		if err != nil {
+			return err
+		}
+		if err := s.plans().Limit(ctx, a.Org.ID, entitlements.LimitDomains, int(all)+1); err != nil {
+			return err
 		}
 		if out, err = q.InsertCustomDomain(ctx, db.InsertCustomDomainParams{OrgID: a.Org.ID, ServiceEnvID: se.ID, Hostname: host, VerificationToken: &token}); err != nil {
 			if isUniqueViolation(err, "") {

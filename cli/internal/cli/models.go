@@ -175,6 +175,8 @@ type PlanLimits struct {
 	LogRetentionDays     int      `json:"log_retention_days"`
 	MetricsRetentionDays int      `json:"metrics_retention_days"`
 	ConcurrentBuilds     int      `json:"concurrent_builds"`
+	BuildsPerDay         int      `json:"builds_per_day"`
+	MaxDomains           int      `json:"max_domains"`
 }
 
 // Plan is a named set of limits.

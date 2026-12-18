@@ -54,6 +54,8 @@ type Server struct {
 	Plans entitlements.Checker
 	// Instances is the catalog of instance types; nil means the built-in one.
 	Instances *compute.Catalog
+	// Rates limits request rates by class; nil limits nothing.
+	Rates *Rates
 	// Events wakes live event streams; nil makes them poll.
 	Events *events.Bus
 	// MetricStore holds what services use and serve; nil means metrics cannot be read.
@@ -110,6 +112,9 @@ func (s *Server) Handler() (http.Handler, error) {
 	name := func(next apigen.StrictHandlerFunc, operationID string) apigen.StrictHandlerFunc {
 		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, req any) (any, error) {
 			setRoute(ctx, operationID)
+			if err := s.Rates.takeHeavy(ctx, operationID); err != nil {
+				return nil, err
+			}
 			// Streaming handlers need the request (for Accept and Last-Event-ID).
 			return next(context.WithValue(ctx, requestKey{}, r), w, r, req)
 		}
