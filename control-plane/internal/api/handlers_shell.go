@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -34,9 +35,11 @@ const (
 	shellTicketTTL   = 30 * time.Second
 	shellStartWithin = 10 * time.Second
 	shellPingEvery   = 25 * time.Second
-	shellWriteWithin = 30 * time.Second
-	maxShellArgs     = 64
-	maxShellArgLen   = 4096
+	// shellSuspendCheckEvery is how often an open shell looks at whether its organization was suspended.
+	shellSuspendCheckEvery = 5 * time.Second
+	shellWriteWithin       = 30 * time.Second
+	maxShellArgs           = 64
+	maxShellArgLen         = 4096
 )
 
 // shellCredential names the credential a ticket is for, so that only it can spend the ticket.
@@ -332,6 +335,29 @@ func (s *Server) shell(parent context.Context, c *websocket.Conn, a *orgAccess, 
 		}
 	}()
 
+	// A shell does not outlive the organization's suspension: it is looked for, so that it works whichever
+	// api replica suspended the organization.
+	var suspended atomic.Bool
+	go func() {
+		tick := time.NewTicker(shellSuspendCheckEvery)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				if sus, err := s.Store.OrgSuspension(ctx, a.Org.ID); err == nil && sus.SuspendedAt != nil {
+					suspended.Store(true)
+					// Say so before winding down: stopping the reader (clientGone) would close the connection.
+					_ = sendShell(parent, c, shellMessage{Type: "error", Code: "org_suspended", Message: "the organization was suspended, so the shell was closed"})
+					closeWith(websocket.StatusPolicyViolation, "suspended")
+					clientGone()
+					return
+				}
+			}
+		}
+	}()
+
 	var done *agentgw.ExecDone
 loop:
 	for {
@@ -366,6 +392,8 @@ loop:
 	reason := "client_closed"
 	var exit *int32
 	switch {
+	case suspended.Load():
+		reason = "org_suspended" // the client was told and the connection closed when it was noticed
 	case done == nil && ctx.Err() == nil:
 		// The gateway closed the session without an answer: the reader could not keep up.
 		reason = "too_slow"

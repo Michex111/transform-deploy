@@ -22,9 +22,11 @@ type Me struct {
 
 // Org is an organization.
 type Org struct {
-	ID   string `json:"id"`
-	Slug string `json:"slug"`
-	Name string `json:"name"`
+	ID              string  `json:"id"`
+	Slug            string  `json:"slug"`
+	Name            string  `json:"name"`
+	SuspendedAt     *string `json:"suspended_at"`
+	SuspendedReason *string `json:"suspended_reason"`
 }
 
 // Project is a connected repository.
@@ -178,6 +180,7 @@ type PlanLimits struct {
 	BuildsPerDay         int      `json:"builds_per_day"`
 	MaxDomains           int      `json:"max_domains"`
 	EdgeRequestsPerSec   int      `json:"edge_requests_per_sec"`
+	EventRetentionDays   int      `json:"event_retention_days"`
 }
 
 // Plan is a named set of limits.

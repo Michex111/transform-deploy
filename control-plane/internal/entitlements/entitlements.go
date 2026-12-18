@@ -28,6 +28,8 @@ type Limits struct {
 	// EdgeRequestsPerSec is how many requests a second the routers serve for the organization together; 0 or
 	// Unlimited means no limit (the one limit where a missing key must not mean "none allowed").
 	EdgeRequestsPerSec int `json:"edge_requests_per_sec"`
+	// EventRetentionDays is how long the timeline and deployment history are kept; 0 or Unlimited keeps them all.
+	EventRetentionDays int `json:"event_retention_days"`
 }
 
 // Plan is one row of the plans table.

@@ -117,7 +117,7 @@ Keep the ingest path (`/internal/edge/metrics`) off the internet: route it on th
 | **The old shared ingest token** | see "Moving routers to their own tokens" below, then unset `CP_EDGE_INGEST_TOKEN` on the api | none once every router has its own |
 
 ## Setting up metrics and alerts
-Everything is in `deploy/observability/`: `prometheus.yml` (scrape jobs), `alerts.yml` (20 rules), and a
+Everything is in `deploy/observability/`: `prometheus.yml` (scrape jobs), `alerts.yml` (21 rules), and a
 Grafana dashboard with its provisioning. Locally, `docker compose -f deploy/compose.dev.yaml --profile observability up`
 starts Prometheus on `127.0.0.1:19091` and Grafana on `127.0.0.1:13000`. In production, add the three jobs to
 your Prometheus (edit the targets), load `alerts.yml`, route `severity: critical` to a pager and `warning` to a chat
@@ -142,6 +142,10 @@ Set per process in the environment; `0` turns a rate class off.
 | `CP_RATE_REDIS_TIMEOUT` | 50ms | longest one call to Redis may take; past it the request is allowed under the process's own limit |
 | `CP_EDGE_CLIENT_PER_SEC` | 100 | router: most requests a second one client address may send to one hostname (burst twice that); `0` turns it off |
 | `CP_EDGE_INGEST_LEGACY` | true | api: keep accepting the shared `CP_EDGE_INGEST_TOKEN`; set `false` once every router has its own token |
+| `CP_AUDIT_RETENTION` | 9600h (400 days) | how long the audit log is kept before it is archived and deleted; `0` keeps it for ever |
+| `CP_HOST_EVENT_RETENTION` | 2160h (90 days) | the same for hosts' own events (connections, enrollments); `0` keeps them |
+| `CP_RETENTION_INTERVAL` | 1h | how often expired rows are looked for (at least 1m; `0` turns retention off) |
+| `CP_RETENTION_WITHOUT_ARCHIVE` | false | delete expired rows even when there is no object storage to keep a copy in (otherwise nothing is deleted without one) |
 | `CP_TRUSTED_PROXIES` | none | addresses (CIDR) whose `X-Forwarded-For` is believed. **Set this behind a load balancer**, or all clients share the balancer's bucket. |
 | `CP_MAX_OWNED_ORGS` | 10 | organizations one user may own |
 | `CP_MAX_DEPLOY_HOOKS` | 20 | hooks per project |
@@ -149,7 +153,7 @@ Set per process in the environment; `0` turns a rate class off.
 | `CP_BUILD_CONCURRENCY`, `CP_BUILD_ORG_CONCURRENCY` | see README | builds at once per worker, and per organization |
 | `CP_DISK_RETENTION` | 168h | how long a detached or deleted disk's data is kept |
 
-Plan limits (services, instances, instance types, disk, concurrent builds, **builds per day**, **custom domains**, **requests per second at the edge**,
+Plan limits (services, instances, instance types, disk, concurrent builds, **builds per day**, **custom domains**, **requests per second at the edge**, **how long the timeline and deployment history are kept** (`event_retention_days`: older rows are archived to object storage, then deleted),
 shell, log and metrics retention) are rows of the `plans` table: `transform plan` shows an organization's, and
 `transform plan set <plan> --org <slug>` (platform administrators) moves it. A refused request is 429 `rate_limited`
 with `Retry-After`; a plan refusal is 402 `plan_required` and names the plan that allows it.
@@ -238,6 +242,13 @@ A job gave up for good in the last hour. *Look:* `select id, queue, kind, finali
 *Causes:* a push could not be resolved (a deleted commit, an unreadable `transform.yaml`: the push's check run says why), or a defect. *Do:* decide per job: most are a single
 customer's push that will not resolve and need nothing; a pattern across customers is a bug.
 
+### RetentionFailing
+Expired rows are not being archived and deleted: no run has finished cleanly for six hours. The timeline, deployment history, audit log and host events then keep growing. *Look:* the api log line `retention` (the error) or
+`retention: nothing is deleted because there is no object storage...`; `cp_retention_runs_total{result}` (`error`, or `skipped` when there is nowhere to keep a copy) and `cp_retention_rows_total{table,result}`.
+*Causes:* object storage down or its credentials changed (the copy fails, so nothing is deleted: that is the design); **no object storage configured** (`CP_BLOB_DIR` or `CP_S3_*`) while `CP_RETENTION_WITHOUT_ARCHIVE` is not `true`;
+the database refusing the deletes (locks, disk full); every api replica restarting before its first run (the first run is a minute after start). *Do:* fix the cause; the next run (hourly, `CP_RETENTION_INTERVAL`) continues where the last
+stopped and nothing is lost: a batch is copied, then deleted by the ids that were copied. A row copied twice by an interrupted run is read back once. To delete without keeping copies, set `CP_RETENTION_WITHOUT_ARCHIVE=true`; to look at what was removed, `transform-cp archive get --table T [--org SLUG] --from DATE --to DATE`.
+
 ### EdgeErrorRateHigh
 More than 5% of edge responses are 5xx. *Look:* `edge_requests_total` by `kind` and `class`; "Edge" panels; the edge's log. *Causes:* upstream services failing (customers'), a host down (see `HostOffline`), the route table empty
 (the edge could not read the database). *Do:* if it is one service, it is the customer's; if broad, check hosts and the database.
@@ -283,9 +294,11 @@ Revoke the key or the user's sessions at the identity provider. Keys stop workin
 Shell tickets are bound to the credential that asked for them and live 30 seconds, so a leaked ticket alone is useless.
 
 ### A tenant is abusing the platform
-There is no organization suspension yet (threat model, section 8). To stop one: `transform plan set free --org <slug>` (limits what they can start), then have the owners suspend or delete their services
-(`transform suspend <service>` / `transform delete <service>` as a member with the right role, or as a platform administrator through the API). To cut traffic at once, remove the hostname's route by deleting its service environment.
-Keep the audit entries.
+Suspend the organization: `transform org suspend <slug> --reason "terms of service, report 42" --yes` (a platform administrator; the reason is shown to its members, so write nothing private in it). Within seconds: the routers answer 503 "this site is
+unavailable" for every name it owns; nothing in it can be changed or started through the API, deploy hooks or pushes (`org_suspended`, with the reason); queued builds end and running ones are told to stop; open shells are closed and new ones refused.
+**Its containers keep running**, so nothing is lost and `transform org resume <slug>` brings it back at once. If the abuse is the running workload itself (mining, an attack from the container), also stop it: as a platform administrator,
+`transform suspend <service> --org <slug>` per service (a platform administrator who is a member of the organization may still act in it while it is suspended; platform administrators are not members by default, and nothing here adds them), or take the host out of service (`transform-cp hosts disable NAME`, which affects every tenant on it). To lower what they can start meanwhile,
+`transform plan set free --org <slug>`. Keep the audit entries: `org.suspended` and `org.resumed` record who and why.
 
 ### A host may be compromised
 `transform-cp hosts disable NAME` immediately: it is refused at its next message. Treat everything on it as exposed: customer secrets set on its services (rotate with the owners), its disks' data. Rebuild the host from scratch and enroll it as a new host

@@ -394,3 +394,48 @@ func TestTheCommandDeploysAnOlderCommitAndManagesDeployHooks(t *testing.T) {
 		t.Fatalf("a revoked hook answered %d", got)
 	}
 }
+
+func TestTheCommandSuspendsAndResumesAnOrganization(t *testing.T) {
+	w := newWorld(t, withEnv("CP_BOOTSTRAP_ADMIN_SUBS", "sub-root"))
+	_, _ = w.pushHead(zero) // the services exist
+	owner := newCLIRig(t, w, w.owner.Token)
+	root := newCLIRig(t, w, newActor(t, w.app, "root").Token)
+
+	code, out, e := owner.run("org")
+	mustHave(t, "org", out, "Organization acme", "your role: owner", "Running")
+	if code != 0 {
+		t.Fatalf("%d %s", code, e)
+	}
+	// Not for organizations' own owners, and a reason is required.
+	if code, _, e := owner.run("org", "suspend", "acme", "--reason", "x", "--yes"); code != 1 || !strings.Contains(e, "only platform administrators") {
+		t.Fatalf("%d %s", code, e)
+	}
+	if code, _, e := root.run("org", "suspend", "acme", "--yes"); code != 2 || !strings.Contains(e, "--reason") {
+		t.Fatalf("%d %s", code, e)
+	}
+	// Without --yes there is nothing to ask on, so nothing happens.
+	if code, _, e := root.run("org", "suspend", "acme", "--reason", "abuse"); code == 0 || !strings.Contains(e, "--yes") {
+		t.Fatalf("%d %s", code, e)
+	}
+	if code, out, e := root.run("org", "suspend", "acme", "--reason", "abuse report 42", "--yes"); code != 0 || !strings.Contains(out, "Organization acme is suspended") {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	code, out, _ = owner.run("org")
+	mustHave(t, "org while suspended", out, "SUSPENDED since", "abuse report 42", "503")
+	if code != 0 {
+		t.Fatalf("%d", code)
+	}
+	// What the owner tries meanwhile says why it is refused.
+	if code, _, e := owner.run("suspend", "api", "--yes", "--org", "acme", "--project", "acme/shop"); code != 1 || !strings.Contains(e, "organization is suspended") || !strings.Contains(e, "abuse report 42") {
+		t.Fatalf("%d %s", code, e)
+	}
+	if code, out, e := root.run("org", "resume", "acme"); code != 0 || !strings.Contains(out, "running again") {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	if code, out, _ := owner.run("org"); code != 0 || !strings.Contains(out, "Running") {
+		t.Fatalf("%d %s", code, out)
+	}
+	if code, _, e := root.run("org", "resume", "acme"); code != 1 || !strings.Contains(e, "not suspended") {
+		t.Fatalf("%d %s", code, e)
+	}
+}

@@ -36,7 +36,7 @@ select * from orgs where id = $1;
 select * from orgs where slug = $1;
 
 -- name: ListOrgsForUser :many
-select o.id, o.slug, o.name, o.created_at, m.role
+select o.id, o.slug, o.name, o.created_at, o.suspended_at, o.suspended_reason, m.role
 from orgs o
 join members m on m.org_id = o.id
 where m.user_id = $1
@@ -123,3 +123,27 @@ select u.id as user_id, u.username, u.email, u.display_name, m.role, m.created_a
 from members m
 join users u on u.id = m.user_id
 where m.org_id = $1 and m.user_id = $2;
+
+-- name: SuspendOrg :one
+-- Only a running organization can be suspended again with a new reason or by a new person: the first
+-- suspension's time is kept.
+update orgs
+set suspended_at = coalesce(suspended_at, now()), suspended_reason = $2, suspended_by = $3
+where id = $1
+returning *;
+
+-- name: ResumeOrg :one
+update orgs set suspended_at = null, suspended_reason = null, suspended_by = null where id = $1 returning *;
+
+-- name: OrgSuspension :one
+select suspended_at, suspended_reason from orgs where id = $1;
+
+-- name: CancelOrgBuilds :many
+-- A suspended organization's queued builds end at once and its running ones are told to stop.
+update builds
+set cancel_requested_at = coalesce(cancel_requested_at, now()),
+    status = case when status = 'queued' then 'canceled' else status end,
+    finished_at = case when status = 'queued' then now() else finished_at end,
+    error = case when status = 'queued' then 'the organization was suspended' else error end
+where org_id = $1 and status in ('queued', 'running')
+returning id, status;

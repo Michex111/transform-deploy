@@ -32,7 +32,8 @@ where org_id = $1 and status = 'running' and id <> $2 and heartbeat_at > now() -
 update builds
 set status = 'running', worker = $2, heartbeat_at = now(), started_at = coalesce(started_at, now()),
     attempts = attempts + 1, error = null, failure = null
-where id = $1 and cancel_requested_at is null
+where builds.id = $1 and cancel_requested_at is null
+  and not exists (select 1 from orgs o where o.id = builds.org_id and o.suspended_at is not null)
   and (status = 'queued' or (status = 'running' and heartbeat_at < now() - make_interval(secs => $3::float8)))
 returning *;
 

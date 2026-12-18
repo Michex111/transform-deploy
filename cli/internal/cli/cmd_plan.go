@@ -92,6 +92,7 @@ func (e *Env) printPlan(org string, st PlanState) {
 		{"disk", diskLimit(l.DiskMaxGB)},
 		{"log retention", days(l.LogRetentionDays)},
 		{"metrics retention", days(l.MetricsRetentionDays)},
+		{"event and deploy history", keepDays(l.EventRetentionDays)},
 	})
 	_, _ = fmt.Fprintln(e.Stdout)
 	var feats [][]string
@@ -175,4 +176,12 @@ func rate(n int) string {
 		return "unlimited"
 	}
 	return strconv.Itoa(n)
+}
+
+// keepDays is a retention where 0 (a plan that says nothing) and -1 both keep everything.
+func keepDays(n int) string {
+	if n <= 0 {
+		return "unlimited"
+	}
+	return days(n)
 }

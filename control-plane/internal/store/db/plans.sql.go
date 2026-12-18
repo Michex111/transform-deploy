@@ -76,7 +76,7 @@ func (q *Queries) ListPlans(ctx context.Context) ([]Plan, error) {
 }
 
 const setOrgPlan = `-- name: SetOrgPlan :one
-update orgs set plan_id = $2 where id = $1 returning id, slug, name, created_by, created_at, plan_id
+update orgs set plan_id = $2 where id = $1 returning id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by
 `
 
 type SetOrgPlanParams struct {
@@ -94,6 +94,9 @@ func (q *Queries) SetOrgPlan(ctx context.Context, arg SetOrgPlanParams) (Org, er
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.PlanID,
+		&i.SuspendedAt,
+		&i.SuspendedReason,
+		&i.SuspendedBy,
 	)
 	return i, err
 }

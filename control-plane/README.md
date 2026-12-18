@@ -338,9 +338,16 @@ two equal.
 - **Quotas beyond the plan's basics:** the plan also limits **builds per day** and **custom domains** per organization
   (`builds_per_day`, `max_domains`); a push whose build is over the quota is recorded as a decision of outcome `error`
   with the reason, not dropped silently. `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS` cap the rest.
+- **Organization suspension:** `transform org suspend <slug> --reason TEXT` (platform administrators) takes an organization offline:
+  its sites answer 503, nothing in it can be changed or started (`403 org_suspended`, with the reason), queued builds end, open shells
+  close. Containers keep running, so `transform org resume <slug>` restores it at once. `transform org [slug]` shows the state.
+- **Retention:** the timeline and deployment history are kept for the plan's `event_retention_days` (free 30, starter 90, pro 365), the
+  audit log for `CP_AUDIT_RETENTION` (400 days), hosts' events for `CP_HOST_EVENT_RETENTION` (90 days). Older rows are written to object
+  storage (`archive/<org>/<table>/...`, gzipped JSON lines) and then deleted, hourly; with no object storage nothing is deleted unless
+  `CP_RETENTION_WITHOUT_ARCHIVE=true`. `transform-cp archive get --table T --org SLUG --from DATE` reads them back.
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
-- **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 20 alert rules with their own
+- **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 21 alert rules with their own
   tests, a Grafana dashboard). `docker compose -f deploy/compose.dev.yaml --profile observability up` starts them locally.
 - **Backups:** `deploy/backup/backup.sh`, `restore-check.sh` and `restore.sh` (tested against a real PostgreSQL).
 - **Documents:** [`docs/threat-model.md`](docs/threat-model.md) says what is defended and what is not (including the shell,
@@ -388,6 +395,8 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_SECRETS_KEYS` | unset | `id:base64key,...` (32-byte keys, first one wraps); turns on environment variables |
 | `CP_DEPLOY_QUEUE_TIMEOUT` / `_TIMEOUT` | `5m` / `10m` | how long a deployment may wait for a host or for the agent to take it / for the agent to finish it |
 | `CP_DEPLOY_CONCURRENCY` / `_POLL` | `20` / `1s` | deployments carried out at once per api replica / how often a running one checks its command |
+| `CP_AUDIT_RETENTION` / `CP_HOST_EVENT_RETENTION` | `9600h` / `2160h` | how long the audit log and hosts' own events are kept before they are archived and deleted (`0` keeps them) |
+| `CP_RETENTION_INTERVAL` / `CP_RETENTION_WITHOUT_ARCHIVE` | `1h` / `false` | how often expired rows are looked for; whether to delete them when there is no object storage to keep a copy in |
 | `CP_DISK_RETENTION` | `168h` | how long the data of a detached disk, or of a deleted service's disk, is kept before the host is told to delete it |
 | `CP_DEPLOY_DRAIN_DELAY` | `2s` | how long an instance that is being replaced or removed stays up after the router was told to stop sending it requests |
 | `CP_CONTAINER_PIDS` | `1024` | process limit per container |

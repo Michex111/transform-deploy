@@ -46,7 +46,7 @@ func (s *Server) GetMe(ctx context.Context, _ apigen.GetMeRequestObject) (apigen
 	}
 	for _, o := range orgs {
 		out.Orgs = append(out.Orgs, apigen.OrgMembership{
-			Org:  apigen.Org{Id: o.ID, Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt},
+			Org:  apigen.Org{Id: o.ID, Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt, SuspendedAt: o.SuspendedAt, SuspendedReason: o.SuspendedReason},
 			Role: apigen.Role(o.Role),
 		})
 	}
@@ -90,7 +90,7 @@ func (s *Server) ListOrgs(ctx context.Context, _ apigen.ListOrgsRequestObject) (
 	items := make([]apigen.OrgMembership, 0, len(rows))
 	for _, o := range rows {
 		items = append(items, apigen.OrgMembership{
-			Org:  apigen.Org{Id: o.ID, Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt},
+			Org:  apigen.Org{Id: o.ID, Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt, SuspendedAt: o.SuspendedAt, SuspendedReason: o.SuspendedReason},
 			Role: apigen.Role(o.Role),
 		})
 	}
@@ -144,7 +144,7 @@ func (s *Server) CreateOrg(ctx context.Context, req apigen.CreateOrgRequestObjec
 		return nil, err
 	}
 	return apigen.CreateOrg201JSONResponse{
-		Org:  apigen.Org{Id: out.ID, Slug: out.Slug, Name: out.Name, CreatedAt: out.CreatedAt},
+		Org:  toOrg(out),
 		Role: apigen.Role(auth.RoleOwner),
 	}, nil
 }
@@ -155,7 +155,7 @@ func (s *Server) GetOrg(ctx context.Context, req apigen.GetOrgRequestObject) (ap
 		return nil, err
 	}
 	return apigen.GetOrg200JSONResponse{
-		Org:  apigen.Org{Id: a.Org.ID, Slug: a.Org.Slug, Name: a.Org.Name, CreatedAt: a.Org.CreatedAt},
+		Org:  toOrg(a.Org),
 		Role: apigen.Role(a.Role),
 	}, nil
 }

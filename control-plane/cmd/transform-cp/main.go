@@ -30,6 +30,7 @@ roles:
   secrets   rotate the key that protects environment variables (transform-cp secrets keygen|rewrap)
   hosts     manage deploy hosts          (transform-cp hosts enroll|list|disable|enable ...)
   edges     manage edge routers' tokens  (transform-cp edges add|list|revoke ...)
+  archive   read what retention removed  (transform-cp archive get --table T ...)
   version   print the version
 
 Configuration is read from CP_* environment variables; see README.md.
@@ -58,6 +59,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return cpadmin.Hosts(ctx, args[1:], os.Getenv, stdout, stderr)
+	case "archive":
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return cpadmin.Archive(ctx, args[1:], os.Getenv, stdout, stderr)
 	case "edges":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()

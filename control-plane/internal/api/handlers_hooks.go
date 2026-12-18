@@ -158,6 +158,13 @@ func (s *Server) DeployHook(w http.ResponseWriter, r *http.Request) {
 		s.WriteError(w, r, err)
 		return
 	}
+	if sus, err := s.Store.OrgSuspension(ctx, hook.OrgID); err != nil {
+		s.WriteError(w, r, err)
+		return
+	} else if sus.SuspendedAt != nil {
+		writeProblem(w, r, errOrgSuspended(sus.SuspendedReason))
+		return
+	}
 	if s.GitHub == nil || s.Jobs == nil {
 		writeProblem(w, r, errUnavailable("the GitHub integration is not configured"))
 		return

@@ -16,7 +16,8 @@ const claimBuild = `-- name: ClaimBuild :one
 update builds
 set status = 'running', worker = $2, heartbeat_at = now(), started_at = coalesce(started_at, now()),
     attempts = attempts + 1, error = null, failure = null
-where id = $1 and cancel_requested_at is null
+where builds.id = $1 and cancel_requested_at is null
+  and not exists (select 1 from orgs o where o.id = builds.org_id and o.suspended_at is not null)
   and (status = 'queued' or (status = 'running' and heartbeat_at < now() - make_interval(secs => $3::float8)))
 returning id, org_id, service_id, content_key, sha, status, image_digest, artifact_sha256, log_key, error, created_at, started_at, finished_at, build_spec, heartbeat_at, cancel_requested_at, attempts, worker, failure, image_size, artifact_size, log_bytes, log_truncated
 `

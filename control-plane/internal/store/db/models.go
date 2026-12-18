@@ -39,6 +39,19 @@ type AgentSession struct {
 	AgentVersion string
 }
 
+type ArchiveBatch struct {
+	ID        int64
+	Scope     string
+	TableName string
+	FirstID   int64
+	LastID    int64
+	RowCount  int32
+	OldestAt  time.Time
+	NewestAt  time.Time
+	ObjectKey string
+	CreatedAt time.Time
+}
+
 type AuditLog struct {
 	ID          int64
 	OrgID       uuid.NullUUID
@@ -280,12 +293,15 @@ type Member struct {
 }
 
 type Org struct {
-	ID        uuid.UUID
-	Slug      string
-	Name      string
-	CreatedBy uuid.NullUUID
-	CreatedAt time.Time
-	PlanID    string
+	ID              uuid.UUID
+	Slug            string
+	Name            string
+	CreatedBy       uuid.NullUUID
+	CreatedAt       time.Time
+	PlanID          string
+	SuspendedAt     *time.Time
+	SuspendedReason *string
+	SuspendedBy     uuid.NullUUID
 }
 
 type OrgKey struct {

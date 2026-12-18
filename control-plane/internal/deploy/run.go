@@ -110,7 +110,13 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 		if cur.CancelRequestedAt != nil {
 			return end("canceled", "canceled before it started")
 		}
+		sus, err := q.OrgSuspension(ctx, se.OrgID)
+		if err != nil {
+			return err
+		}
 		switch {
+		case sus.SuspendedAt != nil:
+			return end("skipped", "the organization is suspended; nothing is deployed until the platform resumes it")
 		case se.DeletedAt != nil:
 			return end("skipped", "the service is deleted in this environment; restore it to deploy again")
 		case se.SuspendedAt != nil:

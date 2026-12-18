@@ -23,6 +23,8 @@ const (
 	DeployCanceled   Kind = "deploy.canceled"
 	DeploySkipped    Kind = "deploy.skipped"
 	PlanChanged      Kind = "org.plan_changed"
+	OrgSuspended     Kind = "org.suspended"
+	OrgResumed       Kind = "org.resumed"
 	SettingsChanged  Kind = "settings.changed"
 	ServiceSuspended Kind = "service.suspended"
 	ServiceResumed   Kind = "service.resumed"
@@ -52,6 +54,8 @@ var kinds = map[Kind]string{
 	DeployCanceled:   "A deployment was canceled before it finished",
 	DeploySkipped:    "A deployment was not needed because the release is already running",
 	PlanChanged:      "The organization moved to another plan",
+	OrgSuspended:     "The platform suspended the organization: its sites answer 503 and nothing in it can be changed (the reason is in the payload)",
+	OrgResumed:       "The platform lifted the organization's suspension",
 	SettingsChanged:  "Settings of a service environment were overridden or restored (the names, never the values)",
 	ServiceSuspended: "A person stopped a service; it answers 503 until resumed",
 	ServiceResumed:   "A suspended service was started again",

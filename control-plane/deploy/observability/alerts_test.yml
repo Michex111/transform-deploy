@@ -102,6 +102,40 @@ tests:
               summary: "The shared rate-limit store (Redis) keeps failing: every api replica limits on its own meanwhile"
               runbook: "docs/runbook.md#ratelimitstoredown"
 
+  # Scraped every minute, as in life: a sample is only visible for five minutes, so a slower series would
+  # leave gaps that reset the alert's `for`.
+  - interval: 1m
+    name: retention that keeps succeeding on one replica is not reported, even if another never gets the lock
+    input_series:
+      - series: 'cp_retention_last_success_timestamp_seconds{instance="api-1"}'
+        values: "0+60x700"
+      - series: 'cp_retention_last_success_timestamp_seconds{instance="api-2"}'
+        values: "0x700"
+    alert_rule_test:
+      - eval_time: 10h
+        alertname: RetentionFailing
+        exp_alerts: []
+
+  - interval: 1m
+    name: retention that stopped succeeding is reported after six hours, not before
+    input_series:
+      # it succeeded for the first two hours, then every run failed
+      - series: 'cp_retention_last_success_timestamp_seconds{instance="api-1"}'
+        values: "0+60x120 7140x700"
+      - series: 'cp_retention_last_success_timestamp_seconds{instance="api-2"}'
+        values: "0x820"
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: RetentionFailing
+        exp_alerts: []
+      - eval_time: 10h
+        alertname: RetentionFailing
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Old events and audit entries have not been archived and deleted for over six hours"
+              runbook: "docs/runbook.md#retentionfailing"
+
   - interval: 1m
     name: edge refusals are reported only when they last
     input_series:

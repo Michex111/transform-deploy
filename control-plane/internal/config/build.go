@@ -257,3 +257,13 @@ func LoadWorker(get Getenv) (*Worker, error) {
 	}
 	return w, nil
 }
+
+// LoadBlob reads the object storage settings alone, for commands that only need it.
+func LoadBlob(get Getenv) (Blob, error) {
+	r := &reader{get: get}
+	b := r.loadBlob()
+	if err := errors.Join(r.errs...); err != nil {
+		return Blob{}, err
+	}
+	return b, nil
+}

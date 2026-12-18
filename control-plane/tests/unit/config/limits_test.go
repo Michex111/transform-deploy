@@ -107,3 +107,23 @@ func TestTheRedisURLIsNeverLogged(t *testing.T) {
 		t.Errorf("the Redis password reached the log: %s", buf.String())
 	}
 }
+
+func TestRetentionSettings(t *testing.T) {
+	c, err := load(base())
+	if err != nil || c.Limits.AuditRetention != 400*24*time.Hour || c.Limits.HostEventRetention != 90*24*time.Hour ||
+		c.Limits.RetentionInterval != time.Hour || c.Limits.RetentionWithoutArchive {
+		t.Fatalf("defaults: %v", err)
+	}
+	m := base()
+	m["CP_AUDIT_RETENTION"], m["CP_HOST_EVENT_RETENTION"], m["CP_RETENTION_INTERVAL"], m["CP_RETENTION_WITHOUT_ARCHIVE"] = "0", "24h", "0", "true"
+	if c, err := load(m); err != nil || c.Limits.AuditRetention != 0 || c.Limits.HostEventRetention != 24*time.Hour || c.Limits.RetentionInterval != 0 || !c.Limits.RetentionWithoutArchive {
+		t.Fatalf("%v", err)
+	}
+	for name, v := range map[string]string{"CP_AUDIT_RETENTION": "-1h", "CP_HOST_EVENT_RETENTION": "-1s", "CP_RETENTION_INTERVAL": "10s"} {
+		m := base()
+		m[name] = v
+		if _, err := load(m); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s=%s accepted: %v", name, v, err)
+		}
+	}
+}

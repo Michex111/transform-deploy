@@ -30,6 +30,7 @@ import (
 	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/pki"
 	"transform-deploy/control-plane/internal/registry"
+	"transform-deploy/control-plane/internal/retention"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/core/gitmirror"
@@ -61,6 +62,8 @@ type App struct {
 	API *api.Server
 	// Events wakes live event streams across replicas.
 	Events *events.Bus
+	// Retention archives and deletes expired timeline, audit and host events.
+	Retention *retention.Runner
 
 	stopEvents context.CancelFunc
 	rates      *api.Rates
@@ -177,6 +180,12 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	apiServer.Rates, app.rates = rates, rates
 	apiServer.Metrics = app.Metrics
 	app.Metrics.Registry.MustRegister(&opsmetrics.Collector{Pool: st.Pool})
+	app.Retention = &retention.Runner{
+		Pool: st.Pool, Queries: st.Queries, Archive: app.Blob, Plans: entitlements.StoreSource{Q: st.Queries}, Log: log,
+		Metrics:        retention.NewMetrics(app.Metrics.Registry, time.Now()),
+		AuditRetention: cfg.Limits.AuditRetention, HostEventRetention: cfg.Limits.HostEventRetention,
+		WithoutArchive: cfg.Limits.RetentionWithoutArchive,
+	}
 	apiHandler, err := apiServer.Handler()
 	if err != nil {
 		return nil, fmt.Errorf("api handler: %w", err)
@@ -342,6 +351,30 @@ func (a *App) pruneLoop(ctx context.Context) {
 	}
 }
 
+// retentionLoop expires old rows every CP_RETENTION_INTERVAL (the first pass a minute after start, so that a
+// restart loop does not repeat it). Replicas all run it; the runner lets one work at a time.
+func (a *App) retentionLoop(ctx context.Context) {
+	every := a.Cfg.Limits.RetentionInterval
+	if every <= 0 || a.Retention == nil {
+		return
+	}
+	next := time.NewTimer(time.Minute)
+	defer next.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-next.C:
+		}
+		if rep, err := a.Retention.Run(ctx); err != nil && ctx.Err() == nil {
+			a.Log.ErrorContext(ctx, "retention", "err", err, "archived", rep.Archived, "deleted", rep.Deleted)
+		} else if rep.Deleted > 0 {
+			a.Log.InfoContext(ctx, "retention", "archived", rep.Archived, "deleted", rep.Deleted)
+		}
+		next.Reset(every)
+	}
+}
+
 // Run serves until ctx is cancelled, then drains in-flight requests.
 func (a *App) Run(ctx context.Context) error {
 	srv := &http.Server{
@@ -364,6 +397,7 @@ func (a *App) Run(ctx context.Context) error {
 		return fmt.Errorf("start agent gateway: %w", err)
 	}
 	go a.pruneLoop(ctx)
+	go a.retentionLoop(ctx)
 	a.StartEvents(ctx)
 	errc := make(chan error, len(servers))
 	for _, s := range servers {

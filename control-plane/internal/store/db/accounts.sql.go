@@ -36,6 +36,42 @@ func (q *Queries) AddMember(ctx context.Context, arg AddMemberParams) (Member, e
 	return i, err
 }
 
+const cancelOrgBuilds = `-- name: CancelOrgBuilds :many
+update builds
+set cancel_requested_at = coalesce(cancel_requested_at, now()),
+    status = case when status = 'queued' then 'canceled' else status end,
+    finished_at = case when status = 'queued' then now() else finished_at end,
+    error = case when status = 'queued' then 'the organization was suspended' else error end
+where org_id = $1 and status in ('queued', 'running')
+returning id, status
+`
+
+type CancelOrgBuildsRow struct {
+	ID     uuid.UUID
+	Status string
+}
+
+// A suspended organization's queued builds end at once and its running ones are told to stop.
+func (q *Queries) CancelOrgBuilds(ctx context.Context, orgID uuid.UUID) ([]CancelOrgBuildsRow, error) {
+	rows, err := q.db.Query(ctx, cancelOrgBuilds, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CancelOrgBuildsRow{}
+	for rows.Next() {
+		var i CancelOrgBuildsRow
+		if err := rows.Scan(&i.ID, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countOrgsOwnedBy = `-- name: CountOrgsOwnedBy :one
 select count(*) from members where user_id = $1 and role = 'owner'
 `
@@ -59,7 +95,7 @@ func (q *Queries) CountOwners(ctx context.Context, orgID uuid.UUID) (int64, erro
 }
 
 const createOrg = `-- name: CreateOrg :one
-insert into orgs (slug, name, created_by) values ($1, $2, $3) returning id, slug, name, created_by, created_at, plan_id
+insert into orgs (slug, name, created_by) values ($1, $2, $3) returning id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by
 `
 
 type CreateOrgParams struct {
@@ -78,6 +114,9 @@ func (q *Queries) CreateOrg(ctx context.Context, arg CreateOrgParams) (Org, erro
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.PlanID,
+		&i.SuspendedAt,
+		&i.SuspendedReason,
+		&i.SuspendedBy,
 	)
 	return i, err
 }
@@ -239,7 +278,7 @@ func (q *Queries) GetMemberRole(ctx context.Context, arg GetMemberRoleParams) (s
 }
 
 const getOrg = `-- name: GetOrg :one
-select id, slug, name, created_by, created_at, plan_id from orgs where id = $1
+select id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by from orgs where id = $1
 `
 
 func (q *Queries) GetOrg(ctx context.Context, id uuid.UUID) (Org, error) {
@@ -252,12 +291,15 @@ func (q *Queries) GetOrg(ctx context.Context, id uuid.UUID) (Org, error) {
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.PlanID,
+		&i.SuspendedAt,
+		&i.SuspendedReason,
+		&i.SuspendedBy,
 	)
 	return i, err
 }
 
 const getOrgBySlug = `-- name: GetOrgBySlug :one
-select id, slug, name, created_by, created_at, plan_id from orgs where slug = $1
+select id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by from orgs where slug = $1
 `
 
 func (q *Queries) GetOrgBySlug(ctx context.Context, slug string) (Org, error) {
@@ -270,6 +312,9 @@ func (q *Queries) GetOrgBySlug(ctx context.Context, slug string) (Org, error) {
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.PlanID,
+		&i.SuspendedAt,
+		&i.SuspendedReason,
+		&i.SuspendedBy,
 	)
 	return i, err
 }
@@ -510,7 +555,7 @@ func (q *Queries) ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembe
 }
 
 const listOrgsForUser = `-- name: ListOrgsForUser :many
-select o.id, o.slug, o.name, o.created_at, m.role
+select o.id, o.slug, o.name, o.created_at, o.suspended_at, o.suspended_reason, m.role
 from orgs o
 join members m on m.org_id = o.id
 where m.user_id = $1
@@ -518,11 +563,13 @@ order by o.slug
 `
 
 type ListOrgsForUserRow struct {
-	ID        uuid.UUID
-	Slug      string
-	Name      string
-	CreatedAt time.Time
-	Role      string
+	ID              uuid.UUID
+	Slug            string
+	Name            string
+	CreatedAt       time.Time
+	SuspendedAt     *time.Time
+	SuspendedReason *string
+	Role            string
 }
 
 func (q *Queries) ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error) {
@@ -539,6 +586,8 @@ func (q *Queries) ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]List
 			&i.Slug,
 			&i.Name,
 			&i.CreatedAt,
+			&i.SuspendedAt,
+			&i.SuspendedReason,
 			&i.Role,
 		); err != nil {
 			return nil, err
@@ -576,6 +625,22 @@ func (q *Queries) LockOrgMembers(ctx context.Context, orgID uuid.UUID) ([]uuid.U
 	return items, nil
 }
 
+const orgSuspension = `-- name: OrgSuspension :one
+select suspended_at, suspended_reason from orgs where id = $1
+`
+
+type OrgSuspensionRow struct {
+	SuspendedAt     *time.Time
+	SuspendedReason *string
+}
+
+func (q *Queries) OrgSuspension(ctx context.Context, id uuid.UUID) (OrgSuspensionRow, error) {
+	row := q.db.QueryRow(ctx, orgSuspension, id)
+	var i OrgSuspensionRow
+	err := row.Scan(&i.SuspendedAt, &i.SuspendedReason)
+	return i, err
+}
+
 const removeMember = `-- name: RemoveMember :execrows
 delete from members where org_id = $1 and user_id = $2
 `
@@ -591,6 +656,27 @@ func (q *Queries) RemoveMember(ctx context.Context, arg RemoveMemberParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const resumeOrg = `-- name: ResumeOrg :one
+update orgs set suspended_at = null, suspended_reason = null, suspended_by = null where id = $1 returning id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by
+`
+
+func (q *Queries) ResumeOrg(ctx context.Context, id uuid.UUID) (Org, error) {
+	row := q.db.QueryRow(ctx, resumeOrg, id)
+	var i Org
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.PlanID,
+		&i.SuspendedAt,
+		&i.SuspendedReason,
+		&i.SuspendedBy,
+	)
+	return i, err
 }
 
 const setMemberRole = `-- name: SetMemberRole :execrows
@@ -609,6 +695,38 @@ func (q *Queries) SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const suspendOrg = `-- name: SuspendOrg :one
+update orgs
+set suspended_at = coalesce(suspended_at, now()), suspended_reason = $2, suspended_by = $3
+where id = $1
+returning id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by
+`
+
+type SuspendOrgParams struct {
+	ID              uuid.UUID
+	SuspendedReason *string
+	SuspendedBy     uuid.NullUUID
+}
+
+// Only a running organization can be suspended again with a new reason or by a new person: the first
+// suspension's time is kept.
+func (q *Queries) SuspendOrg(ctx context.Context, arg SuspendOrgParams) (Org, error) {
+	row := q.db.QueryRow(ctx, suspendOrg, arg.ID, arg.SuspendedReason, arg.SuspendedBy)
+	var i Org
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.PlanID,
+		&i.SuspendedAt,
+		&i.SuspendedReason,
+		&i.SuspendedBy,
+	)
+	return i, err
 }
 
 const touchSession = `-- name: TouchSession :exec

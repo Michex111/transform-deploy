@@ -146,6 +146,11 @@ A shell is remote code execution as the service's user, by design. It is the mos
 - **Bounds:** request bodies (`CP_MAX_BODY_BYTES`), header size, page sizes, log retention, and build limits on source, image, artifact, log, time, memory and disk.
 - **Residual:** without `CP_REDIS_URL` the limiter lives in each process, so with N api replicas a client gets N times the allowance; with it, the buckets are shared (a script in Redis, so the check and the spend are one atomic step, timed by Redis's clock). A process always keeps a local bucket of the same size in front, so a flood is refused without a round trip, and **if Redis fails requests are allowed under that local limit** rather than refused (`cp_rate_limit_store_errors_total`, alert `RateLimitStoreDown`): the platform stays up and is only as strict as one replica. Behind a load balancer, set `CP_TRUSTED_PROXIES` to the balancer's addresses, otherwise every client appears to be the balancer and shares one `anon` bucket. There is no limit on the edge itself; use the front load balancer for that. Volumetric floods are for the network provider.
 
+### 5.15 Organization suspension and retention
+- **Suspension** (`POST /orgs/{org}/suspend`, platform administrators only, a reason is required, audited and on the timeline). It is enforced where requests enter, not in each handler: `requireOrg` refuses every request that is not a read from a suspended organization's members (`403 org_suspended`, whatever their role; platform administrators who are members may still act, to clean up), the routers answer 503 for all its hostnames (the table is reloaded at once through a notification), a push is recorded as ignored and builds nothing, a deploy hook answers 403, the deployer skips a deployment planned before the suspension, queued builds end and workers cannot claim a build of a suspended organization, and open shells are closed within five seconds on whichever replica holds them (they look for the suspension themselves). Reads still work, so members can see why.
+- **Residual:** containers keep running (a deliberate choice: resuming is instant and nothing is lost), so a suspended tenant's workload still uses the host until stopped by hand; it receives no traffic through the routers but can still make outbound connections. The reason is shown to the organization's members, so it must not hold anything private.
+- **Retention** (`internal/retention`): rows are copied to object storage in batches of 5000 (gzipped JSON lines, indexed in `archive_batches`) and then deleted **by the ids that were copied**, so a run that stops anywhere loses nothing and a repeated batch replaces its own object. With no object storage, nothing is deleted unless `CP_RETENTION_WITHOUT_ARCHIVE=true`. A plan that says nothing (0 or no key) keeps its history. One replica runs at a time (an advisory lock). **Residual:** the archive is a second copy of data we said we would delete, held in a bucket the platform cannot list or purge; the operator owns its lifecycle (section 8).
+
 ### 5.14 Persistent disks
 - A volume is mounted only into the service it was made for, on the host that holds it. The agent refuses a volume that does not carry its managed label, and removes one only on an explicit command from the control plane's janitor after the retention period.
 - A deleted service's data waits `CP_DISK_RETENTION` (7 days) before removal, so an accidental delete can be undone.
@@ -154,7 +159,11 @@ A shell is remote code execution as the service's user, by design. It is the mos
 ## 6. Data we keep, and for how long
 | Data | Where | Kept |
 |---|---|---|
-| Accounts, organizations, membership, projects, deployments, events, audit log | PostgreSQL | until the organization is deleted (events and audit: forever, today) |
+| Accounts, organizations, membership, projects, deployments | PostgreSQL | until the organization is deleted |
+| Timeline events and deployment events | PostgreSQL, then object storage | the plan's `event_retention_days`; older rows are archived (`archive/<org>/<table>/...`), then deleted |
+| Audit log | PostgreSQL, then object storage | `CP_AUDIT_RETENTION` (400 days), then archived and deleted |
+| Host events | PostgreSQL, then object storage | `CP_HOST_EVENT_RETENTION` (90 days), then archived and deleted |
+| The archive itself | object storage (`archive/...`, indexed in `archive_batches`) | until you delete it: give the bucket a lifecycle rule for how long copies may be held; `transform-cp archive get` reads it |
 | Environment variables | PostgreSQL, sealed | until unset or the service environment is deleted |
 | Runtime logs | PostgreSQL partitions, then object storage | the plan's `log_retention_days` |
 | Build logs | object storage | with the build |
@@ -174,6 +183,6 @@ A shell is remote code execution as the service's user, by design. It is the mos
 | Builders share a kernel with the worker's host | a BuildKit or kernel escape reaches that host | **microVM builders** (Firecracker or similar) behind `build.Builder`; needs KVM on the builder hosts and an image pipeline. Not built. |
 | Containers share the host kernel | a kernel exploit crosses tenants on one host | a sandboxed runtime (gVisor, Kata) in Docker, or one tenant per host |
 | Disk limit is soft | a service can fill its host's disk | XFS project quotas (`XfsQuotaDriver`) |
-| Audit log and events never expire | growth, and personal data held forever | a retention job per organization |
-| No organization suspension | an abusive tenant is stopped by setting their plan to `free` and deleting or suspending their services | an org-level `suspended` state that the edge and deployer honour |
+| The archive does not expire | copies of expired rows, which hold actor ids and what was done, stay in object storage until the bucket's own lifecycle rule removes them | a lifecycle rule on `archive/`, set by the operator (the platform cannot list or delete there) |
+| Suspension leaves containers running | a suspended tenant's workload keeps using CPU and network until stopped | stop services individually or disable the host (see the runbook); a kill switch per organization is not built |
 | Routers do not use mutual TLS | a stolen router token can falsify counts and the live-router count until it is revoked | mTLS for routers like the agents |

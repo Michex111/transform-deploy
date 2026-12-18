@@ -222,7 +222,35 @@ func (s *Server) requireOrg(ctx context.Context, slug string, min auth.Role) (*o
 	if !auth.Role(role).AtLeast(min) {
 		return nil, errForbidden("insufficient_role", "this needs the "+string(min)+" role or higher")
 	}
+	if org.SuspendedAt != nil && !isRead(ctx) {
+		// A suspended organization can be looked at but not changed or started: its members may still read what
+		// they have, platform administrators (who lift the suspension) may do anything.
+		admin, err := s.Store.IsPlatformAdmin(ctx, p.UserID)
+		if err != nil {
+			return nil, err
+		}
+		if !admin {
+			return nil, errOrgSuspended(org.SuspendedReason)
+		}
+	}
 	return &orgAccess{Org: org, Role: auth.Role(role), P: p}, nil
+}
+
+// isRead reports whether the request being served only reads. A request that cannot be told (a handler that
+// is not behind the API's handler chain, such as the shell socket) counts as a write.
+func isRead(ctx context.Context) bool {
+	r, _ := ctx.Value(requestKey{}).(*http.Request)
+	return r != nil && (r.Method == http.MethodGet || r.Method == http.MethodHead)
+}
+
+// errOrgSuspended is the refusal for a suspended organization. It says why, because the organization's own
+// people are the ones who must act on it.
+func errOrgSuspended(reason *string) *Error {
+	msg := "this organization is suspended: nothing in it can be changed or started"
+	if reason != nil && *reason != "" {
+		msg += " (reason: " + *reason + ")"
+	}
+	return errForbidden("org_suspended", msg+". Contact the platform operator.")
 }
 
 // audit records an action in the organization's log. Call it inside the same

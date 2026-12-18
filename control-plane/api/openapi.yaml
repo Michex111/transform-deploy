@@ -91,6 +91,39 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/OrgMembership" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/suspend:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+    post:
+      operationId: suspendOrg
+      tags: [orgs]
+      summary: Suspend an organization (platform admin; audited). Its sites answer 503, nothing in it can be changed or started, its containers keep running.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SuspendOrgRequest" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Org" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/resume:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+    post:
+      operationId: resumeOrg
+      tags: [orgs]
+      summary: Lift an organization's suspension (platform admin; audited)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Org" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/members:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -1226,7 +1259,7 @@ components:
               message: { type: string }
     PlanLimits:
       type: object
-      required: [max_services, max_instances, instance_types, shell, disk_max_gb, log_retention_days, metrics_retention_days, concurrent_builds, builds_per_day, max_domains, edge_requests_per_sec]
+      required: [max_services, max_instances, instance_types, shell, disk_max_gb, log_retention_days, metrics_retention_days, concurrent_builds, builds_per_day, max_domains, edge_requests_per_sec, event_retention_days]
       properties:
         max_services: { type: integer, description: "-1 means unlimited" }
         max_instances: { type: integer, description: "-1 means unlimited" }
@@ -1239,6 +1272,7 @@ components:
         builds_per_day: { type: integer, description: "builds that may start in 24 hours; -1 means unlimited" }
         max_domains: { type: integer, description: "custom domains in the whole organization; -1 means unlimited" }
         edge_requests_per_sec: { type: integer, description: "requests a second the routers serve for the organization together; 0 or -1 means no limit" }
+        event_retention_days: { type: integer, description: "days the timeline and deployment history are kept (older ones are archived, then deleted); 0 or -1 keeps them all" }
     Plan:
       type: object
       required: [id, name, rank, limits]
@@ -1300,6 +1334,13 @@ components:
         slug: { type: string }
         name: { type: string }
         created_at: { type: string, format: date-time }
+        suspended_at: { type: string, format: date-time, nullable: true, description: when the platform suspended the organization; null while it is running }
+        suspended_reason: { type: string, nullable: true, description: why, as the platform operator wrote it }
+    SuspendOrgRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500, description: shown to the organization's members; never put anything private in it }
     OrgMembership:
       type: object
       required: [org, role]
@@ -2036,7 +2077,7 @@ components:
     EventKind:
       type: string
       description: What happened. The list grows with the platform; clients should show an unknown kind rather than fail.
-      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, settings.changed, service.suspended, service.resumed, service.deleted, service.restored, instance.crashed, instance.oom, instance.restarted, instance.unhealthy, disk.nearly_full, disk.full, disk.host_unavailable, disk.removed, shell.opened, shell.closed]
+      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, org.suspended, org.resumed, settings.changed, service.suspended, service.resumed, service.deleted, service.restored, instance.crashed, instance.oom, instance.restarted, instance.unhealthy, disk.nearly_full, disk.full, disk.host_unavailable, disk.removed, shell.opened, shell.closed]
     Event:
       type: object
       required: [id, kind, actor_kind, payload, created_at]

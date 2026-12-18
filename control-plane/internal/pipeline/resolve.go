@@ -123,6 +123,11 @@ func (r *Resolver) resolve(ctx context.Context, push db.Push) error {
 	if project.ArchivedAt != nil {
 		return r.finish(ctx, pc, "ignored", "the project is archived", nil)
 	}
+	if sus, err := r.Store.OrgSuspension(ctx, project.OrgID); err != nil {
+		return err
+	} else if sus.SuspendedAt != nil {
+		return r.finish(ctx, pc, "ignored", "the organization is suspended: nothing is built or deployed until the platform resumes it", nil)
+	}
 	if inst.DeletedAt != nil || inst.SuspendedAt != nil {
 		return permanentf("the GitHub installation was removed or suspended")
 	}

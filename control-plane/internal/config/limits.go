@@ -30,6 +30,15 @@ type Limits struct {
 	RedisURL string
 	// RedisTimeout bounds one call to Redis; past it the request is allowed under the local limit.
 	RedisTimeout time.Duration
+	// AuditRetention is how long the audit log is kept before it is archived and deleted (CP_AUDIT_RETENTION,
+	// default 400 days); 0 keeps it forever. HostEventRetention is the same for hosts' own events
+	// (CP_HOST_EVENT_RETENTION, 90 days). The timeline and deployment history follow the plan instead.
+	AuditRetention, HostEventRetention time.Duration
+	// RetentionInterval is how often old rows are looked for (CP_RETENTION_INTERVAL, hourly); 0 turns retention off.
+	RetentionInterval time.Duration
+	// RetentionWithoutArchive allows deleting expired rows when no object storage is configured to keep a copy
+	// (CP_RETENTION_WITHOUT_ARCHIVE). Without it, nothing is deleted unless it could be archived first.
+	RetentionWithoutArchive bool
 	// MaxOwnedOrgs is how many organizations one user may own.
 	MaxOwnedOrgs int
 	// MaxDeployHooks is how many live deploy hooks one project may have.
@@ -38,15 +47,30 @@ type Limits struct {
 
 func (r *reader) loadLimits() Limits {
 	l := Limits{
-		Anon:           r.rate("CP_RATE_ANON", 120, 30),
-		API:            r.rate("CP_RATE_API", 1200, 200),
-		Heavy:          r.rate("CP_RATE_HEAVY", 60, 20),
-		AuthFail:       r.rate("CP_RATE_AUTH_FAIL", 30, 10),
-		TrustedProxies: r.prefixes("CP_TRUSTED_PROXIES"),
-		RedisURL:       r.secret("CP_REDIS_URL"),
-		RedisTimeout:   r.dur("CP_RATE_REDIS_TIMEOUT", 50*time.Millisecond),
-		MaxOwnedOrgs:   r.integer("CP_MAX_OWNED_ORGS", 10),
-		MaxDeployHooks: r.integer("CP_MAX_DEPLOY_HOOKS", 20),
+		Anon:                    r.rate("CP_RATE_ANON", 120, 30),
+		API:                     r.rate("CP_RATE_API", 1200, 200),
+		Heavy:                   r.rate("CP_RATE_HEAVY", 60, 20),
+		AuthFail:                r.rate("CP_RATE_AUTH_FAIL", 30, 10),
+		TrustedProxies:          r.prefixes("CP_TRUSTED_PROXIES"),
+		RedisURL:                r.secret("CP_REDIS_URL"),
+		RedisTimeout:            r.dur("CP_RATE_REDIS_TIMEOUT", 50*time.Millisecond),
+		AuditRetention:          r.durOrZero("CP_AUDIT_RETENTION", 400*24*time.Hour),
+		HostEventRetention:      r.durOrZero("CP_HOST_EVENT_RETENTION", 90*24*time.Hour),
+		RetentionInterval:       r.durOrZero("CP_RETENTION_INTERVAL", time.Hour),
+		RetentionWithoutArchive: r.boolean("CP_RETENTION_WITHOUT_ARCHIVE", false),
+		MaxOwnedOrgs:            r.integer("CP_MAX_OWNED_ORGS", 10),
+		MaxDeployHooks:          r.integer("CP_MAX_DEPLOY_HOOKS", 20),
+	}
+	for _, d := range []struct {
+		name string
+		v    time.Duration
+	}{{"CP_AUDIT_RETENTION", l.AuditRetention}, {"CP_HOST_EVENT_RETENTION", l.HostEventRetention}, {"CP_RETENTION_INTERVAL", l.RetentionInterval}} {
+		if d.v < 0 {
+			r.errs = append(r.errs, errors.New(d.name+" must not be negative (0 turns it off)"))
+		}
+	}
+	if l.RetentionInterval > 0 && l.RetentionInterval < time.Minute {
+		r.errs = append(r.errs, errors.New("CP_RETENTION_INTERVAL must be at least 1m"))
 	}
 	if l.RedisURL != "" {
 		// The value is not echoed: it may carry the password.
@@ -99,4 +123,12 @@ func (r *reader) nonNegative(name string, def int) int {
 		return def
 	}
 	return n
+}
+
+// durOrZero reads a duration where a plain 0 is allowed and means "off" (negative values are refused by the caller).
+func (r *reader) durOrZero(name string, def time.Duration) time.Duration {
+	if strings.TrimSpace(r.str(name, "")) == "0" {
+		return 0
+	}
+	return r.dur(name, def)
 }

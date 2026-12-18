@@ -52,6 +52,9 @@ in a repository:
 organization:
   plan                     what your organization's plan includes (--all compares plans)
   plan set <plan>          change an organization's plan (platform administrators)
+  org [slug]               an organization and whether it is suspended
+  org suspend <slug> --reason TEXT   take an organization offline (platform administrators)
+  org resume <slug>        lift the suspension
 
 anywhere:
   config validate [file]   check transform.yaml (default ./transform.yaml)
@@ -128,6 +131,8 @@ func (e *Env) Run(args []string) int {
 		return e.settingsCmd(rest)
 	case "plan":
 		return e.planCmd(rest)
+	case "org":
+		return e.orgCmd(rest)
 	case "events":
 		return e.eventsCmd(rest)
 	case "deployment":

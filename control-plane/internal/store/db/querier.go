@@ -26,6 +26,8 @@ type Querier interface {
 	// The disk is wanted: kept for good again, at the size and place the release asks for.
 	AttachVolume(ctx context.Context, arg AttachVolumeParams) (Volume, error)
 	BumpEnvVersion(ctx context.Context, arg BumpEnvVersionParams) (ServiceEnv, error)
+	// A suspended organization's queued builds end at once and its running ones are told to stop.
+	CancelOrgBuilds(ctx context.Context, orgID uuid.UUID) ([]CancelOrgBuildsRow, error)
 	CancelPendingCommand(ctx context.Context, requestID string) (AgentCommand, error)
 	// Queued (not yet running) builds that only older pushes of this service
 	// environment asked for, and that the new push does not need, are dropped.
@@ -192,6 +194,8 @@ type Querier interface {
 	LatestInstanceMetrics(ctx context.Context, serviceEnvID uuid.UUID) ([]LatestInstanceMetricsRow, error)
 	LatestServiceEventID(ctx context.Context, orgID uuid.UUID) (int64, error)
 	LinkGitHubAccount(ctx context.Context, arg LinkGitHubAccountParams) (int64, error)
+	// The objects that hold a scope's rows of one table whose timestamps may fall in [from, to).
+	ListArchiveBatches(ctx context.Context, arg ListArchiveBatchesParams) ([]ArchiveBatch, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
 	ListBuildLogs(ctx context.Context, arg ListBuildLogsParams) ([]ListBuildLogsRow, error)
 	ListCommandsForHost(ctx context.Context, arg ListCommandsForHostParams) ([]AgentCommand, error)
@@ -215,6 +219,7 @@ type Querier interface {
 	// For the janitor: of the given builds, the ones a live worker is running.
 	ListLiveBuilds(ctx context.Context, arg ListLiveBuildsParams) ([]uuid.UUID, error)
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
+	ListOrgIDs(ctx context.Context) ([]uuid.UUID, error)
 	ListOrgKeys(ctx context.Context) ([]OrgKey, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
 	ListPlans(ctx context.Context) ([]Plan, error)
@@ -263,6 +268,7 @@ type Querier interface {
 	NewerPushDeploymentExists(ctx context.Context, arg NewerPushDeploymentExistsParams) (bool, error)
 	// Hosts marked online whose session row is gone (a replica died, or it was reaped).
 	OfflineOrphanedHosts(ctx context.Context) ([]uuid.UUID, error)
+	OrgSuspension(ctx context.Context, id uuid.UUID) (OrgSuspensionRow, error)
 	OrphanServicesNotIn(ctx context.Context, arg OrphanServicesNotInParams) error
 	OtherActiveDeployment(ctx context.Context, arg OtherActiveDeploymentParams) (bool, error)
 	PruneHostMetrics(ctx context.Context, collectedAt time.Time) (int64, error)
@@ -277,6 +283,7 @@ type Querier interface {
 	// A queued build is canceled at once; a running one is told to stop by its worker.
 	RequestBuildCancel(ctx context.Context, arg RequestBuildCancelParams) (Build, error)
 	RequestDeploymentCancel(ctx context.Context, arg RequestDeploymentCancelParams) (Deployment, error)
+	ResumeOrg(ctx context.Context, id uuid.UUID) (Org, error)
 	// The disk is no longer used: its data goes after the retention period, unless it is attached again first.
 	RetainVolume(ctx context.Context, arg RetainVolumeParams) error
 	// The host could not remove it (it may still be in use): try again after a while.
@@ -313,6 +320,9 @@ type Querier interface {
 	// A newer push has decided for this service environment, so deployments that older pushes
 	// still have waiting are obsolete, whatever the newer push decided.
 	SupersedePendingPushDeployments(ctx context.Context, arg SupersedePendingPushDeploymentsParams) error
+	// Only a running organization can be suspended again with a new reason or by a new person: the first
+	// suspension's time is kept.
+	SuspendOrg(ctx context.Context, arg SuspendOrgParams) (Org, error)
 	// Zero rows means the session was replaced or reaped, or the host was disabled: the caller must hang up.
 	TouchAgentSession(ctx context.Context, arg TouchAgentSessionParams) (int64, error)
 	// Claims a call: at most one per interval, so a stuck loop on the caller's side cannot flood the queue.
@@ -325,6 +335,7 @@ type Querier interface {
 	UpdateHostSettings(ctx context.Context, arg UpdateHostSettingsParams) (Host, error)
 	UpdateProjectRepo(ctx context.Context, arg UpdateProjectRepoParams) error
 	UpsertAgentSession(ctx context.Context, arg UpsertAgentSessionParams) error
+	UpsertArchiveBatch(ctx context.Context, arg UpsertArchiveBatchParams) error
 	UpsertDecision(ctx context.Context, arg UpsertDecisionParams) (uuid.UUID, error)
 	UpsertEnvVar(ctx context.Context, arg UpsertEnvVarParams) error
 	UpsertService(ctx context.Context, arg UpsertServiceParams) (Service, error)

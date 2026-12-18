@@ -125,6 +125,14 @@ groups:
           summary: "Jobs in queue {{ $labels.queue }} gave up for good in the last hour"
           runbook: "docs/runbook.md#jobsdiscarded"
 
+      - alert: RetentionFailing
+        expr: time() - max(cp_retention_last_success_timestamp_seconds) > 6 * 3600
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Old events and audit entries have not been archived and deleted for over six hours"
+          runbook: "docs/runbook.md#retentionfailing"
+
   - name: transform-edge
     rules:
       - alert: EdgeErrorRateHigh
