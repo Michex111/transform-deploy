@@ -38,6 +38,9 @@ transform deploy-hooks            # the hooks (never their addresses); revoke <n
 transform deploys api             # recent deployments
 transform rollback api            # back to the last good build (--to <deployment id>)
 transform logs api -f             # running output; --build for the latest build's log
+transform instances api           # the copies of a service: size, and each one's host, state, uptime and restarts
+transform scale api 3             # run 3 copies; the ones that run are not restarted (--wait=false to not follow)
+transform size api                # the sizes the plan offers; `transform size api starter` changes it
 transform metrics api             # CPU, memory, network, requests, latency: now, average, peak and a chart; --since 6h, --watch
 transform logs api --since 2h --grep timeout --stream stderr   # search the stored history
 transform logs api --deploy <deployment-id>                    # what one release wrote

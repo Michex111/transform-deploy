@@ -12,6 +12,8 @@ import (
 )
 
 type Querier interface {
+	// The deployment being carried out for a service environment, if there is one.
+	ActiveDeploymentOfServiceEnv(ctx context.Context, serviceEnvID uuid.UUID) (Deployment, error)
 	AddMember(ctx context.Context, arg AddMemberParams) (Member, error)
 	// The deployed pointer moves only when a deployment succeeded.
 	AdvanceServiceEnv(ctx context.Context, arg AdvanceServiceEnvParams) error
@@ -29,7 +31,11 @@ type Querier interface {
 	// A build is claimable when it is queued, or running under a worker that stopped
 	// heartbeating. A cancellation request wins over a claim.
 	ClaimBuild(ctx context.Context, arg ClaimBuildParams) (Build, error)
+	ClearDrainingOfDeployment(ctx context.Context, deploymentID uuid.UUID) error
 	ClearHostApps(ctx context.Context, hostID uuid.UUID) error
+	// A rollout that died with an instance out of rotation must not leave it there: only a deployment in
+	// progress has a reason to drain anything.
+	ClearStaleDraining(ctx context.Context) (int64, error)
 	// Only the host the command belongs to can complete it, and only once.
 	CompleteCommand(ctx context.Context, arg CompleteCommandParams) (AgentCommand, error)
 	CountActiveServices(ctx context.Context, orgID uuid.UUID) (int64, error)
@@ -61,10 +67,12 @@ type Querier interface {
 	DeliverPending(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	// Creates a bare account for a subject that has not signed in yet; never touches an existing one.
 	EnsureUserBySub(ctx context.Context, identitySub string) (User, error)
-	// What the control plane believes runs on the host (a port allocation is made at deploy time).
-	ExpectedServiceEnvs(ctx context.Context, hostID uuid.UUID) ([]uuid.UUID, error)
+	// What the control plane believes runs on the host (a port allocation is made at deploy time): one app
+	// per instance.
+	ExpectedApps(ctx context.Context, hostID uuid.UUID) ([]ExpectedAppsRow, error)
 	ExpireCommands(ctx context.Context) ([]AgentCommand, error)
-	// The service environment an agent's app name (s- and the first 12 hex digits of its id) refers to,
+	// The service environment an agent's app name (s-, the first 12 hex digits of its id, and for an instance after
+	// the first -N) refers to,
 	// but only when that environment has a port on this host: an agent cannot speak for another host's.
 	FindServiceEnvOnHost(ctx context.Context, arg FindServiceEnvOnHostParams) (FindServiceEnvOnHostRow, error)
 	FinishBuildFailed(ctx context.Context, arg FinishBuildFailedParams) (Build, error)
@@ -82,7 +90,9 @@ type Querier interface {
 	GetDeployHookByToken(ctx context.Context, tokenHash []byte) (GetDeployHookByTokenRow, error)
 	GetDeployment(ctx context.Context, id uuid.UUID) (Deployment, error)
 	GetDeploymentForOrg(ctx context.Context, arg GetDeploymentForOrgParams) (Deployment, error)
+	// One target of the deployment: the first instance (the only one unless the service runs several).
 	GetDeploymentTarget(ctx context.Context, deploymentID uuid.UUID) (DeploymentTarget, error)
+	GetDeploymentTargetOfInstance(ctx context.Context, arg GetDeploymentTargetOfInstanceParams) (DeploymentTarget, error)
 	GetDomain(ctx context.Context, arg GetDomainParams) (Domain, error)
 	// What a changed environment should redeploy: the newest deployment that is running or ran.
 	GetEnvChangeBase(ctx context.Context, serviceEnvID uuid.UUID) (Deployment, error)
@@ -147,6 +157,8 @@ type Querier interface {
 	InsertHostApps(ctx context.Context, arg InsertHostAppsParams) error
 	InsertHostEvent(ctx context.Context, arg InsertHostEventParams) error
 	InsertHostMetrics(ctx context.Context, arg InsertHostMetricsParams) error
+	// An instance a deployment leaves running as it is. It is already succeeded, since nothing is sent to it.
+	InsertKeptDeploymentTarget(ctx context.Context, arg InsertKeptDeploymentTargetParams) (DeploymentTarget, error)
 	InsertOrgKey(ctx context.Context, arg InsertOrgKeyParams) (OrgKey, error)
 	// Takes the name unless somebody else already holds it (then it returns no row).
 	InsertPlatformDomain(ctx context.Context, arg InsertPlatformDomainParams) (Domain, error)
@@ -159,6 +171,8 @@ type Querier interface {
 	// How a build was last configured to run in this service environment, for rolling back to it.
 	LastRuntimeSpecForBuild(ctx context.Context, arg LastRuntimeSpecForBuildParams) ([]byte, error)
 	LatestHostMetrics(ctx context.Context, hostID uuid.UUID) (HostMetric, error)
+	// The newest reading of each instance in the last few minutes.
+	LatestInstanceMetrics(ctx context.Context, serviceEnvID uuid.UUID) ([]LatestInstanceMetricsRow, error)
 	LatestServiceEventID(ctx context.Context, orgID uuid.UUID) (int64, error)
 	LinkGitHubAccount(ctx context.Context, arg LinkGitHubAccountParams) (int64, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
@@ -194,7 +208,8 @@ type Querier interface {
 	ListReservations(ctx context.Context) ([]ListReservationsRow, error)
 	// Every hostname the router answers, with where it goes. A name routes only while its service
 	// environment has a succeeded deployment, is not deleted, and only if the name is verified. A suspended
-	// one keeps its names (so they answer 503 instead of 404) but has no upstream.
+	// one keeps its names (so they answer 503 instead of 404) but has no upstream. A service that runs several
+	// instances has a row for each, except those being replaced (draining), which get no new requests.
 	ListRoutes(ctx context.Context) ([]ListRoutesRow, error)
 	ListServiceBuilds(ctx context.Context, arg ListServiceBuildsParams) ([]Build, error)
 	ListServiceEnvDeployments(ctx context.Context, arg ListServiceEnvDeploymentsParams) ([]Deployment, error)
@@ -210,6 +225,7 @@ type Querier interface {
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
 	// Deployments a job should be handling but may not be (a crashed replica, a lost job).
 	ListStuckDeployments(ctx context.Context, dollar_1 float64) ([]uuid.UUID, error)
+	ListTargetsOfDeployment(ctx context.Context, deploymentID uuid.UUID) ([]DeploymentTarget, error)
 	ListUnfinishedDeployments(ctx context.Context, serviceEnvID uuid.UUID) ([]Deployment, error)
 	// The host's current session, locked, so a replacement can tell who it replaced.
 	LockAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
@@ -261,6 +277,8 @@ type Querier interface {
 	// Deleting also ends a suspension: what comes back on restore is a service that runs.
 	SetServiceEnvDeleted(ctx context.Context, arg SetServiceEnvDeletedParams) (ServiceEnv, error)
 	SetServiceEnvSuspended(ctx context.Context, arg SetServiceEnvSuspendedParams) (ServiceEnv, error)
+	// Takes an instance out of the router's rotation (draining) or puts it back.
+	SetTargetDraining(ctx context.Context, arg SetTargetDrainingParams) error
 	StartDeployment(ctx context.Context, arg StartDeploymentParams) (Deployment, error)
 	SupersedePendingDeployments(ctx context.Context, arg SupersedePendingDeploymentsParams) ([]uuid.UUID, error)
 	// A newer push has decided for this service environment, so deployments that older pushes

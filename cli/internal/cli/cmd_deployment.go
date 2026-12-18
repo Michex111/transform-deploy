@@ -124,17 +124,34 @@ func (e *Env) printDeployment(ctx context.Context, s *session, d DeploymentDetai
 	if len(d.Targets) > 0 {
 		_, _ = fmt.Fprintln(w)
 		var tr [][]string
+		several := len(d.Targets) > 1
 		for _, t := range d.Targets {
 			port := "-"
 			if t.Port != nil {
 				port = strconv.Itoa(*t.Port)
 			}
-			tr = append(tr, []string{clean(t.HostName), t.Status, port, dash(clean(deref(t.ErrorCode))), oneLine(deref(t.Detail), 80)})
+			status, detail := t.Status, oneLine(deref(t.Detail), 80)
+			if t.Kept {
+				status, detail = "kept", "already running this release; left as it was"
+			}
+			row := []string{clean(t.HostName), status, port, dash(clean(deref(t.ErrorCode))), detail}
+			if several {
+				row = append([]string{strconv.Itoa(t.Instance)}, row...)
+			}
+			tr = append(tr, row)
 		}
-		table(w, []string{"HOST", "STATUS", "PORT", "CODE", "DETAIL"}, tr)
+		header := []string{"HOST", "STATUS", "PORT", "CODE", "DETAIL"}
+		if several {
+			header = append([]string{"INSTANCE"}, header...)
+		}
+		table(w, header, tr)
 		for _, t := range d.Targets {
 			if tail := strings.TrimRight(show(deref(t.LogTail)), "\n"); tail != "" {
-				_, _ = fmt.Fprintf(w, "\nLast output of the container on %s:\n", clean(t.HostName))
+				if len(d.Targets) > 1 {
+					_, _ = fmt.Fprintf(w, "\nLast output of the container of instance %d on %s:\n", t.Instance, clean(t.HostName))
+				} else {
+					_, _ = fmt.Fprintf(w, "\nLast output of the container on %s:\n", clean(t.HostName))
+				}
 				for _, line := range strings.Split(tail, "\n") {
 					_, _ = fmt.Fprintf(w, "  | %s\n", line)
 				}

@@ -176,7 +176,7 @@ func (s *Server) GetDeployment(ctx context.Context, req apigen.GetDeploymentRequ
 	}
 	out := apigen.DeploymentDetail{Deployment: toDeployment(d), Targets: make([]apigen.DeploymentTarget, 0, len(targets)), Events: make([]apigen.DeploymentEvent, 0, len(events))}
 	for _, t := range targets {
-		dt := apigen.DeploymentTarget{HostId: t.HostID, HostName: t.HostName, Status: t.Status, ErrorCode: t.ErrorCode, Detail: t.Detail, LogTail: t.LogTail, FinishedAt: t.FinishedAt}
+		dt := apigen.DeploymentTarget{Instance: int(t.Instance), Kept: t.Kept, HostId: t.HostID, HostName: t.HostName, Status: t.Status, ErrorCode: t.ErrorCode, Detail: t.Detail, LogTail: t.LogTail, FinishedAt: t.FinishedAt}
 		if t.Port.Valid {
 			p := int(t.Port.Int32)
 			dt.Port = &p

@@ -72,6 +72,29 @@ var settings = []Setting{
 			s.Run.Health = &h
 			return nil
 		}},
+	{Key: "run.instance_type", Kind: "string", For: isContainer,
+		Doc: "the size of each instance, from the plan's catalog (starter, standard, ...)",
+		Get: func(s *Service) string { return s.Run.InstanceType },
+		Set: func(s *Service, v string) error { s.Run.InstanceType = v; return nil }},
+	{Key: "run.instances", Kind: "int", For: isContainer,
+		Doc: "how many copies of the service run",
+		Get: func(s *Service) string {
+			if s.Run.Instances == 0 {
+				return ""
+			}
+			return strconv.Itoa(s.Run.Instances)
+		},
+		Set: func(s *Service, v string) error {
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				return fmt.Errorf("%q is not a whole number", v)
+			}
+			if n < 1 {
+				return fmt.Errorf("at least one instance must run (to stop the service, suspend it)")
+			}
+			s.Run.Instances = n
+			return nil
+		}},
 	{Key: "run.resources.cpu", Kind: "number", For: isContainer,
 		Doc: "CPU cores the container may use",
 		Get: func(s *Service) string {

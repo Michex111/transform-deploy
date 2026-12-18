@@ -12,11 +12,13 @@ import (
 
 	pb "transform-deploy/control-plane/gen/deployer/v1"
 	"transform-deploy/control-plane/internal/blob"
+	"transform-deploy/control-plane/internal/compute"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
+	"transform-deploy/core/spec"
 	"transform-deploy/core/watch"
 )
 
@@ -26,6 +28,7 @@ const (
 	TriggerManual    = "manual"
 	TriggerRollback  = "rollback"
 	TriggerEnvChange = "env_change"
+	TriggerScale     = "scale"
 )
 
 // Gateway is the part of the agent gateway the deployer uses.
@@ -76,6 +79,8 @@ type Deployer struct {
 	// Blob presigns static site archives; only S3 can.
 	Blob blob.Store
 	Cfg  config.Deploy
+	// Catalog is the set of instance types; the built-in one when nil.
+	Catalog *compute.Catalog
 	// Edge says what platform domain services are named under; its zero value turns naming off.
 	Edge     config.Edge
 	Reporter Reporter
@@ -122,6 +127,13 @@ func (d *Deployer) PlanTx(ctx context.Context, tx pgx.Tx, q *db.Queries, org uui
 	}
 	if se.OrgID != org {
 		return db.Deployment{}, store.ErrNotFound
+	}
+	if in.Trigger == TriggerPush && !in.Force && in.ServiceType == spec.TypeContainer && se.DeployedReleaseKey != nil &&
+		*se.DeployedReleaseKey == watch.ReleaseKeyJSON(in.Artifact, in.RuntimeSpec, se.EnvVersion) {
+		// Same release as the one running, so the push is here because the number of instances changed.
+		if rs, err := spec.ParseRuntimeSpec(in.RuntimeSpec); err == nil && rs.Count() != int(se.DeployedInstances) {
+			in.Trigger = TriggerScale
+		}
 	}
 	p := db.InsertDeploymentParams{
 		OrgID: org, ServiceEnvID: se.ID, BuildID: in.BuildID, PushID: in.PushID, DecisionID: in.DecisionID,
@@ -174,6 +186,8 @@ func planMessage(in PlanInput) string {
 		return "rollback requested"
 	case TriggerEnvChange:
 		return "environment variables changed"
+	case TriggerScale:
+		return "the number of instances changed"
 	}
 	return "deployment requested"
 }
@@ -248,6 +262,9 @@ func (d *Deployer) PlanForBuild(ctx context.Context, buildID uuid.UUID, limit in
 // build and saying so) and nudges deployments whose job has gone missing.
 func (d *Deployer) Sweep(ctx context.Context) error {
 	d.backfillDomains(ctx)
+	if _, err := d.Store.ClearStaleDraining(ctx); err != nil {
+		d.Log.WarnContext(ctx, "put instances back in rotation", "err", err)
+	}
 	if _, err := d.PlanForBuild(ctx, uuid.Nil, 100); err != nil {
 		return err
 	}

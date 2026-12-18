@@ -51,6 +51,12 @@ type Candidate struct {
 	Own Need
 	// Sticky marks the host the service environment already runs on.
 	Sticky bool
+	// Spread is how many other instances of this same service are already going to this host. A host with
+	// fewer wins over one with more, so that instances end up on different hosts when there are any.
+	Spread int
+	// OwnByInstance is what each instance of this service environment already reserves here, by instance
+	// number; PlaceInstances uses it as Own for the instance being placed.
+	OwnByInstance map[int]Need
 }
 
 // NoHostError explains why nothing could be placed, in words an operator can act on.
@@ -97,6 +103,9 @@ func Place(cands []Candidate, selector map[string]string, need Need) (Candidate,
 		a, b := ok[i], ok[j]
 		if a.Sticky != b.Sticky {
 			return a.Sticky
+		}
+		if a.Spread != b.Spread {
+			return a.Spread < b.Spread
 		}
 		if sa, sb := score(a, need), score(b, need); sa != sb {
 			return sa < sb
@@ -154,4 +163,81 @@ func score(c Candidate, need Need) float64 {
 		s = 2 + float64(c.Apps)*0.001
 	}
 	return s
+}
+
+// Placement is where one instance goes.
+type Placement struct {
+	Instance int
+	Host     Candidate
+}
+
+// PlaceInstances chooses a host for each of the instances in want (instance numbers) of one service
+// environment. sticky says where an instance runs now: it stays there if the host still qualifies,
+// which keeps its port and replaces its container in place. The others are spread: a host that already
+// has one of this service's instances goes behind every host that has none, so several instances share
+// a host only when no other host qualifies. A host's room is used up as instances are placed on it.
+// With one instance it is exactly Place.
+func PlaceInstances(cands []Candidate, selector map[string]string, need Need, want []int, sticky map[int]uuid.UUID) ([]Placement, error) {
+	work := make([]Candidate, len(cands))
+	copy(work, cands)
+	index := map[uuid.UUID]int{}
+	for i := range work {
+		index[work[i].ID] = i
+	}
+	used := map[uuid.UUID]int{}
+	chosen := map[int]Candidate{}
+	take := func(instance int, c Candidate) {
+		i := index[c.ID]
+		h := &work[i]
+		if own, had := h.OwnByInstance[instance]; had {
+			// A redeploy replaces what the instance reserved; it does not add to it.
+			h.ReservedCPU += need.CPU - own.CPU
+			h.ReservedMemory += need.Memory - own.Memory
+		} else {
+			h.ReservedCPU += need.CPU
+			h.ReservedMemory += need.Memory
+			h.Apps++
+		}
+		used[h.ID]++
+		chosen[instance] = *h
+	}
+	asked := func(c Candidate, instance int, isSticky bool) Candidate {
+		c.Own = c.OwnByInstance[instance]
+		c.Sticky = isSticky
+		c.Spread = used[c.ID]
+		return c
+	}
+	// First the instances that can stay where they are, so a new one is not spread onto their room.
+	for _, instance := range want {
+		id, ok := sticky[instance]
+		if !ok {
+			continue
+		}
+		i, known := index[id]
+		if !known {
+			continue
+		}
+		if _, err := Place([]Candidate{asked(work[i], instance, true)}, selector, need); err == nil {
+			take(instance, work[i])
+		}
+	}
+	for _, instance := range want {
+		if _, done := chosen[instance]; done {
+			continue
+		}
+		view := make([]Candidate, len(work))
+		for i, c := range work {
+			view[i] = asked(c, instance, false)
+		}
+		c, err := Place(view, selector, need)
+		if err != nil {
+			return nil, err
+		}
+		take(instance, c)
+	}
+	out := make([]Placement, 0, len(want))
+	for _, instance := range want {
+		out = append(out, Placement{Instance: instance, Host: chosen[instance]})
+	}
+	return out, nil
 }

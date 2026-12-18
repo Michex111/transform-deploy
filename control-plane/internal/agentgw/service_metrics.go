@@ -22,10 +22,13 @@ func (g *Gateway) recordSamples(ctx context.Context, s *session, m *pb.Metrics, 
 		g.Log.ErrorContext(ctx, "agent gateway: list service environments for metrics", "err", err)
 		return
 	}
-	type owner struct{ id, org uuid.UUID }
+	type owner struct {
+		id, org  uuid.UUID
+		instance int32
+	}
 	byApp := make(map[string]owner, len(rows))
 	for _, r := range rows {
-		byApp[AppName(r.ID)] = owner{r.ID, r.OrgID}
+		byApp[InstanceApp(r.ID, int(r.Instance))] = owner{r.ID, r.OrgID, r.Instance}
 	}
 	var samples []metricstore.Sample
 	for _, c := range m.GetContainers() {
@@ -34,7 +37,7 @@ func (g *Gateway) recordSamples(ctx context.Context, s *session, m *pb.Metrics, 
 			continue
 		}
 		samples = append(samples, metricstore.Sample{
-			ServiceEnvID: o.id, OrgID: o.org, TS: now, CPU: c.GetCpuPct(), Mem: c.GetMemBytes(), MemLimit: c.GetMemLimit(),
+			ServiceEnvID: o.id, OrgID: o.org, Instance: o.instance, TS: now, CPU: c.GetCpuPct(), Mem: c.GetMemBytes(), MemLimit: c.GetMemLimit(),
 			NetRx: c.GetNetRx(), NetTx: c.GetNetTx(), Restarts: c.GetRestarts(),
 		})
 	}

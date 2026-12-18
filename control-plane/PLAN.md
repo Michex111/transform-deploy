@@ -583,6 +583,40 @@ random bytes and cost one indexed lookup).
 - **UI:** charts (follow the `dataviz` skill when building them) for CPU and memory against the limit, network, requests by status, and latency percentiles, with per-instance breakdown and event markers on the time axis.
 - **Tests:** rollup correctness (property test: rollup of raw data equals a direct aggregate); percentile from buckets; edge counter flush under concurrency; retention per plan; the series list stays in step between the API enum and the store.
 
+**Phase 15 status: DONE.** A container service can run several instances, in a size from the catalog, changed with `transform scale`, `transform size` and read with `transform instances`.
+- *Spec and settings* (`core/spec`): `run.instances` (1 to 100) and `run.instance_type`, in `transform.yaml` and as settings overrides. Left unset or at 1 they leave the
+  canonical runtime spec byte for byte as it was. `run.instance_type` is part of the release; **`run.instances` is not** (`watch.ReleaseKeyJSON` ignores it), so
+  scaling never restarts what runs. `watch.Decide` compares the deployed count (`service_envs.deployed_instances`) and answers "redeploy: the number of instances
+  changed from 1 to 3" for an equal release key; the deployment is created with the new trigger `scale`.
+- *Sizes and plans* (`compute.Catalog.Check`): checked where a person sets it (the settings API: 402 `plan_required` naming the plan that allows it, 422 for a size
+  that does not exist or explicit limits that do not fit the size) and where a push resolves (an over-plan file is a decision `error: not deployed: ...`, what runs is
+  left alone). Explicit `run.resources` win over the size and must fit within it; a service with no size behaves as before (default reservation, limits only if set).
+  At deploy time `Deployer.sized` fills CPU and memory from the catalog; placement reserves what the size says.
+- *One app per instance:* instance 0 keeps the name containers always had (`s-<12 hex>`), instance N is `s-<12 hex>-N` (`agentgw.InstanceApp` / `ParseApp`). The agent
+  and proto did not change. `deployment_targets` has a row per instance (`instance`, `kept`, `draining_at`), `port_allocations` a row per (host, service env,
+  instance). Gateway ingestion (metrics, stored logs, container events, drift) maps an app to its instance and still only believes a host about instances it holds.
+- *Placement* (`deploy.PlaceInstances`): an instance stays on its host while that qualifies (same port, replaced in place); new ones are spread (a host that already has
+  one of the service's instances goes behind every host that has none), and a host's room is used up as instances are placed. Two instances share a host only when
+  nothing else can take them, and the deployment's history says so. With one instance it is exactly the old `Place`. Port locks are taken per host in one order.
+- *Rolling deploys* (`deploy.await`): instances are replaced one at a time, in order. Before replacing an instance in place the deployer sets `draining_at` on its
+  live target (a NOTIFY makes the router drop it), waits `CP_DEPLOY_DRAIN_DELAY` (2 s), sends the command, and puts it back when the host reports success or failure.
+  A service with one instance is replaced as before (no drain: there is nothing to take its traffic). If instance k fails the deployment stops: the host already rolled
+  k back, the later ones are marked `canceled: not attempted` and keep the old release, **the earlier ones already run the new release** (the message says so), and
+  `current_deployment_id` does not move. A crash mid-rollout resumes at the instance the records say is next; the janitor puts back an instance left draining with no
+  rollout in progress. Rollbacks and manual deploys change the release, not the number of instances.
+- *Scale* is a deployment with the same release: existing instances are recorded as `kept` targets (no command), new ones are placed and deployed, and removed ones
+  (highest numbers first) have their port released and their container stopped after the router stopped sending to them (`CP_DEPLOY_DRAIN_DELAY`).
+- *Router:* a route has several upstreams, taken round-robin with the existing per-upstream breaker; a request that cannot reach an instance and has no body is sent to
+  the next one. Requests with a body are not sent twice. Instances being replaced are not routed.
+- *API:* `GET /service-envs/{id}/instances` (size, deployed and desired counts, deployment in progress, and per instance host, port, state, uptime, restarts, CPU,
+  memory); deployment targets say their instance and whether they were kept. State is what the host last said (its list at connect and its readings every few seconds):
+  running, draining, stopped, unknown or host_offline. Changing the number or size is the existing settings API.
+- *CLI:* `transform instances`, `transform scale <service> <n>` (follows the change like `settings`), `transform size <service> [type]`; `transform deployment` shows
+  each instance of a deployment.
+- *Not done on purpose:* autoscaling (the scale path above is what it would call), dashboard UI, live (non-stored) log reads of an instance other than 0 (stored logs
+  carry the instance and `--instance` filters them), running a service on several hosts of one overlay network (no private addressing between hosts), moving a rollout
+  past a failed instance automatically.
+
 #### Phase 15: Compute and manual replicas
 - **Instance size:** `run.instance_type` (spec and override). Resources come from the catalog. An explicit `run.resources` must fit within the type. Entitlement checks apply to the type. Placement reservations use the type.
 - **Replicas:** `run.instances` (default 1, at most the plan's `max_instances`).

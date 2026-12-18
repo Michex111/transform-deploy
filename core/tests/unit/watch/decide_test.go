@@ -156,3 +156,34 @@ func TestReleaseKeySensitivity(t *testing.T) {
 		t.Errorf("release key = %q", base)
 	}
 }
+
+func TestAChangeOfInstanceCountIsNotANewReleaseButIsStillDeployed(t *testing.T) {
+	const c1, a1 = "content-1", "sha256:aaaa"
+	api := monorepoService(t, "api")
+	three := monorepoService(t, "api", func(s string) string { return strings.Replace(s, "port: 8000", "port: 8000\n      instances: 3", 1) })
+	if watch.ReleaseKey(a1, api, 1) != watch.ReleaseKey(a1, three, 1) {
+		t.Fatal("the number of instances is part of the release key, so scaling would restart everything")
+	}
+	r := watch.ReleaseKey(a1, api, 1)
+	in := func(svc *spec.Service, have int) watch.Input {
+		return watch.Input{Service: svc, ContentKey: c1, EnvVersion: 1, Cached: &watch.Cached{Artifact: a1},
+			Deployed: &watch.Deployed{ReleaseKey: r, ContentKey: c1, Instances: have}}
+	}
+	if d := watch.Decide(in(three, 1)); d.Outcome != watch.Redeploy || !strings.Contains(d.Reason, "from 1 to 3") {
+		t.Fatalf("%+v", d)
+	}
+	if d := watch.Decide(in(api, 3)); d.Outcome != watch.Redeploy || !strings.Contains(d.Reason, "from 3 to 1") {
+		t.Fatalf("%+v", d)
+	}
+	if d := watch.Decide(in(three, 3)); d.Outcome != watch.Skip {
+		t.Fatalf("the same count is nothing to do: %+v", d)
+	}
+	if d := watch.Decide(in(three, 0)); d.Outcome != watch.Skip {
+		t.Fatalf("an unknown count is never a difference: %+v", d)
+	}
+	web := monorepoService(t, "web")
+	if d := watch.Decide(watch.Input{Service: web, ContentKey: c1, EnvVersion: 1, Cached: &watch.Cached{Artifact: a1},
+		Deployed: &watch.Deployed{ReleaseKey: watch.ReleaseKey(a1, web, 1), ContentKey: c1, Instances: 1}}); d.Outcome != watch.Skip {
+		t.Fatalf("a static site has one copy: %+v", d)
+	}
+}

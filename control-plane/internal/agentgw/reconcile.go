@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
-	"strings"
 
 	"github.com/google/uuid"
 
@@ -50,23 +49,18 @@ func (g *Gateway) storeApps(ctx context.Context, hostID uuid.UUID, apps []app) e
 	})
 }
 
-// AppName is the agent-side name of a service environment's container.
-func AppName(serviceEnvID uuid.UUID) string {
-	return "s-" + strings.ReplaceAll(serviceEnvID.String(), "-", "")[:12]
-}
-
 // reconcile compares what the host reports with what the control plane thinks
 // it should run, and records any difference as a drift event. It never acts on
 // it: deciding between redeploying and removing is the deployer's job.
 func (g *Gateway) reconcile(ctx context.Context, hostID uuid.UUID, apps []app) {
-	expected, err := g.Store.ExpectedServiceEnvs(ctx, hostID)
+	expected, err := g.Store.ExpectedApps(ctx, hostID)
 	if err != nil {
 		g.Log.ErrorContext(ctx, "agent gateway: expected apps", "err", err)
 		return
 	}
 	want := map[string]bool{}
-	for _, id := range expected {
-		want[AppName(id)] = true
+	for _, e := range expected {
+		want[InstanceApp(e.ServiceEnvID, int(e.Instance))] = true
 	}
 	have := map[string]app{}
 	for _, a := range apps {

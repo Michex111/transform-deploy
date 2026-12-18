@@ -3,7 +3,6 @@ package agentgw
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,9 +11,6 @@ import (
 	"transform-deploy/control-plane/internal/events"
 	"transform-deploy/control-plane/internal/store/db"
 )
-
-// reAppName is the agent-side name AppName gives a service environment's container.
-var reAppName = regexp.MustCompile(`^s-([0-9a-f]{12})$`)
 
 const (
 	maxTrackedEvents = 1024
@@ -31,6 +27,7 @@ type eventGate struct {
 type eventKey struct {
 	serviceEnv uuid.UUID
 	kind       events.Kind
+	instance   int
 }
 
 // containerEventKinds maps what the agent reports to the timeline.
@@ -52,12 +49,12 @@ func (g *Gateway) containerEvent(ctx context.Context, s *session, ev *pb.Contain
 		g.metrics.containerEvents.WithLabelValues("unknown_kind").Inc()
 		return
 	}
-	m := reAppName.FindStringSubmatch(ev.GetApp())
-	if m == nil {
+	prefix, instance, ok := ParseApp(ev.GetApp())
+	if !ok {
 		g.metrics.containerEvents.WithLabelValues("not_a_service").Inc()
 		return
 	}
-	se, err := g.Store.FindServiceEnvOnHost(ctx, db.FindServiceEnvOnHostParams{HostID: s.host.ID, Column2: m[1]})
+	se, err := g.Store.FindServiceEnvOnHost(ctx, db.FindServiceEnvOnHostParams{HostID: s.host.ID, Column2: prefix, Column3: int32(instance)}) //nolint:gosec // at most 999
 	if err != nil {
 		// Normal after a service is moved or removed while its old container is still dying.
 		g.metrics.containerEvents.WithLabelValues("no_such_service").Inc()
@@ -65,7 +62,7 @@ func (g *Gateway) containerEvent(ctx context.Context, s *session, ev *pb.Contain
 	}
 
 	now := g.now()
-	key := eventKey{se.ID, kind}
+	key := eventKey{se.ID, kind, instance}
 	gate, seen := s.eventGates[key]
 	extra := min(ev.GetSuppressed(), maxSuppressed)
 	if seen && now.Sub(gate.last) < g.Cfg.EventGap {
@@ -82,6 +79,9 @@ func (g *Gateway) containerEvent(ctx context.Context, s *session, ev *pb.Contain
 	payload := map[string]any{"message": containerEventMessage(kind, ev.GetExitCode()), "container_id": clip(ev.GetContainerId(), 12)}
 	if kind == events.InstanceCrashed && ev.GetExitCode() >= 0 {
 		payload["exit_code"] = ev.GetExitCode()
+	}
+	if instance > 0 {
+		payload["instance"] = instance
 	}
 	if n := gate.suppressed + extra; n > 0 {
 		payload["suppressed"] = n

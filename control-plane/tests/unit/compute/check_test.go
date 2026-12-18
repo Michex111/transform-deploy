@@ -1,0 +1,102 @@
+package compute_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"transform-deploy/control-plane/internal/compute"
+	"transform-deploy/control-plane/internal/entitlements"
+	"transform-deploy/core/spec"
+)
+
+type plansByOrg struct {
+	plans []entitlements.Plan
+	of    map[uuid.UUID]string
+}
+
+func (p plansByOrg) OrgPlan(_ context.Context, org uuid.UUID) (entitlements.Plan, error) {
+	for _, pl := range p.plans {
+		if pl.ID == p.of[org] {
+			return pl, nil
+		}
+	}
+	return entitlements.Plan{}, errors.New("no plan")
+}
+func (p plansByOrg) Plans(context.Context) ([]entitlements.Plan, error) { return p.plans, nil }
+
+func checker() (entitlements.Checker, uuid.UUID, uuid.UUID) {
+	free, starter := uuid.New(), uuid.New()
+	src := plansByOrg{of: map[uuid.UUID]string{free: "free", starter: "starter"}, plans: []entitlements.Plan{
+		{ID: "free", Rank: 10, Limits: entitlements.Limits{MaxInstances: 1, InstanceTypes: []string{"free"}}},
+		{ID: "starter", Rank: 20, Limits: entitlements.Limits{MaxInstances: 2, InstanceTypes: []string{"free", "starter"}}},
+		{ID: "pro", Rank: 30, Limits: entitlements.Limits{MaxInstances: 10, InstanceTypes: []string{"free", "starter", "standard", "pro"}}},
+	}}
+	return entitlements.New(src), free, starter
+}
+
+func TestAServiceMayAskOnlyForWhatItsPlanAndTheCatalogOffer(t *testing.T) {
+	plans, free, starter := checker()
+	ctx := context.Background()
+	cat := compute.Default()
+	required := func(err error) string {
+		re, ok := entitlements.IsRequired(err)
+		if !ok {
+			t.Fatalf("not a plan refusal: %v", err)
+		}
+		return re.Required
+	}
+	if err := cat.Check(ctx, plans, free, compute.Want{Instances: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Check(ctx, plans, free, compute.Want{Type: "free", Instances: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Check(ctx, plans, free, compute.Want{Instances: 2}); required(err) != "starter" {
+		t.Fatalf("%v", err)
+	}
+	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "standard"}); required(err) != "pro" {
+		t.Fatalf("%v", err)
+	}
+	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "starter", Instances: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Check(ctx, plans, starter, compute.Want{Instances: 3}); required(err) != "pro" {
+		t.Fatalf("%v", err)
+	}
+	var ie *compute.InvalidError
+	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "huge"}); !errors.As(err, &ie) {
+		t.Fatalf("%v", err)
+	}
+	// Limits must fit the size they run in.
+	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "starter", Memory: 1 << 30}); !errors.As(err, &ie) {
+		t.Fatalf("%v", err)
+	}
+	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "starter", CPU: 2}); !errors.As(err, &ie) {
+		t.Fatalf("%v", err)
+	}
+	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "starter", CPU: 0.5, Memory: 256 << 20}); err != nil {
+		t.Fatal(err)
+	}
+	// Limits alone, with no size, are not for the catalog to judge.
+	if err := cat.Check(ctx, plans, free, compute.Want{CPU: 8, Memory: 64 << 30}); err != nil {
+		t.Fatal(err)
+	}
+	// No catalog means the built-in one.
+	var none *compute.Catalog
+	if err := none.Check(ctx, plans, free, compute.Want{Type: "free"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWantReadsTheRunSection(t *testing.T) {
+	w := compute.WantOf(spec.Run{InstanceType: "starter", Instances: 3, Resources: spec.Resources{CPU: 0.5, Memory: "512Mi"}})
+	if w.Type != "starter" || w.Instances != 3 || w.CPU != 0.5 || w.Memory != 512<<20 {
+		t.Fatalf("%+v", w)
+	}
+	if w := compute.WantOf(spec.Run{}); w.Instances != 1 || w.Type != "" {
+		t.Fatalf("%+v", w)
+	}
+}

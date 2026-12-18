@@ -53,6 +53,8 @@ func ReleaseKey(artifact string, svc *spec.Service, envVersion int64) string {
 func ReleaseKeyJSON(artifact string, runtimeSpec []byte, envVersion int64) string {
 	// Stored copies may have been through jsonb, which does not keep bytes.
 	if rs, err := spec.ParseRuntimeSpec(runtimeSpec); err == nil {
+		// How many copies run is not part of the release: scaling must not restart what already runs.
+		rs.Instances = 0
 		runtimeSpec = rs.CanonicalJSON()
 	}
 	h := sha256.New()

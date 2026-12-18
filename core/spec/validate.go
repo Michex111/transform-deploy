@@ -14,12 +14,13 @@ import (
 )
 
 var (
-	reServiceName = regexp.MustCompile(`^[a-z]([a-z0-9-]{0,30}[a-z0-9])?$`)
-	reStage       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
-	reArgKey      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
-	reEnvName     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
-	reImage       = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,254}$`)
-	reSecretish   = regexp.MustCompile(`(?i)(secret|token|passw(or)?d|api_?key|private_?key|credential)`)
+	reServiceName  = regexp.MustCompile(`^[a-z]([a-z0-9-]{0,30}[a-z0-9])?$`)
+	reInstanceType = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,29}$`)
+	reStage        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
+	reArgKey       = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+	reEnvName      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+	reImage        = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,254}$`)
+	reSecretish    = regexp.MustCompile(`(?i)(secret|token|passw(or)?d|api_?key|private_?key|credential)`)
 )
 
 // Health defaults, applied when a field is omitted.
@@ -170,6 +171,12 @@ func (v *validator) container(at func(...any) []any, label func(...string) strin
 			v.errf(at("run", "resources", "memory"), label("run", "resources", "memory"), "memory must be between 6Mi and 1Ti")
 		}
 	}
+	if r.Instances < 0 || r.Instances > MaxInstances {
+		v.errf(at("run", "instances"), label("run", "instances"), "instances must be between 1 and %d", MaxInstances)
+	}
+	if r.InstanceType != "" && !reInstanceType.MatchString(r.InstanceType) {
+		v.errf(at("run", "instance_type"), label("run", "instance_type"), "%q is not an instance type name", r.InstanceType)
+	}
 	if r.Command != "" {
 		if _, err := SplitCommand(r.Command); err != nil {
 			v.errf(at("run", "command"), label("run", "command"), "%v", err)
@@ -263,7 +270,8 @@ func (v *validator) static(at func(...any) []any, label func(...string) string, 
 }
 
 func runIsZero(r Run) bool {
-	return r.Port == 0 && r.Command == "" && r.Health == nil && r.Resources == (Resources{}) && len(r.Secrets) == 0
+	return r.Port == 0 && r.Command == "" && r.Health == nil && r.Resources == (Resources{}) && len(r.Secrets) == 0 &&
+		r.InstanceType == "" && r.Instances == 0
 }
 
 // repoPath checks a repository-relative path and returns its cleaned form.

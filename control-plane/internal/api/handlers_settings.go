@@ -11,6 +11,7 @@ import (
 
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/compute"
 	"transform-deploy/control-plane/internal/events"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
@@ -151,8 +152,19 @@ func (s *Server) UpdateServiceSettings(ctx context.Context, req apigen.UpdateSer
 		if len(overrides) > maxOverrides {
 			return errUnprocessable("too_many_overrides", "at most 20 settings can be overridden")
 		}
-		if _, err := spec.ApplyOverrides(se.ServiceName, &base, overrides); err != nil {
+		eff, err := spec.ApplyOverrides(se.ServiceName, &base, overrides)
+		if err != nil {
 			return errUnprocessable("invalid_settings", err.Error())
+		}
+		if eff.Type == spec.TypeContainer {
+			// The size and the number of copies are what a plan allows; everything else is free.
+			if err := s.Instances.Check(ctx, s.plans(), a.Org.ID, compute.WantOf(eff.Run)); err != nil {
+				var ie *compute.InvalidError
+				if errors.As(err, &ie) {
+					return errUnprocessable("invalid_settings", ie.Error())
+				}
+				return err
+			}
 		}
 		raw, _ := json.Marshal(overrides)
 		if _, err := q.UpsertServiceEnvSettings(ctx, db.UpsertServiceEnvSettingsParams{

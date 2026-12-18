@@ -82,6 +82,8 @@
       "properties": {
         "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "command": { "type": "string", "maxLength": 4096, "description": "Replaces the image's default command. Split like a shell would (quotes, backslashes) but never run through a shell." },
+        "instance_type": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,29}$", "description": "A size from the platform's catalog, such as starter. It sets each instance's CPU and memory." },
+        "instances": { "type": "integer", "minimum": 1, "maximum": 100, "description": "How many copies of the service run." },
         "health": { "$ref": "#/$defs/health" },
         "resources": {
           "type": "object",

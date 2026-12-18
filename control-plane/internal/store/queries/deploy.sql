@@ -55,7 +55,7 @@ select se.*, s.name as service_name, s.type as service_type, s.status as service
 from service_envs se
 join services s on s.id = se.service_id
 join environments e on e.id = se.environment_id
-left join deployment_targets t on t.deployment_id = se.current_deployment_id
+left join deployment_targets t on t.deployment_id = se.current_deployment_id and t.instance = 0
 left join hosts h on h.id = t.host_id
 where se.org_id = $1
   and (sqlc.narg('project_id')::uuid is null or se.project_id = sqlc.narg('project_id')::uuid)
@@ -122,20 +122,48 @@ returning *;
 -- The deployed pointer moves only when a deployment succeeded.
 update service_envs
 set deployed_release_key = $2, deployed_content_key = $3, last_deployed_sha = $4,
-    current_build_id = $5, current_deployment_id = $6
+    current_build_id = $5, current_deployment_id = $6, deployed_instances = $7
 where id = $1;
 
 -- name: InsertDeploymentTarget :one
-insert into deployment_targets (org_id, deployment_id, host_id, request_id, app, port, host_ip)
-values ($1, $2, $3, $4, $5, $6, sqlc.narg('host_ip'))
+insert into deployment_targets (org_id, deployment_id, host_id, request_id, app, port, host_ip, instance)
+values ($1, $2, $3, $4, $5, $6, sqlc.narg('host_ip'), sqlc.arg('instance')::int)
+returning *;
+
+-- name: InsertKeptDeploymentTarget :one
+-- An instance a deployment leaves running as it is. It is already succeeded, since nothing is sent to it.
+insert into deployment_targets (org_id, deployment_id, host_id, request_id, app, port, host_ip, instance, kept, status, finished_at)
+values ($1, $2, $3, $4, $5, $6, sqlc.narg('host_ip'), sqlc.arg('instance')::int, true, 'succeeded', sqlc.arg('running_since')::timestamptz)
 returning *;
 
 -- name: GetDeploymentTarget :one
-select * from deployment_targets where deployment_id = $1 order by created_at desc limit 1;
+-- One target of the deployment: the first instance (the only one unless the service runs several).
+select * from deployment_targets where deployment_id = $1 order by instance, created_at desc limit 1;
+
+-- name: GetDeploymentTargetOfInstance :one
+select * from deployment_targets where deployment_id = $1 and instance = $2;
 
 -- name: ListDeploymentTargets :many
 select t.*, h.name as host_name from deployment_targets t join hosts h on h.id = t.host_id
-where t.deployment_id = $1 order by t.created_at;
+where t.deployment_id = $1 order by t.instance, t.created_at;
+
+-- name: ListTargetsOfDeployment :many
+select * from deployment_targets where deployment_id = $1 order by instance, created_at;
+
+-- name: ClearDrainingOfDeployment :exec
+update deployment_targets set draining_at = null where deployment_id = $1 and draining_at is not null;
+
+-- name: SetTargetDraining :exec
+-- Takes an instance out of the router's rotation (draining) or puts it back.
+update deployment_targets set draining_at = case when sqlc.arg('draining')::bool then now() end where id = $1;
+
+-- name: ClearStaleDraining :execrows
+-- A rollout that died with an instance out of rotation must not leave it there: only a deployment in
+-- progress has a reason to drain anything.
+update deployment_targets t set draining_at = null
+from deployments d
+where d.id = t.deployment_id and t.draining_at is not null and t.draining_at < now() - interval '1 minute'
+  and not exists (select 1 from deployments x where x.service_env_id = d.service_env_id and x.status = 'in_progress');
 
 -- name: FinishDeploymentTarget :exec
 update deployment_targets
@@ -161,27 +189,27 @@ where not exists (
 select * from deployment_events where org_id = $1 and deployment_id = $2 order by id limit $3;
 
 -- name: GetPortAllocationOnHost :one
-select * from port_allocations where host_id = $1 and service_env_id = $2;
+select * from port_allocations where host_id = $1 and service_env_id = $2 and instance = $3;
 
 -- name: LockHostPorts :exec
 select pg_advisory_xact_lock(hashtextextended('ports:' || $1::text, 0));
 
 -- name: AllocatePort :one
 -- The lowest free port of the range on the host, or no row when the range is full.
-insert into port_allocations (host_id, port, service_env_id)
-select $1, p, $2 from generate_series($3::int, $4::int) as p
+insert into port_allocations (host_id, port, service_env_id, instance)
+select $1, p, $2, sqlc.arg('instance')::int from generate_series($3::int, $4::int) as p
 where not exists (select 1 from port_allocations a where a.host_id = $1 and a.port = p)
 order by p
 limit 1
 returning *;
 
 -- name: DeletePortAllocation :exec
-delete from port_allocations where host_id = $1 and service_env_id = $2;
+delete from port_allocations where host_id = $1 and service_env_id = $2 and instance = $3;
 
 -- name: ListReservations :many
 -- What is running or about to run on each host, for placement: the runtime spec of the
 -- deployment in flight, else of the one that is live (null when neither is known yet).
-select a.host_id, a.service_env_id,
+select a.host_id, a.service_env_id, a.instance,
        coalesce(
            (select d.runtime_spec from deployments d where d.service_env_id = a.service_env_id and d.status = 'in_progress' limit 1),
            (select d.runtime_spec from deployments d where d.id = se.current_deployment_id)

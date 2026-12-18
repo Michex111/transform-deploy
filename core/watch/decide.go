@@ -1,6 +1,10 @@
 package watch
 
-import "transform-deploy/core/spec"
+import (
+	"fmt"
+
+	"transform-deploy/core/spec"
+)
 
 // Outcome of evaluating one service on a push.
 type Outcome string
@@ -20,6 +24,8 @@ const (
 type Deployed struct {
 	ReleaseKey string
 	ContentKey string
+	// Instances is how many copies run; 0 means not known, which never counts as a difference.
+	Instances int
 }
 
 // Cached is a successful build found by content key.
@@ -73,6 +79,10 @@ func Decide(in Input) Decision {
 	rk := ReleaseKey(in.Cached.Artifact, in.Service, in.EnvVersion)
 	d := Decision{ReleaseKey: rk, Artifact: in.Cached.Artifact}
 	switch {
+	case in.Deployed != nil && in.Deployed.ReleaseKey == rk && !in.Force && in.Deployed.Instances > 0 && in.Deployed.Instances != instancesOf(in.Service):
+		// The release is the same; only the number of copies changed. The deployer adds or removes
+		// instances without touching the ones that run.
+		d.Outcome, d.Reason = Redeploy, fmt.Sprintf("the number of instances changed from %d to %d", in.Deployed.Instances, instancesOf(in.Service))
 	case in.Deployed != nil && in.Deployed.ReleaseKey == rk && !in.Force:
 		d.Outcome, d.Reason = Skip, "nothing changed for this service"
 	case in.Force:
@@ -85,4 +95,12 @@ func Decide(in Input) Decision {
 		d.Outcome, d.Reason = Redeploy, "these inputs were built before (a revert or a repeat push); no rebuild needed"
 	}
 	return d
+}
+
+// instancesOf is how many copies the service asks for: one unless it says more, and only containers run copies.
+func instancesOf(s *spec.Service) int {
+	if s.Type != spec.TypeContainer {
+		return 1
+	}
+	return max(1, s.Run.Instances)
 }

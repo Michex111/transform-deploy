@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -73,6 +74,7 @@ func newWorld(t *testing.T, opts ...support.AppOption) *world {
 		gh.AppOption(), support.WithGateway(caDir),
 		support.WithEnv("CP_REGISTRY_ADDR", "registry.test:5000"),
 		support.WithEnv("CP_DEPLOY_POLL", "40ms"),
+		support.WithEnv("CP_DEPLOY_DRAIN_DELAY", "50ms"),
 		support.WithEnv("CP_DEPLOY_QUEUE_TIMEOUT", "30s"),
 		support.WithEnv("CP_DEPLOY_TIMEOUT", "30s"),
 		support.WithEnv("CP_BLOB_DIR", t.TempDir()),
@@ -353,6 +355,16 @@ func capacity(cpus int32, memMiB int64) hostOpt {
 		m := memMiB << 20
 		p.MemTotal = &m
 		p.Overridden = append(p.Overridden, "cpus", "mem_total")
+	}
+}
+
+// privateIP gives the host an address on this machine other than 127.0.0.1, so that two hosts can both publish
+// a service on the same port, as two real machines can.
+func privateIP(addr string) hostOpt {
+	return func(p *db.UpdateHostSettingsParams) {
+		ip := netip.MustParseAddr(addr)
+		p.PrivateIp = &ip
+		p.Overridden = append(p.Overridden, "private_ip")
 	}
 }
 

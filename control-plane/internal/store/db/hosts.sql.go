@@ -235,24 +235,30 @@ func (q *Queries) DeliverPending(ctx context.Context, hostID uuid.UUID) ([]Agent
 	return items, nil
 }
 
-const expectedServiceEnvs = `-- name: ExpectedServiceEnvs :many
-select service_env_id from port_allocations where host_id = $1
+const expectedApps = `-- name: ExpectedApps :many
+select service_env_id, instance from port_allocations where host_id = $1
 `
 
-// What the control plane believes runs on the host (a port allocation is made at deploy time).
-func (q *Queries) ExpectedServiceEnvs(ctx context.Context, hostID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, expectedServiceEnvs, hostID)
+type ExpectedAppsRow struct {
+	ServiceEnvID uuid.UUID
+	Instance     int32
+}
+
+// What the control plane believes runs on the host (a port allocation is made at deploy time): one app
+// per instance.
+func (q *Queries) ExpectedApps(ctx context.Context, hostID uuid.UUID) ([]ExpectedAppsRow, error) {
+	rows, err := q.db.Query(ctx, expectedApps, hostID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ExpectedAppsRow{}
 	for rows.Next() {
-		var service_env_id uuid.UUID
-		if err := rows.Scan(&service_env_id); err != nil {
+		var i ExpectedAppsRow
+		if err := rows.Scan(&i.ServiceEnvID, &i.Instance); err != nil {
 			return nil, err
 		}
-		items = append(items, service_env_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -306,12 +312,13 @@ const findServiceEnvOnHost = `-- name: FindServiceEnvOnHost :one
 select se.id, se.org_id, se.project_id
 from service_envs se
 join port_allocations pa on pa.service_env_id = se.id
-where pa.host_id = $1 and left(replace(se.id::text, '-', ''), 12) = $2::text
+where pa.host_id = $1 and left(replace(se.id::text, '-', ''), 12) = $2::text and pa.instance = $3::int
 `
 
 type FindServiceEnvOnHostParams struct {
 	HostID  uuid.UUID
 	Column2 string
+	Column3 int32
 }
 
 type FindServiceEnvOnHostRow struct {
@@ -320,10 +327,11 @@ type FindServiceEnvOnHostRow struct {
 	ProjectID uuid.UUID
 }
 
-// The service environment an agent's app name (s- and the first 12 hex digits of its id) refers to,
+// The service environment an agent's app name (s-, the first 12 hex digits of its id, and for an instance after
+// the first -N) refers to,
 // but only when that environment has a port on this host: an agent cannot speak for another host's.
 func (q *Queries) FindServiceEnvOnHost(ctx context.Context, arg FindServiceEnvOnHostParams) (FindServiceEnvOnHostRow, error) {
-	row := q.db.QueryRow(ctx, findServiceEnvOnHost, arg.HostID, arg.Column2)
+	row := q.db.QueryRow(ctx, findServiceEnvOnHost, arg.HostID, arg.Column2, arg.Column3)
 	var i FindServiceEnvOnHostRow
 	err := row.Scan(&i.ID, &i.OrgID, &i.ProjectID)
 	return i, err
@@ -716,12 +724,13 @@ func (q *Queries) ListHostEvents(ctx context.Context, arg ListHostEventsParams) 
 }
 
 const listHostServiceEnvs = `-- name: ListHostServiceEnvs :many
-select se.id, se.org_id from service_envs se join port_allocations pa on pa.service_env_id = se.id where pa.host_id = $1
+select se.id, se.org_id, pa.instance from service_envs se join port_allocations pa on pa.service_env_id = se.id where pa.host_id = $1
 `
 
 type ListHostServiceEnvsRow struct {
-	ID    uuid.UUID
-	OrgID uuid.UUID
+	ID       uuid.UUID
+	OrgID    uuid.UUID
+	Instance int32
 }
 
 // The service environments that hold a port on a host, with their organizations.
@@ -734,7 +743,7 @@ func (q *Queries) ListHostServiceEnvs(ctx context.Context, hostID uuid.UUID) ([]
 	items := []ListHostServiceEnvsRow{}
 	for rows.Next() {
 		var i ListHostServiceEnvsRow
-		if err := rows.Scan(&i.ID, &i.OrgID); err != nil {
+		if err := rows.Scan(&i.ID, &i.OrgID, &i.Instance); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

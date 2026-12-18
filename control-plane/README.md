@@ -185,6 +185,7 @@ unhealthy, so a failed deployment leaves what runs, and what the control plane s
   private address are set by a platform admin for now: `PATCH /api/v1/hosts/{id}/settings` (the agent will report
   them itself later). If a service has to move, the old host is told to stop and remove its container once the
   new one is healthy.
+- **Instances.** A service can run several copies (`run.instances`, or `transform scale`), each its own container named `s-<id>` (the first) and `s-<id>-N`, with its own host port, spread over the hosts that qualify. A new release replaces them one at a time: an instance is taken out of the router's rotation, replaced and put back before the next is touched, and a failure stops the rollout there. Scaling adds or removes instances and does not restart the others. A size (`run.instance_type`, from `CP_INSTANCE_TYPES`) sets each instance's CPU and memory; the plan limits both.
 - **Ports.** Each deployment gets a host port in `CP_PORT_MIN`..`CP_PORT_MAX` (20000..29999), allocated under a
   lock so two deployments never get one port. The container sees `PORT=<its container port>`, plus
   `TRANSFORM_SERVICE`, `TRANSFORM_ENVIRONMENT` and `TRANSFORM_COMMIT`; those names and `PORT` cannot be set by users.
@@ -345,6 +346,7 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_SECRETS_KEYS` | unset | `id:base64key,...` (32-byte keys, first one wraps); turns on environment variables |
 | `CP_DEPLOY_QUEUE_TIMEOUT` / `_TIMEOUT` | `5m` / `10m` | how long a deployment may wait for a host or for the agent to take it / for the agent to finish it |
 | `CP_DEPLOY_CONCURRENCY` / `_POLL` | `20` / `1s` | deployments carried out at once per api replica / how often a running one checks its command |
+| `CP_DEPLOY_DRAIN_DELAY` | `2s` | how long an instance that is being replaced or removed stays up after the router was told to stop sending it requests |
 | `CP_CONTAINER_PIDS` | `1024` | process limit per container |
 | `CP_PORT_MIN` / `_MAX` | `20000` / `29999` | host ports handed to services (per host) |
 | `CP_SITES_BUCKET` / `_REGION` / `_ENDPOINT` / `_PREFIX` | the S3 settings above / `sites` | where agents publish static sites |

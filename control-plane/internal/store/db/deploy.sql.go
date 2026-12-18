@@ -17,7 +17,7 @@ import (
 const advanceServiceEnv = `-- name: AdvanceServiceEnv :exec
 update service_envs
 set deployed_release_key = $2, deployed_content_key = $3, last_deployed_sha = $4,
-    current_build_id = $5, current_deployment_id = $6
+    current_build_id = $5, current_deployment_id = $6, deployed_instances = $7
 where id = $1
 `
 
@@ -28,6 +28,7 @@ type AdvanceServiceEnvParams struct {
 	LastDeployedSha     *string
 	CurrentBuildID      uuid.NullUUID
 	CurrentDeploymentID uuid.NullUUID
+	DeployedInstances   int32
 }
 
 // The deployed pointer moves only when a deployment succeeded.
@@ -39,17 +40,18 @@ func (q *Queries) AdvanceServiceEnv(ctx context.Context, arg AdvanceServiceEnvPa
 		arg.LastDeployedSha,
 		arg.CurrentBuildID,
 		arg.CurrentDeploymentID,
+		arg.DeployedInstances,
 	)
 	return err
 }
 
 const allocatePort = `-- name: AllocatePort :one
-insert into port_allocations (host_id, port, service_env_id)
-select $1, p, $2 from generate_series($3::int, $4::int) as p
+insert into port_allocations (host_id, port, service_env_id, instance)
+select $1, p, $2, $5::int from generate_series($3::int, $4::int) as p
 where not exists (select 1 from port_allocations a where a.host_id = $1 and a.port = p)
 order by p
 limit 1
-returning host_id, port, service_env_id, created_at
+returning host_id, port, service_env_id, created_at, instance
 `
 
 type AllocatePortParams struct {
@@ -57,6 +59,7 @@ type AllocatePortParams struct {
 	ServiceEnvID uuid.UUID
 	Column3      int32
 	Column4      int32
+	Instance     int32
 }
 
 // The lowest free port of the range on the host, or no row when the range is full.
@@ -66,6 +69,7 @@ func (q *Queries) AllocatePort(ctx context.Context, arg AllocatePortParams) (Por
 		arg.ServiceEnvID,
 		arg.Column3,
 		arg.Column4,
+		arg.Instance,
 	)
 	var i PortAllocation
 	err := row.Scan(
@@ -73,12 +77,13 @@ func (q *Queries) AllocatePort(ctx context.Context, arg AllocatePortParams) (Por
 		&i.Port,
 		&i.ServiceEnvID,
 		&i.CreatedAt,
+		&i.Instance,
 	)
 	return i, err
 }
 
 const bumpEnvVersion = `-- name: BumpEnvVersion :one
-update service_envs set env_version = env_version + 1 where org_id = $1 and id = $2 returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at
+update service_envs set env_version = env_version + 1 where org_id = $1 and id = $2 returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances
 `
 
 type BumpEnvVersionParams struct {
@@ -105,8 +110,35 @@ func (q *Queries) BumpEnvVersion(ctx context.Context, arg BumpEnvVersionParams) 
 		&i.BaseSpec,
 		&i.SuspendedAt,
 		&i.DeletedAt,
+		&i.DeployedInstances,
 	)
 	return i, err
+}
+
+const clearDrainingOfDeployment = `-- name: ClearDrainingOfDeployment :exec
+update deployment_targets set draining_at = null where deployment_id = $1 and draining_at is not null
+`
+
+func (q *Queries) ClearDrainingOfDeployment(ctx context.Context, deploymentID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearDrainingOfDeployment, deploymentID)
+	return err
+}
+
+const clearStaleDraining = `-- name: ClearStaleDraining :execrows
+update deployment_targets t set draining_at = null
+from deployments d
+where d.id = t.deployment_id and t.draining_at is not null and t.draining_at < now() - interval '1 minute'
+  and not exists (select 1 from deployments x where x.service_env_id = d.service_env_id and x.status = 'in_progress')
+`
+
+// A rollout that died with an instance out of rotation must not leave it there: only a deployment in
+// progress has a reason to drain anything.
+func (q *Queries) ClearStaleDraining(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, clearStaleDraining)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const countEnvVars = `-- name: CountEnvVars :one
@@ -139,16 +171,17 @@ func (q *Queries) DeleteEnvVar(ctx context.Context, arg DeleteEnvVarParams) (int
 }
 
 const deletePortAllocation = `-- name: DeletePortAllocation :exec
-delete from port_allocations where host_id = $1 and service_env_id = $2
+delete from port_allocations where host_id = $1 and service_env_id = $2 and instance = $3
 `
 
 type DeletePortAllocationParams struct {
 	HostID       uuid.UUID
 	ServiceEnvID uuid.UUID
+	Instance     int32
 }
 
 func (q *Queries) DeletePortAllocation(ctx context.Context, arg DeletePortAllocationParams) error {
-	_, err := q.db.Exec(ctx, deletePortAllocation, arg.HostID, arg.ServiceEnvID)
+	_, err := q.db.Exec(ctx, deletePortAllocation, arg.HostID, arg.ServiceEnvID, arg.Instance)
 	return err
 }
 
@@ -328,9 +361,10 @@ func (q *Queries) GetDeploymentForOrg(ctx context.Context, arg GetDeploymentForO
 }
 
 const getDeploymentTarget = `-- name: GetDeploymentTarget :one
-select id, org_id, deployment_id, host_id, request_id, status, detail, created_at, finished_at, app, port, log_tail, error_code, host_ip from deployment_targets where deployment_id = $1 order by created_at desc limit 1
+select id, org_id, deployment_id, host_id, request_id, status, detail, created_at, finished_at, app, port, log_tail, error_code, host_ip, instance, kept, draining_at from deployment_targets where deployment_id = $1 order by instance, created_at desc limit 1
 `
 
+// One target of the deployment: the first instance (the only one unless the service runs several).
 func (q *Queries) GetDeploymentTarget(ctx context.Context, deploymentID uuid.UUID) (DeploymentTarget, error) {
 	row := q.db.QueryRow(ctx, getDeploymentTarget, deploymentID)
 	var i DeploymentTarget
@@ -349,6 +383,43 @@ func (q *Queries) GetDeploymentTarget(ctx context.Context, deploymentID uuid.UUI
 		&i.LogTail,
 		&i.ErrorCode,
 		&i.HostIp,
+		&i.Instance,
+		&i.Kept,
+		&i.DrainingAt,
+	)
+	return i, err
+}
+
+const getDeploymentTargetOfInstance = `-- name: GetDeploymentTargetOfInstance :one
+select id, org_id, deployment_id, host_id, request_id, status, detail, created_at, finished_at, app, port, log_tail, error_code, host_ip, instance, kept, draining_at from deployment_targets where deployment_id = $1 and instance = $2
+`
+
+type GetDeploymentTargetOfInstanceParams struct {
+	DeploymentID uuid.UUID
+	Instance     int32
+}
+
+func (q *Queries) GetDeploymentTargetOfInstance(ctx context.Context, arg GetDeploymentTargetOfInstanceParams) (DeploymentTarget, error) {
+	row := q.db.QueryRow(ctx, getDeploymentTargetOfInstance, arg.DeploymentID, arg.Instance)
+	var i DeploymentTarget
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.DeploymentID,
+		&i.HostID,
+		&i.RequestID,
+		&i.Status,
+		&i.Detail,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.App,
+		&i.Port,
+		&i.LogTail,
+		&i.ErrorCode,
+		&i.HostIp,
+		&i.Instance,
+		&i.Kept,
+		&i.DrainingAt,
 	)
 	return i, err
 }
@@ -408,28 +479,30 @@ func (q *Queries) GetOrgKey(ctx context.Context, orgID uuid.UUID) (OrgKey, error
 }
 
 const getPortAllocationOnHost = `-- name: GetPortAllocationOnHost :one
-select host_id, port, service_env_id, created_at from port_allocations where host_id = $1 and service_env_id = $2
+select host_id, port, service_env_id, created_at, instance from port_allocations where host_id = $1 and service_env_id = $2 and instance = $3
 `
 
 type GetPortAllocationOnHostParams struct {
 	HostID       uuid.UUID
 	ServiceEnvID uuid.UUID
+	Instance     int32
 }
 
 func (q *Queries) GetPortAllocationOnHost(ctx context.Context, arg GetPortAllocationOnHostParams) (PortAllocation, error) {
-	row := q.db.QueryRow(ctx, getPortAllocationOnHost, arg.HostID, arg.ServiceEnvID)
+	row := q.db.QueryRow(ctx, getPortAllocationOnHost, arg.HostID, arg.ServiceEnvID, arg.Instance)
 	var i PortAllocation
 	err := row.Scan(
 		&i.HostID,
 		&i.Port,
 		&i.ServiceEnvID,
 		&i.CreatedAt,
+		&i.Instance,
 	)
 	return i, err
 }
 
 const getServiceEnvDetail = `-- name: GetServiceEnvDetail :one
-select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, se.suspended_at, se.deleted_at, s.name as service_name, s.type as service_type, s.status as service_status,
+select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, se.suspended_at, se.deleted_at, se.deployed_instances, s.name as service_name, s.type as service_type, s.status as service_status,
        e.name as environment_name, e.branch as environment_branch, e.host_selector,
        p.full_name as project_name, p.default_branch
 from service_envs se
@@ -455,6 +528,7 @@ type GetServiceEnvDetailRow struct {
 	BaseSpec            []byte
 	SuspendedAt         *time.Time
 	DeletedAt           *time.Time
+	DeployedInstances   int32
 	ServiceName         string
 	ServiceType         string
 	ServiceStatus       string
@@ -485,6 +559,7 @@ func (q *Queries) GetServiceEnvDetail(ctx context.Context, id uuid.UUID) (GetSer
 		&i.BaseSpec,
 		&i.SuspendedAt,
 		&i.DeletedAt,
+		&i.DeployedInstances,
 		&i.ServiceName,
 		&i.ServiceType,
 		&i.ServiceStatus,
@@ -498,7 +573,7 @@ func (q *Queries) GetServiceEnvDetail(ctx context.Context, id uuid.UUID) (GetSer
 }
 
 const getServiceEnvForOrg = `-- name: GetServiceEnvForOrg :one
-select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at from service_envs where org_id = $1 and id = $2
+select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances from service_envs where org_id = $1 and id = $2
 `
 
 type GetServiceEnvForOrgParams struct {
@@ -525,6 +600,7 @@ func (q *Queries) GetServiceEnvForOrg(ctx context.Context, arg GetServiceEnvForO
 		&i.BaseSpec,
 		&i.SuspendedAt,
 		&i.DeletedAt,
+		&i.DeployedInstances,
 	)
 	return i, err
 }
@@ -668,9 +744,9 @@ func (q *Queries) InsertDeploymentEventOnce(ctx context.Context, arg InsertDeplo
 }
 
 const insertDeploymentTarget = `-- name: InsertDeploymentTarget :one
-insert into deployment_targets (org_id, deployment_id, host_id, request_id, app, port, host_ip)
-values ($1, $2, $3, $4, $5, $6, $7)
-returning id, org_id, deployment_id, host_id, request_id, status, detail, created_at, finished_at, app, port, log_tail, error_code, host_ip
+insert into deployment_targets (org_id, deployment_id, host_id, request_id, app, port, host_ip, instance)
+values ($1, $2, $3, $4, $5, $6, $7, $8::int)
+returning id, org_id, deployment_id, host_id, request_id, status, detail, created_at, finished_at, app, port, log_tail, error_code, host_ip, instance, kept, draining_at
 `
 
 type InsertDeploymentTargetParams struct {
@@ -681,6 +757,7 @@ type InsertDeploymentTargetParams struct {
 	App          *string
 	Port         pgtype.Int4
 	HostIp       *netip.Addr
+	Instance     int32
 }
 
 func (q *Queries) InsertDeploymentTarget(ctx context.Context, arg InsertDeploymentTargetParams) (DeploymentTarget, error) {
@@ -692,6 +769,7 @@ func (q *Queries) InsertDeploymentTarget(ctx context.Context, arg InsertDeployme
 		arg.App,
 		arg.Port,
 		arg.HostIp,
+		arg.Instance,
 	)
 	var i DeploymentTarget
 	err := row.Scan(
@@ -709,6 +787,63 @@ func (q *Queries) InsertDeploymentTarget(ctx context.Context, arg InsertDeployme
 		&i.LogTail,
 		&i.ErrorCode,
 		&i.HostIp,
+		&i.Instance,
+		&i.Kept,
+		&i.DrainingAt,
+	)
+	return i, err
+}
+
+const insertKeptDeploymentTarget = `-- name: InsertKeptDeploymentTarget :one
+insert into deployment_targets (org_id, deployment_id, host_id, request_id, app, port, host_ip, instance, kept, status, finished_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8::int, true, 'succeeded', $9::timestamptz)
+returning id, org_id, deployment_id, host_id, request_id, status, detail, created_at, finished_at, app, port, log_tail, error_code, host_ip, instance, kept, draining_at
+`
+
+type InsertKeptDeploymentTargetParams struct {
+	OrgID        uuid.UUID
+	DeploymentID uuid.UUID
+	HostID       uuid.UUID
+	RequestID    string
+	App          *string
+	Port         pgtype.Int4
+	HostIp       *netip.Addr
+	Instance     int32
+	RunningSince time.Time
+}
+
+// An instance a deployment leaves running as it is. It is already succeeded, since nothing is sent to it.
+func (q *Queries) InsertKeptDeploymentTarget(ctx context.Context, arg InsertKeptDeploymentTargetParams) (DeploymentTarget, error) {
+	row := q.db.QueryRow(ctx, insertKeptDeploymentTarget,
+		arg.OrgID,
+		arg.DeploymentID,
+		arg.HostID,
+		arg.RequestID,
+		arg.App,
+		arg.Port,
+		arg.HostIp,
+		arg.Instance,
+		arg.RunningSince,
+	)
+	var i DeploymentTarget
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.DeploymentID,
+		&i.HostID,
+		&i.RequestID,
+		&i.Status,
+		&i.Detail,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.App,
+		&i.Port,
+		&i.LogTail,
+		&i.ErrorCode,
+		&i.HostIp,
+		&i.Instance,
+		&i.Kept,
+		&i.DrainingAt,
 	)
 	return i, err
 }
@@ -882,8 +1017,8 @@ func (q *Queries) ListDeploymentEvents(ctx context.Context, arg ListDeploymentEv
 }
 
 const listDeploymentTargets = `-- name: ListDeploymentTargets :many
-select t.id, t.org_id, t.deployment_id, t.host_id, t.request_id, t.status, t.detail, t.created_at, t.finished_at, t.app, t.port, t.log_tail, t.error_code, t.host_ip, h.name as host_name from deployment_targets t join hosts h on h.id = t.host_id
-where t.deployment_id = $1 order by t.created_at
+select t.id, t.org_id, t.deployment_id, t.host_id, t.request_id, t.status, t.detail, t.created_at, t.finished_at, t.app, t.port, t.log_tail, t.error_code, t.host_ip, t.instance, t.kept, t.draining_at, h.name as host_name from deployment_targets t join hosts h on h.id = t.host_id
+where t.deployment_id = $1 order by t.instance, t.created_at
 `
 
 type ListDeploymentTargetsRow struct {
@@ -901,6 +1036,9 @@ type ListDeploymentTargetsRow struct {
 	LogTail      *string
 	ErrorCode    *string
 	HostIp       *netip.Addr
+	Instance     int32
+	Kept         bool
+	DrainingAt   *time.Time
 	HostName     string
 }
 
@@ -928,6 +1066,9 @@ func (q *Queries) ListDeploymentTargets(ctx context.Context, deploymentID uuid.U
 			&i.LogTail,
 			&i.ErrorCode,
 			&i.HostIp,
+			&i.Instance,
+			&i.Kept,
+			&i.DrainingAt,
 			&i.HostName,
 		); err != nil {
 			return nil, err
@@ -1009,7 +1150,7 @@ func (q *Queries) ListOrgKeys(ctx context.Context) ([]OrgKey, error) {
 }
 
 const listReservations = `-- name: ListReservations :many
-select a.host_id, a.service_env_id,
+select a.host_id, a.service_env_id, a.instance,
        coalesce(
            (select d.runtime_spec from deployments d where d.service_env_id = a.service_env_id and d.status = 'in_progress' limit 1),
            (select d.runtime_spec from deployments d where d.id = se.current_deployment_id)
@@ -1021,6 +1162,7 @@ join service_envs se on se.id = a.service_env_id
 type ListReservationsRow struct {
 	HostID       uuid.UUID
 	ServiceEnvID uuid.UUID
+	Instance     int32
 	RuntimeSpec  []byte
 }
 
@@ -1035,7 +1177,12 @@ func (q *Queries) ListReservations(ctx context.Context) ([]ListReservationsRow, 
 	items := []ListReservationsRow{}
 	for rows.Next() {
 		var i ListReservationsRow
-		if err := rows.Scan(&i.HostID, &i.ServiceEnvID, &i.RuntimeSpec); err != nil {
+		if err := rows.Scan(
+			&i.HostID,
+			&i.ServiceEnvID,
+			&i.Instance,
+			&i.RuntimeSpec,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1105,12 +1252,12 @@ func (q *Queries) ListServiceEnvDeployments(ctx context.Context, arg ListService
 }
 
 const listServiceEnvViews = `-- name: ListServiceEnvViews :many
-select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, se.suspended_at, se.deleted_at, s.name as service_name, s.type as service_type, s.status as service_status,
+select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, se.suspended_at, se.deleted_at, se.deployed_instances, s.name as service_name, s.type as service_type, s.status as service_status,
        e.name as environment_name, h.name as host_name, t.port as host_port
 from service_envs se
 join services s on s.id = se.service_id
 join environments e on e.id = se.environment_id
-left join deployment_targets t on t.deployment_id = se.current_deployment_id
+left join deployment_targets t on t.deployment_id = se.current_deployment_id and t.instance = 0
 left join hosts h on h.id = t.host_id
 where se.org_id = $1
   and ($2::uuid is null or se.project_id = $2::uuid)
@@ -1142,6 +1289,7 @@ type ListServiceEnvViewsRow struct {
 	BaseSpec            []byte
 	SuspendedAt         *time.Time
 	DeletedAt           *time.Time
+	DeployedInstances   int32
 	ServiceName         string
 	ServiceType         string
 	ServiceStatus       string
@@ -1181,6 +1329,7 @@ func (q *Queries) ListServiceEnvViews(ctx context.Context, arg ListServiceEnvVie
 			&i.BaseSpec,
 			&i.SuspendedAt,
 			&i.DeletedAt,
+			&i.DeployedInstances,
 			&i.ServiceName,
 			&i.ServiceType,
 			&i.ServiceStatus,
@@ -1226,6 +1375,48 @@ func (q *Queries) ListStuckDeployments(ctx context.Context, dollar_1 float64) ([
 	return items, nil
 }
 
+const listTargetsOfDeployment = `-- name: ListTargetsOfDeployment :many
+select id, org_id, deployment_id, host_id, request_id, status, detail, created_at, finished_at, app, port, log_tail, error_code, host_ip, instance, kept, draining_at from deployment_targets where deployment_id = $1 order by instance, created_at
+`
+
+func (q *Queries) ListTargetsOfDeployment(ctx context.Context, deploymentID uuid.UUID) ([]DeploymentTarget, error) {
+	rows, err := q.db.Query(ctx, listTargetsOfDeployment, deploymentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeploymentTarget{}
+	for rows.Next() {
+		var i DeploymentTarget
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.DeploymentID,
+			&i.HostID,
+			&i.RequestID,
+			&i.Status,
+			&i.Detail,
+			&i.CreatedAt,
+			&i.FinishedAt,
+			&i.App,
+			&i.Port,
+			&i.LogTail,
+			&i.ErrorCode,
+			&i.HostIp,
+			&i.Instance,
+			&i.Kept,
+			&i.DrainingAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockHostPorts = `-- name: LockHostPorts :exec
 select pg_advisory_xact_lock(hashtextextended('ports:' || $1::text, 0))
 `
@@ -1236,7 +1427,7 @@ func (q *Queries) LockHostPorts(ctx context.Context, dollar_1 string) error {
 }
 
 const lockServiceEnv = `-- name: LockServiceEnv :one
-select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at from service_envs where id = $1 for update
+select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances from service_envs where id = $1 for update
 `
 
 func (q *Queries) LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv, error) {
@@ -1258,6 +1449,7 @@ func (q *Queries) LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv,
 		&i.BaseSpec,
 		&i.SuspendedAt,
 		&i.DeletedAt,
+		&i.DeployedInstances,
 	)
 	return i, err
 }
@@ -1382,6 +1574,21 @@ type SetOrgKeyParams struct {
 
 func (q *Queries) SetOrgKey(ctx context.Context, arg SetOrgKeyParams) error {
 	_, err := q.db.Exec(ctx, setOrgKey, arg.OrgID, arg.KeyID, arg.Wrapped)
+	return err
+}
+
+const setTargetDraining = `-- name: SetTargetDraining :exec
+update deployment_targets set draining_at = case when $2::bool then now() end where id = $1
+`
+
+type SetTargetDrainingParams struct {
+	ID       uuid.UUID
+	Draining bool
+}
+
+// Takes an instance out of the router's rotation (draining) or puts it back.
+func (q *Queries) SetTargetDraining(ctx context.Context, arg SetTargetDrainingParams) error {
+	_, err := q.db.Exec(ctx, setTargetDraining, arg.ID, arg.Draining)
 	return err
 }
 

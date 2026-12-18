@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/netip"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +18,7 @@ import (
 
 	pb "transform-deploy/control-plane/gen/deployer/v1"
 	"transform-deploy/control-plane/internal/agentgw"
+	"transform-deploy/control-plane/internal/compute"
 	"transform-deploy/control-plane/internal/events"
 	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/control-plane/internal/store"
@@ -59,9 +63,8 @@ func (d *Deployer) Run(ctx context.Context, id uuid.UUID) error {
 
 // started is what start decided, for use after its transaction committed.
 type started struct {
-	dep    db.Deployment
-	target db.DeploymentTarget
-	ended  bool // the deployment ended inside start (skipped, canceled or failed)
+	dep   db.Deployment
+	ended bool // the deployment ended inside start (skipped, canceled or failed)
 }
 
 func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
@@ -112,18 +115,41 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 		case se.SuspendedAt != nil:
 			return end("skipped", "the service is suspended; resume it to deploy")
 		}
+		rs, err := spec.ParseRuntimeSpec(cur.RuntimeSpec)
+		if err != nil {
+			return end("failed", "the stored runtime configuration is unreadable: "+err.Error())
+		}
 		rk := watch.ReleaseKeyJSON(cur.Artifact, cur.RuntimeSpec, se.EnvVersion)
-		if !cur.Force && se.DeployedReleaseKey != nil && *se.DeployedReleaseKey == rk {
+		isContainer := cur.ServiceType == spec.TypeContainer
+		want := 1
+		if isContainer {
+			want = rs.Count()
+			if cur.Trigger == TriggerRollback {
+				// A rollback changes the release, not the capacity: it runs on as many instances as now.
+				want = max(1, int(se.DeployedInstances))
+			}
+		}
+		sameRelease := se.DeployedReleaseKey != nil && *se.DeployedReleaseKey == rk
+		// The release is the one running, but with a different number of copies: add or remove instances
+		// and leave the others alone.
+		scaling := isContainer && sameRelease && !cur.Force && want != int(se.DeployedInstances)
+		if !cur.Force && sameRelease && !scaling {
 			return end("skipped", "this release is already running")
 		}
 		if detail, err = q.GetServiceEnvDetail(ctx, se.ID); err != nil {
 			return err
 		}
-		rs, err := spec.ParseRuntimeSpec(cur.RuntimeSpec)
-		if err != nil {
-			return end("failed", "the stored runtime configuration is unreadable: "+err.Error())
+		var running []db.DeploymentTarget
+		if se.CurrentDeploymentID.Valid {
+			if running, err = q.ListTargetsOfDeployment(ctx, se.CurrentDeploymentID.UUID); err != nil {
+				return err
+			}
 		}
-		host, port, err := d.place(ctx, q, detail, rs, cur.ServiceType)
+		sized, err := d.sized(rs)
+		if err != nil {
+			return end("failed", err.Error())
+		}
+		plan, err := d.place(ctx, q, detail, sized, cur.ServiceType, want, running, scaling)
 		if err != nil {
 			var nh *NoHostError
 			if errors.As(err, &nh) {
@@ -143,31 +169,47 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		app := App(se.ID)
-		// The address the port will be published on is decided here and kept: the router finds the
-		// service where it was published, whatever the host's address becomes later.
-		var bind *netip.Addr
-		if cur.ServiceType == spec.TypeContainer {
-			a := netip.MustParseAddr("127.0.0.1")
-			if host.PrivateIp != nil {
-				a = *host.PrivateIp
+		for _, p := range plan {
+			if p.keep != nil {
+				since := d.now()
+				if p.keep.FinishedAt != nil {
+					since = *p.keep.FinishedAt
+				}
+				if _, err := q.InsertKeptDeploymentTarget(ctx, db.InsertKeptDeploymentTargetParams{
+					OrgID: dep.OrgID, DeploymentID: id, HostID: p.keep.HostID, RequestID: "k-" + uuid.NewString(), App: p.keep.App,
+					Port: p.keep.Port, HostIp: p.keep.HostIp, Instance: p.keep.Instance, RunningSince: since,
+				}); err != nil {
+					return err
+				}
+				continue
 			}
-			bind = &a
+			app := InstanceApp(se.ID, p.instance)
+			// The address the port will be published on is decided here and kept: the router finds the
+			// service where it was published, whatever the host's address becomes later.
+			var bind *netip.Addr
+			if isContainer {
+				a := netip.MustParseAddr("127.0.0.1")
+				if p.host.PrivateIp != nil {
+					a = *p.host.PrivateIp
+				}
+				bind = &a
+			}
+			if _, err := q.InsertDeploymentTarget(ctx, db.InsertDeploymentTargetParams{
+				OrgID: dep.OrgID, DeploymentID: id, HostID: p.host.ID, RequestID: "c-" + uuid.NewString(), App: &app,
+				Port:     pgtype.Int4{Int32: int32(p.port), Valid: p.port > 0}, //nolint:gosec // within the configured range
+				HostIp:   bind,
+				Instance: int32(p.instance), //nolint:gosec // at most MaxInstances
+			}); err != nil {
+				return err
+			}
 		}
-		tg, err := q.InsertDeploymentTarget(ctx, db.InsertDeploymentTargetParams{
-			OrgID: dep.OrgID, DeploymentID: id, HostID: host.ID, RequestID: "c-" + uuid.NewString(), App: &app,
-			Port:   pgtype.Int4{Int32: int32(port), Valid: port > 0}, //nolint:gosec // within the configured range
-			HostIp: bind,
-		})
-		if err != nil {
-			return err
-		}
-		out = started{dep: dep, target: tg}
-		if err := recordLifecycle(ctx, q, dep, events.DeployStarted, "assigned to host "+host.Name); err != nil {
+		out = started{dep: dep}
+		msg := assignment(plan, scaling, int(se.DeployedInstances))
+		if err := recordLifecycle(ctx, q, dep, events.DeployStarted, msg); err != nil {
 			return err
 		}
 		return q.InsertDeploymentEvent(ctx, db.InsertDeploymentEventParams{
-			OrgID: dep.OrgID, DeploymentID: id, Kind: "placed", Message: "assigned to host " + host.Name})
+			OrgID: dep.OrgID, DeploymentID: dep.ID, Kind: "placed", Message: msg})
 	})
 	var snooze *SnoozeError
 	if errors.As(err, &snooze) && waitingNote != "" {
@@ -186,27 +228,71 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 		return nil
 	}
 	d.report(ctx, out.dep, "in_progress", "")
-	return d.dispatch(ctx, out.dep, out.target)
+	return nil
+}
+
+// assignment says where a deployment's instances go, in a sentence for its history.
+func assignment(plan []planned, scaling bool, before int) string {
+	if len(plan) == 1 && !scaling {
+		return "assigned to host " + plan[0].host.Name
+	}
+	var added, kept, shared []string
+	onHost := map[string]int{}
+	for _, p := range plan {
+		onHost[p.host.Name]++
+		if p.keep != nil {
+			kept = append(kept, strconv.Itoa(p.instance))
+			continue
+		}
+		added = append(added, fmt.Sprintf("%d on %s", p.instance, p.host.Name))
+	}
+	for name, n := range onHost {
+		if n > 1 {
+			shared = append(shared, name)
+		}
+	}
+	sort.Strings(shared)
+	msg := fmt.Sprintf("%d instances", len(plan))
+	if scaling {
+		msg = fmt.Sprintf("scaling from %d to %d instances", before, len(plan))
+	}
+	if len(kept) > 0 {
+		msg += "; instances " + strings.Join(kept, ", ") + " keep running"
+	}
+	if len(added) > 0 {
+		msg += "; assigned: " + strings.Join(added, ", ")
+	}
+	if len(shared) > 0 {
+		msg += "; several instances share " + strings.Join(shared, ", ") + " because no other host could take them"
+	}
+	return msg
 }
 
 type portsExhausted struct{ host string }
 
 func (e *portsExhausted) Error() string { return "host " + e.host + " has no free ports left" }
 
-// place chooses the host for a deployment and, for containers, its port. It runs
-// inside start's transaction, which holds the service environment's lock.
-func (d *Deployer) place(ctx context.Context, q *db.Queries, se db.GetServiceEnvDetailRow, rs spec.RuntimeSpec, typ string) (db.Host, int, error) {
+// planned is where one instance of a deployment goes.
+type planned struct {
+	instance int
+	host     db.Host
+	port     int
+	// keep is set when the instance already runs this release and the deployment leaves it as it is.
+	keep *db.DeploymentTarget
+}
+
+// place chooses the host (and for containers, the port) of each instance of a deployment. It runs
+// inside start's transaction, which holds the service environment's lock. running is where the
+// instances of the live release are: an instance stays on its host when that still qualifies.
+func (d *Deployer) place(ctx context.Context, q *db.Queries, se db.GetServiceEnvDetailRow, rs spec.RuntimeSpec, typ string, want int,
+	running []db.DeploymentTarget, scaling bool) ([]planned, error) {
 	hosts, err := q.ListHosts(ctx)
 	if err != nil {
-		return db.Host{}, 0, err
+		return nil, err
 	}
 	res, err := q.ListReservations(ctx)
 	if err != nil {
-		return db.Host{}, 0, err
-	}
-	live, err := d.liveHost(ctx, q, se)
-	if err != nil {
-		return db.Host{}, 0, err
+		return nil, err
 	}
 	var selector map[string]string
 	_ = json.Unmarshal(se.HostSelector, &selector)
@@ -215,11 +301,29 @@ func (d *Deployer) place(ctx context.Context, q *db.Queries, se db.GetServiceEnv
 	if typ == spec.TypeContainer {
 		need = needOf(rs)
 	}
-	cands := make([]Candidate, 0, len(hosts))
 	byID := map[uuid.UUID]db.Host{}
 	for _, h := range hosts {
 		byID[h.ID] = h
-		c := Candidate{ID: h.ID, Name: h.Name, Online: h.Status == "online", Sticky: h.ID == live, Capabilities: h.Capabilities}
+	}
+	liveBy := map[int]db.DeploymentTarget{}
+	sticky := map[int]uuid.UUID{}
+	for _, t := range running {
+		liveBy[int(t.Instance)] = t
+		sticky[int(t.Instance)] = t.HostID
+	}
+	out := make([]planned, 0, want)
+	var toPlace []int
+	for i := range want {
+		if t, ok := liveBy[i]; ok && scaling {
+			out = append(out, planned{instance: i, host: byID[t.HostID], keep: &t})
+			continue
+		}
+		toPlace = append(toPlace, i)
+	}
+
+	cands := make([]Candidate, 0, len(hosts))
+	for _, h := range hosts {
+		c := Candidate{ID: h.ID, Name: h.Name, Online: h.Status == "online", Capabilities: h.Capabilities, OwnByInstance: map[int]Need{}}
 		if h.Cpus.Valid {
 			c.CPUs = float64(h.Cpus.Int32)
 		}
@@ -231,54 +335,91 @@ func (d *Deployer) place(ctx context.Context, q *db.Queries, se db.GetServiceEnv
 			if r.HostID != h.ID {
 				continue
 			}
-			n := reservationOf(r.RuntimeSpec)
+			n := d.reservationOf(r.RuntimeSpec)
 			c.ReservedCPU += n.CPU
 			c.ReservedMemory += n.Memory
 			c.Apps++
 			if r.ServiceEnvID == se.ID {
-				c.Own = n
+				c.OwnByInstance[int(r.Instance)] = n
 			}
 		}
 		cands = append(cands, c)
 	}
-	chosen, err := Place(cands, selector, need)
+	placed, err := PlaceInstances(cands, selector, need, toPlace, sticky)
 	if err != nil {
-		return db.Host{}, 0, err
+		return nil, err
 	}
-	host := byID[chosen.ID]
+	for _, p := range placed {
+		out = append(out, planned{instance: p.Instance, host: byID[p.Host.ID]})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].instance < out[j].instance })
 	if typ != spec.TypeContainer {
-		return host, 0, nil
+		return out, nil
 	}
-	if err := q.LockHostPorts(ctx, host.ID.String()); err != nil {
-		return db.Host{}, 0, err
-	}
-	a, err := q.GetPortAllocationOnHost(ctx, db.GetPortAllocationOnHostParams{HostID: host.ID, ServiceEnvID: se.ID})
-	if errors.Is(store.NotFound(err), store.ErrNotFound) {
-		a, err = q.AllocatePort(ctx, db.AllocatePortParams{
-			HostID: host.ID, ServiceEnvID: se.ID, Column3: int32(d.Cfg.PortMin), Column4: int32(d.Cfg.PortMax)}) //nolint:gosec // validated config
-		if errors.Is(store.NotFound(err), store.ErrNotFound) {
-			return db.Host{}, 0, &portsExhausted{host: host.Name}
+
+	// Ports are handed out under a lock per host, taken in one order so that two deployments placing on
+	// the same hosts cannot wait for each other.
+	locks := map[string]bool{}
+	for _, p := range out {
+		if p.keep == nil {
+			locks[p.host.ID.String()] = true
 		}
 	}
-	if err != nil {
-		return db.Host{}, 0, err
+	keys := make([]string, 0, len(locks))
+	for k := range locks {
+		keys = append(keys, k)
 	}
-	return host, int(a.Port), nil
+	sort.Strings(keys)
+	for _, k := range keys {
+		if err := q.LockHostPorts(ctx, k); err != nil {
+			return nil, err
+		}
+	}
+	for i := range out {
+		p := &out[i]
+		if p.keep != nil {
+			continue
+		}
+		a, err := q.GetPortAllocationOnHost(ctx, db.GetPortAllocationOnHostParams{HostID: p.host.ID, ServiceEnvID: se.ID, Instance: int32(p.instance)}) //nolint:gosec // at most MaxInstances
+		if errors.Is(store.NotFound(err), store.ErrNotFound) {
+			a, err = q.AllocatePort(ctx, db.AllocatePortParams{
+				HostID: p.host.ID, ServiceEnvID: se.ID, Column3: int32(d.Cfg.PortMin), Column4: int32(d.Cfg.PortMax), //nolint:gosec // validated config
+				Instance: int32(p.instance)}) //nolint:gosec // at most MaxInstances
+			if errors.Is(store.NotFound(err), store.ErrNotFound) {
+				return nil, &portsExhausted{host: p.host.Name}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		p.port = int(a.Port)
+	}
+	return out, nil
 }
 
-// liveHost is the host the service environment currently runs on, or the zero UUID.
-func (d *Deployer) liveHost(ctx context.Context, q *db.Queries, se db.GetServiceEnvDetailRow) (uuid.UUID, error) {
-	if !se.CurrentDeploymentID.Valid {
-		return uuid.Nil, nil
+// sized fills in the CPU and memory an instance type stands for, where the spec set none itself.
+func (d *Deployer) sized(rs spec.RuntimeSpec) (spec.RuntimeSpec, error) {
+	if rs.InstanceType == "" {
+		return rs, nil
 	}
-	t, err := q.GetDeploymentTarget(ctx, se.CurrentDeploymentID.UUID)
-	if errors.Is(store.NotFound(err), store.ErrNotFound) {
-		return uuid.Nil, nil
+	t, ok := d.catalog().Get(rs.InstanceType)
+	if !ok {
+		return rs, fmt.Errorf("the instance type %q is not offered by this platform", rs.InstanceType)
 	}
-	if err != nil {
-		return uuid.Nil, err
+	if rs.NanoCPUs == 0 {
+		rs.NanoCPUs = int64(math.Round(t.CPU * 1e9))
 	}
-	return t.HostID, nil
+	if rs.MemoryBytes == 0 {
+		rs.MemoryBytes = t.Memory
+	}
+	return rs, nil
+}
+
+func (d *Deployer) catalog() *compute.Catalog {
+	if d.Catalog != nil {
+		return d.Catalog
+	}
+	return compute.Default()
 }
 
 func needOf(rs spec.RuntimeSpec) Need {
@@ -296,15 +437,19 @@ func needOf(rs spec.RuntimeSpec) Need {
 	return n
 }
 
-func reservationOf(raw []byte) Need {
+// reservationOf is what a stored runtime spec has asked of its host.
+func (d *Deployer) reservationOf(raw []byte) Need {
 	rs, err := spec.ParseRuntimeSpec(raw)
 	if err != nil {
 		return Need{CPU: DefaultCPU, Memory: DefaultMemory}
 	}
+	if sized, err := d.sized(rs); err == nil {
+		rs = sized
+	}
 	return needOf(rs)
 }
 
-// dispatch assembles the deployment's command and hands it to the gateway.
+// dispatch assembles the command that deploys one instance and hands it to the gateway.
 // Everything it needs is read again from the database, so a repeat after a crash
 // sends the very same command (the gateway ignores a repeated request id).
 func (d *Deployer) dispatch(ctx context.Context, dep db.Deployment, tg db.DeploymentTarget) error {
@@ -316,6 +461,9 @@ func (d *Deployer) dispatch(ctx context.Context, dep db.Deployment, tg db.Deploy
 	if err != nil {
 		return d.failEarly(ctx, dep, tg, "the stored runtime configuration is unreadable: "+err.Error(), nil)
 	}
+	if rs, err = d.sized(rs); err != nil {
+		return d.failEarly(ctx, dep, tg, err.Error(), nil)
+	}
 	vars, err := d.loadVars(ctx, dep.OrgID, dep.ServiceEnvID)
 	if err != nil {
 		return err
@@ -323,7 +471,7 @@ func (d *Deployer) dispatch(ctx context.Context, dep db.Deployment, tg db.Deploy
 	in := Input{
 		OrgID: dep.OrgID, ServiceID: detail.ServiceID, ServiceEnvID: dep.ServiceEnvID, ServiceName: detail.ServiceName,
 		EnvName: detail.EnvironmentName, Sha: dep.Sha, Type: dep.ServiceType, Artifact: dep.Artifact, Spec: rs, Vars: vars,
-		RegistryAddr: d.Registry.Addr,
+		RegistryAddr: d.Registry.Addr, Instance: int(tg.Instance),
 	}
 	if tg.Port.Valid {
 		in.HostPort = int(tg.Port.Int32)
@@ -362,7 +510,16 @@ func (d *Deployer) dispatch(ctx context.Context, dep db.Deployment, tg db.Deploy
 		}
 		return err
 	}
-	return d.event(ctx, dep, "submitted", "sent to the host")
+	return d.event(ctx, dep, "submitted", d.label(ctx, dep, tg)+"sent to the host")
+}
+
+// label prefixes a deployment event with the instance it is about, when the deployment has several.
+func (d *Deployer) label(ctx context.Context, dep db.Deployment, tg db.DeploymentTarget) string {
+	ts, err := d.Store.ListTargetsOfDeployment(ctx, dep.ID)
+	if err != nil || len(ts) < 2 {
+		return ""
+	}
+	return fmt.Sprintf("instance %d: ", tg.Instance)
 }
 
 func (d *Deployer) siteBucket() string {
@@ -416,16 +573,29 @@ func redact(s string, secrets []string) string {
 	return s
 }
 
-// failEarly ends a deployment whose command was never sent.
+// failEarly ends a deployment whose command for one instance was never sent.
 func (d *Deployer) failEarly(ctx context.Context, dep db.Deployment, tg db.DeploymentTarget, msg string, secrets []string) error {
 	msg = redact(msg, secrets)
-	return d.complete(ctx, dep, tg, "failed", msg, "", "CONFIG")
+	if err := d.finishTarget(ctx, dep, tg, "failed", msg, "", "CONFIG"); err != nil {
+		return err
+	}
+	return d.complete(ctx, dep, "failed", msg)
 }
 
-// await follows the deployment's command until it ends.
+// rollout is what await remembers while it works through a deployment's instances.
+type rollout struct {
+	lastProgress string
+	cancelSent   bool
+	// current is the target being waited for, and since when.
+	current uuid.UUID
+	since   time.Time
+}
+
+// await carries a deployment through its instances, one at a time (at most one instance of the
+// service is being replaced at any moment), until every one has the new release or one fails. It can
+// be called again after a crash and carries on with the instance the records say is next.
 func (d *Deployer) await(ctx context.Context, id uuid.UUID) error {
-	var lastProgress string
-	cancelSent := false
+	var r rollout
 	poll := d.Cfg.Poll
 	for {
 		dep, err := d.Store.GetDeployment(ctx, id)
@@ -435,15 +605,41 @@ func (d *Deployer) await(ctx context.Context, id uuid.UUID) error {
 		if dep.Status != "in_progress" {
 			return nil
 		}
-		tg, err := d.Store.GetDeploymentTarget(ctx, id)
+		targets, err := d.Store.ListTargetsOfDeployment(ctx, id)
 		if err != nil {
 			return err
+		}
+		var tg *db.DeploymentTarget
+		work := 0
+		for i := range targets {
+			if !targets[i].Kept {
+				work++
+			}
+			if tg == nil && !targets[i].Kept && targets[i].FinishedAt == nil {
+				tg = &targets[i]
+			}
+		}
+		if tg == nil {
+			return d.complete(ctx, dep, "succeeded", "")
+		}
+		if r.current != tg.ID {
+			r = rollout{current: tg.ID, since: d.now()}
+		}
+		multi := len(targets) > 1
+		prefix := ""
+		if multi {
+			prefix = fmt.Sprintf("instance %d: ", tg.Instance)
+		}
+		if tg.Status == "pending" {
+			if err := d.drain(ctx, dep, *tg, targets); err != nil {
+				return err
+			}
 		}
 		cmd, err := d.Gateway.Command(ctx, tg.RequestID)
 		switch {
 		case errors.Is(err, agentgw.ErrHostNotFound):
 			// Recorded but never sent: we crashed in between. Send it now.
-			if err := d.dispatch(ctx, dep, tg); err != nil {
+			if err := d.dispatch(ctx, dep, *tg); err != nil {
 				return err
 			}
 			continue
@@ -451,35 +647,52 @@ func (d *Deployer) await(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 
-		if dep.CancelRequestedAt != nil && !cancelSent {
-			cancelSent = true
+		if dep.CancelRequestedAt != nil && !r.cancelSent {
+			r.cancelSent = true
 			if err := d.Gateway.Cancel(ctx, tg.RequestID); err != nil {
 				d.Log.WarnContext(ctx, "cancel a deployment command", "deployment_id", id.String(), "err", err)
 			}
 			continue
 		}
-		if p := string(cmd.Progress); p != "" && p != lastProgress {
-			lastProgress = p
+		if p := string(cmd.Progress); p != "" && p != r.lastProgress {
+			r.lastProgress = p
 			var pr struct{ Phase, Detail string }
 			_ = json.Unmarshal(cmd.Progress, &pr)
 			if cmd.Status == "accepted" || pr.Phase != "" {
-				_ = d.event(ctx, dep, "progress", strings.TrimSpace(pr.Phase+" "+pr.Detail))
+				_ = d.event(ctx, dep, "progress", prefix+strings.TrimSpace(pr.Phase+" "+pr.Detail))
 			}
 		}
 		if cmd.Status == "accepted" && tg.Status == "pending" {
 			_ = d.Store.SetDeploymentTargetStatus(ctx, db.SetDeploymentTargetStatusParams{ID: tg.ID, Status: "running"})
-			_ = d.event(ctx, dep, "accepted", "the host started the deployment")
+			_ = d.event(ctx, dep, "accepted", prefix+"the host started the deployment")
 		}
 
+		// fail ends the deployment at this instance: the host rolled it back on its own, the instances
+		// that were not reached are left as they are, and the ones already replaced run the new release.
+		fail := func(status, msg, tail, code string) error {
+			if err := d.finishTarget(ctx, dep, *tg, status, msg, tail, code); err != nil {
+				return err
+			}
+			if multi && tg.Instance > 0 && status == "failed" {
+				msg = fmt.Sprintf("instance %d failed (%s); the %d before it already run the new release, the others still run the old one", tg.Instance, msg, tg.Instance)
+			} else if multi && status == "failed" {
+				msg = fmt.Sprintf("instance %d failed (%s); the others still run the old release", tg.Instance, msg)
+			}
+			return d.complete(ctx, dep, status, msg)
+		}
 		switch cmd.Status {
 		case "succeeded":
-			return d.complete(ctx, dep, tg, "succeeded", "", "", "")
+			if err := d.finishTarget(ctx, dep, *tg, "succeeded", "", "", ""); err != nil {
+				return err
+			}
+			d.undrain(ctx, dep, *tg, targets)
+			continue
 		case "canceled":
-			return d.complete(ctx, dep, tg, "canceled", "canceled", "", "CANCELLED")
+			return fail("canceled", "canceled", "", "CANCELLED")
 		case "expired":
-			return d.complete(ctx, dep, tg, "failed", "the host did not take the deployment in time (is it online?)", "", "UNDELIVERABLE")
+			return fail("failed", "the host did not take the deployment in time (is it online?)", "", "UNDELIVERABLE")
 		case "interrupted":
-			return d.complete(ctx, dep, tg, "failed", "the connection to the host was lost while it was deploying; deploy again to be sure of its state", "", "INTERRUPTED")
+			return fail("failed", "the connection to the host was lost while it was deploying; deploy again to be sure of its state", "", "INTERRUPTED")
 		case "failed":
 			var e struct{ Code, Message, Detail string }
 			_ = json.Unmarshal(cmd.Error, &e)
@@ -490,12 +703,12 @@ func (d *Deployer) await(ctx context.Context, id uuid.UUID) error {
 			if e.Code == pb.ErrorCode_CANCELLED.String() {
 				status = "canceled"
 			}
-			return d.complete(ctx, dep, tg, status, msg, e.Detail, e.Code)
+			return fail(status, msg, e.Detail, e.Code)
 		}
 
-		if limit := d.Cfg.QueueTimeout + d.Cfg.RunTimeout; dep.StartedAt != nil && d.now().Sub(*dep.StartedAt) > limit {
+		if limit := d.Cfg.QueueTimeout + d.Cfg.RunTimeout; d.now().Sub(r.since) > limit {
 			_ = d.Gateway.Cancel(ctx, tg.RequestID)
-			return d.complete(ctx, dep, tg, "failed", fmt.Sprintf("the host did not finish within %s", limit), "", "TIMEOUT")
+			return fail("failed", fmt.Sprintf("the host did not finish within %s", limit), "", "TIMEOUT")
 		}
 		select {
 		case <-ctx.Done():
@@ -505,14 +718,94 @@ func (d *Deployer) await(ctx context.Context, id uuid.UUID) error {
 	}
 }
 
-// complete records how a deployment ended. Only a success moves what is
-// deployed; a failure leaves the service environment as it was (the host rolled
-// back on its own), and gives back a port that nothing ended up using.
-func (d *Deployer) complete(ctx context.Context, dep db.Deployment, tg db.DeploymentTarget, status, msg, logTail, code string) error {
+// liveTarget is the target of the live release that this instance replaces in place: the same instance on
+// the same host and port. It is nil when the instance is new or moves.
+func (d *Deployer) liveTarget(ctx context.Context, dep db.Deployment, tg db.DeploymentTarget) *db.DeploymentTarget {
+	se, err := d.Store.GetServiceEnvDetail(ctx, dep.ServiceEnvID)
+	if err != nil || !se.CurrentDeploymentID.Valid {
+		return nil
+	}
+	live, err := d.Store.GetDeploymentTargetOfInstance(ctx, db.GetDeploymentTargetOfInstanceParams{DeploymentID: se.CurrentDeploymentID.UUID, Instance: tg.Instance})
+	if err != nil || live.HostID != tg.HostID || live.Port != tg.Port {
+		return nil
+	}
+	return &live
+}
+
+// drain takes the instance that is about to be replaced out of the router's rotation, and waits for the
+// router to notice, so that the swap does not drop requests. It does nothing when the service has no
+// other instance to take the traffic: a single instance is replaced as it always was.
+func (d *Deployer) drain(ctx context.Context, dep db.Deployment, tg db.DeploymentTarget, targets []db.DeploymentTarget) error {
+	if len(targets) < 2 || dep.ServiceType != spec.TypeContainer {
+		return nil
+	}
+	live := d.liveTarget(ctx, dep, tg)
+	if live == nil || live.DrainingAt != nil {
+		return nil
+	}
+	se, err := d.Store.GetServiceEnvDetail(ctx, dep.ServiceEnvID)
+	if err != nil {
+		return err
+	}
+	serving, err := d.Store.ListTargetsOfDeployment(ctx, se.CurrentDeploymentID.UUID)
+	if err != nil {
+		return err
+	}
+	if len(serving) < 2 {
+		return nil
+	}
+	if err := d.Store.SetTargetDraining(ctx, db.SetTargetDrainingParams{ID: live.ID, Draining: true}); err != nil {
+		return err
+	}
+	_ = d.event(ctx, dep, "draining", fmt.Sprintf("instance %d: taken out of rotation while it is replaced", tg.Instance))
+	return d.wait(ctx, d.Cfg.DrainDelay)
+}
+
+// undrain puts a replaced instance back in the router's rotation.
+func (d *Deployer) undrain(ctx context.Context, dep db.Deployment, tg db.DeploymentTarget, _ []db.DeploymentTarget) {
+	live := d.liveTarget(ctx, dep, tg)
+	if live == nil || live.DrainingAt == nil {
+		return
+	}
+	if err := d.Store.SetTargetDraining(ctx, db.SetTargetDrainingParams{ID: live.ID, Draining: false}); err != nil {
+		d.Log.WarnContext(ctx, "put an instance back in rotation", "deployment_id", dep.ID.String(), "err", err)
+	}
+}
+
+// wait sleeps for the delay, or until the context ends.
+func (d *Deployer) wait(ctx context.Context, delay time.Duration) error {
+	if delay <= 0 {
+		return nil
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(delay):
+		return nil
+	}
+}
+
+// finishTarget records how one instance's command ended.
+func (d *Deployer) finishTarget(ctx context.Context, dep db.Deployment, tg db.DeploymentTarget, status, msg, logTail, code string) error {
+	msg, logTail = d.scrub(ctx, dep, status, msg, logTail)
+	var detail, tail, errCode *string
+	if msg != "" {
+		detail = &msg
+	}
+	if logTail != "" {
+		tail = &logTail
+	}
+	if code != "" {
+		errCode = &code
+	}
+	return d.Store.FinishDeploymentTarget(ctx, db.FinishDeploymentTargetParams{ID: tg.ID, Status: status, Detail: detail, LogTail: tail, ErrorCode: errCode})
+}
+
+// scrub removes secrets from what a host sent back, and bounds it. What a host sends back may quote the
+// environment it was given: the host redacts what it was told is secret, and this is the second line of defence.
+func (d *Deployer) scrub(ctx context.Context, dep db.Deployment, status, msg, logTail string) (string, string) {
 	var secrets []string
 	if status != "succeeded" {
-		// What a host sends back may quote the environment it was given. The host
-		// redacts what it was told is secret; this is the second line of defence.
 		if vars, err := d.loadVars(ctx, dep.OrgID, dep.ServiceEnvID); err == nil {
 			rs, _ := spec.ParseRuntimeSpec(dep.RuntimeSpec)
 			secrets = secretValues(vars, rs)
@@ -522,10 +815,24 @@ func (d *Deployer) complete(ctx context.Context, dep db.Deployment, tg db.Deploy
 	if len(logTail) > maxLogTail {
 		logTail = logTail[len(logTail)-maxLogTail:]
 	}
-	var stopOld *db.DeploymentTarget
+	return msg, logTail
+}
+
+// stop is a container to remove from a host.
+type stop struct {
+	host uuid.UUID
+	app  string
+}
+
+// complete records how a deployment ended. Only a success moves what is deployed (and the number of
+// instances); a failure leaves the service environment as it was, and gives back the ports of attempts
+// that nothing live uses and the containers they started.
+func (d *Deployer) complete(ctx context.Context, dep db.Deployment, status, msg string) error {
+	msg, _ = d.scrub(ctx, dep, status, msg, "")
+	var stops []stop
 	var finished db.Deployment
 	err := d.Store.WithPgxTx(ctx, func(_ pgx.Tx, q *db.Queries) error {
-		stopOld = nil
+		stops = nil
 		se, err := q.LockServiceEnv(ctx, dep.ServiceEnvID)
 		if err != nil {
 			return err
@@ -542,25 +849,30 @@ func (d *Deployer) complete(ctx context.Context, dep db.Deployment, tg db.Deploy
 			return err
 		}
 		finished = cur
-		var tgDetail, tgTail, tgCode *string
-		if msg != "" {
-			tgDetail = &msg
-		}
-		if logTail != "" {
-			tgTail = &logTail
-		}
-		if code != "" {
-			tgCode = &code
-		}
-		if err := q.FinishDeploymentTarget(ctx, db.FinishDeploymentTargetParams{ID: tg.ID, Status: status, Detail: tgDetail, LogTail: tgTail, ErrorCode: tgCode}); err != nil {
+		targets, err := q.ListTargetsOfDeployment(ctx, dep.ID)
+		if err != nil {
 			return err
 		}
-		var prev uuid.UUID
-		if se.CurrentDeploymentID.Valid {
-			if t, err := q.GetDeploymentTarget(ctx, se.CurrentDeploymentID.UUID); err == nil {
-				prev = t.HostID
+		// Instances the deployment never reached are not left looking as if they were still to come.
+		for _, t := range targets {
+			if t.FinishedAt == nil {
+				note := "not attempted"
+				if err := q.FinishDeploymentTarget(ctx, db.FinishDeploymentTargetParams{ID: t.ID, Status: "canceled", Detail: &note}); err != nil {
+					return err
+				}
 			}
 		}
+		var live []db.DeploymentTarget
+		if se.CurrentDeploymentID.Valid {
+			if live, err = q.ListTargetsOfDeployment(ctx, se.CurrentDeploymentID.UUID); err != nil {
+				return err
+			}
+		}
+		liveBy := map[int32]db.DeploymentTarget{}
+		for _, t := range live {
+			liveBy[t.Instance] = t
+		}
+		container := dep.ServiceType == spec.TypeContainer
 		if status == "succeeded" {
 			b, err := q.GetBuild(ctx, dep.BuildID)
 			if err != nil {
@@ -573,21 +885,50 @@ func (d *Deployer) complete(ctx context.Context, dep db.Deployment, tg db.Deploy
 			if err := q.AdvanceServiceEnv(ctx, db.AdvanceServiceEnvParams{
 				ID: se.ID, DeployedReleaseKey: &cur.ReleaseKey, DeployedContentKey: &b.ContentKey, LastDeployedSha: &sha,
 				CurrentBuildID: uuid.NullUUID{UUID: b.ID, Valid: true}, CurrentDeploymentID: uuid.NullUUID{UUID: dep.ID, Valid: true},
+				DeployedInstances: int32(max(1, len(targets))), //nolint:gosec // at most MaxInstances
 			}); err != nil {
 				return err
 			}
-			if prev != uuid.Nil && prev != tg.HostID && dep.ServiceType == spec.TypeContainer {
-				// It moved. The old host's container and port are released once it can be told.
-				if err := q.DeletePortAllocation(ctx, db.DeletePortAllocationParams{HostID: prev, ServiceEnvID: se.ID}); err != nil {
+			if container {
+				newBy := map[int32]db.DeploymentTarget{}
+				for _, t := range targets {
+					newBy[t.Instance] = t
+				}
+				for _, old := range live {
+					if n, ok := newBy[old.Instance]; ok && n.HostID == old.HostID {
+						continue
+					}
+					// Removed or moved: its container and port are released once it can be told.
+					if err := q.DeletePortAllocation(ctx, db.DeletePortAllocationParams{HostID: old.HostID, ServiceEnvID: se.ID, Instance: old.Instance}); err != nil {
+						return err
+					}
+					if old.App != nil {
+						stops = append(stops, stop{old.HostID, *old.App})
+					}
+				}
+			}
+		} else if container {
+			for _, t := range targets {
+				if t.Kept {
+					continue
+				}
+				if l, ok := liveBy[t.Instance]; ok && l.HostID == t.HostID {
+					continue // the live instance holds this port
+				}
+				// The attempt's port was never used by anything that still runs; a container it did
+				// manage to start is stopped.
+				if err := q.DeletePortAllocation(ctx, db.DeletePortAllocationParams{HostID: t.HostID, ServiceEnvID: se.ID, Instance: t.Instance}); err != nil {
 					return err
 				}
-				old := tg
-				old.HostID = prev
-				stopOld = &old
+				if t.Status == "succeeded" && t.App != nil {
+					stops = append(stops, stop{t.HostID, *t.App})
+				}
 			}
-		} else if tg.HostID != prev && dep.ServiceType == spec.TypeContainer {
-			// The attempt's port was never used by anything that still runs.
-			if err := q.DeletePortAllocation(ctx, db.DeletePortAllocationParams{HostID: tg.HostID, ServiceEnvID: se.ID}); err != nil {
+		}
+		if se.CurrentDeploymentID.Valid {
+			// Whatever was taken out of rotation for this deployment is put back (after a success it is
+			// no longer routed at all).
+			if err := q.ClearDrainingOfDeployment(ctx, se.CurrentDeploymentID.UUID); err != nil {
 				return err
 			}
 		}
@@ -602,8 +943,15 @@ func (d *Deployer) complete(ctx context.Context, dep db.Deployment, tg db.Deploy
 	if err != nil {
 		return err
 	}
-	if stopOld != nil {
-		d.stopOnOldHost(ctx, finished, *stopOld)
+	if len(stops) > 0 {
+		if status == "succeeded" {
+			// The router stopped sending them requests when the release moved; give those already
+			// on their way time to finish before the containers go.
+			if err := d.wait(ctx, d.Cfg.DrainDelay); err != nil {
+				return err
+			}
+		}
+		d.stopApps(ctx, finished, stops)
 	}
 	if status == "succeeded" {
 		if err := d.EnsurePlatformDomain(ctx, dep.ServiceEnvID); err != nil {
@@ -614,17 +962,18 @@ func (d *Deployer) complete(ctx context.Context, dep db.Deployment, tg db.Deploy
 	return nil
 }
 
-// stopOnOldHost tells the host a service moved away from to remove its container.
-// The command waits in the outbox for as long as the host is away.
-func (d *Deployer) stopOnOldHost(ctx context.Context, dep db.Deployment, old db.DeploymentTarget) {
-	cmd := &pb.ControlMessage{Payload: &pb.ControlMessage_StopContainer{StopContainer: &pb.StopContainer{App: App(dep.ServiceEnvID), Remove: true}}}
-	if _, err := d.Gateway.SubmitAs(ctx, old.HostID, "c-"+uuid.NewString(), cmd, time.Time{}); err != nil {
-		d.Log.WarnContext(ctx, "remove the old container after a move", "deployment_id", dep.ID.String(), "err", err)
+// stopApps tells hosts to remove containers. The commands wait in the outbox for as long as a host is away.
+func (d *Deployer) stopApps(ctx context.Context, dep db.Deployment, stops []stop) {
+	for _, s := range stops {
+		cmd := &pb.ControlMessage{Payload: &pb.ControlMessage_StopContainer{StopContainer: &pb.StopContainer{App: s.app, Remove: true}}}
+		if _, err := d.Gateway.SubmitAs(ctx, s.host, "c-"+uuid.NewString(), cmd, time.Time{}); err != nil {
+			d.Log.WarnContext(ctx, "remove a container that is no longer wanted", "deployment_id", dep.ID.String(), "app", s.app, "err", err)
+		}
 	}
 }
 
-// StopRunning tells the host a service environment's container is on to remove it. A static site has
-// nothing to stop: the router stops serving it. The command waits in the outbox while the host is away.
+// StopRunning tells the hosts a service environment's containers are on to remove them. A static site has
+// nothing to stop: the router stops serving it. The commands wait in the outbox while a host is away.
 func (d *Deployer) StopRunning(ctx context.Context, serviceEnvID uuid.UUID) error {
 	se, err := d.Store.GetServiceEnvDetail(ctx, serviceEnvID)
 	if err != nil {
@@ -633,13 +982,19 @@ func (d *Deployer) StopRunning(ctx context.Context, serviceEnvID uuid.UUID) erro
 	if se.ServiceType != spec.TypeContainer || !se.CurrentDeploymentID.Valid {
 		return nil
 	}
-	tg, err := d.Store.GetDeploymentTarget(ctx, se.CurrentDeploymentID.UUID)
+	targets, err := d.Store.ListTargetsOfDeployment(ctx, se.CurrentDeploymentID.UUID)
 	if err != nil {
 		return err
 	}
-	cmd := &pb.ControlMessage{Payload: &pb.ControlMessage_StopContainer{StopContainer: &pb.StopContainer{App: App(serviceEnvID), Remove: true}}}
-	_, err = d.Gateway.SubmitAs(ctx, tg.HostID, "c-"+uuid.NewString(), cmd, time.Time{})
-	return err
+	var firstErr error
+	for _, tg := range targets {
+		app := InstanceApp(serviceEnvID, int(tg.Instance))
+		cmd := &pb.ControlMessage{Payload: &pb.ControlMessage_StopContainer{StopContainer: &pb.StopContainer{App: app, Remove: true}}}
+		if _, err := d.Gateway.SubmitAs(ctx, tg.HostID, "c-"+uuid.NewString(), cmd, time.Time{}); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
 }
 
 func (d *Deployer) report(ctx context.Context, dep db.Deployment, state, msg string) {
@@ -662,8 +1017,7 @@ func (d *Deployer) Abandon(ctx context.Context, id uuid.UUID, cause error) {
 	}
 	d.Log.ErrorContext(ctx, "deployment gave up", "deployment_id", id.String(), "err", cause)
 	const msg = "the deployment could not be carried out because of an internal error; try again"
-	tg, err := d.Store.GetDeploymentTarget(ctx, id)
-	if err != nil {
+	if dep.Status == "pending" {
 		m := msg
 		if fin, err := d.Store.FinishDeployment(ctx, db.FinishDeploymentParams{ID: id, Status: "failed", Error: &m}); err == nil {
 			if err := recordStatus(ctx, d.Store.Queries, fin, "failed", msg); err != nil {
@@ -673,7 +1027,7 @@ func (d *Deployer) Abandon(ctx context.Context, id uuid.UUID, cause error) {
 		}
 		return
 	}
-	if err := d.complete(ctx, dep, tg, "failed", msg, "", "INTERNAL"); err != nil {
+	if err := d.complete(ctx, dep, "failed", msg); err != nil {
 		d.Log.ErrorContext(ctx, "end an abandoned deployment", "deployment_id", id.String(), "err", err)
 	}
 }

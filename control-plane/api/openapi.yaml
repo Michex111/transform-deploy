@@ -795,6 +795,26 @@ paths:
               schema: { $ref: "#/components/schemas/MetricsResult" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/instances:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    get:
+      operationId: getServiceEnvInstances
+      tags: [deployments]
+      summary: How many copies of the service run, their size, and where each one is (viewer)
+      description: |
+        The live release's instances, with the host each runs on and its state as the host last reported it,
+        and the deployment that is changing them, if one is. To change the number or the size, set
+        `run.instances` or `run.instance_type` in the service's settings.
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InstancesState" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /api/v1/orgs/{org}/service-envs/{service_env_id}/env:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -1397,8 +1417,10 @@ components:
           items: { $ref: "#/components/schemas/Deployment" }
     DeploymentTarget:
       type: object
-      required: [host_id, host_name, status]
+      required: [host_id, host_name, status, instance, kept]
       properties:
+        instance: { type: integer, description: Which copy of the service this is, from 0. }
+        kept: { type: boolean, description: The instance already ran this release and was left as it was. }
         host_id: { type: string, format: uuid }
         host_name: { type: string }
         status: { type: string }
@@ -1800,6 +1822,38 @@ components:
           format: uuid
           nullable: true
           description: The push that applies the change (follow it like a deploy's); null when nothing is deployed yet
+    InstancesState:
+      type: object
+      required: [deployed, instances]
+      properties:
+        instance_type: { type: string, nullable: true, description: The size, when the service has one. }
+        cpu: { type: number, nullable: true, description: Cores each instance may use, when limited. }
+        memory_bytes: { type: integer, format: int64, nullable: true }
+        deployed: { type: integer, description: How many instances the live release runs. }
+        desired: { type: integer, nullable: true, description: How many the deployment in progress is moving to. }
+        deployment_id: { type: string, format: uuid, nullable: true, description: The deployment changing the instances, if any. }
+        instances:
+          type: array
+          items: { $ref: "#/components/schemas/ServiceInstance" }
+    ServiceInstance:
+      type: object
+      required: [instance, app, host, host_id, state, draining]
+      properties:
+        instance: { type: integer }
+        app: { type: string, description: The container's name on its host. }
+        host: { type: string }
+        host_id: { type: string, format: uuid }
+        port: { type: integer, nullable: true }
+        state:
+          type: string
+          description: |
+            running, draining (being replaced), stopped, unknown (the host has not reported it yet) or host_offline. It is what the host
+            last said: the containers it listed when it connected, and the readings it sends while they run.
+        draining: { type: boolean }
+        running_since: { type: string, format: date-time, nullable: true, description: When the release it runs was started. }
+        restarts: { type: integer, nullable: true }
+        cpu_pct: { type: number, nullable: true }
+        memory_bytes: { type: integer, format: int64, nullable: true }
     MetricSeriesName:
       type: string
       description: A series a query can ask for. The list grows with the platform.

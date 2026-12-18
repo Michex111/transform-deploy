@@ -83,6 +83,11 @@ func (e *Env) settingsCmd(args []string) int {
 		return ExitOK
 	}
 
+	return e.patchSettings(ctx, s, &c, se, path, set, unset, *wait)
+}
+
+// patchSettings changes a service's settings and, when something is deployed, follows the redeploy it causes.
+func (e *Env) patchSettings(ctx context.Context, s *session, c *common, se ServiceEnv, path string, set map[string]string, unset []string, wait bool) int {
 	body := map[string]any{}
 	if len(set) > 0 {
 		body["set"] = set
@@ -117,7 +122,7 @@ func (e *Env) settingsCmd(args []string) int {
 	if !c.json {
 		_, _ = fmt.Fprintln(e.Stdout, "Redeploying with the new settings.")
 	}
-	return e.followPush(ctx, s, c.json, *resp.PushID, []string{se.ServiceName}, *wait)
+	return e.followPush(ctx, s, c.json, *resp.PushID, []string{se.ServiceName}, wait)
 }
 
 func unknownSetting(k string) error {

@@ -217,6 +217,7 @@ func (a *App) setupDeploy(apiServer *api.Server) error {
 	dep := &deploy.Deployer{
 		Store: a.Store, Log: a.Log, Gateway: a.Gateway, Vault: vault, Jobs: a.Jobs,
 		Registry: a.Cfg.Registry, Tickets: registry.Tickets{Secret: ticketSecret}, Blob: a.Blob, Cfg: cfg, Edge: a.Cfg.Edge,
+		Catalog: a.Cfg.InstanceTypes,
 	}
 	if a.GitHub != nil {
 		dep.Reporter = &deploy.GitHubReporter{Store: a.Store, Provider: a.GitHub, Log: a.Log, PublicURL: a.Cfg.Origin()}
@@ -243,7 +244,7 @@ func (a *App) setupGitHub(mux *http.ServeMux, sessions *auth.Sessions) error {
 	}
 	jc.Resolver = &pipeline.Resolver{
 		Store: a.Store, Provider: prov, Jobs: jc, Log: a.Log,
-		Plans: entitlements.New(entitlements.StoreSource{Q: a.Store.Queries}),
+		Plans: entitlements.New(entitlements.StoreSource{Q: a.Store.Queries}), Instances: a.Cfg.InstanceTypes,
 		// http remotes are for development against a local fake only; production refuses the flag.
 		Mirror: &gitmirror.Mirror{Root: a.Cfg.MirrorDir, AllowInsecureHTTP: a.Cfg.AllowInsecureHTTP},
 	}

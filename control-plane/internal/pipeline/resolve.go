@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"transform-deploy/control-plane/internal/compute"
 	"transform-deploy/control-plane/internal/deploy"
 	"transform-deploy/control-plane/internal/entitlements"
 	"transform-deploy/control-plane/internal/gitprovider"
@@ -37,7 +38,9 @@ type Resolver struct {
 	Deploys *deploy.Deployer
 	// Plans decides whether the organization's plan allows another service; nil allows any number.
 	Plans entitlements.Checker
-	Log   *slog.Logger
+	// Instances is the catalog of instance types; the built-in one when nil.
+	Instances *compute.Catalog
+	Log       *slog.Logger
 }
 
 var supersededCheck = checkOutcome{
@@ -416,6 +419,31 @@ func (r *Resolver) evaluate(ctx context.Context, pc *pushCtx, res *spec.Result, 
 					}
 					continue
 				}
+				if r.Plans != nil && svc.Type == spec.TypeContainer {
+					// What the plan does not allow (a size or a number of copies) is not deployed. What is
+					// running is left alone, and the push says why.
+					if err := r.Instances.Check(ctx, r.Plans, pc.project.OrgID, compute.WantOf(svc.Run)); err != nil {
+						reason := "not deployed: " + err.Error()
+						var ie *compute.InvalidError
+						switch re, ok := entitlements.IsRequired(err); {
+						case ok:
+							reason = "not deployed: " + re.Detail
+							if re.Required != "" {
+								reason += "; the " + re.Required + " plan allows it"
+							}
+						case errors.As(err, &ie):
+						default:
+							return err
+						}
+						rows = append(rows, row{service: name, env: env.Name, outcome: "error", reason: reason})
+						if _, err := q.UpsertDecision(ctx, db.UpsertDecisionParams{
+							OrgID: pc.project.OrgID, PushID: pc.push.ID, ServiceID: s.ID, EnvironmentID: env.ID,
+							Outcome: "error", Reason: reason, MatchedFiles: []byte("{}")}); err != nil {
+							return err
+						}
+						continue
+					}
+				}
 				m, err := watch.NewMatcher(svc)
 				if err != nil {
 					// Validation catches bad patterns first, so this is a safety net: record the failure.
@@ -450,7 +478,8 @@ func (r *Resolver) evaluate(ctx context.Context, pc *pushCtx, res *spec.Result, 
 			pl := &plans[i]
 			in := watch.Input{Service: pl.svc, ContentKey: pl.key, EnvVersion: pl.serviceE.EnvVersion, Force: pc.push.Force}
 			if pl.serviceE.DeployedReleaseKey != nil && pl.serviceE.DeployedContentKey != nil {
-				in.Deployed = &watch.Deployed{ReleaseKey: *pl.serviceE.DeployedReleaseKey, ContentKey: *pl.serviceE.DeployedContentKey}
+				in.Deployed = &watch.Deployed{ReleaseKey: *pl.serviceE.DeployedReleaseKey, ContentKey: *pl.serviceE.DeployedContentKey,
+					Instances: int(pl.serviceE.DeployedInstances)}
 			}
 			if pl.cached != nil {
 				in.Cached = &watch.Cached{Artifact: artifactOf(*pl.cached)}

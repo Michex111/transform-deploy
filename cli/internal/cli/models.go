@@ -212,6 +212,8 @@ type Event struct {
 
 // DeploymentTarget is where a deployment ran.
 type DeploymentTarget struct {
+	Instance   int        `json:"instance"`
+	Kept       bool       `json:"kept"`
 	HostID     string     `json:"host_id"`
 	HostName   string     `json:"host_name"`
 	Status     string     `json:"status"`
@@ -263,4 +265,30 @@ type DeployHook struct {
 	Hint        string     `json:"hint"`
 	CreatedAt   time.Time  `json:"created_at"`
 	LastUsedAt  *time.Time `json:"last_used_at"`
+}
+
+// ServiceInstance is one copy of a service and where it runs.
+type ServiceInstance struct {
+	Instance     int        `json:"instance"`
+	App          string     `json:"app"`
+	Host         string     `json:"host"`
+	HostID       string     `json:"host_id"`
+	Port         *int       `json:"port"`
+	State        string     `json:"state"`
+	Draining     bool       `json:"draining"`
+	RunningSince *time.Time `json:"running_since"`
+	Restarts     *int       `json:"restarts"`
+	CPUPct       *float64   `json:"cpu_pct"`
+	MemoryBytes  *int64     `json:"memory_bytes"`
+}
+
+// InstancesState is how many copies of a service run, their size, and where each one is.
+type InstancesState struct {
+	InstanceType *string           `json:"instance_type"`
+	CPU          *float64          `json:"cpu"`
+	MemoryBytes  *int64            `json:"memory_bytes"`
+	Deployed     int               `json:"deployed"`
+	Desired      *int              `json:"desired"`
+	DeploymentID *string           `json:"deployment_id"`
+	Instances    []ServiceInstance `json:"instances"`
 }

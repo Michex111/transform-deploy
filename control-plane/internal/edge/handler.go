@@ -173,8 +173,23 @@ func remoteIP(r *http.Request) string {
 }
 
 func (h *Handler) proxy(w http.ResponseWriter, r *http.Request, rt *Route, id string) {
-	up := rt.Upstream
-	if !h.Breakers.Allow(up) {
+	h.forward(w, r, rt, id, rt.candidates())
+}
+
+// forward sends the request to the first of the candidate upstreams whose breaker lets it through. When
+// that one cannot be reached at all and the request can be sent again (it has no body that was already
+// read), the next candidate is tried: an instance that died must not fail requests while others run.
+func (h *Handler) forward(w http.ResponseWriter, r *http.Request, rt *Route, id string, cands []string) {
+	var up string
+	for len(cands) > 0 {
+		cand := cands[0]
+		cands = cands[1:]
+		if h.Breakers.Allow(cand) {
+			up = cand
+			break
+		}
+	}
+	if up == "" {
 		w.Header().Set("Retry-After", "5")
 		http.Error(w, "this service is not answering; try again shortly", http.StatusServiceUnavailable)
 		return
@@ -215,6 +230,10 @@ func (h *Handler) proxy(w http.ResponseWriter, r *http.Request, rt *Route, id st
 				return
 			case Unreachable(err):
 				h.Breakers.Failure(up)
+				if len(cands) > 0 && (r.Body == nil || r.Body == http.NoBody) {
+					h.forward(w, r, rt, id, cands)
+					return
+				}
 				http.Error(w, "this service is not reachable", http.StatusBadGateway)
 			case errors.Is(err, context.DeadlineExceeded) || isTimeout(err):
 				h.Breakers.Release(up)

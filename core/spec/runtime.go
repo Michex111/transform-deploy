@@ -25,7 +25,14 @@ type RuntimeSpec struct {
 	Secrets     []string       `json:"secrets"`
 	// Command is the argument list that replaces the image's command; empty keeps the image's.
 	Command []string `json:"command,omitempty"`
+	// InstanceType is the size from the catalog, if one was chosen.
+	InstanceType string `json:"instance_type,omitempty"`
+	// Instances is how many copies run; 0 and 1 both mean one.
+	Instances int `json:"instances,omitempty"`
 }
+
+// Count is how many instances the spec asks for: at least one.
+func (rs RuntimeSpec) Count() int { return max(1, rs.Instances) }
 
 // ParseRuntimeSpec decodes what RuntimeSpecJSON produced.
 func ParseRuntimeSpec(raw []byte) (RuntimeSpec, error) {
@@ -53,7 +60,10 @@ func ParseRuntimeSpec(raw []byte) (RuntimeSpec, error) {
 // database that stores JSON as jsonb reorders keys and adds spaces, so keys
 // computed from stored copies must go through here.
 func (rs RuntimeSpec) CanonicalJSON() []byte {
-	c := canonRun{V: canonVersion, Port: rs.Port, NanoCPUs: rs.NanoCPUs, MemoryBytes: rs.MemoryBytes, Secrets: []string{}, Command: rs.Command}
+	c := canonRun{V: canonVersion, Port: rs.Port, NanoCPUs: rs.NanoCPUs, MemoryBytes: rs.MemoryBytes, Secrets: []string{}, Command: rs.Command, InstanceType: rs.InstanceType}
+	if rs.Instances > 1 {
+		c.Instances = rs.Instances
+	}
 	if rs.Health != nil {
 		c.Health = &canonHealth{Kind: rs.Health.Kind, Path: rs.Health.Path, ExpectStatus: rs.Health.ExpectStatus,
 			TimeoutSecs: rs.Health.TimeoutSecs, IntervalSecs: rs.Health.IntervalSecs}

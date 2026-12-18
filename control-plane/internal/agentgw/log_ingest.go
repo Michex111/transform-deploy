@@ -52,12 +52,13 @@ func (g *Gateway) logBatch(ctx context.Context, s *session, b *pb.LogBatch) {
 	if g.Logs == nil {
 		return
 	}
-	m := reAppName.FindStringSubmatch(b.GetApp())
-	if m == nil {
+	prefix, instance, ok := ParseApp(b.GetApp())
+	if !ok {
 		g.metrics.logLines.WithLabelValues("not_a_service").Add(float64(len(b.GetRecords())))
 		return
 	}
-	se, err := g.Store.FindServiceEnvOnHost(ctx, db.FindServiceEnvOnHostParams{HostID: s.host.ID, Column2: m[1]})
+	inst := int32(instance) //nolint:gosec // at most 999
+	se, err := g.Store.FindServiceEnvOnHost(ctx, db.FindServiceEnvOnHostParams{HostID: s.host.ID, Column2: prefix, Column3: inst})
 	if err != nil {
 		g.metrics.logLines.WithLabelValues("no_such_service").Add(float64(len(b.GetRecords())))
 		return
@@ -84,13 +85,13 @@ func (g *Gateway) logBatch(ctx context.Context, s *session, b *pb.LogBatch) {
 		}
 		ts := time.Unix(0, r.GetTsUnixNanos()).UTC()
 		last = ts
-		lines = append(lines, logstore.Line{OrgID: se.OrgID, ServiceEnvID: se.ID, Stream: stream, TS: ts, Text: r.GetLine()})
+		lines = append(lines, logstore.Line{OrgID: se.OrgID, ServiceEnvID: se.ID, Instance: inst, Stream: stream, TS: ts, Text: r.GetLine()})
 	}
 	if dropped > 0 {
 		if last.IsZero() {
 			last = now
 		}
-		lines = append(lines, logstore.Line{OrgID: se.OrgID, ServiceEnvID: se.ID, Stream: logstore.System, TS: last,
+		lines = append(lines, logstore.Line{OrgID: se.OrgID, ServiceEnvID: se.ID, Instance: inst, Stream: logstore.System, TS: last,
 			Text: fmt.Sprintf("[transform] %d log lines were dropped here: the service wrote them faster than they can be kept", dropped)})
 		g.metrics.logLines.WithLabelValues("dropped").Add(float64(dropped))
 	}

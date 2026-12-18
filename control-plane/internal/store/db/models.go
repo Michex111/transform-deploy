@@ -169,6 +169,9 @@ type DeploymentTarget struct {
 	LogTail      *string
 	ErrorCode    *string
 	HostIp       *netip.Addr
+	Instance     int32
+	Kept         bool
+	DrainingAt   *time.Time
 }
 
 type Domain struct {
@@ -301,6 +304,7 @@ type PortAllocation struct {
 	Port         int32
 	ServiceEnvID uuid.UUID
 	CreatedAt    time.Time
+	Instance     int32
 }
 
 type Project struct {
@@ -388,6 +392,7 @@ type ServiceEnv struct {
 	BaseSpec            []byte
 	SuspendedAt         *time.Time
 	DeletedAt           *time.Time
+	DeployedInstances   int32
 }
 
 type ServiceEnvSetting struct {

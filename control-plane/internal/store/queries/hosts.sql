@@ -155,21 +155,23 @@ delete from host_apps where host_id = $1;
 -- name: ListHostApps :many
 select * from host_apps where host_id = $1 order by app;
 
--- name: ExpectedServiceEnvs :many
--- What the control plane believes runs on the host (a port allocation is made at deploy time).
-select service_env_id from port_allocations where host_id = $1;
+-- name: ExpectedApps :many
+-- What the control plane believes runs on the host (a port allocation is made at deploy time): one app
+-- per instance.
+select service_env_id, instance from port_allocations where host_id = $1;
 
 -- name: FindServiceEnvOnHost :one
--- The service environment an agent's app name (s- and the first 12 hex digits of its id) refers to,
+-- The service environment an agent's app name (s-, the first 12 hex digits of its id, and for an instance after
+-- the first -N) refers to,
 -- but only when that environment has a port on this host: an agent cannot speak for another host's.
 select se.id, se.org_id, se.project_id
 from service_envs se
 join port_allocations pa on pa.service_env_id = se.id
-where pa.host_id = $1 and left(replace(se.id::text, '-', ''), 12) = $2::text;
+where pa.host_id = $1 and left(replace(se.id::text, '-', ''), 12) = $2::text and pa.instance = $3::int;
 
 -- name: ListHostServiceEnvs :many
 -- The service environments that hold a port on a host, with their organizations.
-select se.id, se.org_id from service_envs se join port_allocations pa on pa.service_env_id = se.id where pa.host_id = $1;
+select se.id, se.org_id, pa.instance from service_envs se join port_allocations pa on pa.service_env_id = se.id where pa.host_id = $1;
 
 -- name: InsertHostEvent :exec
 insert into host_events (host_id, kind, detail) values ($1, $2, $3);

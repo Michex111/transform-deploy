@@ -15,7 +15,9 @@ const (
 	MaxWatchPatterns = 100
 	MaxArgs          = 50
 	MaxSecrets       = 100
-	MaxValueBytes    = 4 << 10
+	// MaxInstances is the most copies of a service the format allows; the plan's own cap is lower.
+	MaxInstances  = 100
+	MaxValueBytes = 4 << 10
 )
 
 // Service types.
@@ -71,6 +73,12 @@ type Run struct {
 	Health    *Health   `yaml:"health" json:"health"`
 	Resources Resources `yaml:"resources" json:"resources"`
 	Secrets   []string  `yaml:"secrets" json:"secrets"`
+	// InstanceType names a size from the platform's catalog ("starter"). It sets the CPU and memory of each
+	// instance; explicit resources must fit within it. Empty means no size: the container is unlimited unless
+	// resources say otherwise.
+	InstanceType string `yaml:"instance_type" json:"instance_type"`
+	// Instances is how many copies run, each on its own container. 0 means 1.
+	Instances int `yaml:"instances" json:"instances"`
 }
 
 // Health selects exactly one probe. Timeout and Interval are durations such as "60s".

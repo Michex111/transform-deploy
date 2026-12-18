@@ -551,7 +551,7 @@ func (q *Queries) GetPushForProject(ctx context.Context, arg GetPushForProjectPa
 }
 
 const getServiceEnvForDecision = `-- name: GetServiceEnvForDecision :one
-select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at from service_envs where service_id = $1 and environment_id = $2
+select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances from service_envs where service_id = $1 and environment_id = $2
 `
 
 type GetServiceEnvForDecisionParams struct {
@@ -578,6 +578,7 @@ func (q *Queries) GetServiceEnvForDecision(ctx context.Context, arg GetServiceEn
 		&i.BaseSpec,
 		&i.SuspendedAt,
 		&i.DeletedAt,
+		&i.DeployedInstances,
 	)
 	return i, err
 }
@@ -992,7 +993,7 @@ func (q *Queries) ListPushes(ctx context.Context, arg ListPushesParams) ([]Push,
 }
 
 const listServiceEnvsForProject = `-- name: ListServiceEnvsForProject :many
-select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, se.suspended_at, se.deleted_at, s.name as service_name, e.name as environment_name
+select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, se.suspended_at, se.deleted_at, se.deployed_instances, s.name as service_name, e.name as environment_name
 from service_envs se
 join services s on s.id = se.service_id
 join environments e on e.id = se.environment_id
@@ -1020,6 +1021,7 @@ type ListServiceEnvsForProjectRow struct {
 	BaseSpec            []byte
 	SuspendedAt         *time.Time
 	DeletedAt           *time.Time
+	DeployedInstances   int32
 	ServiceName         string
 	EnvironmentName     string
 }
@@ -1049,6 +1051,7 @@ func (q *Queries) ListServiceEnvsForProject(ctx context.Context, arg ListService
 			&i.BaseSpec,
 			&i.SuspendedAt,
 			&i.DeletedAt,
+			&i.DeployedInstances,
 			&i.ServiceName,
 			&i.EnvironmentName,
 		); err != nil {
@@ -1315,7 +1318,7 @@ func (q *Queries) UpsertService(ctx context.Context, arg UpsertServiceParams) (S
 const upsertServiceEnv = `-- name: UpsertServiceEnv :one
 insert into service_envs (org_id, project_id, service_id, environment_id) values ($1, $2, $3, $4)
 on conflict (service_id, environment_id) do update set service_id = excluded.service_id
-returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at
+returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances
 `
 
 type UpsertServiceEnvParams struct {
@@ -1349,6 +1352,7 @@ func (q *Queries) UpsertServiceEnv(ctx context.Context, arg UpsertServiceEnvPara
 		&i.BaseSpec,
 		&i.SuspendedAt,
 		&i.DeletedAt,
+		&i.DeployedInstances,
 	)
 	return i, err
 }

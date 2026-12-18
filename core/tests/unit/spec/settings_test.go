@@ -193,3 +193,50 @@ func TestDescribeSaysWhereEachValueComesFrom(t *testing.T) {
 		}
 	}
 }
+
+func TestInstancesAndTheirSizeAreSettingsButOnlyTheSizeIsPartOfTheRelease(t *testing.T) {
+	base := service(t, support.MonorepoSpec, "api")
+	// Left alone, the runtime spec is what it was before the fields existed.
+	if s := string(base.RuntimeSpecJSON()); strings.Contains(s, "instance") {
+		t.Fatalf("an unset size or count changed the canonical form: %s", s)
+	}
+	one, err := spec.ApplyOverrides("api", base, map[string]string{"run.instances": "1"})
+	if err != nil || string(one.RuntimeSpecJSON()) != string(base.RuntimeSpecJSON()) {
+		t.Fatalf("one instance is the same as none: %v %s", err, one.RuntimeSpecJSON())
+	}
+	three, err := spec.ApplyOverrides("api", base, map[string]string{"run.instances": "3", "run.instance_type": "starter"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs, err := spec.ParseRuntimeSpec(three.RuntimeSpecJSON())
+	if err != nil || rs.Instances != 3 || rs.InstanceType != "starter" || rs.Count() != 3 {
+		t.Fatalf("%+v %v", rs, err)
+	}
+	if string(rs.CanonicalJSON()) != string(three.RuntimeSpecJSON()) {
+		t.Fatal("the canonical form is not stable through a stored copy")
+	}
+	if (spec.RuntimeSpec{}).Count() != 1 {
+		t.Fatal("no instances means one")
+	}
+	for _, bad := range []map[string]string{
+		{"run.instances": "0"}, {"run.instances": "-2"}, {"run.instances": "101"}, {"run.instances": "many"},
+		{"run.instance_type": "Big One"}, {"run.instance_type": "9lives"},
+	} {
+		if _, err := spec.ApplyOverrides("api", base, bad); err == nil {
+			t.Errorf("%v was accepted", bad)
+		}
+	}
+	// Static sites are not run, so they have neither.
+	static := service(t, support.MonorepoSpec, "web")
+	if _, err := spec.ApplyOverrides("web", static, map[string]string{"run.instances": "2"}); err == nil {
+		t.Error("a static site accepted instances")
+	}
+	// The file can say it too.
+	src := strings.Replace(support.MonorepoSpec, "port: 8000", "port: 8000\n      instances: 2\n      instance_type: standard", 1)
+	if got := service(t, src, "api"); got.Run.Instances != 2 || got.Run.InstanceType != "standard" {
+		t.Fatalf("%+v", got.Run)
+	}
+	if res := spec.Parse([]byte(strings.Replace(support.MonorepoSpec, "port: 8000", "port: 8000\n      instances: 0", 1))); res.HasErrors() {
+		t.Errorf("0 is the same as unset: %v", res.Errors())
+	}
+}

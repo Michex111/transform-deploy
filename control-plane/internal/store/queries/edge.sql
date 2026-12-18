@@ -1,7 +1,8 @@
 -- name: ListRoutes :many
 -- Every hostname the router answers, with where it goes. A name routes only while its service
 -- environment has a succeeded deployment, is not deleted, and only if the name is verified. A suspended
--- one keeps its names (so they answer 503 instead of 404) but has no upstream.
+-- one keeps its names (so they answer 503 instead of 404) but has no upstream. A service that runs several
+-- instances has a row for each, except those being replaced (draining), which get no new requests.
 select dom.hostname,
        dom.kind,
        dom.org_id,
@@ -20,7 +21,9 @@ join deployment_targets t on t.deployment_id = se.current_deployment_id
 where dom.verified_at is not null
   and se.deleted_at is null
   and se.current_deployment_id is not null
-  and (s.type = 'static' or se.suspended_at is not null or (t.host_ip is not null and t.port is not null));
+  and (s.type = 'static' or se.suspended_at is not null or (t.host_ip is not null and t.port is not null))
+  and (t.draining_at is null or se.suspended_at is not null or s.type = 'static')
+order by dom.hostname, t.instance;
 
 -- name: GetPlatformDomain :one
 select * from domains where service_env_id = $1 and kind = 'platform';

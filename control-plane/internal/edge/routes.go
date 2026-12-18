@@ -25,8 +25,26 @@ type Route struct {
 	Org, Service string
 	Static       bool
 	Suspended    bool   // stopped by a person: answered with 503
-	Upstream     string // host:port of a container service
+	Upstream     string // host:port of a container service (the first of Upstreams)
 	SitePrefix   string // object key prefix of a static site
+	// Upstreams is every instance of a container service that takes requests, in instance order. A
+	// service with one instance has one. Instances being replaced are not in it.
+	Upstreams []string
+	// rr is the round-robin position; it is a pointer so a Route can be copied.
+	rr *atomic.Uint64
+}
+
+// candidates is the upstreams in the order a request should try them: round-robin, so that
+// consecutive requests start at different instances, and the rest follow in case the first is down.
+func (r *Route) candidates() []string {
+	n := len(r.Upstreams)
+	if n <= 1 || r.rr == nil {
+		return r.Upstreams
+	}
+	start := int((r.rr.Add(1) - 1) % uint64(n)) //nolint:gosec // less than n, a slice length
+	out := make([]string, 0, n)
+	out = append(out, r.Upstreams[start:]...)
+	return append(out, r.Upstreams[:start]...)
 }
 
 // Table is an immutable snapshot of all routes.
@@ -40,6 +58,10 @@ func NewTable(routes ...Route) *Table {
 	t := &Table{routes: make(map[string]*Route, len(routes)), At: time.Now()}
 	for i := range routes {
 		r := routes[i]
+		if len(r.Upstreams) == 0 && r.Upstream != "" {
+			r.Upstreams = []string{r.Upstream}
+		}
+		r.rr = new(atomic.Uint64)
 		t.routes[r.Host] = &r
 	}
 	return t
@@ -122,9 +144,16 @@ func (l *Loader) Reload(ctx context.Context) error {
 	}
 	t := &Table{routes: make(map[string]*Route, len(rows)), At: time.Now()}
 	for _, r := range rows {
+		// A service with several instances has a row for each; they follow one another.
+		if prev, ok := t.routes[r.Hostname]; ok && !prev.Static && !prev.Suspended {
+			if r.UpstreamIp != nil && r.UpstreamPort.Valid {
+				prev.Upstreams = append(prev.Upstreams, net.JoinHostPort(r.UpstreamIp.String(), strconv.Itoa(int(r.UpstreamPort.Int32))))
+			}
+			continue
+		}
 		rt := &Route{
 			Host: r.Hostname, Custom: r.Kind == "custom", OrgID: r.OrgID, ServiceEnvID: r.ServiceEnvID,
-			Org: r.OrgSlug, Service: r.ServiceName, Static: r.ServiceType == "static",
+			Org: r.OrgSlug, Service: r.ServiceName, Static: r.ServiceType == "static", rr: new(atomic.Uint64),
 		}
 		switch {
 		case r.Suspended:
@@ -136,6 +165,7 @@ func (l *Loader) Reload(ctx context.Context) error {
 				continue
 			}
 			rt.Upstream = net.JoinHostPort(r.UpstreamIp.String(), strconv.Itoa(int(r.UpstreamPort.Int32)))
+			rt.Upstreams = []string{rt.Upstream}
 		}
 		t.routes[r.Hostname] = rt
 	}

@@ -22,6 +22,9 @@ type Deploy struct {
 	ContainerPids int
 	// Poll is how often a running deployment looks at its command.
 	Poll time.Duration
+	// DrainDelay is how long an instance that is about to be replaced or removed stays alive after the router
+	// was told to stop sending it requests, so that requests already on their way to it finish.
+	DrainDelay time.Duration
 	// SitesBucket, SitesRegion and SitesEndpoint say where hosts publish static sites.
 	// The bucket defaults to the artifact bucket (CP_S3_BUCKET) under SitesPrefix.
 	SitesBucket   string
@@ -39,6 +42,7 @@ func (r *reader) loadDeploy() Deploy {
 		PortMax:       r.integer("CP_PORT_MAX", 29999),
 		Concurrency:   r.integer("CP_DEPLOY_CONCURRENCY", 20),
 		Poll:          r.dur("CP_DEPLOY_POLL", time.Second),
+		DrainDelay:    r.dur("CP_DEPLOY_DRAIN_DELAY", 2*time.Second),
 		ContainerPids: r.integer("CP_CONTAINER_PIDS", 1024),
 		SitesBucket:   r.str("CP_SITES_BUCKET", ""),
 		SitesRegion:   r.str("CP_SITES_REGION", ""),
@@ -60,6 +64,9 @@ func (d Deploy) validate() []error {
 	}
 	if d.ContainerPids < 16 || d.ContainerPids > 65536 {
 		errs = append(errs, errors.New("CP_CONTAINER_PIDS must be between 16 and 65536"))
+	}
+	if d.DrainDelay < 0 || d.DrainDelay > time.Minute {
+		errs = append(errs, errors.New("CP_DEPLOY_DRAIN_DELAY must be between 0 and 1m"))
 	}
 	if d.Poll < 10*time.Millisecond || d.Poll > time.Minute {
 		errs = append(errs, errors.New("CP_DEPLOY_POLL must be between 10ms and 1m"))

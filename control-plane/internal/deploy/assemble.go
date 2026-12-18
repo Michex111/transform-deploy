@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	pb "transform-deploy/control-plane/gen/deployer/v1"
+	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/core/spec"
 
@@ -47,7 +48,9 @@ type Input struct {
 	HostIP string
 	// Pids caps the processes of a container; 0 = no cap.
 	Pids int
-	Vars []Var
+	// Instance is which copy of the service this is (0 for the first or only one).
+	Instance int
+	Vars     []Var
 
 	// Container services.
 	RegistryAddr string
@@ -71,9 +74,12 @@ type Command struct {
 	Secrets []string
 }
 
-// App is the name of the service environment's container (or site) on a host.
-func App(serviceEnvID uuid.UUID) string {
-	return "s-" + strings.ReplaceAll(serviceEnvID.String(), "-", "")[:12]
+// App is the name of the service environment's first container (or its site) on a host.
+func App(serviceEnvID uuid.UUID) string { return InstanceApp(serviceEnvID, 0) }
+
+// InstanceApp is the name of one instance's container on a host.
+func InstanceApp(serviceEnvID uuid.UUID, instance int) string {
+	return agentgw.InstanceApp(serviceEnvID, instance)
 }
 
 // Assemble builds the command that deploys in. It checks that every declared
@@ -132,7 +138,7 @@ func Assemble(in Input) (*Command, error) {
 		return nil, fmt.Errorf("CP_REGISTRY_ADDR is not set, so images cannot be pulled")
 	}
 	dc := &pb.DeployContainer{
-		App:          App(in.ServiceEnvID),
+		App:          InstanceApp(in.ServiceEnvID, in.Instance),
 		Image:        in.RegistryAddr + "/" + registry.RepoName(in.OrgID, in.ServiceID) + "@" + in.Artifact,
 		Env:          env,
 		SecretKeys:   keys,
