@@ -177,6 +177,9 @@ func (v *validator) container(at func(...any) []any, label func(...string) strin
 	if r.InstanceType != "" && !reInstanceType.MatchString(r.InstanceType) {
 		v.errf(at("run", "instance_type"), label("run", "instance_type"), "%q is not an instance type name", r.InstanceType)
 	}
+	if d := r.Disk; d != nil {
+		v.disk(at, label, d, r.Instances)
+	}
 	if r.Command != "" {
 		if _, err := SplitCommand(r.Command); err != nil {
 			v.errf(at("run", "command"), label("run", "command"), "%v", err)
@@ -271,7 +274,59 @@ func (v *validator) static(at func(...any) []any, label func(...string) string, 
 
 func runIsZero(r Run) bool {
 	return r.Port == 0 && r.Command == "" && r.Health == nil && r.Resources == (Resources{}) && len(r.Secrets) == 0 &&
-		r.InstanceType == "" && r.Instances == 0
+		r.InstanceType == "" && r.Instances == 0 && r.Disk == nil
+}
+
+// Disk limits.
+const (
+	// MinDiskBytes and MaxDiskBytes bound one disk.
+	MinDiskBytes = 1 << 30
+	MaxDiskBytes = 16 << 40
+)
+
+var reMountPath = regexp.MustCompile(`^/[A-Za-z0-9_./-]*$`)
+
+// reservedMounts are places a volume may not cover (or sit inside): they are the container's own.
+var reservedMounts = []string{"/", "/proc", "/sys", "/dev"}
+
+// DiskProblem says what is wrong with a disk, or "" when it is fine.
+func DiskProblem(d Disk) string {
+	p := d.MountPath
+	switch {
+	case p == "":
+		return "`mount_path` is required: where the disk appears inside the container, like /data"
+	case len(p) > 255 || !reMountPath.MatchString(p):
+		return fmt.Sprintf("%q is not a usable mount path: use an absolute path of letters, digits and . _ / - only", p)
+	case path.Clean(p) != p:
+		return fmt.Sprintf("%q is not in its simplest form (%s)", p, path.Clean(p))
+	}
+	for _, r := range reservedMounts {
+		if p == r || (r != "/" && strings.HasPrefix(p, r+"/")) {
+			return fmt.Sprintf("%s belongs to the container itself and cannot hold a disk", r)
+		}
+	}
+	if d.Size == "" {
+		return "`size` is required, like 10Gi"
+	}
+	n, err := ParseMemory(d.Size)
+	switch {
+	case err != nil:
+		return strings.Replace(err.Error(), "a memory size", "a size", 1)
+	case n < MinDiskBytes:
+		return "a disk is at least 1Gi"
+	case n > MaxDiskBytes:
+		return "a disk is at most 16Ti"
+	}
+	return ""
+}
+
+func (v *validator) disk(at func(...any) []any, label func(...string) string, d *Disk, instances int) {
+	if why := DiskProblem(*d); why != "" {
+		v.errf(at("run", "disk"), label("run", "disk"), "%s", why)
+	}
+	if instances > 1 {
+		v.errf(at("run", "disk"), label("run", "disk"), "a service with a disk runs one instance (run.instances is %d): a volume is on one host", instances)
+	}
 }
 
 // repoPath checks a repository-relative path and returns its cleaned form.
@@ -304,6 +359,22 @@ func CleanRepoPath(p string) (string, error) {
 		return "", errors.New("must not point into .git")
 	}
 	return clean, nil
+}
+
+// FormatSize writes a size the way ParseMemory reads it: 10Gi when exact, else a rounded value or plain bytes.
+func FormatSize(n int64) string {
+	for _, u := range []struct {
+		suffix string
+		unit   int64
+	}{{"Ti", 1 << 40}, {"Gi", 1 << 30}, {"Mi", 1 << 20}, {"Ki", 1 << 10}} {
+		if n >= u.unit {
+			if n%u.unit == 0 {
+				return fmt.Sprintf("%d%s", n/u.unit, u.suffix)
+			}
+			return fmt.Sprintf("%.1f%s", float64(n)/float64(u.unit), u.suffix)
+		}
+	}
+	return fmt.Sprintf("%d bytes", n)
 }
 
 // ParseMemory reads "536870912", "512Mi", "1Gi", "500M" or "1.5Gi" as bytes.

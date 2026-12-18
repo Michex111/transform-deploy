@@ -326,3 +326,24 @@ func TestEveryContainerIsLimitedAndJoinsItsOrganizationsNetwork(t *testing.T) {
 		t.Fatalf("%v", dc.Labels)
 	}
 }
+
+func TestAServiceWithADiskGetsItsVolumeAndNothingElseDoes(t *testing.T) {
+	in := input(t, apiYAML, deploy.Var{Key: "DATABASE_URL", Value: "x", Secret: true}, deploy.Var{Key: "API_TOKEN", Value: "y", Secret: true})
+	cmd, err := deploy.Assemble(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := cmd.Msg.GetDeployContainer().Volumes; len(v) != 0 {
+		t.Fatalf("a service without a disk was given %v", v)
+	}
+	in = input(t, strings.Replace(apiYAML, "      secrets:", "      disk: { mount_path: /var/data, size: 3Gi }\n      secrets:", 1),
+		deploy.Var{Key: "DATABASE_URL", Value: "x", Secret: true}, deploy.Var{Key: "API_TOKEN", Value: "y", Secret: true})
+	cmd, err = deploy.Assemble(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := cmd.Msg.GetDeployContainer().Volumes
+	if len(v) != 1 || v[0].Name != agentgw.VolumeName(in.ServiceEnvID) || v[0].MountPath != "/var/data" || v[0].SizeBytes != 3<<30 {
+		t.Fatalf("%v", v)
+	}
+}

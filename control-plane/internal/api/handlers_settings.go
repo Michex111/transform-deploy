@@ -165,6 +165,9 @@ func (s *Server) UpdateServiceSettings(ctx context.Context, req apigen.UpdateSer
 				}
 				return err
 			}
+			if err := s.diskNotSmaller(ctx, q, se.ID, eff); err != nil {
+				return err
+			}
 		}
 		raw, _ := json.Marshal(overrides)
 		if _, err := q.UpsertServiceEnvSettings(ctx, db.UpsertServiceEnvSettingsParams{

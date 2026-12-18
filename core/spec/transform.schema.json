@@ -84,6 +84,16 @@
         "command": { "type": "string", "maxLength": 4096, "description": "Replaces the image's default command. Split like a shell would (quotes, backslashes) but never run through a shell." },
         "instance_type": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,29}$", "description": "A size from the platform's catalog, such as starter. It sets each instance's CPU and memory." },
         "instances": { "type": "integer", "minimum": 1, "maximum": 100, "description": "How many copies of the service run." },
+        "disk": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mount_path", "size"],
+          "description": "A persistent disk: storage that outlives deployments. A service with a disk runs one instance, on one host.",
+          "properties": {
+            "mount_path": { "type": "string", "pattern": "^/[A-Za-z0-9_./-]*$", "description": "Where the disk appears inside the container, such as /data." },
+            "size": { "type": ["string", "integer"], "description": "Bytes, or a size such as 10Gi. At least 1Gi. It can be made larger later, never smaller." }
+          }
+        },
         "health": { "$ref": "#/$defs/health" },
         "resources": {
           "type": "object",

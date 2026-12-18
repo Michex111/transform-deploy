@@ -44,6 +44,9 @@ transform connect api            # where it is reached, the DNS records still to
 transform instances api           # the copies of a service: size, and each one's host, state, uptime and restarts
 transform scale api 3             # run 3 copies; the ones that run are not restarted (--wait=false to not follow)
 transform size api                # the sizes the plan offers; `transform size api starter` changes it
+transform disk api                # the persistent disk: size, what it holds, the host it lives on
+transform disk attach api /data 10Gi   # attach one (the service restarts with it); resize api 20Gi grows it (never shrinks)
+transform disk detach api         # take it away; the data is kept for a while (--delete removes it now; --yes skips the question)
 transform metrics api             # CPU, memory, network, requests, latency: now, average, peak and a chart; --since 6h, --watch
 transform logs api --since 2h --grep timeout --stream stderr   # search the stored history
 transform logs api --deploy <deployment-id>                    # what one release wrote

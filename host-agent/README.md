@@ -78,6 +78,8 @@ A full commented example is in [`deploy/config.example.toml`](deploy/config.exam
 | `--private-ip` | `AGENT_PRIVATE_IP` | `private_ip` | this machine's address, if it is a private one (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7) |
 | `--labels` | `AGENT_LABELS` | `labels` (a table) | none; `key=value,key=value` |
 
+**Persistent disks.** The agent always offers the capability `volumes`: a container may mount Docker named volumes `transform-vol-<id>` (labelled as managed, made before the old container is stopped, mounted again by every later container). A deploy never removes one; only the control plane's `RemoveVolume` does, and the agent refuses it for a volume that is not its own or that a container still mounts. Usage is measured and reported with the metrics; the size is a soft limit the control plane warns about, not one the agent enforces.
+
 **Shells.** `ExecStart` runs a command inside a running container this agent manages (never any other container), with
 its input and output streamed through the control plane: with a terminal (`tty`) or without, resizes, and the command's
 exit status. It runs as the container's own user with the container's limits and restrictions (no extra privileges).

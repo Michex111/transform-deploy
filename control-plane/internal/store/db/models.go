@@ -469,3 +469,21 @@ type User struct {
 	DisabledAt   *time.Time
 	GithubLogin  *string
 }
+
+type Volume struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	ServiceEnvID  uuid.UUID
+	HostID        uuid.UUID
+	Name          string
+	MountPath     string
+	SizeBytes     int64
+	UsedBytes     int64
+	UsedAt        *time.Time
+	Status        string
+	DeleteAfter   *time.Time
+	WarnLevel     int32
+	RemoveRequest *string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}

@@ -5,7 +5,7 @@
 
 use crate::{
     dispatch::{message, Outbound},
-    docker::{Engine, ManagedContainer},
+    docker::ManagedContainer,
     pb::{agent_message::Payload as Out, ContainerMetrics, HostMetrics, Metrics},
     Agent,
 };
@@ -147,10 +147,10 @@ impl Collector {
         }
     }
 
-    pub async fn collect(&mut self, docker: &Engine) -> Metrics {
+    pub async fn collect(&mut self, agent: &Agent) -> Metrics {
         let host = self.host();
-        let containers = match docker.list_managed().await {
-            Ok(list) => container_metrics(docker, list).await,
+        let containers = match agent.docker.list_managed().await {
+            Ok(list) => container_metrics(agent, list).await,
             Err(e) => {
                 tracing::debug!(error = %e, "no container metrics this round");
                 Vec::new()
@@ -161,7 +161,8 @@ impl Collector {
 }
 
 /// A named function, not an inline closure, so the spawned future stays `Send`.
-async fn one_container(docker: &Engine, c: ManagedContainer) -> ContainerMetrics {
+async fn one_container(agent: &Agent, c: ManagedContainer) -> ContainerMetrics {
+    let docker = &agent.docker;
     let mut m = ContainerMetrics { app: c.app.clone(), ..Default::default() };
     if let Ok(Some(info)) = docker.status(&c.id).await {
         m.restarts = info.restarts;
@@ -180,13 +181,20 @@ async fn one_container(docker: &Engine, c: ManagedContainer) -> ContainerMetrics
             Ok(Err(e)) => tracing::debug!(app = %c.app, error = %e, "stats failed"),
             Err(_) => tracing::debug!(app = %c.app, "stats timed out"),
         }
+        if let Ok(mounts) = docker.volume_mounts(&c.id).await {
+            for (name, path) in mounts.into_iter().filter(|(n, _)| n.starts_with(crate::isolation::VOLUME_PREFIX)) {
+                if let Some(used) = crate::volume::VolumeDriver::usage(&agent.volumes, docker, &name, &c.id, &path).await {
+                    m.volumes.push(crate::pb::VolumeUsage { name, used_bytes: used });
+                }
+            }
+        }
     }
     m
 }
 
-async fn container_metrics(docker: &Engine, list: Vec<ManagedContainer>) -> Vec<ContainerMetrics> {
+async fn container_metrics(agent: &Agent, list: Vec<ManagedContainer>) -> Vec<ContainerMetrics> {
     // Futures are built up front so no closure is held across an await.
-    let pending: Vec<_> = list.into_iter().map(|c| one_container(docker, c)).collect();
+    let pending: Vec<_> = list.into_iter().map(|c| one_container(agent, c)).collect();
     let mut out: Vec<ContainerMetrics> = stream::iter(pending).buffer_unordered(STATS_CONCURRENCY).collect().await;
     out.sort_by(|a, b| a.app.cmp(&b.app));
     out
@@ -214,7 +222,7 @@ pub async fn run(agent: Arc<Agent>, tx: Outbound, cancel: CancellationToken) {
         }
         let metrics = tokio::select! {
             _ = cancel.cancelled() => return,
-            m = collector.collect(&agent.docker) => m,
+            m = collector.collect(&agent) => m,
         };
         match tx.try_send(message("", Out::Metrics(metrics))) {
             Ok(()) => {}

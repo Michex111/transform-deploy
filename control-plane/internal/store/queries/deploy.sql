@@ -276,3 +276,6 @@ order by created_at desc limit 1;
 
 -- name: UpdateHostSettings :one
 update hosts set labels = $2, cpus = $3, mem_total = $4, private_ip = $5, overridden = $6 where id = $1 returning *;
+
+-- name: HasDeploymentEvent :one
+select exists (select 1 from deployment_events where deployment_id = $1 and kind = $2);

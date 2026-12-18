@@ -20,6 +20,8 @@ type Want struct {
 	// CPU and Memory are explicit limits the service sets itself (0 for none).
 	CPU    float64
 	Memory int64
+	// DiskBytes is the size of the persistent disk the service asks for; 0 for none.
+	DiskBytes int64
 }
 
 // WantOf reads what a service's run section asks for.
@@ -28,6 +30,11 @@ func WantOf(r spec.Run) Want {
 	if r.Resources.Memory != "" {
 		if n, err := spec.ParseMemory(r.Resources.Memory); err == nil {
 			w.Memory = n
+		}
+	}
+	if r.Disk != nil {
+		if n, err := spec.ParseMemory(r.Disk.Size); err == nil {
+			w.DiskBytes = n
 		}
 	}
 	return w
@@ -60,6 +67,15 @@ func (c *Catalog) Check(ctx context.Context, plans entitlements.Checker, org uui
 				t.ID, t.CPU, t.Memory>>20)}
 		}
 		if err := plans.InstanceType(ctx, org, w.Type); err != nil {
+			return err
+		}
+	}
+	if w.DiskBytes > 0 {
+		if err := plans.Require(ctx, org, entitlements.FeatureDisk); err != nil {
+			return err
+		}
+		// The cap is for one disk, in whole gibibytes (rounded up: 1.5Gi needs 2).
+		if err := plans.Limit(ctx, org, entitlements.LimitDiskGB, int((w.DiskBytes+1<<30-1)>>30)); err != nil {
 			return err
 		}
 	}

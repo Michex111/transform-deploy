@@ -24,6 +24,7 @@ message ControlMessage {
     ExecStart exec_start = 17;
     ExecInput exec_input = 18;
     ExecResize exec_resize = 19;
+    RemoveVolume remove_volume = 20;
   }
 }
 
@@ -80,7 +81,23 @@ message DeployContainer {
   // Replaces the image's default command (Docker's Cmd), as an argument list: nothing runs it
   // through a shell. Empty = the image's own. Needs the "command" capability.
   repeated string command = 11;
+  // Persistent volumes to mount. They are made if they do not exist, are never removed by a deploy (only by
+  // RemoveVolume), and are mounted again by the container that replaces this one. Needs the "volumes" capability.
+  repeated VolumeMount volumes = 12;
 }
+
+// A named Docker volume (transform-vol-<id>) and where it appears inside the container.
+message VolumeMount {
+  string name = 1;
+  string mount_path = 2;
+  // What the control plane allows it to hold. The local driver cannot enforce it: usage is measured and
+  // reported, and the control plane warns. A driver with hard quotas would apply it.
+  uint64 size_bytes = 3;
+}
+
+// Deletes a volume this agent made, with the data in it. Idempotent: a volume that is gone is done. A volume
+// still mounted by a container is refused, never forced. Needs the "volumes" capability.
+message RemoveVolume { string name = 1; }
 
 message StopContainer {
   string app = 1;
@@ -274,6 +291,12 @@ message ContainerMetrics {
   uint64 net_tx = 5;
   uint32 restarts = 6;
   uint64 mem_limit = 7;      // bytes; 0 = unknown or none
+  repeated VolumeUsage volumes = 8;  // the volumes this container mounts, with what they hold
+}
+
+message VolumeUsage {
+  string name = 1;
+  uint64 used_bytes = 2;
 }
 
 message Metrics {

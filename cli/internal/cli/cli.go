@@ -38,6 +38,7 @@ in a repository:
   instances <service>      the copies of a service: size, and each one's host, state, uptime and restarts
   scale <service> <n>      run n copies of a service (a rolling change; the ones that run are not restarted)
   size <service> [type]    the sizes a service may run at, or change it
+  disk <service>           a persistent disk: how full it is and where it lives; attach, resize, detach
   logs <service>           what the service printed (-f follow, --since/--until/--grep to search history, --build for the build log)
   env list|set|unset|import  a service's environment variables and secrets (import reads a .env file)
   settings <service>       build and start settings, and where each value comes from; set / unset to override
@@ -147,6 +148,8 @@ func (e *Env) Run(args []string) int {
 		return e.scaleCmd(rest)
 	case "size":
 		return e.sizeCmd(rest)
+	case "disk":
+		return e.diskCmd(rest)
 	default:
 		_, _ = fmt.Fprintf(stderr, "transform: unknown command %q\n\n%s", args[0], usage)
 		return ExitUsage

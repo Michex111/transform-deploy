@@ -605,6 +605,22 @@ func (q *Queries) GetServiceEnvForOrg(ctx context.Context, arg GetServiceEnvForO
 	return i, err
 }
 
+const hasDeploymentEvent = `-- name: HasDeploymentEvent :one
+select exists (select 1 from deployment_events where deployment_id = $1 and kind = $2)
+`
+
+type HasDeploymentEventParams struct {
+	DeploymentID uuid.UUID
+	Kind         string
+}
+
+func (q *Queries) HasDeploymentEvent(ctx context.Context, arg HasDeploymentEventParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasDeploymentEvent, arg.DeploymentID, arg.Kind)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const hasPendingDeployment = `-- name: HasPendingDeployment :one
 select exists (select 1 from deployments where service_env_id = $1 and status = 'pending')
 `

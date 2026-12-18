@@ -29,6 +29,10 @@ type RuntimeSpec struct {
 	InstanceType string `json:"instance_type,omitempty"`
 	// Instances is how many copies run; 0 and 1 both mean one.
 	Instances int `json:"instances,omitempty"`
+	// DiskPath and DiskBytes are the persistent volume's mount point in the container and its size; empty and 0
+	// mean the service has none.
+	DiskPath  string `json:"disk_path,omitempty"`
+	DiskBytes int64  `json:"disk_bytes,omitempty"`
 }
 
 // Count is how many instances the spec asks for: at least one.
@@ -60,7 +64,7 @@ func ParseRuntimeSpec(raw []byte) (RuntimeSpec, error) {
 // database that stores JSON as jsonb reorders keys and adds spaces, so keys
 // computed from stored copies must go through here.
 func (rs RuntimeSpec) CanonicalJSON() []byte {
-	c := canonRun{V: canonVersion, Port: rs.Port, NanoCPUs: rs.NanoCPUs, MemoryBytes: rs.MemoryBytes, Secrets: []string{}, Command: rs.Command, InstanceType: rs.InstanceType}
+	c := canonRun{V: canonVersion, Port: rs.Port, NanoCPUs: rs.NanoCPUs, MemoryBytes: rs.MemoryBytes, Secrets: []string{}, Command: rs.Command, InstanceType: rs.InstanceType, DiskPath: rs.DiskPath, DiskBytes: rs.DiskBytes}
 	if rs.Instances > 1 {
 		c.Instances = rs.Instances
 	}

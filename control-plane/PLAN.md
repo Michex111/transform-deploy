@@ -695,7 +695,7 @@ random bytes and cost one indexed lookup).
   a line disconnects, as in ssh); otherwise it pipes standard input and output, sends standard error to standard error and exits with the command's own status (130 when
   interrupted, which also kills the command). The ticket is never printed. `transform events` describes the shell events.
 - *Decisions to know about:* (1) A shell can read the container's environment, so a **developer can read secret values** that the API never returns; the plan said developer, and that is what is
-  enforced. Raising it to admin is one constant (`auth.RoleDeveloper` in `handlers_shell.go`) if that is not wanted. (2) The agent does not redact shell output (it would hold back bytes and break
+  enforced. **Decided: developers keep it** (confirmed when Phase 17 was reviewed). Raising it to admin later is one constant (`auth.RoleDeveloper` in `handlers_shell.go`). (2) The agent does not redact shell output (it would hold back bytes and break
   interactive use). (3) Only the instance's own container is reachable: no host shell. (4) Docker answers a program that does not exist with status 127, which is what the command returns.
 - *Not done:* the dashboard's terminal (xterm.js), a Windows raw-mode resize (the size is read once there), recording or replaying sessions (on purpose).
 
@@ -717,6 +717,36 @@ random bytes and cost one indexed lookup).
 - **Tests:**
   - Real Docker: an interactive session (`echo`, exit code), resize, idle timeout, cancel, refusal on an unmanaged container.
   - Ticket single use, expiry and binding; the role and plan matrix; a replica hop; output never reaching logs (scan captured slog).
+
+**Phase 18 status: DONE (soft limit only).** `transform disk` attaches, resizes, shows and detaches a persistent disk.
+- *Spec and settings:* `run.disk {mount_path, size}` (also the settings `run.disk.mount_path` and `run.disk.size`, which are set together). Containers only; an absolute, simple
+  path (`[A-Za-z0-9_./-]`, not `/`, `/proc`, `/sys`, `/dev` or under them); a size of 1Gi to 16Ti; **`instances` above 1 is an error**. The whole disk is part of the runtime spec, so it is
+  part of the release key: attaching, moving or resizing a disk is a redeploy without a rebuild (the same path as any other run setting). The plan: the `disk` feature (a plan with `disk_max_gb` of 0 has none)
+  and `disk_max_gb` as the cap **per disk**, rounded up to whole GiB (`compute.Check`, which the settings handler and the pipeline already call, so a disk the plan does not allow is 402 on a
+  settings edit and "not deployed: ..." on a push).
+- *Proto* (additive): `DeployContainer.volumes [VolumeMount{name, mount_path, size_bytes}]`, `ContainerMetrics.volumes [VolumeUsage{name, used_bytes}]`, and the command `RemoveVolume{name}` (a new `oneof` variant). Capability `volumes`;
+  placement requires it for a service with a disk, so an older agent is never given one (it would start the container with the disk missing and the data going nowhere).
+- *Agent* (`host-agent/src/volume.rs`, `VolumeDriver` trait with `ensure`, `usage`, `remove`): `LocalDriver`, a Docker named volume `transform-vol-<32 hex>` carrying the managed label. `ensure` runs **before** the old container is stopped, so a volume
+  that cannot be had (the name belongs to something that is not ours) fails the deploy with the old release still serving. The deploy swap and its rollback are unchanged: the volume is not part of
+  a container, so the rolled-back container mounts the same data. `usage` walks the volume's directory (blocks, not sizes) and falls back to `du` inside the container when the agent cannot read Docker's directory, cached 10 s.
+  `RemoveVolume` is the only way a volume is ever removed: idempotent, refused for a volume that is not ours and for one a container still mounts (never forced). The mount checks are `isolation::volumes`.
+- *Control plane:* table `volumes` (one live row per service environment; `status` active/removing/removed, `delete_after`, `warn_level`). **Pinned placement:** once a release has run (or the volume has been measured) the data is on its host and
+  `Deployer.place` considers that host only. If it is offline the deployment waits (the existing queue timeout applies, then it fails), says "its disk lives on host X and cannot move to another", and the service gets one `disk.host_unavailable` event.
+  Detaching (a release without the disk) gives the volume a `delete_after` of now plus **`CP_DISK_RETENTION`** (default 7 days); attaching again within it reuses the same volume and clears that; deleting a service does the same and restoring it clears it.
+  `DELETE .../disk` (admin) deletes the data now, only when the service is not configured to have a disk. The gateway janitor (every tick, one cheap indexed query) sends `RemoveVolume` for volumes past `delete_after`, marks them removed when the command
+  succeeds (event `disk.removed`) and tries again in 10 minutes when it did not (a container may still be stopping). Growing is a settings edit; shrinking is 422 on the edit and a failed deployment if a stored spec asks for it.
+  Usage comes in with the metrics (one report per host per 5 s): `used_bytes`, and the events `disk.nearly_full` at 80% and `disk.full` at 100%, each announced once; a level falls only below 75% and 95%.
+- *API:* `GET .../service-envs/{id}/disk` (viewer): attached, origin (`transform.yaml` or `override`), mount path, size, used, host, status, `delete_after`, warning, driver `local`, limit `soft`.
+- *CLI:* `disk api`, `disk attach api /data 10Gi`, `disk resize api 20Gi`, `disk detach api [--delete] [--yes]` (a disk declared in `transform.yaml` is detached by editing the file); the new events are described.
+- **Not built, on purpose:** the `XfsQuotaDriver` and the `disk_quota` capability. A hard limit needs a filesystem that enforces project quotas under Docker's volume directory, and this host cannot show that it works, so the limit is
+  **soft** everywhere: usage is measured and warned about, and a container can fill the host's disk (the host's own disk metric still shows it). The trait is where a quota driver goes; `DiskState.limit` already says `soft` or `hard`.
+  **Snapshots** (the stretch goal) are not built.
+- *Known limits:* a fresh volume is owned by root (Docker copies the ownership of an existing directory at the mount path on first use, so a service whose image creates `/data` for its user gets it right); a rollback to a release that
+  had no disk runs without it and retains the volume, as detaching does; sharing a disk between services and moving data to another host are not supported.
+- *Tests take longer:* the deploy integration package now needs about 11 minutes, past Go's default 10-minute test timeout, so `make test-docker` passes `-timeout 30m` (run it by hand with `-timeout`).
+- *Tests:* agent, real Docker (`host-agent/tests/volumes.rs`): data survives a redeploy, a stop that removes the container, a failed deploy that rolls back, and an agent restart; usage reaches the metrics; removal only on request, never for a volume in use
+  or not ours; a volume we cannot have leaves the running container alone; the mount rules. Control plane: the plan matrix and limits, pinned placement with the host away and back, an old agent not used, grow and refused shrink, retention and re-attach and the
+  janitor's removal with a retry, delete now, service delete and restore, usage and warnings, the level function; real agent end to end through the CLI (attach, write a file through `transform shell`, redeploy, read it back, detach, attach, delete).
 
 #### Phase 18: Disk (persistent volumes)
 - **Spec and settings:** `run.disk {mount_path, size: 10Gi}`, sized by the plan's `disk_max_gb`. A disk **forces `instances=1`** (validated) and makes placement **pinned** to the volume's host: no moves, so if that host is offline the service is down, and an event says so.

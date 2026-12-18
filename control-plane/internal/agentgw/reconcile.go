@@ -145,6 +145,7 @@ func (g *Gateway) ingestMetrics(ctx context.Context, s *session, m *pb.Metrics) 
 		return
 	}
 	g.recordSamples(ctx, s, m, now)
+	g.recordVolumes(ctx, s, m, now)
 	if h.GetMemTotal() > 0 && h.GetMemTotal() < 1<<62 {
 		_ = g.Store.SetHostResources(ctx, db.SetHostResourcesParams{ID: s.host.ID, MemTotal: ptr(int64(h.GetMemTotal()))}) //nolint:gosec // bounded above
 	}

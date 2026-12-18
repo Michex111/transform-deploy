@@ -13,6 +13,7 @@ pub mod logship;
 pub mod metrics;
 pub mod redact;
 pub mod state;
+pub mod volume;
 pub mod static_site;
 
 pub mod pb {
@@ -32,13 +33,15 @@ pub struct Agent {
     secrets: std::sync::Mutex<HashMap<String, Vec<String>>>,
     /// Sessions open per app (see `exec`).
     execs: std::sync::Mutex<HashMap<String, usize>>,
+    /// Where persistent volumes live and how their usage is read.
+    pub volumes: volume::LocalDriver,
 }
 
 impl Agent {
     pub fn new(cfg: config::Config) -> anyhow::Result<Arc<Self>> {
         let docker = docker::Engine::connect(cfg.docker_socket.as_deref())?;
         let state = state::StateStore::open(&cfg.state_dir)?;
-        Ok(Arc::new(Self { cfg, docker, state, app_locks: Default::default(), secrets: Default::default(), execs: Default::default() }))
+        Ok(Arc::new(Self { cfg, docker, state, app_locks: Default::default(), secrets: Default::default(), execs: Default::default(), volumes: Default::default() }))
     }
 
     pub fn remember_secrets(&self, app: &str, values: Vec<String>) {

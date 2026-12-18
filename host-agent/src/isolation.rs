@@ -4,7 +4,7 @@
 
 use crate::{
     error::AgentError,
-    pb::{PortMapping, Resources},
+    pb::{PortMapping, Resources, VolumeMount},
 };
 use std::{collections::HashMap, net::IpAddr};
 
@@ -155,4 +155,47 @@ pub fn is_private(ip: IpAddr) -> bool {
         }
         IpAddr::V6(v6) => (v6.segments()[0] & 0xfe00) == 0xfc00,
     }
+}
+
+/// Docker names for persistent volumes: `transform-vol-<id>`.
+pub const VOLUME_PREFIX: &str = "transform-vol-";
+const MAX_VOLUMES: usize = 4;
+/// Places a volume may not cover: they are the container's own.
+const RESERVED_MOUNTS: [&str; 4] = ["/", "/proc", "/sys", "/dev"];
+
+pub fn volume_name(name: &str) -> Result<(), AgentError> {
+    let id = name.strip_prefix(VOLUME_PREFIX).unwrap_or("");
+    if (6..=40).contains(&id.len()) && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()) {
+        Ok(())
+    } else {
+        Err(AgentError::InvalidArgument(format!("volume {name:?} must be {VOLUME_PREFIX} and 6-40 lowercase letters or digits")))
+    }
+}
+
+/// The volumes to mount, checked: names this agent would make, simple absolute paths that are not the container's own, no two
+/// volumes at one place.
+pub fn volumes(list: &[VolumeMount]) -> Result<Vec<(String, String)>, AgentError> {
+    if list.len() > MAX_VOLUMES {
+        return Err(AgentError::InvalidArgument(format!("a container mounts at most {MAX_VOLUMES} volumes")));
+    }
+    let mut out: Vec<(String, String)> = Vec::new();
+    for v in list {
+        volume_name(&v.name)?;
+        let p = v.mount_path.as_str();
+        let simple = p.len() <= 255
+            && p.starts_with('/')
+            && p.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-'))
+            && !p.split('/').skip(1).any(|part| part.is_empty() && p != "/" || part == "." || part == "..");
+        if !simple {
+            return Err(AgentError::InvalidArgument(format!("mount path {p:?} must be a simple absolute path")));
+        }
+        if RESERVED_MOUNTS.iter().any(|r| p == *r || (*r != "/" && p.starts_with(&format!("{r}/")))) {
+            return Err(AgentError::InvalidArgument(format!("mount path {p:?} is part of the container itself")));
+        }
+        if out.iter().any(|(n, path)| *n == v.name || path == p) {
+            return Err(AgentError::InvalidArgument("two volumes share a name or a mount path".into()));
+        }
+        out.push((v.name.clone(), p.to_string()));
+    }
+    Ok(out)
 }

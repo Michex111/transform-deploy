@@ -124,6 +124,9 @@ type canonRun struct {
 	// InstanceType and Instances are left out when unset or 1, for the same reason.
 	InstanceType string `json:"instance_type,omitempty"`
 	Instances    int    `json:"instances,omitempty"`
+	// The disk is left out when there is none, for the same reason.
+	DiskPath  string `json:"disk_path,omitempty"`
+	DiskBytes int64  `json:"disk_bytes,omitempty"`
 }
 
 // RuntimeSpecJSON is the canonical JSON of how the service runs. It is
@@ -132,6 +135,12 @@ func (s *Service) RuntimeSpecJSON() []byte {
 	c := canonRun{V: canonVersion, Port: s.Run.Port, Secrets: []string{}, InstanceType: s.Run.InstanceType}
 	if s.Run.Instances > 1 {
 		c.Instances = s.Run.Instances
+	}
+	if d := s.Run.Disk; d != nil {
+		c.DiskPath = path.Clean(d.MountPath)
+		if n, err := ParseMemory(d.Size); err == nil {
+			c.DiskBytes = n
+		}
 	}
 	if s.Run.Command != "" {
 		// A command that cannot be split is a validation error, which stops it from getting this far.

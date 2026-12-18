@@ -171,6 +171,7 @@ async fn execute(ctx: Ctx, command: In, input: Option<mpsc::Receiver<ExecIn>>) -
         In::StopContainer(r) => deploy::stop_container(&ctx, r).await,
         In::ContainerStatus(r) => deploy::container_status(&ctx, r).await,
         In::StreamLogs(r) => logs::stream_logs(&ctx, r).await,
+        In::RemoveVolume(r) => crate::volume::remove_volume(&ctx, r).await,
         In::DeployStaticSite(r) => static_site::deploy_static_site(&ctx, r).await,
         In::ExecStart(r) => match input {
             Some(rx) => exec::exec(&ctx, r, rx).await,

@@ -135,3 +135,42 @@ fn a_start_command_is_checked_and_passed_on_untouched() {
     assert!(command(&["x".repeat(MAX_COMMAND_ARG)]).is_ok());
     assert!(command(&["a\0b".to_string()]).is_err());
 }
+
+// ---------------------------------------------------------------- volumes
+
+fn vol(name: &str, path: &str) -> transform_agent::pb::VolumeMount {
+    transform_agent::pb::VolumeMount { name: name.into(), mount_path: path.into(), size_bytes: 1 << 30 }
+}
+
+#[test]
+fn volumes_are_named_the_way_this_agent_makes_them() {
+    for ok in ["transform-vol-abc123", "transform-vol-0123456789abcdef0123456789abcdef"] {
+        assert!(volume_name(ok).is_ok(), "{ok}");
+    }
+    for bad in ["", "data", "transform-vol-", "transform-vol-abc", "transform-vol-ABC123", "transform-vol-abc123/../x", "transform-vol-abc_123", "transform-vol-0123456789abcdef0123456789abcdef0123456789"] {
+        assert!(volume_name(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn a_volume_goes_to_a_simple_absolute_path_that_is_not_the_containers_own() {
+    let ok = volumes(&[vol("transform-vol-abc123", "/data"), vol("transform-vol-def456", "/var/lib/app-1/x_y.z")]).unwrap();
+    assert_eq!(ok, vec![("transform-vol-abc123".to_string(), "/data".to_string()), ("transform-vol-def456".to_string(), "/var/lib/app-1/x_y.z".to_string())]);
+    assert!(volumes(&[]).unwrap().is_empty());
+    for bad in ["data", "", "/data/", "/a//b", "/a/./b", "/a/../b", "/da:ta", "/my data", "/data,ro", "/", "/proc", "/proc/1", "/sys/fs", "/dev/shm"] {
+        assert!(volumes(&[vol("transform-vol-abc123", bad)]).is_err(), "{bad:?}");
+    }
+    // Names that merely start like a reserved place are fine.
+    assert!(volumes(&[vol("transform-vol-abc123", "/procs")]).is_ok());
+    assert!(volumes(&[vol("transform-vol-abc123", "/devices/x")]).is_ok());
+}
+
+#[test]
+fn volumes_cannot_collide_or_pile_up() {
+    assert!(volumes(&[vol("transform-vol-abc123", "/a"), vol("transform-vol-abc123", "/b")]).is_err(), "one volume twice");
+    assert!(volumes(&[vol("transform-vol-abc123", "/a"), vol("transform-vol-def456", "/a")]).is_err(), "two volumes at one path");
+    let many: Vec<_> = (0..5).map(|i| vol(&format!("transform-vol-abc12{i}"), &format!("/v{i}"))).collect();
+    assert!(volumes(&many).is_err());
+    assert!(volumes(&many[..4]).is_ok());
+    assert!(volumes(&[vol("not-ours", "/data")]).is_err());
+}

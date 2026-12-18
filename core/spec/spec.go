@@ -79,6 +79,15 @@ type Run struct {
 	InstanceType string `yaml:"instance_type" json:"instance_type"`
 	// Instances is how many copies run, each on its own container. 0 means 1.
 	Instances int `yaml:"instances" json:"instances"`
+	// Disk is storage that outlives deployments: a volume mounted into the container. A service with a
+	// disk runs one instance, on the host that holds the volume.
+	Disk *Disk `yaml:"disk" json:"disk"`
+}
+
+// Disk is a persistent volume. Size is like Resources.Memory: "10Gi", or bytes.
+type Disk struct {
+	MountPath string `yaml:"mount_path" json:"mount_path"`
+	Size      string `yaml:"size" json:"size"`
 }
 
 // Health selects exactly one probe. Timeout and Interval are durations such as "60s".

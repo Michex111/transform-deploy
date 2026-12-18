@@ -294,6 +294,15 @@ func describeEvent(ev Event) string {
 			out += fmt.Sprintf(" (and %d more left out)", int64(n))
 		}
 		return out
+	case ev.Kind == "disk.nearly_full" || ev.Kind == "disk.full":
+		used, _ := ev.Payload["used_bytes"].(float64)
+		size, _ := ev.Payload["size_bytes"].(float64)
+		return fmt.Sprintf("the disk holds %s of %s", memory(int64(used)), memory(int64(size)))
+	case ev.Kind == "disk.host_unavailable":
+		return oneLine(clean(str("reason")), 160)
+	case ev.Kind == "disk.removed":
+		size, _ := ev.Payload["size_bytes"].(float64)
+		return "the data of a " + memory(int64(size)) + " disk was deleted from its host"
 	case ev.Kind == "shell.opened":
 		return fmt.Sprintf("a shell was opened in instance %v", ev.Payload["instance"])
 	case ev.Kind == "shell.closed":

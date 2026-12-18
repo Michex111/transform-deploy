@@ -46,3 +46,8 @@ func ParseApp(app string) (prefix string, instance int, ok bool) {
 	}
 	return m[1], instance, true
 }
+
+// VolumeName is the name of a service environment's persistent disk on its host: transform-vol-<32 hex digits>.
+func VolumeName(serviceEnvID uuid.UUID) string {
+	return "transform-vol-" + strings.ReplaceAll(serviceEnvID.String(), "-", "")
+}

@@ -74,8 +74,9 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 	var finalMsg string
 	var waitingNote string // why the deployment cannot start yet, when that is placement
 	var waitingOrg uuid.UUID
+	var pinnedWait bool // the wait is for the host that holds the service's disk
 	err := d.Store.WithPgxTx(ctx, func(_ pgx.Tx, q *db.Queries) error {
-		out, final, finalMsg, waitingNote = started{}, "", "", ""
+		out, final, finalMsg, waitingNote, pinnedWait = started{}, "", "", "", false
 		cur, err := q.GetDeployment(ctx, id)
 		if err != nil {
 			return err
@@ -149,10 +150,18 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return end("failed", err.Error())
 		}
-		plan, err := d.place(ctx, q, detail, sized, cur.ServiceType, want, running, scaling)
+		disk, err := d.diskFor(ctx, q, se, rs)
+		if err != nil {
+			if errors.Is(err, errDiskShrinks) {
+				return end("failed", err.Error())
+			}
+			return err
+		}
+		plan, err := d.place(ctx, q, detail, sized, cur.ServiceType, want, running, scaling, disk.pin)
 		if err != nil {
 			var nh *NoHostError
 			if errors.As(err, &nh) {
+				pinnedWait = disk.pin != nil && disk.pin.Status == "active"
 				if d.now().Sub(cur.CreatedAt) < d.Cfg.QueueTimeout {
 					waitingNote, waitingOrg = "waiting for a host: "+nh.Error(), cur.OrgID
 					return &SnoozeError{After: 5 * time.Second, Reason: nh.Error()}
@@ -168,6 +177,11 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 		dep, err := q.StartDeployment(ctx, db.StartDeploymentParams{ID: id, ReleaseKey: rk, EnvVersion: se.EnvVersion})
 		if err != nil {
 			return err
+		}
+		if isContainer {
+			if err := d.settleDisk(ctx, q, se, rs, disk, plan); err != nil {
+				return err
+			}
 		}
 		for _, p := range plan {
 			if p.keep != nil {
@@ -215,6 +229,9 @@ func (d *Deployer) start(ctx context.Context, id uuid.UUID) error {
 	if errors.As(err, &snooze) && waitingNote != "" {
 		// The transaction rolled back, so the note is written on its own: a person looking at a
 		// deployment that is not starting should be able to see why.
+		if pinnedWait {
+			d.diskHostAway(ctx, id, waitingOrg, detail.ID, waitingNote)
+		}
 		if nerr := d.Store.InsertDeploymentEventOnce(ctx, db.InsertDeploymentEventOnceParams{
 			OrgID: waitingOrg, DeploymentID: id, Kind: "waiting", Message: waitingNote}); nerr != nil {
 			d.Log.WarnContext(ctx, "record why a deployment waits", "deployment_id", id.String(), "err", nerr)
@@ -285,7 +302,7 @@ type planned struct {
 // inside start's transaction, which holds the service environment's lock. running is where the
 // instances of the live release are: an instance stays on its host when that still qualifies.
 func (d *Deployer) place(ctx context.Context, q *db.Queries, se db.GetServiceEnvDetailRow, rs spec.RuntimeSpec, typ string, want int,
-	running []db.DeploymentTarget, scaling bool) ([]planned, error) {
+	running []db.DeploymentTarget, scaling bool, pin *db.Volume) ([]planned, error) {
 	hosts, err := q.ListHosts(ctx)
 	if err != nil {
 		return nil, err
@@ -345,8 +362,33 @@ func (d *Deployer) place(ctx context.Context, q *db.Queries, se db.GetServiceEnv
 		}
 		cands = append(cands, c)
 	}
+	if pin != nil && pin.Status == "removing" {
+		return nil, &NoHostError{Reasons: []string{"its previous disk is still being deleted from its host; the new one is made when that is done"}}
+	}
+	if pin != nil {
+		// The data is on one host and does not move: only that host will do.
+		only := cands[:0:0]
+		for _, c := range cands {
+			if c.ID == pin.HostID {
+				only = append(only, c)
+			}
+		}
+		cands = only
+	}
 	placed, err := PlaceInstances(cands, selector, need, toPlace, sticky)
 	if err != nil {
+		var nh *NoHostError
+		if pin != nil && errors.As(err, &nh) {
+			name := pin.HostID.String()
+			if h, ok := byID[pin.HostID]; ok {
+				name = h.Name
+			}
+			why := "its disk lives on host " + name + " and cannot move to another"
+			if len(nh.Reasons) == 0 {
+				nh.Reasons = []string{name + " is not enrolled any more"}
+			}
+			return nil, &NoHostError{Reasons: append([]string{why}, nh.Reasons...)}
+		}
 		return nil, err
 	}
 	for _, p := range placed {
@@ -427,6 +469,10 @@ func needOf(rs spec.RuntimeSpec) Need {
 	if len(rs.Command) > 0 {
 		// An agent that predates the field would start the image's own command and say nothing: refuse such a host.
 		n.Capabilities = []string{"command"}
+	}
+	if rs.DiskPath != "" {
+		// An agent without volumes would start the container with its disk missing, writing the data somewhere it is lost.
+		n.Capabilities = append(n.Capabilities, "volumes")
 	}
 	if rs.NanoCPUs > 0 {
 		n.CPU = float64(rs.NanoCPUs) / 1e9

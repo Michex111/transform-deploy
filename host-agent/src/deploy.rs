@@ -99,6 +99,7 @@ pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<Command
     let network = isolation::network_name(&req.network)?;
     let extra = isolation::extra_labels(&req.labels)?;
     let command = isolation::command(&req.command)?;
+    let mounts = isolation::volumes(&req.volumes)?;
     let creds = parse_registry_auth(&req.registry_auth)?;
     let health = HealthPlan::from_request(req.health.as_ref(), &ports)?.reaching(isolation::probe_host(&bind));
     let agent = &ctx.agent;
@@ -107,6 +108,10 @@ pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<Command
     let name = container_name(&req.app);
     let prev = prev_name(&name);
     find_ours(ctx, &name).await?; // fail before pulling anything
+    // The volumes exist before anything is stopped: a volume we cannot have is a reason to stop now, with the old container still serving.
+    for v in &req.volumes {
+        crate::volume::VolumeDriver::ensure(&agent.volumes, &agent.docker, &v.name, &req.app, v.size_bytes).await?;
+    }
     if let Some(net) = &network {
         // Also before pulling: a network we cannot use is a reason to stop now.
         agent.docker.ensure_network(net).await?;
@@ -145,6 +150,7 @@ pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<Command
             network,
             alias: req.app.clone(),
             command,
+            mounts,
         })
         .await;
 

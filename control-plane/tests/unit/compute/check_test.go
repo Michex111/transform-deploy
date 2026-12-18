@@ -100,3 +100,49 @@ func TestWantReadsTheRunSection(t *testing.T) {
 		t.Fatalf("%+v", w)
 	}
 }
+
+func TestADiskNeedsAPlanThatHasThemAndIsCappedInWholeGibibytesPerDisk(t *testing.T) {
+	free, starter, pro := uuid.New(), uuid.New(), uuid.New()
+	src := plansByOrg{of: map[uuid.UUID]string{free: "free", starter: "starter", pro: "pro"}, plans: []entitlements.Plan{
+		{ID: "free", Rank: 10, Limits: entitlements.Limits{MaxInstances: 1, DiskMaxGB: 0}},
+		{ID: "starter", Rank: 20, Limits: entitlements.Limits{MaxInstances: 2, DiskMaxGB: 10}},
+		{ID: "pro", Rank: 30, Limits: entitlements.Limits{MaxInstances: 10, DiskMaxGB: entitlements.Unlimited}},
+	}}
+	plans, ctx, cat := entitlements.New(src), context.Background(), compute.Default()
+	required := func(err error) string {
+		re, ok := entitlements.IsRequired(err)
+		if !ok {
+			t.Fatalf("not a plan refusal: %v", err)
+		}
+		return re.Required
+	}
+	const gi = 1 << 30
+	if err := cat.Check(ctx, plans, free, compute.Want{Instances: 1}); err != nil {
+		t.Fatalf("no disk on free: %v", err)
+	}
+	if err := cat.Check(ctx, plans, free, compute.Want{Instances: 1, DiskBytes: gi}); required(err) != "starter" {
+		t.Fatalf("a disk on free: %v", err)
+	} else if re, _ := entitlements.IsRequired(err); re.What != "disk" {
+		t.Fatalf("a plan without disks should be refused for the feature, not for a size of 0: %q", re.What)
+	}
+	if err := cat.Check(ctx, plans, starter, compute.Want{Instances: 1, DiskBytes: 10 * gi}); err != nil {
+		t.Fatalf("10Gi on starter: %v", err)
+	}
+	if err := cat.Check(ctx, plans, starter, compute.Want{Instances: 1, DiskBytes: 10*gi + 1}); required(err) != "pro" {
+		t.Fatalf("10Gi and a byte on starter (counts as 11): %v", err)
+	}
+	if err := cat.Check(ctx, plans, pro, compute.Want{Instances: 1, DiskBytes: 1 << 44}); err != nil {
+		t.Fatalf("a big disk on an unlimited plan: %v", err)
+	}
+	// The size is read from the service the way the settings and the pipeline read it.
+	w := compute.WantOf(spec.Run{Disk: &spec.Disk{MountPath: "/data", Size: "1.5Gi"}})
+	if w.DiskBytes != 3*gi/2 {
+		t.Fatalf("%d", w.DiskBytes)
+	}
+	if err := cat.Check(ctx, plans, starter, compute.WantOf(spec.Run{Disk: &spec.Disk{MountPath: "/data", Size: "10Gi"}})); err != nil {
+		t.Fatal(err)
+	}
+	if w := compute.WantOf(spec.Run{}); w.DiskBytes != 0 {
+		t.Fatalf("%d", w.DiskBytes)
+	}
+}

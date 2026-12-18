@@ -133,6 +133,16 @@ func (s *Server) lifecycle(ctx context.Context, orgSlug string, id uuid.UUID, op
 		if se, err = op.apply(ctx, q, a.Org.ID, id); err != nil {
 			return err
 		}
+		switch op.action {
+		case "delete":
+			if err := s.retainDisk(ctx, q, id); err != nil {
+				return err
+			}
+		case "restore":
+			if err := q.KeepVolume(ctx, id); err != nil {
+				return err
+			}
+		}
 		if op.stops {
 			// What is waiting or running must not start the service again behind the person's back.
 			unfinished, err := q.ListUnfinishedDeployments(ctx, id)

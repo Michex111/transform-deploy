@@ -315,3 +315,19 @@ type ConnectInfo struct {
 	DeployHookURL *string          `json:"deploy_hook_url"`
 	Snippets      []ConnectSnippet `json:"snippets"`
 }
+
+// DiskState is a service's persistent disk: whether it is configured, how full it is, and where its data lives.
+type DiskState struct {
+	Attached    bool       `json:"attached"`
+	Origin      *string    `json:"origin"`
+	MountPath   *string    `json:"mount_path"`
+	SizeBytes   *int64     `json:"size_bytes"`
+	UsedBytes   *int64     `json:"used_bytes"`
+	UsedAt      *time.Time `json:"used_at"`
+	Host        *string    `json:"host"`
+	Status      *string    `json:"status"`
+	DeleteAfter *time.Time `json:"delete_after"`
+	Warning     *string    `json:"warning"`
+	Driver      string     `json:"driver"`
+	Limit       string     `json:"limit"`
+}

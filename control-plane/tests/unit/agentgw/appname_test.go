@@ -32,3 +32,13 @@ func TestAnInstancesAppNameRoundTripsAndTheFirstKeepsTheOldName(t *testing.T) {
 		}
 	}
 }
+
+func TestADiskHasOneNameAnAgentWouldMake(t *testing.T) {
+	id := uuid.MustParse("0a1b2c3d-4e5f-6789-abcd-ef0123456789")
+	if got := agentgw.VolumeName(id); got != "transform-vol-0a1b2c3d4e5f6789abcdef0123456789" {
+		t.Fatalf("%q", got)
+	}
+	if agentgw.VolumeName(id) == agentgw.VolumeName(uuid.New()) {
+		t.Fatal("two services share a disk")
+	}
+}

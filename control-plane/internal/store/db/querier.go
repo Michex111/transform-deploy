@@ -23,6 +23,8 @@ type Querier interface {
 	// administrator set by hand both stay as they are.
 	ApplyHostReport(ctx context.Context, arg ApplyHostReportParams) error
 	ArchiveProject(ctx context.Context, arg ArchiveProjectParams) (int64, error)
+	// The disk is wanted: kept for good again, at the size and place the release asks for.
+	AttachVolume(ctx context.Context, arg AttachVolumeParams) (Volume, error)
 	BumpEnvVersion(ctx context.Context, arg BumpEnvVersionParams) (ServiceEnv, error)
 	CancelPendingCommand(ctx context.Context, requestID string) (AgentCommand, error)
 	// Queued (not yet running) builds that only older pushes of this service
@@ -64,6 +66,7 @@ type Querier interface {
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
 	DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) error
+	DeleteVolumeNow(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
 	// Takes pending commands for sending. skip locked keeps two deliverers from sending one twice.
 	DeliverPending(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	// Creates a bare account for a subject that has not signed in yet; never touches an existing one.
@@ -105,6 +108,7 @@ type Querier interface {
 	GetInstallation(ctx context.Context, arg GetInstallationParams) (GitInstallation, error)
 	GetInstallationByID(ctx context.Context, id uuid.UUID) (GitInstallation, error)
 	GetInstallationByProviderID(ctx context.Context, arg GetInstallationByProviderIDParams) (GitInstallation, error)
+	GetLiveVolume(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
 	GetMemberDetail(ctx context.Context, arg GetMemberDetailParams) (GetMemberDetailRow, error)
 	GetMemberRole(ctx context.Context, arg GetMemberRoleParams) (string, error)
 	GetOrg(ctx context.Context, id uuid.UUID) (Org, error)
@@ -137,6 +141,7 @@ type Querier interface {
 	GetUserByGitHubID(ctx context.Context, githubUserID *int64) (User, error)
 	GetUserBySub(ctx context.Context, identitySub string) (User, error)
 	GrantPlatformAdmin(ctx context.Context, userID uuid.UUID) error
+	HasDeploymentEvent(ctx context.Context, arg HasDeploymentEventParams) (bool, error)
 	// A later push to the same branch has already begun resolving, so this one is stale.
 	HasNewerStartedPush(ctx context.Context, arg HasNewerStartedPushParams) (bool, error)
 	HasPendingDeployment(ctx context.Context, serviceEnvID uuid.UUID) (bool, error)
@@ -168,8 +173,10 @@ type Querier interface {
 	// disagree with the database about which project it belongs to.
 	InsertServiceEvent(ctx context.Context, arg InsertServiceEventParams) (ServiceEvent, error)
 	InsertShellTicket(ctx context.Context, arg InsertShellTicketParams) error
+	InsertVolume(ctx context.Context, arg InsertVolumeParams) (Volume, error)
 	InterruptAccepted(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	IsPlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
+	KeepVolume(ctx context.Context, serviceEnvID uuid.UUID) error
 	// How a build was last configured to run in this service environment, for rolling back to it.
 	LastRuntimeSpecForBuild(ctx context.Context, arg LastRuntimeSpecForBuildParams) ([]byte, error)
 	LatestHostMetrics(ctx context.Context, hostID uuid.UUID) (HostMetric, error)
@@ -229,15 +236,20 @@ type Querier interface {
 	ListStuckDeployments(ctx context.Context, dollar_1 float64) ([]uuid.UUID, error)
 	ListTargetsOfDeployment(ctx context.Context, deploymentID uuid.UUID) ([]DeploymentTarget, error)
 	ListUnfinishedDeployments(ctx context.Context, serviceEnvID uuid.UUID) ([]Deployment, error)
+	ListVolumesDue(ctx context.Context, deleteAfter *time.Time) ([]Volume, error)
+	ListVolumesOnHost(ctx context.Context, hostID uuid.UUID) ([]Volume, error)
 	// The host's current session, locked, so a replacement can tell who it replaced.
 	LockAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
 	LockHostPorts(ctx context.Context, dollar_1 string) error
+	LockLiveVolume(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
 	// Serialises role changes in one organization so the last owner cannot be removed concurrently.
 	LockOrgMembers(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
 	LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
 	MarkCommandAccepted(ctx context.Context, arg MarkCommandAcceptedParams) (AgentCommand, error)
 	MarkHostOffline(ctx context.Context, id uuid.UUID) error
 	MarkHostOnline(ctx context.Context, arg MarkHostOnlineParams) error
+	MarkVolumeRemoved(ctx context.Context, id uuid.UUID) error
+	MarkVolumeRemoving(ctx context.Context, arg MarkVolumeRemovingParams) error
 	// A deployment from a later push to this service environment is already waiting, running or live.
 	NewerPushDeploymentExists(ctx context.Context, arg NewerPushDeploymentExistsParams) (bool, error)
 	// Hosts marked online whose session row is gone (a replica died, or it was reaped).
@@ -256,6 +268,10 @@ type Querier interface {
 	// A queued build is canceled at once; a running one is told to stop by its worker.
 	RequestBuildCancel(ctx context.Context, arg RequestBuildCancelParams) (Build, error)
 	RequestDeploymentCancel(ctx context.Context, arg RequestDeploymentCancelParams) (Deployment, error)
+	// The disk is no longer used: its data goes after the retention period, unless it is attached again first.
+	RetainVolume(ctx context.Context, arg RetainVolumeParams) error
+	// The host could not remove it (it may still be in use): try again after a while.
+	RetryVolumeRemoval(ctx context.Context, arg RetryVolumeRemovalParams) error
 	// The same organization connects an installation again (after uninstalling, or to refresh its account).
 	ReviveInstallation(ctx context.Context, arg ReviveInstallationParams) (GitInstallation, error)
 	ReviveProject(ctx context.Context, arg ReviveProjectParams) (Project, error)
@@ -281,6 +297,7 @@ type Querier interface {
 	SetServiceEnvSuspended(ctx context.Context, arg SetServiceEnvSuspendedParams) (ServiceEnv, error)
 	// Takes an instance out of the router's rotation (draining) or puts it back.
 	SetTargetDraining(ctx context.Context, arg SetTargetDrainingParams) error
+	SetVolumeUsage(ctx context.Context, arg SetVolumeUsageParams) error
 	StartDeployment(ctx context.Context, arg StartDeploymentParams) (Deployment, error)
 	SupersedePendingDeployments(ctx context.Context, arg SupersedePendingDeploymentsParams) ([]uuid.UUID, error)
 	// A newer push has decided for this service environment, so deployments that older pushes

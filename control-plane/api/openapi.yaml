@@ -836,6 +836,40 @@ paths:
               schema: { $ref: "#/components/schemas/ConnectInfo" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/disk:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    get:
+      operationId: getServiceEnvDisk
+      tags: [deployments]
+      summary: The persistent disk of a service (viewer)
+      description: |
+        Whether the service has a disk, how big it is, how much it holds, which host it lives on, and when its data is deleted
+        if it was detached. A disk is attached, resized and detached through the settings (`run.disk.mount_path` and
+        `run.disk.size`) or `transform.yaml`.
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiskState" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteServiceEnvDisk
+      tags: [deployments]
+      summary: Delete the data of a detached disk now (admin)
+      description: |
+        Without waiting for the retention period. Refused while the service is configured to have a disk: detach it first.
+        The data is deleted from its host as soon as nothing is using it; it cannot be brought back.
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiskState" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /api/v1/orgs/{org}/service-envs/{service_env_id}/shell-tickets:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -1915,6 +1949,22 @@ components:
         snippets:
           type: array
           items: { $ref: "#/components/schemas/ConnectSnippet" }
+    DiskState:
+      type: object
+      required: [attached, driver, limit]
+      properties:
+        attached: { type: boolean, description: Whether the service is configured to have a disk. }
+        origin: { type: string, nullable: true, enum: [transform.yaml, override], description: Where the disk is configured. }
+        mount_path: { type: string, nullable: true }
+        size_bytes: { type: integer, format: int64, nullable: true, description: What the disk may hold. }
+        used_bytes: { type: integer, format: int64, nullable: true, description: What it holds, as last measured by its host. }
+        used_at: { type: string, format: date-time, nullable: true }
+        host: { type: string, nullable: true, description: The host the data lives on. A service with a disk cannot move to another. }
+        status: { type: string, nullable: true, enum: [active, removing, removed], description: The data's state; absent when there never was a disk. }
+        delete_after: { type: string, format: date-time, nullable: true, description: When the data is deleted; set while the disk is detached. }
+        warning: { type: string, nullable: true, enum: [nearly_full, full] }
+        driver: { type: string, description: "How the host stores it: local (a Docker volume)." }
+        limit: { type: string, enum: [soft, hard], description: "soft: the size is measured and warned about, not enforced by the host." }
     ConnectSnippet:
       type: object
       required: [title, command]
@@ -1983,7 +2033,7 @@ components:
     EventKind:
       type: string
       description: What happened. The list grows with the platform; clients should show an unknown kind rather than fail.
-      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, settings.changed, service.suspended, service.resumed, service.deleted, service.restored, instance.crashed, instance.oom, instance.restarted, instance.unhealthy, shell.opened, shell.closed]
+      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, settings.changed, service.suspended, service.resumed, service.deleted, service.restored, instance.crashed, instance.oom, instance.restarted, instance.unhealthy, disk.nearly_full, disk.full, disk.host_unavailable, disk.removed, shell.opened, shell.closed]
     Event:
       type: object
       required: [id, kind, actor_kind, payload, created_at]

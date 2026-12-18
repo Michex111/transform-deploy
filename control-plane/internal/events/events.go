@@ -34,6 +34,11 @@ const (
 	InstanceRestarted Kind = "instance.restarted"
 	InstanceUnhealthy Kind = "instance.unhealthy"
 
+	DiskNearlyFull Kind = "disk.nearly_full"
+	DiskFull       Kind = "disk.full"
+	DiskHostAway   Kind = "disk.host_unavailable"
+	DiskRemoved    Kind = "disk.removed"
+
 	ShellOpened Kind = "shell.opened"
 	ShellClosed Kind = "shell.closed"
 )
@@ -57,6 +62,11 @@ var kinds = map[Kind]string{
 	InstanceOOM:       "The service was killed for using more memory than its limit",
 	InstanceRestarted: "The service's container was started again after it stopped",
 	InstanceUnhealthy: "The service's health check started failing",
+
+	DiskNearlyFull: "The service's disk is 80% full (the payload has what it holds and its size); the limit is a warning, not a wall",
+	DiskFull:       "The service's disk holds as much as its size allows; nothing stops writes, but it should be cleaned or grown",
+	DiskHostAway:   "The host that holds the service's disk is not available; the disk cannot move, so the service waits for that host",
+	DiskRemoved:    "A disk's data was deleted from its host (after the retention period or when a person asked)",
 
 	ShellOpened: "A person opened a shell in an instance (who and which instance; never what was typed)",
 	ShellClosed: "A shell ended (how long it was open and how it ended; never what was typed)",

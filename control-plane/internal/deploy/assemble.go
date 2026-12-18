@@ -162,6 +162,9 @@ func Assemble(in Input) (*Command, error) {
 	// One network per organization: its services reach each other and nobody else's.
 	dc.Network = in.OrgID.String()
 	dc.Health = healthFor(in.Spec, in.HostPort)
+	if in.Spec.DiskPath != "" && in.Spec.DiskBytes > 0 {
+		dc.Volumes = []*pb.VolumeMount{{Name: agentgw.VolumeName(in.ServiceEnvID), MountPath: in.Spec.DiskPath, SizeBytes: uint64(in.Spec.DiskBytes)}}
+	}
 	return &Command{Msg: &pb.ControlMessage{Payload: &pb.ControlMessage_DeployContainer{DeployContainer: dc}}, Secrets: secrets}, nil
 }
 

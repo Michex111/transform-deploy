@@ -206,6 +206,10 @@ unhealthy, so a failed deployment leaves what runs, and what the control plane s
   installation's. Opening and closing a shell are recorded as events and audit entries (who, which instance, how long,
   how it ended); what was typed or printed is never stored or logged. It needs the host's agent to advertise `exec`.
   The connection reaches a host held by another replica through the peer API.
+- **Disk.** A service can have a persistent disk (`run.disk` in `transform.yaml`, or the settings `run.disk.mount_path` and `run.disk.size`; the plan must include disks and caps their size). It is a volume on the host
+  the service runs on, which therefore cannot move: if that host is away the service waits for it, and says so. `GET .../service-envs/{id}/disk` shows it (size, what it holds, the host, when its data goes if it was detached).
+  Detaching, or deleting the service, keeps the data for `CP_DISK_RETENTION` (attach again to get it back); `DELETE .../disk` (admin) deletes it at once. The size is a soft limit: the host measures usage, and the service's history
+  gets `disk.nearly_full` (80%) and `disk.full` (100%). It needs the host's agent to advertise `volumes`.
 - **Connect.** `GET /api/v1/orgs/{org}/service-envs/{id}/connect` (viewer) gives a service's address, port and protocol, its
   domains with the DNS records still to create, its deploy hooks (developers and above) and commands to copy. Addresses
   between services are not offered: the hosts share no private network (see `PLAN.md`, Phase 16).
@@ -359,6 +363,7 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_SECRETS_KEYS` | unset | `id:base64key,...` (32-byte keys, first one wraps); turns on environment variables |
 | `CP_DEPLOY_QUEUE_TIMEOUT` / `_TIMEOUT` | `5m` / `10m` | how long a deployment may wait for a host or for the agent to take it / for the agent to finish it |
 | `CP_DEPLOY_CONCURRENCY` / `_POLL` | `20` / `1s` | deployments carried out at once per api replica / how often a running one checks its command |
+| `CP_DISK_RETENTION` | `168h` | how long the data of a detached disk, or of a deleted service's disk, is kept before the host is told to delete it |
 | `CP_DEPLOY_DRAIN_DELAY` | `2s` | how long an instance that is being replaced or removed stays up after the router was told to stop sending it requests |
 | `CP_CONTAINER_PIDS` | `1024` | process limit per container |
 | `CP_PORT_MIN` / `_MAX` | `20000` / `29999` | host ports handed to services (per host) |

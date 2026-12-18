@@ -238,6 +238,8 @@ func commandKind(m *pb.ControlMessage) (string, bool) {
 		return "container_status", true
 	case *pb.ControlMessage_DeployStaticSite:
 		return "deploy_static_site", true
+	case *pb.ControlMessage_RemoveVolume:
+		return "remove_volume", true
 	}
 	return "", false
 }
@@ -408,6 +410,7 @@ func (g *Gateway) janitor(ctx context.Context) {
 		case <-t.C:
 		}
 		g.sweepOnce(ctx)
+		g.maintainVolumes(ctx) // a cheap indexed query; a removal is started and noted on the next tick
 		if g.Logs != nil && g.now().Sub(lastLogs) > 15*time.Minute {
 			lastLogs = g.now()
 			if rep, err := g.Logs.Maintain(ctx, g.logRetention); err != nil {

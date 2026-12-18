@@ -71,6 +71,8 @@ pub struct DeploySpec {
     pub alias: String,
     /// Replaces the image's default command; empty keeps it.
     pub command: Vec<String>,
+    /// Volumes to mount, as (volume name, path inside the container).
+    pub mounts: Vec<(String, String)>,
 }
 
 /// What an exec writes, as `(is_stderr, bytes)`.
@@ -150,6 +152,18 @@ impl Engine {
             networking_config,
             host_config: Some(HostConfig {
                 port_bindings: Some(bindings),
+                mounts: (!spec.mounts.is_empty()).then(|| {
+                    spec.mounts
+                        .iter()
+                        .map(|(name, target)| bollard::models::Mount {
+                            target: Some(target.clone()),
+                            source: Some(name.clone()),
+                            typ: Some(bollard::models::MountType::VOLUME),
+                            read_only: Some(false),
+                            ..Default::default()
+                        })
+                        .collect()
+                }),
                 network_mode: spec.network.clone(),
                 nano_cpus: spec.limits.nano_cpus,
                 memory: spec.limits.memory,
@@ -401,6 +415,40 @@ impl Engine {
         }
     }
 
+    /// The volume `name` if it exists: its labels and where Docker keeps it on this host.
+    pub async fn volume(&self, name: &str) -> Result<Option<(HashMap<String, String>, String)>, DockerError> {
+        match self.docker.inspect_volume(name).await {
+            Ok(v) => Ok(Some((v.labels, v.mountpoint))),
+            Err(bollard::errors::Error::DockerResponseServerError { status_code: 404, .. }) => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    pub async fn volume_create(&self, name: &str, labels: HashMap<String, String>) -> Result<(), DockerError> {
+        let req = bollard::models::VolumeCreateRequest { name: Some(name.to_string()), labels: Some(labels), ..Default::default() };
+        self.docker.create_volume(req).await?;
+        Ok(())
+    }
+
+    /// Removes a volume. Docker refuses one that a container still mounts; that is not forced.
+    pub async fn volume_remove(&self, name: &str) -> Result<(), DockerError> {
+        match self.docker.remove_volume(name, None::<bollard::query_parameters::RemoveVolumeOptions>).await {
+            Err(bollard::errors::Error::DockerResponseServerError { status_code: 404, .. }) => Err(DockerError::NotFound(name.to_string())),
+            other => Ok(other?),
+        }
+    }
+
+    /// The volumes a container mounts: (volume name, path inside the container).
+    pub async fn volume_mounts(&self, container: &str) -> Result<Vec<(String, String)>, DockerError> {
+        let r = self.docker.inspect_container(container, None::<InspectContainerOptions>).await?;
+        Ok(r.mounts
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|m| m.typ.as_deref() == Some("volume"))
+            .filter_map(|m| Some((m.name?, m.destination?)))
+            .collect())
+    }
+
     /// Makes a command to run inside a running container, with standard input, output and (when
     /// `tty`) a pseudo-terminal. It runs unprivileged, with the container's own limits and restrictions.
     pub async fn exec_create(&self, name: &str, cmd: Vec<String>, tty: bool, env: Vec<String>) -> Result<String, DockerError> {
@@ -446,6 +494,31 @@ impl Engine {
     pub async fn exec_inspect(&self, id: &str) -> Result<(bool, Option<i64>, i64), DockerError> {
         let r = self.docker.inspect_exec(id).await?;
         Ok((r.running.unwrap_or(false), r.exit_code, r.pid.unwrap_or(0)))
+    }
+
+    /// Runs `cmd` in the container and returns what it printed on standard output (at most 64 KiB), or an error when it
+    /// failed or took longer than ten seconds.
+    pub async fn exec_output(&self, name: &str, cmd: Vec<String>) -> Result<String, DockerError> {
+        let id = self.exec_create(name, cmd, false, Vec::new()).await?;
+        let run = async {
+            let mut streams = self.exec_start(&id, false).await?;
+            drop(streams.input);
+            let mut out = Vec::new();
+            while let Some(item) = streams.output.next().await {
+                let (is_err, bytes) = item?;
+                if !is_err && out.len() < 64 * 1024 {
+                    out.extend(bytes);
+                }
+            }
+            Ok::<_, DockerError>(out)
+        };
+        let out = tokio::time::timeout(std::time::Duration::from_secs(10), run)
+            .await
+            .map_err(|_| DockerError::Foreign("the command took too long".into()))??;
+        match self.exec_inspect(&id).await? {
+            (false, Some(0), _) => Ok(String::from_utf8_lossy(&out).into_owned()),
+            _ => Err(DockerError::Foreign("the command failed".into())),
+        }
     }
 
     /// Runs `cmd` in the container without attaching to it, and waits for it to finish.

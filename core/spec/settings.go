@@ -95,6 +95,40 @@ var settings = []Setting{
 			s.Run.Instances = n
 			return nil
 		}},
+	{Key: "run.disk.mount_path", Kind: "string", For: isContainer,
+		Doc: "where the persistent disk appears inside the container (a disk also needs run.disk.size)",
+		Get: func(s *Service) string {
+			if s.Run.Disk == nil {
+				return ""
+			}
+			return s.Run.Disk.MountPath
+		},
+		Set: func(s *Service, v string) error {
+			d := Disk{}
+			if s.Run.Disk != nil {
+				d = *s.Run.Disk
+			}
+			d.MountPath = v
+			s.Run.Disk = &d
+			return nil
+		}},
+	{Key: "run.disk.size", Kind: "string", For: isContainer,
+		Doc: "the size of the persistent disk, like 10Gi (a disk also needs run.disk.mount_path); it can grow, not shrink",
+		Get: func(s *Service) string {
+			if s.Run.Disk == nil {
+				return ""
+			}
+			return s.Run.Disk.Size
+		},
+		Set: func(s *Service, v string) error {
+			d := Disk{}
+			if s.Run.Disk != nil {
+				d = *s.Run.Disk
+			}
+			d.Size = v
+			s.Run.Disk = &d
+			return nil
+		}},
 	{Key: "run.resources.cpu", Kind: "number", For: isContainer,
 		Doc: "CPU cores the container may use",
 		Get: func(s *Service) string {
