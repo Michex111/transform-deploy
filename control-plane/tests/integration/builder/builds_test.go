@@ -179,17 +179,27 @@ COPY --from=probe /count /count
 	}
 }
 
-// A destination is "blocked" only when the route refuses it outright (the step
-// gets "Permission denied" at once). A destination that merely does not
-// answer, which is what an address with nothing behind it does, is not blocked:
-// the same address could hold a real service somewhere else.
+// A destination is "blocked" only when the route refuses it outright. In a Docker builder the step gets
+// "Permission denied" at once; in a microVM the refusal comes back from the container that routes the VM's
+// traffic, as "No route to host" or "Network is unreachable". A destination that merely does not answer, which
+// is what an address with nothing behind it does, is not blocked: the same address could hold a real service
+// somewhere else.
 func TestBuildStepsReachOnlyThePublicInternet(t *testing.T) {
 	needHub(t)
 	t.Parallel()
 	e := newEnv(t, nil)
+	refused := `*"Permission denied"*`
+	extra := ""
+	if e.vm {
+		refused = `*"Permission denied"*|*"No route to host"*|*"Network is unreachable"*`
+		// Inside a VM the default gateway is the container that carries its traffic (nothing listens there). The
+		// Docker network's own gateway, which is the host, is a different address, and it must be refused.
+		gw := dockerCLI(t, "network", "inspect", e.net, "-f", "{{(index .IPAM.Config 0).Gateway}}")
+		extra = "try hostgw http://" + gw + ":22/; try hostgw2375 http://" + gw + ":2375/; "
+	}
 	out, log, err := e.build(context.Background(), container(".", "Dockerfile"), map[string]string{"Dockerfile": `FROM busybox AS probe
 RUN GW=$(ip route | awk '/^default/ {print $3}'); \
-    try() { out=$(wget -q -T 4 -O /dev/null "$2" 2>&1); case "$out" in *"Permission denied"*) echo "$1=blocked";; "") echo "$1=reachable";; *) echo "$1=unrouted($out)";; esac; }; \
+    try() { out=$(wget -q -T 4 -O /dev/null "$2" 2>&1); case "$out" in ` + refused + `) echo "$1=blocked";; "") echo "$1=reachable";; *) echo "$1=unrouted($out)";; esac; }; \
     ( try metadata http://169.254.169.254/latest/meta-data/; \
       try gateway "http://$GW:22/"; \
       try gateway53 "http://$GW:53/"; \
@@ -198,6 +208,7 @@ RUN GW=$(ip route | awk '/^default/ {print $3}'); \
       try rfc1918-192 http://192.168.0.1/; \
       try cgnat http://100.64.0.1/; \
       try multicast http://224.0.0.1/; \
+      ` + extra + `\
       if wget -T 10 -S --spider https://registry-1.docker.io/v2/ 2>&1 | grep -q '401'; then echo public=reachable; else echo public=blocked; fi; \
       if ip route del prohibit 10.0.0.0/8 2>&1 | grep -qi 'not permitted'; then echo routes=immutable; else echo routes=CHANGEABLE; fi; \
       if ip link add dummy0 type dummy 2>&1 | grep -qi 'not permitted'; then echo netadmin=denied; else echo netadmin=GRANTED; fi; \
@@ -210,12 +221,22 @@ COPY --from=probe /result /result
 		t.Fatalf("%v\n%s", err, log.text())
 	}
 	got := imageFiles(t, out)["result"]
-	for _, want := range []string{
+	want := []string{
 		"metadata=blocked", "gateway=blocked", "gateway53=blocked", "docker0=blocked", "rfc1918-10=blocked", "rfc1918-192=blocked",
 		"cgnat=blocked", "multicast=blocked", "public=reachable", "routes=immutable", "netadmin=denied", "dockersock=absent",
-	} {
-		if !strings.Contains(got, want+"\n") {
-			t.Errorf("want %s in:\n%s", want, got)
+	}
+	if e.vm {
+		// The VM's gateway is the container at 10.255.255.1: reachable as an address, but with nothing to talk to.
+		want = []string{
+			"metadata=blocked", "gateway=unrouted(wget: can't connect to remote host (10.255.255.1): Connection refused)",
+			"gateway53=unrouted(wget: can't connect to remote host (10.255.255.1): Connection refused)", "docker0=blocked",
+			"rfc1918-10=blocked", "rfc1918-192=blocked", "cgnat=blocked", "multicast=blocked", "hostgw=blocked", "hostgw2375=blocked",
+			"public=reachable", "routes=immutable", "netadmin=denied", "dockersock=absent",
+		}
+	}
+	for _, w := range want {
+		if !strings.Contains(got, w+"\n") {
+			t.Errorf("want %s in:\n%s", w, got)
 		}
 	}
 }

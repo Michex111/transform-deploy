@@ -59,6 +59,10 @@ func TestWorkerConfigurationIsValidated(t *testing.T) {
 		"S3 without credentials":   {func(m map[string]string) { m["CP_S3_ENDPOINT"] = "s3:9000" }, "CP_S3_BUCKET"},
 		"S3 endpoint with scheme":  {func(m map[string]string) { m["CP_S3_ENDPOINT"] = "https://s3:9000" }, "without a scheme"},
 		"production with insecure": {func(m map[string]string) { m["CP_ENV"] = "production"; m["CP_ALLOW_INSECURE_HTTP"] = "true" }, "not allowed in production"},
+		"unknown sandbox":          {func(m map[string]string) { m["CP_BUILD_SANDBOX"] = "gvisor" }, "CP_BUILD_SANDBOX must be docker or firecracker"},
+		"VM with no memory left":   {func(m map[string]string) { m["CP_BUILD_SANDBOX"] = "firecracker"; m["CP_BUILD_MEMORY_MB"] = "4200" }, "by at least 512"},
+		"VM image with spaces":     {func(m map[string]string) { m["CP_BUILD_SANDBOX"] = "firecracker"; m["CP_BUILD_VM_IMAGE"] = "a b" }, "CP_BUILD_VM_IMAGE"},
+		"VM boot timeout too low":  {func(m map[string]string) { m["CP_BUILD_SANDBOX"] = "firecracker"; m["CP_BUILD_VM_BOOT_TIMEOUT"] = "2s" }, "CP_BUILD_VM_BOOT_TIMEOUT"},
 		"image with spaces":        {func(m map[string]string) { m["CP_BUILD_IMAGE"] = "moby/buildkit rootless" }, "CP_BUILD_IMAGE"},
 	} {
 		m := workerEnv()
@@ -89,5 +93,18 @@ func TestRegistryAndBlobSettingsOnTheAPIRole(t *testing.T) {
 	m["CP_REGISTRY_KEY_DIR"] = "/etc/cp/registry"
 	if _, err := load(m); err == nil || !strings.Contains(err.Error(), "CP_REGISTRY_ADDR is required") {
 		t.Fatalf("a key directory without a registry address: %v", err)
+	}
+}
+
+func TestTheBuildSandboxIsDockerUnlessChosen(t *testing.T) {
+	w, err := loadWorker(workerEnv())
+	if err != nil || w.Build.Sandbox != "docker" {
+		t.Fatalf("%v %q", err, w.Build.Sandbox)
+	}
+	m := workerEnv()
+	m["CP_BUILD_SANDBOX"] = "firecracker"
+	w, err = loadWorker(m)
+	if err != nil || w.Build.Sandbox != "firecracker" || w.Build.VMImage != "transform-vmrunner:dev" || w.Build.VMBootTimeout != 90*time.Second {
+		t.Fatalf("%v %+v", err, w.Build)
 	}
 }

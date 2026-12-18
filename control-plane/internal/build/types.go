@@ -140,6 +140,20 @@ type Builder interface {
 	Build(ctx context.Context, req Request) error
 }
 
+// Sandbox is a Builder with everything the worker role needs around it: a check at start-up, the janitor's
+// sweep, the effective limits, and a way to release what it holds. DockerBuilder and FirecrackerBuilder
+// implement it; which one a worker runs is CP_BUILD_SANDBOX.
+type Sandbox interface {
+	Builder
+	Sweeper
+	// Preflight checks that everything a build needs is there.
+	Preflight(ctx context.Context) error
+	// Limits returns the effective limits.
+	Limits() Limits
+	// Close releases what the builder holds.
+	Close() error
+}
+
 // countingWriter fails the write that would take the total over max.
 type countingWriter struct {
 	w    io.Writer

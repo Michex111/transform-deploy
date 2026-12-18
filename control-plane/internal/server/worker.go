@@ -32,7 +32,7 @@ type Worker struct {
 	Log     *slog.Logger
 	Store   *store.Store
 	Runner  *build.Runner
-	Builder *build.DockerBuilder
+	Builder build.Sandbox
 	Jobs    *jobs.Client
 	Metrics *prometheus.Registry
 
@@ -54,17 +54,26 @@ func NewWorker(cfg *config.Worker, log *slog.Logger, st *store.Store) (*Worker, 
 		return nil, err
 	}
 	b := cfg.Build
-	builder, err := build.NewDockerBuilder(build.DockerConfig{
+	dc := build.DockerConfig{
 		Image: b.Image, Network: b.Network, DNS: b.DNS,
 		Limits: build.Limits{
 			CPUs: b.CPUs, MemoryBytes: int64(b.MemoryMB) << 20, DiskBytes: int64(b.DiskMB) << 20, PIDs: int64(b.PIDs),
 			Timeout: b.Timeout, MaxSourceBytes: int64(b.MaxSourceMB) << 20, MaxImageBytes: int64(b.MaxImageMB) << 20,
 			MaxArtifactBytes: int64(b.MaxArtifactMB) << 20,
 		},
-	}, log)
+	}
+	var builder build.Sandbox
+	switch b.Sandbox {
+	case "firecracker":
+		dc.Image = b.VMImage
+		builder, err = build.NewFirecrackerBuilder(build.FirecrackerConfig{DockerConfig: dc, BootTimeout: b.VMBootTimeout}, log)
+	default:
+		builder, err = build.NewDockerBuilder(dc, log)
+	}
 	if err != nil {
 		return nil, err
 	}
+	log.Info("build sandbox", "sandbox", b.Sandbox, "image", dc.Image)
 	host, _ := os.Hostname()
 	plans := entitlements.New(entitlements.StoreSource{Q: st.Queries})
 	r := &build.Runner{

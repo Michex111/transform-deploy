@@ -26,6 +26,8 @@ version.
 | `make build` | build `transform-cp` into `bin/` (the `transform` command is in `../cli`) |
 | `make test` | tests that need no Docker |
 | `make test-docker` | everything, including Docker-backed tests (`DOCKER_TESTS=1`) |
+| `make microvm-image` | build the Firecracker builder's runner image (`transform-vmrunner:dev`) |
+| `make test-builders` | the builder suite on both sandboxes (the microVM one needs `/dev/kvm` and the image) |
 | `make lint` | layout check, `go vet`, golangci-lint |
 | `make dev` / `make down` | start / stop Postgres, registry and S3 mock for local work |
 | `make clean-it` | remove containers left behind by an interrupted Docker test |
@@ -147,6 +149,14 @@ public internet and nothing else: the helper that starts the container adds rout
 loopback, link-local (cloud metadata) and reserved range **and the host itself** before any build step runs, and
 the build has no way to undo them. Builders cannot reach each other, have no host mounts, no Docker socket, no
 registry credentials, and no GitHub token (the worker uses those; the build gets files).
+
+**Two sandboxes** (`CP_BUILD_SANDBOX`). `docker` (the default) is the rootless BuildKit container above. `firecracker` runs
+each build's BuildKit as root inside a **Firecracker microVM**, with its own kernel: the worker starts a throwaway runner
+container (no capabilities, unprivileged, a read-only root, only `/dev/kvm` and `/dev/net/tun`), closes its network the
+same way, and the VM boots in about a second. BuildKit's client reaches the VM over vsock; source and results travel
+through the same BuildKit session as before. The workers need `/dev/kvm` and the image from `make microvm-image`
+(Firecracker and the guest kernel, both pinned by checksum, in `deploy/microvm/`); the runbook has the steps. The whole
+builder suite (images, static sites, limits, every egress route class, the janitor) runs against both: `make test-builders`.
 
 ```bash
 transform-cp registry init --dir /etc/transform-cp/registry --realm https://cp.example.com/registry/token
@@ -391,6 +401,8 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_BUILD_CONCURRENCY` / `_ORG_CONCURRENCY` | `2` / `2` | builds one worker runs at once / one organization may run at once, over all workers |
 | `CP_BUILD_CPUS`, `_MEMORY_MB`, `_DISK_MB`, `_PIDS`, `_TIMEOUT` | `2`, `6144`, `4096`, `2048`, `30m` | per build; scratch disk is memory-backed, so `DISK_MB` must not exceed `MEMORY_MB` |
 | `CP_BUILD_MAX_SOURCE_MB`, `_MAX_IMAGE_MB`, `_MAX_ARTIFACT_MB`, `_LOG_MAX_KB` | `1024`, `4096`, `512`, `8192` | size caps |
+| `CP_BUILD_SANDBOX` | `docker` | `docker` (a rootless BuildKit container per build) or `firecracker` (a microVM per build; needs `/dev/kvm` and the runner image from `make microvm-image`; runbook: "Choosing the build sandbox") |
+| `CP_BUILD_VM_IMAGE` / `_VM_BOOT_TIMEOUT` | `transform-vmrunner:dev` / `90s` | the microVM runner image, and how long a VM may take to answer (`firecracker` only; `MEMORY_MB` must exceed `DISK_MB` by 512) |
 | `CP_BUILD_IMAGE` / `_NETWORK` / `_DNS` / `_WORK_DIR` | `moby/buildkit:v0.35.2-rootless` / `cp-build` / `1.1.1.1,8.8.8.8` / `data/builds` | the BuildKit image, the Docker network builders use, their (public) resolvers, checkouts |
 | `CP_SECRETS_KEYS` | unset | `id:base64key,...` (32-byte keys, first one wraps); turns on environment variables |
 | `CP_DEPLOY_QUEUE_TIMEOUT` / `_TIMEOUT` | `5m` / `10m` | how long a deployment may wait for a host or for the agent to take it / for the agent to finish it |

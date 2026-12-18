@@ -23,7 +23,7 @@ import (
 var errTimeout = errors.New("the build ran out of time")
 
 // Build implements Builder.
-func (b *DockerBuilder) Build(parent context.Context, req Request) error {
+func (b *engine) Build(parent context.Context, req Request) error {
 	ctx, cancel := context.WithTimeoutCause(parent, b.cfg.Limits.Timeout, errTimeout)
 	defer cancel()
 
@@ -33,13 +33,12 @@ func (b *DockerBuilder) Build(parent context.Context, req Request) error {
 	}
 	defer cleanup()
 
-	name, err := b.start(ctx, req.ID)
+	name, err := b.launch(ctx, req.ID)
 	if err != nil {
 		return b.fail(ctx, parent, "", err)
 	}
 	defer b.remove(name)
-	req.Log.Line("sys", fmt.Sprintf("builder started (cpu %.1f, memory %d MiB, scratch %d MiB, time %s)",
-		b.cfg.Limits.CPUs, b.cfg.Limits.MemoryBytes>>20, b.cfg.Limits.DiskBytes>>20, b.cfg.Limits.Timeout.Round(time.Second)))
+	req.Log.Line("sys", b.describe())
 
 	c, err := b.connect(ctx, name)
 	if err != nil {
@@ -93,7 +92,7 @@ func (nopCloser) Close() error { return nil }
 
 // plan turns the spec into BuildKit's inputs: frontend attributes and the two
 // local directories (the build context and the Dockerfile's directory).
-func (b *DockerBuilder) plan(req Request) (attrs map[string]string, mounts map[string]fsutil.FS, cleanup func(), err error) {
+func (b *engine) plan(req Request) (attrs map[string]string, mounts map[string]fsutil.FS, cleanup func(), err error) {
 	cleanup = func() {}
 	s := req.Spec
 	attrs = map[string]string{}
@@ -157,18 +156,26 @@ func (b *DockerBuilder) plan(req Request) (attrs map[string]string, mounts map[s
 }
 
 // connect waits for BuildKit in the container to answer.
-func (b *DockerBuilder) connect(ctx context.Context, name string) (*bkclient.Client, error) {
-	deadline := time.Now().Add(90 * time.Second)
+func (b *engine) connect(ctx context.Context, name string) (*bkclient.Client, error) {
+	wait := b.bootWait
+	if wait <= 0 {
+		wait = 90 * time.Second
+	}
+	deadline := time.Now().Add(wait)
 	var last error
-	for time.Now().Before(deadline) {
+	for first := true; first || time.Now().Before(deadline); first = false {
 		if running, _, _ := b.state(name); !running {
 			return nil, fmt.Errorf("the builder exited before it was ready: %s", b.tail(ctx, name, 8))
 		}
 		c, err := bkclient.New(ctx, "docker-container://"+name)
 		if err == nil {
-			pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			// The first answer counts against the boot timeout too, not only the polling between tries.
+			pctx, cancel := context.WithTimeout(ctx, min(10*time.Second, max(time.Until(deadline), 500*time.Millisecond)))
 			_, err = c.ListWorkers(pctx)
 			cancel()
+			if err == nil && time.Now().After(deadline) {
+				err = fmt.Errorf("it answered after %s", wait)
+			}
 			if err == nil {
 				return c, nil
 			}
@@ -185,7 +192,7 @@ func (b *DockerBuilder) connect(ctx context.Context, name string) (*bkclient.Cli
 }
 
 // fail decides whether a failure is the user's or ours.
-func (b *DockerBuilder) fail(ctx, parent context.Context, name string, err error) error {
+func (b *engine) fail(ctx, parent context.Context, name string, err error) error {
 	if parent.Err() != nil {
 		return context.Cause(parent) // cancelled from outside: the worker decides what that means
 	}
@@ -193,8 +200,8 @@ func (b *DockerBuilder) fail(ctx, parent context.Context, name string, err error
 		return Userf(FailTimeout, "the build did not finish within %s", b.cfg.Limits.Timeout.Round(time.Second))
 	}
 	if name != "" {
-		running, oom, _ := b.state(name)
-		if oom {
+		running, _, _ := b.state(name)
+		if b.oomed(ctx, name) {
 			return Userf(FailOOM, "the build used more than %d MiB of memory (this includes scratch space)", b.cfg.Limits.MemoryBytes>>20)
 		}
 		if !running {

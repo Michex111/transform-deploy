@@ -12,7 +12,10 @@ import (
 // Build holds the build worker's settings.
 type Build struct {
 	WorkDir        string // checkouts and outputs; use a quota'd or dedicated filesystem
-	Image          string // rootless BuildKit image
+	Sandbox        string // "docker" (a rootless BuildKit container) or "firecracker" (a microVM per build)
+	Image          string // rootless BuildKit image (docker sandbox)
+	VMImage        string // microVM runner image (firecracker sandbox)
+	VMBootTimeout  time.Duration
 	Network        string // Docker network builders run on
 	DNS            []netip.Addr
 	Concurrency    int // builds one worker runs at once
@@ -71,7 +74,10 @@ func (r *reader) loadBuild() Build {
 	}
 	return Build{
 		WorkDir:        r.str("CP_BUILD_WORK_DIR", "data/builds"),
+		Sandbox:        r.str("CP_BUILD_SANDBOX", "docker"),
 		Image:          r.str("CP_BUILD_IMAGE", "moby/buildkit:v0.35.2-rootless"),
+		VMImage:        r.str("CP_BUILD_VM_IMAGE", "transform-vmrunner:dev"),
+		VMBootTimeout:  r.dur("CP_BUILD_VM_BOOT_TIMEOUT", 90*time.Second),
 		Network:        r.str("CP_BUILD_NETWORK", "cp-build"),
 		DNS:            dns,
 		Concurrency:    r.integer("CP_BUILD_CONCURRENCY", 2),
@@ -130,6 +136,21 @@ func (b Build) validate() []error {
 	}
 	if b.MaxSourceMB < 1 || b.MaxImageMB < 1 || b.MaxArtifactMB < 1 || b.LogMaxKB < 16 {
 		errs = append(errs, errors.New("CP_BUILD_MAX_*_MB and CP_BUILD_LOG_MAX_KB must be positive (log at least 16)"))
+	}
+	switch b.Sandbox {
+	case "docker":
+	case "firecracker":
+		if b.MemoryMB-b.DiskMB < 512 {
+			errs = append(errs, errors.New("CP_BUILD_MEMORY_MB must exceed CP_BUILD_DISK_MB by at least 512 with CP_BUILD_SANDBOX=firecracker: the VM's own memory is what is left after the scratch disk"))
+		}
+		if b.VMImage == "" || strings.ContainsAny(b.VMImage, " \t\n") {
+			errs = append(errs, errors.New("CP_BUILD_VM_IMAGE is not an image reference"))
+		}
+		if b.VMBootTimeout < 10*time.Second {
+			errs = append(errs, errors.New("CP_BUILD_VM_BOOT_TIMEOUT must be at least 10s"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("CP_BUILD_SANDBOX must be docker or firecracker, not %q", b.Sandbox))
 	}
 	if b.Image == "" || strings.ContainsAny(b.Image, " \t\n") {
 		errs = append(errs, errors.New("CP_BUILD_IMAGE is not an image reference"))

@@ -1,7 +1,12 @@
-// Package builder_test runs the Docker builder against the real BuildKit. It
-// needs DOCKER_TESTS=1, and the tests that start from a public base image also
-// need to reach Docker Hub (they skip when it is unreachable). Everything it
-// creates is named cp-it-* and removed afterwards.
+// Package builder_test runs the builders against the real BuildKit. It needs
+// DOCKER_TESTS=1, and the tests that start from a public base image also need to
+// reach Docker Hub (they skip when it is unreachable). Everything it creates is
+// named cp-it-* and removed afterwards.
+//
+// The same suite runs against both sandboxes. BUILD_SANDBOX=docker (the default)
+// tests the Docker builder; BUILD_SANDBOX=firecracker, with FIRECRACKER_TESTS=1
+// and the runner image from `make microvm-image`, tests the microVM builder
+// (`make test-builders` runs both).
 package builder_test
 
 import (
@@ -65,8 +70,18 @@ func leftovers(t testing.TB, net string) []string {
 
 type env struct {
 	t   *testing.T
-	b   *build.DockerBuilder
+	b   build.Sandbox
 	net string
+	// vm is true when the sandbox under test is a microVM.
+	vm bool
+}
+
+// vmImage is the runner image the microVM tests use.
+func vmImage() string {
+	if v := os.Getenv("VM_IMAGE"); v != "" {
+		return v
+	}
+	return "transform-vmrunner:dev"
 }
 
 func newEnv(t *testing.T, tweak func(*build.Limits)) *env {
@@ -77,10 +92,22 @@ func newEnv(t *testing.T, tweak func(*build.Limits)) *env {
 	if tweak != nil {
 		tweak(&lim)
 	}
-	b, err := build.NewDockerBuilder(build.DockerConfig{
-		Image: "moby/buildkit:v0.35.2-rootless", Network: net, NamePrefix: "cp-it-build", Limits: lim,
-		ExtraLabels: map[string]string{"cp-it": "true"},
-	}, slog.New(slog.DiscardHandler))
+	var b build.Sandbox
+	var err error
+	vm := os.Getenv("BUILD_SANDBOX") == "firecracker"
+	if vm {
+		if os.Getenv("FIRECRACKER_TESTS") != "1" {
+			t.Skip("set FIRECRACKER_TESTS=1 (and build the runner image with `make microvm-image`) to test the microVM builder")
+		}
+		b, err = build.NewFirecrackerBuilder(build.FirecrackerConfig{DockerConfig: build.DockerConfig{
+			Image: vmImage(), Network: net, NamePrefix: "cp-it-build", Limits: lim, ExtraLabels: map[string]string{"cp-it": "true"},
+		}}, slog.New(slog.DiscardHandler))
+	} else {
+		b, err = build.NewDockerBuilder(build.DockerConfig{
+			Image: "moby/buildkit:v0.35.2-rootless", Network: net, NamePrefix: "cp-it-build", Limits: lim,
+			ExtraLabels: map[string]string{"cp-it": "true"},
+		}, slog.New(slog.DiscardHandler))
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +132,7 @@ func newEnv(t *testing.T, tweak func(*build.Limits)) *env {
 		}
 		_ = b.Close()
 	})
-	return &env{t: t, b: b, net: net}
+	return &env{t: t, b: b, net: net, vm: vm}
 }
 
 // needHub skips a test that pulls a public base image when Docker Hub is out of reach.

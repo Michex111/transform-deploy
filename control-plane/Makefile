@@ -3,7 +3,7 @@ export PATH := $(HOME)/.local/go/bin:$(PATH)
 .DEFAULT_GOAL := help
 COMPOSE := docker compose -f deploy/compose.dev.yaml -p cp-dev
 
-.PHONY: help gen build test test-docker vet lint check-layout fmt dev down clean-it
+.PHONY: help gen build microvm-image test test-builders test-docker vet lint check-layout fmt dev down clean-it
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
@@ -16,8 +16,20 @@ gen: ## regenerate code: protobuf (../proto), sqlc queries, OpenAPI server
 build: ## build transform-cp into bin/ (the transform CLI is in ../cli)
 	go build -o bin/ ./cmd/...
 
+VM_IMAGE ?= transform-vmrunner:dev
+
+microvm-image: ## build the Firecracker builder image ($(VM_IMAGE)); needs Docker and network access
+	mkdir -p deploy/microvm/build
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o deploy/microvm/build/transform-vmguest ./cmd/transform-vmguest
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o deploy/microvm/build/transform-vmrun ./cmd/transform-vmrun
+	docker build -t $(VM_IMAGE) deploy/microvm
+
 test: ## unit and integration tests that need no Docker
 	go test ./...
+
+test-builders: ## the builder suite on both sandboxes (the microVM one needs /dev/kvm and `make microvm-image`)
+	DOCKER_TESTS=1 go test ./tests/integration/builder/ -count=1 -timeout 30m
+	DOCKER_TESTS=1 FIRECRACKER_TESTS=1 BUILD_SANDBOX=firecracker go test ./tests/integration/builder/ -count=1 -timeout 30m
 
 test-docker: ## also run the Docker-backed tests (touches only cp-it-* containers)
 	DOCKER_TESTS=1 go test -count=1 -timeout 30m ./...

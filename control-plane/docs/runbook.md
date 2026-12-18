@@ -11,7 +11,7 @@ where it says so. The threat model is `docs/threat-model.md`.
 | Role | Command | Needs | Scale |
 |---|---|---|---|
 | **api** | `transform-cp api` | PostgreSQL, object storage, the identity provider; the agent gateway (`CP_AGENT_ADDR`) and the peer address (`CP_PEER_ADDR`) when it serves hosts | several replicas; give them the same `CP_SESSION_SECRET` and `CP_SECRETS_KEYS` |
-| **worker** | `transform-cp worker` | PostgreSQL, object storage, the registry, **the Docker socket (root on its machine)** | several; each runs `CP_BUILD_CONCURRENCY` builds. Use dedicated machines. |
+| **worker** | `transform-cp worker` | PostgreSQL, object storage, the registry, **the Docker socket (root on its machine)**, and `/dev/kvm` with the runner image for `CP_BUILD_SANDBOX=firecracker` | several; each runs `CP_BUILD_CONCURRENCY` builds. Use dedicated machines. |
 | **edge** | `transform-cp edge` | PostgreSQL, the agents' private addresses, ports 80 and 443 | several behind a balancer |
 | **agent** | `transform-agent` (see `host-agent/README.md`) | Docker, a certificate from `hosts enroll` | one per machine that runs customer containers |
 | **migrate** | `transform-cp migrate` | PostgreSQL | run once per release, before the new roles start |
@@ -95,6 +95,17 @@ ADMIN_DATABASE_URL=postgres://admin@db/postgres BACKUP_DIR=/var/backups/transfor
 4. Agents are upgraded separately and the control plane never sends a command an old agent did not advertise, so
    a mixed fleet works; features that need a capability wait for hosts that have it.
 5. After: watch `ApiErrorRateHigh`, `BuildQueueStuck` and `HostOffline` for ten minutes.
+
+## Choosing the build sandbox
+`CP_BUILD_SANDBOX` is `docker` (the default: a rootless BuildKit container per build) or `firecracker` (a microVM per build; the threat model's section 5.4 says what each leaves open). A worker runs one of them; workers on different sandboxes can serve the same installation.
+
+For `firecracker`, on every worker machine:
+1. The machine must have `/dev/kvm` (bare metal, or a cloud VM with nested virtualization). The worker passes it to each runner container, so the worker's user needs only Docker access, not the `kvm` group.
+2. Put the runner image on the machine: `make microvm-image` in `control-plane` builds `transform-vmrunner:dev` from the pinned Firecracker release and guest kernel in `deploy/microvm/` (it needs network access to fetch them; the downloads are checked against checksums), or `docker pull` a copy you built and pushed. `CP_BUILD_VM_IMAGE` names it.
+3. Set `CP_BUILD_MEMORY_MB` at least 512 above `CP_BUILD_DISK_MB`: the VM's memory is what is left after the scratch disk. `CP_BUILD_CPUS` is the vCPU count (rounded up); `CP_BUILD_VM_BOOT_TIMEOUT` (90 s) is how long a VM may take to answer.
+4. Start the worker. It boots one VM as its start-up check and refuses to start if that fails, saying which part is missing. The log line `build sandbox` says which sandbox it runs.
+
+To go back, set `CP_BUILD_SANDBOX=docker`; nothing else changes. Updating the guest kernel or Firecracker means editing the pinned URLs and checksums in `deploy/microvm/Dockerfile`, rebuilding the image and restarting workers.
 
 ## Moving routers to their own tokens
 Every router proves itself to the api with a token of its own, so that one that is stolen or retired is revoked alone and the api knows how many routers are alive (each divides an organization's request limit by that count).
@@ -219,7 +230,8 @@ steps, then move work).
 
 ### BuildQueueStuck
 A build has been queued for over ten minutes. *Look:* `up{job="transform-cp-worker"}`; `select id, status, created_at from builds where status = 'queued' order by created_at`;
-the worker's log. *Causes:* no worker is running; workers cannot reach Docker or pull the BuildKit image (`CP_BUILD_IMAGE`);
+the worker's log. *Causes:* no worker is running; workers cannot reach Docker or pull the BuildKit image (`CP_BUILD_IMAGE`); with `CP_BUILD_SANDBOX=firecracker`, a worker whose start-up check failed
+(the log says `a test VM could not be started` or `did not come up`: no `/dev/kvm`, the runner image missing, or a host without nested virtualization), or VMs that fail to boot (builds then end `internal` with "the builder exited before it was ready" and the VM's console);
 all slots are taken by long builds (`CP_BUILD_CONCURRENCY`); a worker crashed with builds claimed (they are taken over after the lease expires). *Do:* start or fix workers;
 raise concurrency if the machines have room.
 

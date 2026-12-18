@@ -87,3 +87,47 @@ func TestANetworkTheControlPlaneDidNotMakeIsNotAdopted(t *testing.T) {
 		t.Fatalf("an internal network (no way out) was adopted: %v", err)
 	}
 }
+
+// runningBuilder starts a build that sleeps and returns the name of its runner container once it is running.
+func runningBuilder(t *testing.T, e *env) (name string, stop func()) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _, _ = e.build(ctx, container(".", "Dockerfile"), map[string]string{"Dockerfile": "FROM busybox\nRUN sleep 120\n"})
+	}()
+	stop = func() { cancel(); <-done }
+	for end := time.Now().Add(60 * time.Second); time.Now().Before(end); time.Sleep(500 * time.Millisecond) {
+		if left := leftovers(t, e.net); len(left) > 0 {
+			// Wait until the builder answers and a step runs; the short-lived network helper is gone by then.
+			time.Sleep(8 * time.Second)
+			if name := dockerCLI(t, "ps", "--filter", "label="+build.LabelNet+"="+e.net, "--filter", "label="+build.LabelBuildID, "--format", "{{.Names}}"); name != "" {
+				return strings.Fields(name)[0], stop
+			}
+		}
+	}
+	stop()
+	t.Fatal("no builder container appeared")
+	return "", nil
+}
+
+// The janitor finds a builder by its labels, so the builder each sandbox starts must carry them: a running
+// build whose control plane has forgotten it (no live build row) is removed, and the build ends.
+func TestARunningBuilderIsFoundAndRemovedByTheJanitor(t *testing.T) {
+	needHub(t)
+	e := newEnv(t, nil)
+	name, stop := runningBuilder(t, e)
+	defer stop()
+	got := dockerCLI(t, "inspect", "-f", "{{index .Config.Labels \""+build.LabelBuild+"\"}} {{index .Config.Labels \""+build.LabelNet+"\"}} {{index .Config.Labels \""+build.LabelBuildID+"\"}} {{index .Config.Labels \""+build.LabelStarted+"\"}}", name)
+	if f := strings.Fields(got); len(f) != 4 || f[0] != "true" || f[1] != e.net {
+		t.Fatalf("labels: %q", got)
+	}
+	n, err := e.b.Sweep(context.Background(), 0, func(context.Context, []string) (map[string]bool, error) { return map[string]bool{}, nil })
+	if err != nil || n != 1 {
+		t.Fatalf("swept %d, %v", n, err)
+	}
+	if left := leftovers(t, e.net); len(left) != 0 {
+		t.Fatalf("still there: %v", left)
+	}
+}

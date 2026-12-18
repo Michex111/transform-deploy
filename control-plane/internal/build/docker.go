@@ -54,16 +54,36 @@ type DockerConfig struct {
 //     network gateway (the host) before any build step runs;
 //   - builders cannot reach each other (inter-container traffic is off on the network).
 type DockerBuilder struct {
+	*engine
+}
+
+// engine is what a Docker-hosted builder needs whatever the sandbox inside the container: the Docker
+// connection, the builder network and the routes that close it, labels, the janitor, and the build itself
+// (solve.go). A sandbox differs only in how it starts and in how it tells why it failed, which it supplies as
+// the hooks below.
+type engine struct {
 	cfg DockerConfig
 	cli *client.Client
 	log *slog.Logger
 
 	netMu   sync.Mutex
 	gateway netip.Addr
+
+	// bootWait is how long connect waits for BuildKit to answer; 90 s when zero.
+	bootWait time.Duration
+
+	// launch starts the builder container for one build and returns its name.
+	launch func(ctx context.Context, id string) (string, error)
+	// describe is the line that opens the build log.
+	describe func() string
+	// oomed says whether the build was killed for memory; scratchFull whether its scratch space is full.
+	oomed       func(ctx context.Context, name string) bool
+	scratchFull func(ctx context.Context, name string) bool
 }
 
 // NewDockerBuilder connects to the Docker daemon named by the environment.
-func NewDockerBuilder(cfg DockerConfig, log *slog.Logger) (*DockerBuilder, error) {
+// normalize fills in the defaults and refuses a configuration that cannot work.
+func normalize(cfg DockerConfig) (DockerConfig, error) {
 	d := DefaultLimits()
 	l := &cfg.Limits
 	if l.CPUs <= 0 {
@@ -94,7 +114,7 @@ func NewDockerBuilder(cfg DockerConfig, log *slog.Logger) (*DockerBuilder, error
 		l.MaxArtifactBytes = d.MaxArtifactBytes
 	}
 	if cfg.Image == "" {
-		return nil, errors.New("builder image is not set")
+		return cfg, errors.New("builder image is not set")
 	}
 	if cfg.Network == "" {
 		cfg.Network = "cp-build"
@@ -107,21 +127,44 @@ func NewDockerBuilder(cfg DockerConfig, log *slog.Logger) (*DockerBuilder, error
 	}
 	for _, a := range cfg.DNS {
 		if !a.IsGlobalUnicast() || a.IsPrivate() {
-			return nil, fmt.Errorf("builder DNS server %s must be a public address", a)
+			return cfg, fmt.Errorf("builder DNS server %s must be a public address", a)
 		}
 	}
+	return cfg, nil
+}
+
+func NewDockerBuilder(cfg DockerConfig, log *slog.Logger) (*DockerBuilder, error) {
+	cfg, err := normalize(cfg)
+	if err != nil {
+		return nil, err
+	}
+	e, err := newEngine(cfg, log)
+	if err != nil {
+		return nil, err
+	}
+	b := &DockerBuilder{engine: e}
+	e.launch, e.scratchFull = b.start, b.dockerScratchFull
+	e.describe = func() string {
+		return fmt.Sprintf("builder started (cpu %.1f, memory %d MiB, scratch %d MiB, time %s)",
+			cfg.Limits.CPUs, cfg.Limits.MemoryBytes>>20, cfg.Limits.DiskBytes>>20, cfg.Limits.Timeout.Round(time.Second))
+	}
+	e.oomed = func(_ context.Context, name string) bool { _, oom, _ := e.state(name); return oom }
+	return b, nil
+}
+
+func newEngine(cfg DockerConfig, log *slog.Logger) (*engine, error) {
 	cli, err := client.New(client.FromEnv)
 	if err != nil {
 		return nil, fmt.Errorf("docker: %w", err)
 	}
-	return &DockerBuilder{cfg: cfg, cli: cli, log: log}, nil
+	return &engine{cfg: cfg, cli: cli, log: log}, nil
 }
 
 // Limits returns the effective limits.
-func (b *DockerBuilder) Limits() Limits { return b.cfg.Limits }
+func (b *engine) Limits() Limits { return b.cfg.Limits }
 
 // Close releases the Docker connection.
-func (b *DockerBuilder) Close() error { return b.cli.Close() }
+func (b *engine) Close() error { return b.cli.Close() }
 
 // Preflight checks that everything a build needs is there, pulling the BuildKit image if it is missing.
 func (b *DockerBuilder) Preflight(ctx context.Context) error {
@@ -146,7 +189,7 @@ func (b *DockerBuilder) Preflight(ctx context.Context) error {
 	return err
 }
 
-func (b *DockerBuilder) ensureNetwork(ctx context.Context) (netip.Addr, error) {
+func (b *engine) ensureNetwork(ctx context.Context) (netip.Addr, error) {
 	b.netMu.Lock()
 	defer b.netMu.Unlock()
 	if b.gateway.IsValid() {
@@ -191,7 +234,7 @@ var blockedRanges = []string{
 	"203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4",
 }
 
-func (b *DockerBuilder) containerName(id string) string {
+func (b *engine) containerName(id string) string {
 	id = strings.ReplaceAll(id, "-", "")
 	if len(id) > 12 {
 		id = id[:12]
@@ -200,7 +243,7 @@ func (b *DockerBuilder) containerName(id string) string {
 }
 
 // labels merges the configured extra labels and the network into l.
-func (b *DockerBuilder) labels(l map[string]string) map[string]string {
+func (b *engine) labels(l map[string]string) map[string]string {
 	for k, v := range b.cfg.ExtraLabels {
 		l[k] = v
 	}
@@ -276,10 +319,17 @@ func (b *DockerBuilder) start(ctx context.Context, id string) (string, error) {
 // closeNetwork adds the refusing routes, from a helper that shares the builder's
 // network namespace. The builder itself never holds NET_ADMIN, and build steps
 // run as an unprivileged user inside a user namespace, so they cannot undo it.
-func (b *DockerBuilder) closeNetwork(ctx context.Context, builder string, gw netip.Addr) error {
+func (b *engine) closeNetwork(ctx context.Context, builder string, gw netip.Addr) error {
+	return b.closeNetworkWith(ctx, builder, gw, nil, nil)
+}
+
+// closeNetworkWith is closeNetwork plus more commands for the same helper to run after the routes are closed
+// (the Firecracker builder wires its VM's network there, last, so that the VM never has a moment of open access),
+// and devices the helper needs.
+func (b *engine) closeNetworkWith(ctx context.Context, builder string, gw netip.Addr, after []string, devices []container.DeviceMapping) error {
 	routes := append(append([]string{}, blockedRanges...), gw.String()+"/32")
 	script := "set -e\nfor r in " + strings.Join(routes, " ") + "; do ip route add prohibit $r; done\n" +
-		"test \"$(ip route show | grep -c '^prohibit')\" -eq " + strconv.Itoa(len(routes)) + "\n"
+		"test \"$(ip route show | grep -c '^prohibit')\" -eq " + strconv.Itoa(len(routes)) + "\n" + strings.Join(after, "\n") + "\n"
 	res, err := b.cli.ContainerCreate(ctx, client.ContainerCreateOptions{
 		Config: &container.Config{
 			Image: b.cfg.Image, User: "0", Entrypoint: []string{"/bin/sh", "-c"}, Cmd: []string{script},
@@ -288,8 +338,8 @@ func (b *DockerBuilder) closeNetwork(ctx context.Context, builder string, gw net
 		HostConfig: &container.HostConfig{
 			NetworkMode: container.NetworkMode("container:" + builder),
 			CapDrop:     []string{"ALL"}, CapAdd: []string{"NET_ADMIN"},
+			Resources:      container.Resources{Memory: 64 << 20, MemorySwap: 64 << 20, Devices: devices},
 			ReadonlyRootfs: true,
-			Resources:      container.Resources{Memory: 64 << 20, MemorySwap: 64 << 20},
 		},
 	})
 	if err != nil {
@@ -313,7 +363,7 @@ func (b *DockerBuilder) closeNetwork(ctx context.Context, builder string, gw net
 	return nil
 }
 
-func (b *DockerBuilder) tail(ctx context.Context, id string, n int) string {
+func (b *engine) tail(ctx context.Context, id string, n int) string {
 	r, err := b.cli.ContainerLogs(ctx, id, client.ContainerLogsOptions{ShowStdout: true, ShowStderr: true, Tail: strconv.Itoa(n)})
 	if err != nil {
 		return ""
@@ -324,7 +374,7 @@ func (b *DockerBuilder) tail(ctx context.Context, id string, n int) string {
 }
 
 // remove force-removes a container with its volumes, whatever the state of the caller's context.
-func (b *DockerBuilder) remove(id string) {
+func (b *engine) remove(id string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if _, err := b.cli.ContainerRemove(ctx, id, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil &&
@@ -334,7 +384,7 @@ func (b *DockerBuilder) remove(id string) {
 }
 
 // died reports how the builder container ended, for classifying a failure.
-func (b *DockerBuilder) state(name string) (running, oom bool, exit int) {
+func (b *engine) state(name string) (running, oom bool, exit int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	res, err := b.cli.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
@@ -348,7 +398,7 @@ func (b *DockerBuilder) state(name string) (running, oom bool, exit int) {
 // Sweep removes builder containers left by a crashed worker. live says which of
 // the given build ids some worker is still running; containers younger than
 // grace are left alone so a build that is just starting is never removed.
-func (b *DockerBuilder) Sweep(ctx context.Context, grace time.Duration, live func(ctx context.Context, ids []string) (map[string]bool, error)) (int, error) {
+func (b *engine) Sweep(ctx context.Context, grace time.Duration, live func(ctx context.Context, ids []string) (map[string]bool, error)) (int, error) {
 	list, err := b.cli.ContainerList(ctx, client.ContainerListOptions{All: true, Filters: make(client.Filters).Add("label", LabelBuild+"=true").Add("label", LabelNet+"="+b.cfg.Network)})
 	if err != nil {
 		return 0, err
@@ -383,7 +433,7 @@ func (b *DockerBuilder) Sweep(ctx context.Context, grace time.Duration, live fun
 
 // scratchFull reports whether the builder's scratch space is (nearly) full, which
 // is how a step that wrote too much shows up: its own error is only "exit code 1".
-func (b *DockerBuilder) scratchFull(ctx context.Context, name string) bool {
+func (b *DockerBuilder) dockerScratchFull(ctx context.Context, name string) bool {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "docker", "exec", name, "df", "-P", "-k", stateDir).Output() //nolint:gosec // fixed arguments; name is ours
