@@ -133,8 +133,10 @@ type EnvVar struct {
 
 // EnvState is a service environment's variables.
 type EnvState struct {
-	Version int64    `json:"version"`
-	Vars    []EnvVar `json:"vars"`
+	Version int64 `json:"version"`
+	// DeployedVersion is the version the running deployment was started with (nil when nothing runs).
+	DeployedVersion *int64   `json:"deployed_version"`
+	Vars            []EnvVar `json:"vars"`
 }
 
 // Domain is a hostname that reaches a service.
@@ -291,4 +293,25 @@ type InstancesState struct {
 	Desired      *int              `json:"desired"`
 	DeploymentID *string           `json:"deployment_id"`
 	Instances    []ServiceInstance `json:"instances"`
+}
+
+// ConnectSnippet is a command to copy.
+type ConnectSnippet struct {
+	Title   string `json:"title"`
+	Command string `json:"command"`
+}
+
+// ConnectInfo is how to reach a service and work with it.
+type ConnectInfo struct {
+	Service       string           `json:"service"`
+	Environment   string           `json:"environment"`
+	Type          string           `json:"type"`
+	Deployed      bool             `json:"deployed"`
+	URL           *string          `json:"url"`
+	Port          *int             `json:"port"`
+	Protocol      *string          `json:"protocol"`
+	Domains       []Domain         `json:"domains"`
+	DeployHooks   *[]DeployHook    `json:"deploy_hooks"`
+	DeployHookURL *string          `json:"deploy_hook_url"`
+	Snippets      []ConnectSnippet `json:"snippets"`
 }

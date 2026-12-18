@@ -815,6 +815,27 @@ paths:
               schema: { $ref: "#/components/schemas/InstancesState" }
         default: { $ref: "#/components/responses/Problem" }
 
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/connect:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    get:
+      operationId: getServiceEnvConnect
+      tags: [deployments]
+      summary: How to reach a service and how to work with it (viewer)
+      description: |
+        The address the service answers on, its custom domains with the DNS records still to create, the port and protocol
+        it listens on, the deploy hooks that start a deploy of its environment (developers see them; their addresses are shown
+        only when a hook is created), and commands to copy. Addresses between services are not offered: the hosts do not share
+        a private network yet.
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectInfo" }
+        default: { $ref: "#/components/responses/Problem" }
+
   /api/v1/orgs/{org}/service-envs/{service_env_id}/env:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -833,7 +854,7 @@ paths:
     patch:
       operationId: updateEnv
       tags: [deployments]
-      summary: Set and remove variables in one step; a running service is redeployed with the new values (developer)
+      summary: "Set and remove up to 200 variables in one step: one new version, and one redeploy of a running service with the new values (developer)"
       requestBody:
         required: true
         content:
@@ -1465,7 +1486,12 @@ components:
       type: object
       required: [version, vars]
       properties:
-        version: { type: integer, format: int64 }
+        version: { type: integer, format: int64, description: Counts changes to the variables. }
+        deployed_version:
+          type: integer
+          format: int64
+          nullable: true
+          description: The version the live deployment was started with; null when nothing is deployed. Less than `version` means the running service does not have the latest values yet.
         vars:
           type: array
           items: { $ref: "#/components/schemas/EnvVar" }
@@ -1483,11 +1509,11 @@ components:
       properties:
         set:
           type: array
-          maxItems: 100
+          maxItems: 200
           items: { $ref: "#/components/schemas/EnvSet" }
         unset:
           type: array
-          maxItems: 100
+          maxItems: 200
           items: { type: string, minLength: 1, maxLength: 128 }
     Environment:
       type: object
@@ -1822,6 +1848,35 @@ components:
           format: uuid
           nullable: true
           description: The push that applies the change (follow it like a deploy's); null when nothing is deployed yet
+    ConnectInfo:
+      type: object
+      required: [service, environment, type, deployed, domains, snippets]
+      properties:
+        service: { type: string }
+        environment: { type: string }
+        type: { type: string, enum: [container, static] }
+        deployed: { type: boolean }
+        url: { type: string, nullable: true, description: Where the service is reached (its platform name, else its first verified domain). }
+        port: { type: integer, nullable: true, description: The port the container listens on. }
+        protocol: { type: string, nullable: true, description: What it speaks on that port. }
+        domains:
+          type: array
+          items: { $ref: "#/components/schemas/Domain" }
+        deploy_hooks:
+          type: array
+          nullable: true
+          description: The environment's deploy hooks; null for roles that may not see them.
+          items: { $ref: "#/components/schemas/DeployHook" }
+        deploy_hook_url: { type: string, nullable: true, description: What a hook's address looks like, with the token left for the person who created it to fill in. }
+        snippets:
+          type: array
+          items: { $ref: "#/components/schemas/ConnectSnippet" }
+    ConnectSnippet:
+      type: object
+      required: [title, command]
+      properties:
+        title: { type: string }
+        command: { type: string }
     InstancesState:
       type: object
       required: [deployed, instances]

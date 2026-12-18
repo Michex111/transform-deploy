@@ -33,11 +33,12 @@ in a repository:
   delete|restore <service> take a service out of use, or bring it back (--yes to skip the question)
   environments             the branches that deploy, and add / set / remove them
   metrics <service>        CPU, memory, network, requests and latency over time (--since, --series, --watch)
+  connect <service>        how to reach a service: its address, DNS records to create, deploy hooks, commands to copy
   instances <service>      the copies of a service: size, and each one's host, state, uptime and restarts
   scale <service> <n>      run n copies of a service (a rolling change; the ones that run are not restarted)
   size <service> [type]    the sizes a service may run at, or change it
   logs <service>           what the service printed (-f follow, --since/--until/--grep to search history, --build for the build log)
-  env list|set|unset       a service's environment variables and secrets
+  env list|set|unset|import  a service's environment variables and secrets (import reads a .env file)
   settings <service>       build and start settings, and where each value comes from; set / unset to override
   domains list|add|verify|remove   custom domains of a service
   why [service]            explain which services a change would build and why
@@ -135,6 +136,8 @@ func (e *Env) Run(args []string) int {
 		return e.pushesCmd(rest)
 	case "metrics":
 		return e.metricsCmd(rest)
+	case "connect":
+		return e.connectCmd(rest)
 	case "instances":
 		return e.instancesCmd(rest)
 	case "scale":

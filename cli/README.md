@@ -38,6 +38,7 @@ transform deploy-hooks            # the hooks (never their addresses); revoke <n
 transform deploys api             # recent deployments
 transform rollback api            # back to the last good build (--to <deployment id>)
 transform logs api -f             # running output; --build for the latest build's log
+transform connect api            # where it is reached, the DNS records still to create, its deploy hooks, commands to copy
 transform instances api           # the copies of a service: size, and each one's host, state, uptime and restarts
 transform scale api 3             # run 3 copies; the ones that run are not restarted (--wait=false to not follow)
 transform size api                # the sizes the plan offers; `transform size api starter` changes it
@@ -48,6 +49,7 @@ transform env list api
 transform env set api LOG_LEVEL=debug
 transform env set api DATABASE_URL --secret      # the value is read from standard input
 transform env unset api LOG_LEVEL
+transform env import api .env      # shows what a .env file would change, then applies it as one change (--dry-run, --prune, --secret KEY, --yes)
 transform domains add api app.example.com        # prints the DNS records to create
 transform domains verify api app.example.com
 transform events                                 # what happened to this project's services; -f follows live

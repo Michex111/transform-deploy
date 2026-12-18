@@ -14,12 +14,15 @@ var reEnvKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 
 // envCmd lists, sets and unsets a service's environment variables.
 func (e *Env) envCmd(args []string) int {
-	const usage = "usage: transform env list <service> | set <service> KEY=VALUE... [--secret] | set <service> KEY --secret (value from standard input) | unset <service> KEY..."
+	const usage = "usage: transform env list <service> | set <service> KEY=VALUE... [--secret] | set <service> KEY --secret (value from standard input) | unset <service> KEY... | import <service> FILE|-"
 	if len(args) == 0 {
 		_, _ = fmt.Fprintln(e.Stderr, usage)
 		return ExitUsage
 	}
 	sub := args[0]
+	if sub == "import" {
+		return e.envImport(args[1:])
+	}
 	fs := newFlagSet("transform env "+sub, e.Stderr)
 	var c common
 	c.register(fs)
@@ -109,6 +112,9 @@ func (e *Env) envCmd(args []string) int {
 			return ExitOK
 		}
 		table(e.Stdout, []string{"KEY", "VALUE", "CHANGED"}, rows)
+		if state.DeployedVersion != nil && *state.DeployedVersion < state.Version {
+			_, _ = fmt.Fprintf(e.Stdout, "\nThe running service was started with an older version of these variables (it has %d, these are %d): a redeploy is needed, or under way.\n", *state.DeployedVersion, state.Version)
+		}
 	}
 	return ExitOK
 }

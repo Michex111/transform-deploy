@@ -346,6 +346,16 @@ func (s *Server) envState(ctx context.Context, org uuid.UUID, se db.ServiceEnv) 
 		return apigen.EnvState{}, err
 	}
 	out := apigen.EnvState{Version: se.EnvVersion, Vars: make([]apigen.EnvVar, 0, len(rows))}
+	if se.CurrentDeploymentID.Valid {
+		dep, err := s.Store.GetDeployment(ctx, se.CurrentDeploymentID.UUID)
+		if err != nil && !errors.Is(store.NotFound(err), store.ErrNotFound) {
+			return apigen.EnvState{}, err
+		}
+		if err == nil {
+			v := dep.EnvVersion
+			out.DeployedVersion = &v
+		}
+	}
 	for _, r := range rows {
 		v := apigen.EnvVar{Key: r.Key, Secret: r.IsSecret, UpdatedAt: r.UpdatedAt}
 		if !r.IsSecret {

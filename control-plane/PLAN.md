@@ -634,6 +634,32 @@ random bytes and cost one indexed lookup).
   - Scale up and down; port accounting; the plan limit.
   - A real-agent end-to-end test with 2 instances on one host.
 
+**Phase 16 status: DONE.** A whole `.env` file goes in as one change, and `transform connect` says how to reach a service.
+- *Batch env:* the plan's `PUT .../env:batch` was not added. `PATCH .../env` already set and removed variables in one transaction with one `env_version` bump and one
+  redeploy (`planEnvChange`), so a second endpoint would have been the same thing under another name. What changed: a request may hold 200 variables (it was 100), so a
+  file at the service's limit (200) fits one request, and the total stays checked under the same row lock (`too_many_variables`, nothing changes). `EnvState` gained
+  `deployed_version`: the `env_version` of the live deployment, so a client can show "the running service has older values" without guessing. It is null until a
+  deployment succeeded.
+- *Connect:* `GET /service-envs/{id}/connect` (viewer): service, environment, type, whether it is deployed, its address (the platform name, else the first verified
+  domain; none for an installation without `CP_EDGE_DOMAIN`), the port and protocol it listens on (from the live deployment's spec; http is the only protocol today), its
+  domains with the DNS records still to create for unverified ones, the environment's deploy hooks and the shape of a hook's address, and commands to copy (`curl`,
+  `transform logs`, `transform deploy`, and `transform domains verify` for each name still waiting). Hooks are shown to developers and above only. A hook's token is not
+  in the response: it is shown once, when the hook is created.
+- *CLI:* `transform env import <service> FILE|-` reads a `.env` file (`dotenv.go`: `export`, comments, "double" and 'single' quotes, multi-line quoted values, escapes,
+  `KEY=` for empty, a repeated key takes the last value and warns, nothing is expanded; the first error stops it with its line). It compares with the service's
+  variables and prints added (+), changed (~), removed (-, only with `--prune`), and unchanged counts, and asks before applying (`--yes` for scripts and standard input,
+  `--dry-run` to only look). Only what changed is sent. A variable that already is a secret stays one (its value cannot be compared, so it is written again); `--secret KEY`
+  makes another one. A name that looks like a secret (`TOKEN`, `PASSWORD`, `API_KEY`...) is stored in the open unless marked, so the diff hides its value and says to
+  mark it. Platform names (`PORT`, `TRANSFORM_*`), a file over 1 MiB and a total over 200 are refused before the server is asked. `transform env list` says when the
+  running service has older values. `transform connect <service>` prints the connect payload.
+- *Internal service-to-service addresses are not offered.* Design note for the follow-up: the org bridge networks are per host, so `http://other-service:PORT` would work
+  only when two services happen to share a host, and a name that works by accident is worse than none. Two ways to do it: **(a)** a WireGuard mesh between hosts, each
+  host given a /24 from a private range, org bridges routed through it, and a per-org name served by a resolver on each host (`<service>.<org>.internal`), with the
+  firewall allowing a bridge only to its own org's range; the cost is key distribution and an agent that manages interfaces. **(b)** an internal edge listener on each
+  host that routes `<service>.<org>.internal` through the existing router, authenticated with a per-service token the platform injects as `TRANSFORM_INTERNAL_TOKEN`; it
+  reuses the router, balancing and draining of Phase 15 and needs no network changes, but every call takes a hop through the router and the services must send the
+  token. Recommended: (b) first, since it reuses what exists and can be switched on per org; (a) when raw TCP between services is needed.
+
 #### Phase 16: Environment and Connect
 - **Environment UI:** an editor over the existing env API with masked secret values (write-only), bulk paste of a `.env` file (parsed client-side, reviewed as a diff before saving, then written by a new `PUT .../env:batch` so it is one version bump and one redeploy), and a "redeploy needed" banner showing the `env_version` drift.
 - **Connect:** `GET /service-envs/{id}/connect` returns:

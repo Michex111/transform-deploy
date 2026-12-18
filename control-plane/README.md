@@ -195,7 +195,12 @@ unhealthy, so a failed deployment leaves what runs, and what the control plane s
   never returned, logged, audited (only key names are) or kept in the clear anywhere; the agent redacts them from
   container logs and the control plane again from messages and log tails it stores. A secret declared in
   `transform.yaml` (`run.secrets`) but not set fails the deployment before anything is sent. Changing variables
-  makes a new release and redeploys the current build with no rebuild.
+  makes a new release and redeploys the current build with no rebuild. One request may set and remove up to 200
+  variables (a service environment holds at most 200): that is one new version and one redeploy, so importing a `.env`
+  file is one request. `deployed_version` in the response is the version the running deployment was started with.
+- **Connect.** `GET /api/v1/orgs/{org}/service-envs/{id}/connect` (viewer) gives a service's address, port and protocol, its
+  domains with the DNS records still to create, its deploy hooks (developers and above) and commands to copy. Addresses
+  between services are not offered: the hosts share no private network (see `PLAN.md`, Phase 16).
 - **Manual deploys.** `POST .../projects/{id}/deploy` resolves the branch head again and forces every service
   through (developer); `POST .../service-envs/{id}/deployments` redeploys the current build, or with `build_id`
   rolls back to an earlier successful build of that service without rebuilding; `POST .../deployments/{id}/cancel`
