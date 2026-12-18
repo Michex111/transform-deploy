@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"math"
 	"net"
 	"net/http"
@@ -12,6 +14,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/redis/go-redis/v9"
 
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/config"
@@ -38,22 +41,83 @@ const (
 //     client that keeps failing is refused before its credentials are even looked at, so
 //     guessing API keys or tokens is slow.
 type Rates struct {
-	anon, api, heavy, authFail *ratelimit.Limiter
+	anon, api, heavy, authFail ratelimit.Store
 	trusted                    []netip.Prefix
 	limited                    *prometheus.CounterVec
+	client                     *redis.Client
 }
 
-// NewRates builds the limiter from the configuration and registers its counter on m.
-func NewRates(l config.Limits, m *Metrics) *Rates {
-	r := &Rates{
-		anon: ratelimit.New(l.Anon), api: ratelimit.New(l.API),
-		heavy: ratelimit.New(l.Heavy), authFail: ratelimit.New(l.AuthFail),
-		trusted: l.TrustedProxies,
-	}
+// NewRates builds the limiter from the configuration and registers its counters on m. With
+// CP_REDIS_URL the buckets are shared by every replica through Redis (and a failing Redis is
+// logged and counted, never a refusal); without it each process limits on its own.
+func NewRates(l config.Limits, m *Metrics, log *slog.Logger) (*Rates, error) {
+	r := &Rates{trusted: l.TrustedProxies}
 	if m != nil {
 		r.limited = m.rateLimited
 	}
-	return r
+	var shared func(class string, rule ratelimit.Rule) ratelimit.Store
+	if l.RedisURL != "" {
+		opt, err := redis.ParseURL(l.RedisURL)
+		if err != nil {
+			return nil, errors.New("CP_REDIS_URL is not a valid Redis URL") // the text may hold the password
+		}
+		opt.DialTimeout, opt.ReadTimeout, opt.WriteTimeout = l.RedisTimeout, l.RedisTimeout, l.RedisTimeout
+		opt.MaxRetries = -1 // a slow limiter must fail open, not retry
+		r.client = redis.NewClient(opt)
+		quiet := ratelimit.Throttle(30 * time.Second)
+		failed := func(err error) {
+			if m != nil {
+				m.limiterErrors.Inc()
+			}
+			if log != nil && quiet() {
+				log.Warn("rate limiter: the shared store failed; limiting per process until it answers", "err", err)
+			}
+		}
+		shared = func(class string, rule ratelimit.Rule) ratelimit.Store {
+			loc := ratelimit.New(rule)
+			if loc == nil {
+				return nil
+			}
+			return &ratelimit.Tiered{Local: loc, Remote: ratelimit.NewRedis(r.client, "rl:"+class, rule), OnError: failed}
+		}
+	} else {
+		shared = func(_ string, rule ratelimit.Rule) ratelimit.Store { return ratelimit.Local(ratelimit.New(rule)) }
+	}
+	r.anon, r.api = shared(classAnon, l.Anon), shared(classAPI, l.API)
+	r.heavy, r.authFail = shared(classHeavy, l.Heavy), shared(classAuthFail, l.AuthFail)
+	return r, nil
+}
+
+// Close releases the connection to Redis, if any.
+func (r *Rates) Close() error {
+	if r == nil || r.client == nil {
+		return nil
+	}
+	return r.client.Close()
+}
+
+// take spends a token and turns a refusal into the error to answer with. The store's errors never
+// reach here as errors: Tiered has already allowed the request.
+func take(ctx context.Context, s ratelimit.Store, key string) (bool, time.Duration) {
+	if s == nil {
+		return true, 0
+	}
+	ok, retry, err := s.Take(ctx, key)
+	if err != nil {
+		return true, 0 // a bare store that cannot answer must not refuse
+	}
+	return ok, retry
+}
+
+func blocked(ctx context.Context, s ratelimit.Store, key string) (bool, time.Duration) {
+	if s == nil {
+		return false, 0
+	}
+	b, retry, err := s.Blocked(ctx, key)
+	if err != nil {
+		return false, 0
+	}
+	return b, retry
 }
 
 // heavyOps are the operations whose cost to the platform is out of proportion to a request,
@@ -140,7 +204,7 @@ func (r *Rates) LimitAnon(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		for _, p := range anonPaths {
 			if strings.HasPrefix(req.URL.Path, p) {
-				if ok, retry := r.anon.Take(ClientIP(req, r.trusted)); !ok {
+				if ok, retry := take(req.Context(), r.anon, ClientIP(req, r.trusted)); !ok {
 					r.count(classAnon)
 					writeProblem(w, req, tooMany(retry))
 					return
@@ -160,7 +224,7 @@ func (r *Rates) LimitUser(h http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if p, ok := auth.FromContext(req.Context()); ok {
-			if ok, retry := r.api.Take(p.UserID.String()); !ok {
+			if ok, retry := take(req.Context(), r.api, p.UserID.String()); !ok {
 				r.count(classAPI)
 				writeProblem(w, req, tooMany(retry))
 				return
@@ -180,7 +244,7 @@ func (r *Rates) takeHeavy(ctx context.Context, operationID string) error {
 	if !ok {
 		return nil
 	}
-	if ok, retry := r.heavy.Take(p.UserID.String()); !ok {
+	if ok, retry := take(ctx, r.heavy, p.UserID.String()); !ok {
 		r.count(classHeavy)
 		return tooMany(retry)
 	}
@@ -190,7 +254,7 @@ func (r *Rates) takeHeavy(ctx context.Context, operationID string) error {
 // authFailed is called when a request's credentials were refused.
 func (r *Rates) authFailed(req *http.Request) {
 	if r != nil && r.authFail != nil {
-		r.authFail.Take(ClientIP(req, r.trusted))
+		take(req.Context(), r.authFail, ClientIP(req, r.trusted))
 	}
 }
 
@@ -199,5 +263,5 @@ func (r *Rates) authBlocked(req *http.Request) (bool, time.Duration) {
 	if r == nil || r.authFail == nil {
 		return false, 0
 	}
-	return r.authFail.Blocked(ClientIP(req, r.trusted))
+	return blocked(req.Context(), r.authFail, ClientIP(req, r.trusted))
 }

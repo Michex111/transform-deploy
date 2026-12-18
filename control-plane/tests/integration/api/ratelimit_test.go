@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"transform-deploy/control-plane/tests/support"
+	"transform-deploy/control-plane/tests/support/fakeoidc"
 )
 
 // refilling at one token every ten seconds means nothing refills during a test.
@@ -201,5 +202,115 @@ func TestTheDeployHookCapIsConfigurable(t *testing.T) {
 	r := w.owner.Do("POST", path, map[string]any{"name": "two", "environment": "production"})
 	if r.Status != 409 || r.Code() != "too_many_hooks" {
 		t.Fatalf("%d %s", r.Status, r.Body)
+	}
+}
+
+// replicaOf starts a second control plane on the first one's database, as a second api replica.
+func replicaOf(t *testing.T, first *support.App, opts ...support.AppOption) *support.App {
+	t.Helper()
+	return support.StartApp(t, append([]support.AppOption{support.WithDatabase(first.DSN)}, opts...)...)
+}
+
+func TestTwoReplicasShareOneBucketThroughRedis(t *testing.T) {
+	rd := support.Redis(t)
+	opts := append(slow("ANON", 4), support.WithEnv("CP_REDIS_URL", rd.URL))
+	a := support.StartApp(t, opts...)
+	b := replicaOf(t, a, opts...)
+
+	allowed := 0
+	for i := range 10 { // alternate: each replica alone would allow 4
+		app := a
+		if i%2 == 1 {
+			app = b
+		}
+		switch r := app.Anonymous("GET", "/api/v1/cli/config", nil); r.Status {
+		case 200:
+			allowed++
+		case 429:
+		default:
+			t.Fatalf("%d %s", r.Status, r.Body)
+		}
+	}
+	if allowed != 4 {
+		t.Fatalf("two replicas together allowed %d of 10, want one shared burst of 4", allowed)
+	}
+}
+
+func TestAUsersLimitFollowsThemAcrossReplicas(t *testing.T) {
+	rd := support.Redis(t)
+	opts := append(slow("API", 6), support.WithEnv("CP_REDIS_URL", rd.URL))
+	a := support.StartApp(t, opts...)
+	b := replicaOf(t, a, opts...)
+	u := newActor(t, a, "traveler") // one request on a
+	// The same person (same subject) holds a token that b's identity provider signed.
+	b.IDP.AddUser(fakeoidc.User{Sub: u.Sub, Username: u.Name, Email: u.Email})
+	onB := b.Bearer(b.IDP.Access(u.Sub, fakeoidc.Claims{"username": u.Name, "email": u.Email}))
+
+	allowed := 1
+	for i := range 10 {
+		var r *support.Reply
+		if i%2 == 0 {
+			r = u.Do("GET", "/api/v1/me", nil)
+		} else {
+			r = onB.Do("GET", "/api/v1/me", nil)
+		}
+		switch r.Status {
+		case 200:
+			allowed++
+		case 429:
+		default:
+			t.Fatalf("%d %s", r.Status, r.Body)
+		}
+	}
+	if allowed != 6 {
+		t.Fatalf("the user got %d requests through two replicas, want the single burst of 6", allowed)
+	}
+}
+
+func TestARedisThatIsDownNeverTakesTheApiWithIt(t *testing.T) {
+	rd := support.Redis(t)
+	app := support.StartApp(t, append(slow("ANON", 3),
+		support.WithEnv("CP_REDIS_URL", rd.URL), support.WithEnv("CP_RATE_REDIS_TIMEOUT", "200ms"))...)
+	if r := app.Anonymous("GET", "/api/v1/cli/config", nil); r.Status != 200 {
+		t.Fatalf("with Redis up: %d", r.Status)
+	}
+	rd.Stop(t)
+	// Redis is gone: requests are limited by the process's own bucket (burst 3, two left), not refused outright.
+	ok := 0
+	for range 5 {
+		switch r := app.Anonymous("GET", "/api/v1/cli/config", nil); r.Status {
+		case 200:
+			ok++
+		case 429:
+		default:
+			t.Fatalf("%d %s", r.Status, r.Body)
+		}
+	}
+	if ok != 2 {
+		t.Fatalf("with Redis down the local limit should let the remaining 2 through, got %d", ok)
+	}
+	fams, err := app.App.Metrics.Registry.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := gauge(t, fams, "cp_rate_limit_store_errors_total", ""); !ok || v < 1 {
+		t.Errorf("the failures must be counted: %v (present %v)", v, ok)
+	}
+}
+
+func TestRateClassesDoNotShareBucketsInRedis(t *testing.T) {
+	// anon and auth_fail are both keyed by the client address: only their prefixes keep them apart.
+	rd := support.Redis(t)
+	app := support.StartApp(t, append(append(slow("ANON", 3), slow("AUTH_FAIL", 2)...), support.WithEnv("CP_REDIS_URL", rd.URL))...)
+	bad := app.Bearer("not-a-token")
+	for i := range 2 {
+		if r := bad.Do("GET", "/api/v1/me", nil); r.Status != 401 {
+			t.Fatalf("failure %d: %d %s", i, r.Status, r.Body)
+		}
+	}
+	for i := range 3 {
+		if r := app.Anonymous("GET", "/api/v1/cli/config", nil); r.Status != 200 {
+			t.Fatalf("request %d: failing authentication used up the anonymous allowance: %d", i, r.Status)
+		}
 	}
 }

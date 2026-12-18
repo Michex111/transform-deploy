@@ -129,6 +129,8 @@ Set per process in the environment; `0` turns a rate class off.
 | `CP_RATE_API_PER_MIN`, `_BURST` | 1200, 200 | every authenticated request, per user |
 | `CP_RATE_HEAVY_PER_MIN`, `_BURST` | 60, 20 | deploys, imports, shell tickets, settings, domains, per user |
 | `CP_RATE_AUTH_FAIL_PER_MIN`, `_BURST` | 30, 10 | requests with bad credentials, per client address |
+| `CP_REDIS_URL` | unset | share the four classes between api replicas through Redis (`redis://` or `rediss://`; a secret, `_FILE` works). Unset: each process limits on its own. |
+| `CP_RATE_REDIS_TIMEOUT` | 50ms | longest one call to Redis may take; past it the request is allowed under the process's own limit |
 | `CP_TRUSTED_PROXIES` | none | addresses (CIDR) whose `X-Forwarded-For` is believed. **Set this behind a load balancer**, or all clients share the balancer's bucket. |
 | `CP_MAX_OWNED_ORGS` | 10 | organizations one user may own |
 | `CP_MAX_DEPLOY_HOOKS` | 20 | hooks per project |
@@ -237,6 +239,12 @@ The router stopped sending traffic to some upstreams after repeated failures. *L
 Clients keep failing authentication past the limit, which is what guessing tokens or API keys looks like (or a script with a revoked key in a retry loop).
 *Look:* api log lines `authentication failed` with their request ids and client addresses (the reason stays in the log, never in the response); `cp_rate_limited_total{class="auth_fail"}`.
 *Do:* a broken integration: tell its owner. A real attack: the limit already refuses those addresses before checking credentials; block them at the load balancer. If a real key may have leaked, revoke it at the identity provider (it stops working within 60 seconds).
+
+### RateLimitStoreDown
+The api cannot reach the Redis that holds the shared rate limits (`CP_REDIS_URL`). Requests are not refused: each replica falls back to limiting on its own, so the platform is only a little
+more permissive (N replicas allow N times the rate) until Redis is back. *Look:* `cp_rate_limit_store_errors_total` per instance; the api log line `rate limiter: the shared store failed` (at most one every 30 seconds, with the error);
+Redis itself (`redis-cli -u "$CP_REDIS_URL" ping`), its memory and `maxmemory-policy`. *Causes:* Redis down or restarting, a network change, a timeout set too low for the network (`CP_RATE_REDIS_TIMEOUT`, default 50 ms),
+a wrong password after a rotation. *Do:* restore Redis; nothing needs restarting, the next request uses it again. Losing Redis's data only resets everyone's buckets to full. To run without it, unset `CP_REDIS_URL`.
 
 ### LogIngestDropping
 Runtime log lines are being dropped for fifteen minutes. *Look:* `cp_runtime_log_lines_total` by `result` (`rate_limited` is a host over its line rate, `dropped` is a service over its own cap);

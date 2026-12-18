@@ -63,6 +63,7 @@ type App struct {
 	Events *events.Bus
 
 	stopEvents context.CancelFunc
+	rates      *api.Rates
 	eventsDone chan struct{}
 }
 
@@ -170,7 +171,11 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		return nil, err
 	}
 	app.Metrics = api.NewMetrics()
-	apiServer.Rates = api.NewRates(cfg.Limits, app.Metrics)
+	rates, err := api.NewRates(cfg.Limits, app.Metrics, log)
+	if err != nil {
+		return nil, err
+	}
+	apiServer.Rates, app.rates = rates, rates
 	app.Metrics.Registry.MustRegister(&opsmetrics.Collector{Pool: st.Pool})
 	apiHandler, err := apiServer.Handler()
 	if err != nil {
@@ -386,7 +391,7 @@ func (a *App) Run(ctx context.Context) error {
 	for _, s := range servers {
 		errs = append(errs, s.Shutdown(sctx))
 	}
-	errs = append(errs, a.StopGateway(sctx), a.StopJobs(sctx), a.StopEvents(sctx))
+	errs = append(errs, a.StopGateway(sctx), a.StopJobs(sctx), a.StopEvents(sctx), a.rates.Close())
 	return errors.Join(errs...)
 }
 

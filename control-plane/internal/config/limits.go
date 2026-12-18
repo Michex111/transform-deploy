@@ -1,10 +1,13 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"transform-deploy/control-plane/internal/ratelimit"
 )
@@ -22,6 +25,11 @@ type Limits struct {
 	// TrustedProxies are the addresses whose X-Forwarded-For is believed. Empty means the
 	// connection's own address is the client.
 	TrustedProxies []netip.Prefix
+	// RedisURL is where the rate limits are shared between api replicas (redis:// or rediss://).
+	// Empty keeps every limit in the process. It may hold a password, so it is a secret.
+	RedisURL string
+	// RedisTimeout bounds one call to Redis; past it the request is allowed under the local limit.
+	RedisTimeout time.Duration
 	// MaxOwnedOrgs is how many organizations one user may own.
 	MaxOwnedOrgs int
 	// MaxDeployHooks is how many live deploy hooks one project may have.
@@ -29,15 +37,24 @@ type Limits struct {
 }
 
 func (r *reader) loadLimits() Limits {
-	return Limits{
+	l := Limits{
 		Anon:           r.rate("CP_RATE_ANON", 120, 30),
 		API:            r.rate("CP_RATE_API", 1200, 200),
 		Heavy:          r.rate("CP_RATE_HEAVY", 60, 20),
 		AuthFail:       r.rate("CP_RATE_AUTH_FAIL", 30, 10),
 		TrustedProxies: r.prefixes("CP_TRUSTED_PROXIES"),
+		RedisURL:       r.secret("CP_REDIS_URL"),
+		RedisTimeout:   r.dur("CP_RATE_REDIS_TIMEOUT", 50*time.Millisecond),
 		MaxOwnedOrgs:   r.integer("CP_MAX_OWNED_ORGS", 10),
 		MaxDeployHooks: r.integer("CP_MAX_DEPLOY_HOOKS", 20),
 	}
+	if l.RedisURL != "" {
+		// The value is not echoed: it may carry the password.
+		if u, err := url.Parse(l.RedisURL); err != nil || (u.Scheme != "redis" && u.Scheme != "rediss") || u.Host == "" {
+			r.errs = append(r.errs, errors.New("CP_REDIS_URL must be a redis:// or rediss:// URL"))
+		}
+	}
+	return l
 }
 
 // rate reads NAME_PER_MIN and NAME_BURST. PER_MIN=0 turns the class off.

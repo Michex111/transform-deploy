@@ -155,6 +155,14 @@ groups:
           summary: "Clients keep failing authentication past the limit: someone may be guessing tokens or keys"
           runbook: "docs/runbook.md#credentialguessing"
 
+      - alert: RateLimitStoreDown
+        expr: sum(rate(cp_rate_limit_store_errors_total[5m])) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "The shared rate-limit store (Redis) keeps failing: every api replica limits on its own meanwhile"
+          runbook: "docs/runbook.md#ratelimitstoredown"
+
       - alert: LogIngestDropping
         expr: sum(rate(cp_runtime_log_lines_total{result=~"rate_limited|dropped"}[10m])) > 0
         for: 15m

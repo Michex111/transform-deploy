@@ -327,8 +327,9 @@ two equal.
 
 - **Rate limits** (`internal/ratelimit`, `internal/api/ratelimit.go`): four classes, each a token bucket per key.
   `anon` and `auth_fail` are per client address, `api` and `heavy` per user. A refused request is `429 rate_limited`
-  with `Retry-After`, counted in `cp_rate_limited_total{class}`. Limits live in each process, so N api replicas allow N
-  times the rate; the `Limiter` type is where a shared one would go.
+  with `Retry-After`, counted in `cp_rate_limited_total{class}`. Limits live in each process unless `CP_REDIS_URL` is set,
+  which shares the buckets between api replicas through Redis (an atomic script; if Redis fails, requests are allowed under
+  the process's own limit and `cp_rate_limit_store_errors_total` counts it).
 - **Quotas beyond the plan's basics:** the plan also limits **builds per day** and **custom domains** per organization
   (`builds_per_day`, `max_domains`); a push whose build is over the quota is recorded as a decision of outcome `error`
   with the reason, not dropped silently. `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS` cap the rest.
@@ -403,6 +404,7 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_RATE_API_PER_MIN` / `_BURST` | `1200` / `200` | authenticated requests per user |
 | `CP_RATE_HEAVY_PER_MIN` / `_BURST` | `60` / `20` | costly operations (deploys, imports, shell tickets, settings, domains) per user |
 | `CP_RATE_AUTH_FAIL_PER_MIN` / `_BURST` | `30` / `10` | requests with bad credentials per client address; past it the address is refused before its credentials are checked |
+| `CP_REDIS_URL` / `CP_RATE_REDIS_TIMEOUT` | unset / `50ms` | share the rate limits between api replicas through Redis (`redis://`, a secret); the longest one call may take before the request is allowed under the local limit |
 | `CP_TRUSTED_PROXIES` | unset | CIDRs of the load balancers whose `X-Forwarded-For` is believed (the rightmost address that is not one of them is the client); **set it behind a balancer** |
 | `CP_MAX_OWNED_ORGS` / `CP_MAX_DEPLOY_HOOKS` | `10` / `20` | organizations one user may own / deploy hooks one project may have |
 | `CP_LOG_LEVEL` | `info` | |
@@ -426,5 +428,6 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | Postgres (`cp`/`cp`/`cp`) | 15432 |
 | Registry | 15000 |
 | S3 mock (bucket `cp-dev`) | 19090 |
+| Redis (optional, shared rate limits) | 16379 |
 
 These avoid 5432 and 8080, which other stacks on this machine already use.

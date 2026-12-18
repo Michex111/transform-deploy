@@ -795,6 +795,17 @@ that a request can now be refused with 429 and that `transform plan` shows two m
 #### Phase 19: Hardening and ops (the old Phase 11, unchanged)
 Quotas beyond entitlements, rate limits, backups, Grafana, the threat model (add sections for shell, deploy hooks, log ingestion and the edge metrics path), runbook, microVM builders.
 
+#### Phase 20: Shared rate limiter (closes a Phase 19 gap)
+**Phase 20 status: DONE.** The four request classes can now share their buckets between api replicas through Redis.
+- *Seam:* `ratelimit.Store` (`Take` and `Blocked`, with a context and an error). `Local(*Limiter)` adapts the in-process bucket, `Redis` is a generic cell rate algorithm in one Lua script (the check and the spend are one step, time comes
+  from Redis's own clock, keys carry a per-class prefix and expire when the bucket would be full again), and `Tiered` puts a local bucket of the same size in front: a flood is refused without a round trip, and **a failing Redis is
+  logged (at most every 30 s), counted in `cp_rate_limit_store_errors_total` and answered "allowed under the local limit"**, never a refusal. `Blocked` fails open the same way.
+- *Config:* `CP_REDIS_URL` (a secret, `redis://` or `rediss://`, never echoed in errors or logs) and `CP_RATE_REDIS_TIMEOUT` (50 ms). Unset, nothing changes: every process limits on its own. `Rates.Close` runs at shutdown.
+- *Ops:* a Redis in the dev compose file (127.0.0.1:16379), the alert `RateLimitStoreDown` (with a `promtool` test and a runbook section), a panel on the dashboard, and the threat model and README updated; the gaps-table row is gone.
+- *Tests:* unit (against `miniredis`: burst, refill, `Retry-After`, TTL, independent and prefixed keys, `Blocked` not spending, two replicas sharing one bucket, fallback when the store fails, nothing reaches Redis once the local bucket refuses); integration against
+  a real Redis: **two api replicas on one database share one anonymous burst**, a user's limit follows them from one replica to the other, a stopped Redis leaves the api limiting locally (and counts the errors), and `anon` and `auth_fail`
+  (both keyed by address) do not share a bucket. 9 mutation checks, all caught: the burst arithmetic, the spend, the key prefix and the class prefix, fail-open for `Take` and for `Blocked`, the local pre-filter, the error counter, and the TTL.
+
 ### Ordering and parallelism
 - **Phase 10 first.** Everything depends on its event bus, entitlements, capabilities and dashboard shell.
 - **Phase 11 next.** It establishes `Merge` and the effective-spec flow, which Phases 15 and 18 extend.

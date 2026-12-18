@@ -54,6 +54,19 @@ services:
     security_opt: ["seccomp=unconfined", "apparmor=unconfined"]
     ports: ["127.0.0.1:11234:1234"]
 
+  # Shared rate limits between api replicas (CP_REDIS_URL=redis://127.0.0.1:16379/0). Optional: without it
+  # every process limits on its own.
+  redis:
+    image: redis:7-alpine
+    container_name: cp-dev-redis
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-ttl"]
+    ports: ["127.0.0.1:16379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   # Metrics and dashboards (`docker compose --profile observability up`). They share the host's network
   # so they can scrape the roles' private metrics ports (127.0.0.1:9464-9466); Prometheus listens on
   # 127.0.0.1:19091 and Grafana on 127.0.0.1:13000 (admin / admin). Real installations: see docs/runbook.md.

@@ -163,6 +163,15 @@
           "expr": "sum by (class) (rate(cp_rate_limited_total[$__rate_interval]))",
           "legendFormat": "{{class}}",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "transform-prometheus"
+          },
+          "expr": "sum(rate(cp_rate_limit_store_errors_total[$__rate_interval]))",
+          "legendFormat": "shared store errors",
+          "refId": "B"
         }
       ],
       "fieldConfig": {

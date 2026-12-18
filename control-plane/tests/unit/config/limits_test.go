@@ -1,8 +1,11 @@
 package config_test
 
 import (
+	"bytes"
+	"log/slog"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLimitDefaults(t *testing.T) {
@@ -62,5 +65,45 @@ func TestBadLimitValuesAreReportedByName(t *testing.T) {
 		if _, err := load(m); err == nil || !strings.Contains(err.Error(), key) {
 			t.Errorf("%s=%q: %v", key, val, err)
 		}
+	}
+}
+
+func TestRedisIsOffUnlessConfiguredAndTheURLIsChecked(t *testing.T) {
+	c, err := load(base())
+	if err != nil || c.Limits.RedisURL != "" || c.Limits.RedisTimeout != 50*time.Millisecond {
+		t.Fatalf("defaults: %+v %v", c.Limits, err)
+	}
+	m := base()
+	m["CP_REDIS_URL"] = "rediss://:s3cret@cache.internal:6380/2"
+	m["CP_RATE_REDIS_TIMEOUT"] = "120ms"
+	c, err = load(m)
+	if err != nil || c.Limits.RedisURL != m["CP_REDIS_URL"] || c.Limits.RedisTimeout != 120*time.Millisecond {
+		t.Fatalf("configured: %+v %v", c.Limits, err)
+	}
+	for _, bad := range []string{"http://cache:6379", "cache:6379", "redis://"} {
+		m["CP_REDIS_URL"] = bad
+		_, err := load(m)
+		if err == nil || !strings.Contains(err.Error(), "CP_REDIS_URL") {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	// A password in a rejected URL is not repeated in the error.
+	m["CP_REDIS_URL"] = "mysql://user:hunter2@cache"
+	if _, err := load(m); err == nil || strings.Contains(err.Error(), "hunter2") {
+		t.Errorf("the error must not echo the URL: %v", err)
+	}
+}
+
+func TestTheRedisURLIsNeverLogged(t *testing.T) {
+	m := base()
+	m["CP_REDIS_URL"] = "redis://:REDIS-PASSWORD@cache:6379/0"
+	c, err := load(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	slog.New(slog.NewJSONHandler(&buf, nil)).Info("starting", "config", c)
+	if strings.Contains(buf.String(), "REDIS-PASSWORD") {
+		t.Errorf("the Redis password reached the log: %s", buf.String())
 	}
 }

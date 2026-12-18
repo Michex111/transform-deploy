@@ -84,6 +84,25 @@ tests:
               runbook: "docs/runbook.md#credentialguessing"
 
   - interval: 1m
+    name: a rate-limit store that keeps failing is reported, a blip is not
+    input_series:
+      - series: 'cp_rate_limit_store_errors_total{instance="api-1"}'
+        values: "0 0 0 5+5x20"
+      - series: 'cp_rate_limit_store_errors_total{instance="api-2"}'
+        values: "0x3 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: RateLimitStoreDown
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: RateLimitStoreDown
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "The shared rate-limit store (Redis) keeps failing: every api replica limits on its own meanwhile"
+              runbook: "docs/runbook.md#ratelimitstoredown"
+
+  - interval: 1m
     name: a healthy installation raises nothing
     input_series:
       - series: 'up{job="transform-cp-api",instance="api-1"}'

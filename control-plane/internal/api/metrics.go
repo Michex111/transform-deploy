@@ -18,6 +18,8 @@ type Metrics struct {
 	duration *prometheus.HistogramVec
 	// rateLimited counts requests refused by the rate limiter, by class.
 	rateLimited *prometheus.CounterVec
+	// limiterErrors counts failures of the shared rate-limit store (Redis).
+	limiterErrors prometheus.Counter
 }
 
 // NewMetrics registers the HTTP metrics plus the Go and process collectors.
@@ -34,8 +36,11 @@ func NewMetrics() *Metrics {
 		rateLimited: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "cp_rate_limited_total", Help: "Requests refused by the rate limiter, by class (anon, api, heavy, auth_fail).",
 		}, []string{"class"}),
+		limiterErrors: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "cp_rate_limit_store_errors_total", Help: "Failures of the shared rate-limit store; requests were limited per process meanwhile.",
+		}),
 	}
-	m.Registry.MustRegister(m.requests, m.duration, m.rateLimited,
+	m.Registry.MustRegister(m.requests, m.duration, m.rateLimited, m.limiterErrors,
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	return m
 }
