@@ -1,22 +1,39 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, createRoute, createRouter, Link, Outlet, redirect, type RouterHistory } from "@tanstack/react-router";
+import { FileQuestion } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { meQuery } from "@/api/hooks";
 import { AppShell } from "@/components/app/app-shell";
 import { EmptyState } from "@/components/app/empty-state";
+import type { PanelId } from "@/components/app/sidebar/nav";
 import { Button } from "@/components/ui/button";
-import { FileQuestion } from "lucide-react";
-import { LoginPage, SignupPage } from "@/pages/auth";
-import { DeploymentDetailPage } from "@/pages/deployment-detail";
-import { DeploymentsPage } from "@/pages/deployments";
-import { DesignPage } from "@/pages/design";
-import { MetricsPage } from "@/pages/metrics";
-import { OverviewPage } from "@/pages/overview";
-import { ProjectsPage } from "@/pages/projects";
-import { RuntimeLogsPage } from "@/pages/runtime-logs";
+import { LoginPage, SignupPage } from "@/features/auth/auth";
+import { ActivityPage } from "@/features/activity/activity";
+import { AuditPage } from "@/features/org/audit";
+import { MembersPage } from "@/features/org/members";
+import { OrgSettingsPage } from "@/features/org/settings";
+import { UsagePage } from "@/features/org/usage";
+import { DeploymentDetailPage } from "@/features/deployments/deployment-detail";
+import { DeploymentsPage } from "@/features/deployments/deployments";
+import { DesignPage } from "@/features/design/design";
+import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
+import { MetricsPage } from "@/features/metrics/metrics";
+import { OverviewPage } from "@/features/project/overview";
+import { ProjectsPage } from "@/features/projects/projects";
 
-const envSearch = (s: Record<string, unknown>): { env?: string } => (typeof s.env === "string" ? { env: s.env } : {});
-const authSearch = (s: Record<string, unknown>): { return_to?: string } => (typeof s.return_to === "string" && s.return_to.startsWith("/") ? { return_to: s.return_to } : {});
+const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+const authSearch = (s: Record<string, unknown>): { return_to?: string } => {
+  const r = str(s.return_to);
+  return r?.startsWith("/") ? { return_to: r } : {};
+};
+const logsSearch = (s: Record<string, unknown>): { q?: string; level?: string; stream?: string } => ({
+  ...(str(s.q) && { q: str(s.q) }),
+  ...(str(s.level) && { level: str(s.level) }),
+  ...(str(s.stream) && { stream: str(s.stream) }),
+});
+
+const activitySearch = (s: Record<string, unknown>): { group?: string } => (str(s.group) ? { group: str(s.group) } : {});
+const membersSearch = (s: Record<string, unknown>): { invite?: string } => (str(s.invite) ? { invite: str(s.invite) } : {});
 
 const root = createRootRouteWithContext<{ qc: QueryClient }>()({
   component: Outlet,
@@ -57,21 +74,37 @@ const home = createRoute({
   component: () => <EmptyState icon={<FileQuestion />} title="No organization yet">Ask an owner to add you to an organization, or create one from the CLI.</EmptyState>,
 });
 
+// URL tree: /$org → /p/$projectId → /s/$se (a service in an environment) → its pages. See DESIGN.md.
 const org = createRoute({ getParentRoute: () => authed, path: "$org", component: Outlet });
-const projects = createRoute({ getParentRoute: () => org, path: "/", component: ProjectsPage });
+const projects = createRoute({ getParentRoute: () => org, path: "/", staticData: { title: "Projects" }, component: ProjectsPage });
+const importProject = createRoute({ getParentRoute: () => org, path: "new", staticData: { title: "Projects" }, component: () => <ProjectsPage importing /> });
+const activity = createRoute({ getParentRoute: () => org, path: "activity", validateSearch: activitySearch, staticData: { title: "Activity" }, component: ActivityPage });
+const members = createRoute({ getParentRoute: () => org, path: "members", validateSearch: membersSearch, staticData: { title: "Members" }, component: MembersPage });
+const usage = createRoute({ getParentRoute: () => org, path: "usage", staticData: { title: "Usage" }, component: UsagePage });
+const audit = createRoute({ getParentRoute: () => org, path: "audit", staticData: { title: "Audit log" }, component: AuditPage });
+const orgSettings = createRoute({ getParentRoute: () => org, path: "settings", staticData: { title: "Organization Settings", panel: "org-settings" }, component: OrgSettingsPage });
 const project = createRoute({ getParentRoute: () => org, path: "p/$projectId", component: Outlet });
-const overview = createRoute({ getParentRoute: () => project, path: "/", validateSearch: envSearch, component: OverviewPage });
-const deployments = createRoute({ getParentRoute: () => project, path: "deployments", component: Outlet });
-const deploymentList = createRoute({ getParentRoute: () => deployments, path: "/", validateSearch: envSearch, component: DeploymentsPage });
-const deployment = createRoute({ getParentRoute: () => deployments, path: "$deploymentId", validateSearch: envSearch, component: DeploymentDetailPage });
-const logs = createRoute({ getParentRoute: () => project, path: "logs", validateSearch: envSearch, component: RuntimeLogsPage });
-const metrics = createRoute({ getParentRoute: () => project, path: "metrics", validateSearch: envSearch, component: MetricsPage });
+const overview = createRoute({ getParentRoute: () => project, path: "/", staticData: { title: "Overview" }, component: OverviewPage });
+const service = createRoute({ getParentRoute: () => project, path: "s/$se", component: Outlet });
+// The service overview arrives with the service console; until then a service opens on its deployments.
+const serviceHome = createRoute({
+  getParentRoute: () => service,
+  path: "/",
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/$org/p/$projectId/s/$se/deployments", params });
+  },
+});
+const deployments = createRoute({ getParentRoute: () => service, path: "deployments", component: Outlet });
+const deploymentList = createRoute({ getParentRoute: () => deployments, path: "/", staticData: { title: "Deployments" }, component: DeploymentsPage });
+const deployment = createRoute({ getParentRoute: () => deployments, path: "$deploymentId", staticData: { title: "Deployment", crumb: "deployment" }, component: DeploymentDetailPage });
+const logs = createRoute({ getParentRoute: () => service, path: "logs", validateSearch: logsSearch, staticData: { title: "Logs", panel: "logs" }, component: RuntimeLogsPage });
+const metrics = createRoute({ getParentRoute: () => service, path: "metrics", staticData: { title: "Metrics" }, component: MetricsPage });
 
 const tree = root.addChildren([
   login,
   signup,
   design,
-  authed.addChildren([home, org.addChildren([projects, project.addChildren([overview, deployments.addChildren([deploymentList, deployment]), logs, metrics])])]),
+  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment]), logs, metrics])])])]),
 ]);
 
 export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", history });
@@ -79,5 +112,11 @@ export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRo
 declare module "@tanstack/react-router" {
   interface Register {
     router: ReturnType<typeof makeRouter>;
+  }
+  /** What a route says about itself: the top-bar title, the sidebar panel it drills into, a breadcrumb style. */
+  interface StaticDataRouteOption {
+    title?: string;
+    panel?: PanelId;
+    crumb?: "deployment";
   }
 }

@@ -102,3 +102,64 @@ amber = 4XX/timeouts, red = errors, gray = baseline.
 ## Copy and tone
 Short sentence-case labels, no exclamation marks, errors are one plain line with the next action. Relative dates for under
 a day ("12m ago"), otherwise "May 15". Durations as `9s`, `1m 12s`.
+
+---
+
+# Study notes, pass 3 (sidebar, panels, buttons and menus, page by page)
+
+Read-only pass on a signed-in dashboard (menus opened and closed, nothing saved). Measured at 1280px, dark.
+
+## Sidebar is a two-level navigation stack
+- 255px. Top to bottom: org switcher (avatar, name, plan badge, up/down chevron), **Find** field (`F` chip), nav, optional promo
+  card, user row (avatar, name, `···` account menu, bell).
+- Nav rows: 36px, 16px icon + label, 6px radius, active = `#1f1f1f` fill. Groups are split by inset 1px dividers. A row that owns a
+  **panel** shows a right chevron. The list scrolls on its own and fades at both edges.
+- **Drill-in panel:** on a page that belongs to a panel section the sidebar shows that panel instead of the list: a `‹` back button,
+  a centered title, then the panel body (rows are text-only, 36px, 10px left padding).
+  - Back slides to the root list **without changing the URL**; the current page stays highlighted there, with its chevron.
+  - Clicking that row slides the panel back in. Navigating elsewhere resets to the new page's panel (or the root list).
+- **Logs panel:** data-source dropdown (rows: icon, title, muted description, check), a dismissible notice card, a **Filters**
+  header with a `Reset` button once anything is set, then collapsible groups (chevron + label). Each group is a ringed list of
+  36px rows: checkbox, colored dot, label, gray count pill. Groups seen: Level (Info, Warning, Error, Fatal), Source, Environment,
+  Route, Request Path, Host, Service, Request Method (own search field), Branch, Deployment ID.
+- **Observability panel:** Overview, Query, Notebooks, Alerts, Custom Metrics, then one item per resource (Compute, Functions, ...).
+- **Settings panel:** General, Build and Deployment, Environments, Git, Deployment Protection, ..., Activity, Advanced.
+- Team level has the same shape with **Projects** where the project level has Overview.
+
+## Top bar (56px)
+Left: breadcrumb switcher (icon, name, up/down chevron). Popover: "Find Project..." field with `Esc` chip, checked list, a
+"Create Project" row; a `×` beside it clears the scope. Center: page title, or on deployment pages a breadcrumb
+`Deployments / <id> / Logs`. Right: **Create New** (opens a two-column menu of icon + label entries) and Agent.
+
+## Account menu and bell
+Account `···`: header (name, email, gear), Feedback, **Theme** (3-way icon toggle: system, light, dark), Home, Changelog, Help,
+Docs, Log Out (each with a trailing icon), a primary Upgrade button, a status line ("All systems normal." with a blue dot).
+Bell: popover with tabs (Inbox, Archive, Comments), a gear, a search field with a `+ Filter` button, an empty state, and a
+push-notification prompt (Dismiss / Enable).
+
+## Overlays
+Menus 12px radius / 6px padding / 36px items / trailing icons / dividers / disabled rows muted. Tooltips are a light pill.
+Create and config forms open in a **right-side sheet**: title with `×`, scrolling body, footer with Cancel and Save; some are
+URL-addressable (`?create=true`). A selected option is a **radio card** tinted blue.
+
+## Pages and buttons
+- **Project overview.** "Production Deployment" card header: `Open in`, GitHub icon button, `Instant Rollback`, a **Visit split
+  button** (chevron opens a QR/"Visit with Toolbar" panel), `···` (Add Favorite, Open in, View Logs, Manage Domains, Transfer
+  Project, Settings | Import Directory, View Git Repository). Body: preview tile; Deployment URL; Domains (+); Status and Created
+  (avatar); Source (branch, SHA, message); pulse icon. Then a "Deployment Settings" row with a blue "3 Recommendations" chip, a footer
+  ("To update the Production Deployment, push to main") with **Deployments** and a book icon button, then a card grid
+  (Observability sparklines, Analytics, Domains, ...).
+- **Deployments.** Page `···`: Create Deployment, Git Settings, Deployment Retention. Row menu: Instant Rollback, Promote (disabled
+  when current) | Redeploy, Inspect, View Source, Copy URL, Assign Domain, Visit.
+- **Deployment detail.** Full-width **pill tab strip** (Deployment, Logs, Resources, Source). The **Logs tab is the runtime-logs
+  view scoped to that deployment** and the sidebar shows the Logs panel. Resources: filter field with `/` chip and a sortable table
+  card. Source: Source/Output sub-tabs, file tree, GitHub and copy buttons.
+- **Logs.** Icon group (traces toggle with tooltip; gear opens a right sheet), full-width search, `Live`, refresh, download,
+  histogram strip, then Time / Source / Message.
+- **Settings.** Centered column of **form cards**: 20px padding, title 20/26 w600 -0.4px, description, field, footer strip with
+  muted help text (link) on the left and **Save disabled until a change** on the right; inline field prefix. Warning card has an
+  amber button; **danger card** has a red edge, red-tinted footer and a red button (`#d93036`).
+- **Environment variables.** List: mono keys, warning icon, masked value with eye, environments, "Added <date>" + avatar, `···`.
+  Add sheet: Type radio cards (Secret: cannot be revealed after saving; Config: readable), Key (mono), Value (mono, eye), Note,
+  environments; footer: `Import .env` + "or paste .env contents in Key input", Save.
+- **Domains.** Filter icon button, search field, `Add Existing`, `Buy`. Rows: verified check, hostname, environment, refresh, `···`.

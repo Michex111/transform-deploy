@@ -22,7 +22,7 @@ export function loginUrl(returnTo = location.pathname + location.search) {
 }
 
 async function request(method: string, path: string, init?: { body?: unknown; accept?: string }): Promise<Response> {
-  if (MOCK) return mockFetch(method, path);
+  if (MOCK) return mockFetch(method, path, init?.body);
   const headers: Record<string, string> = { Accept: init?.accept ?? "application/json" };
   if (init?.body !== undefined) headers["Content-Type"] = "application/json";
   // Cookie sessions must send the CSRF token on unsafe methods (it comes from GET /api/v1/me).
@@ -68,3 +68,8 @@ export function qs(params: Record<string, string | number | boolean | undefined>
   const s = u.toString();
   return s ? `?${s}` : "";
 }
+
+// Write helpers. A cookie session needs the CSRF token on these (set from GET /api/v1/me), which `request` adds.
+export const post = <T>(path: string, body?: unknown) => api<T>("POST", path, body ?? {});
+export const patch = <T>(path: string, body: unknown) => api<T>("PATCH", path, body);
+export const del = (path: string) => api<void>("DELETE", path);

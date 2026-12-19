@@ -1,0 +1,51 @@
+import { BarChart3, Gauge, History, LayoutDashboard, LayoutGrid, Rocket, ScrollText, Settings, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import type { Role } from "@/api/types";
+import { atLeast } from "@/lib/roles";
+import { paths } from "@/lib/paths";
+
+/** A sidebar panel a page can drill into (a `‹` back button, a title, page-specific controls). */
+export type PanelId = "logs" | "org-settings";
+
+export type Scope = "org" | "project" | "service";
+export interface NavCtx {
+  org: string;
+  projectId?: string;
+  se?: string;
+}
+export interface NavItem {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  scope: Scope;
+  /** Items in different groups are separated by a divider. */
+  group: number;
+  /** When set the row shows a chevron and opens that panel. */
+  panel?: PanelId;
+  /** Hidden below this role (the API would refuse the page anyway). */
+  minRole?: Role;
+  exact?: boolean;
+  href: (c: Required<Pick<NavCtx, "org">> & NavCtx) => string;
+}
+
+/**
+ * The sidebar's root list. Each phase of the dashboard adds its pages here (one entry each); the sidebar shows the items
+ * of the deepest scope in the URL: org, project, or service.
+ */
+export const NAV: NavItem[] = [
+  { id: "projects", label: "Projects", icon: LayoutGrid, scope: "org", group: 0, href: (c) => paths.org(c.org), exact: true },
+  { id: "activity", label: "Activity", icon: History, scope: "org", group: 0, href: (c) => paths.activity(c.org) },
+  { id: "members", label: "Members", icon: Users, scope: "org", group: 1, href: (c) => paths.members(c.org) },
+  { id: "usage", label: "Usage", icon: Gauge, scope: "org", group: 1, href: (c) => paths.usage(c.org) },
+  { id: "audit", label: "Audit log", icon: ShieldCheck, scope: "org", group: 1, minRole: "admin", href: (c) => paths.audit(c.org) },
+  { id: "org-settings", label: "Settings", icon: Settings, scope: "org", group: 2, panel: "org-settings", href: (c) => paths.orgSettings(c.org) },
+
+  { id: "project", label: "Overview", icon: LayoutDashboard, scope: "project", group: 0, exact: true, href: (c) => paths.project(c.org, c.projectId!) },
+
+  { id: "deployments", label: "Deployments", icon: Rocket, scope: "service", group: 0, href: (c) => paths.deployments(c.org, c.projectId!, c.se!) },
+  { id: "logs", label: "Logs", icon: ScrollText, scope: "service", group: 1, panel: "logs", href: (c) => paths.logs(c.org, c.projectId!, c.se!) },
+  { id: "metrics", label: "Metrics", icon: BarChart3, scope: "service", group: 1, href: (c) => paths.metrics(c.org, c.projectId!, c.se!) },
+];
+
+export const scopeOf = (c: NavCtx): Scope => (c.se ? "service" : c.projectId ? "project" : "org");
+/** The items of a scope the role may see. (With no role yet, only the unrestricted ones.) */
+export const navFor = (scope: Scope, role?: Role) => NAV.filter((n) => n.scope === scope && (!n.minRole || atLeast(role, n.minRole)));

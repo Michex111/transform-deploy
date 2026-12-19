@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { useParams, useRouter } from "@tanstack/react-router";
 import { Copy, Ellipsis, ScrollText } from "lucide-react";
 import { useBuild, useDeployment, useProject, usePushes } from "@/api/hooks";
 import { ApiError } from "@/api/client";
 import { Branch, Sha } from "@/components/app/commit-ref";
 import { BuildLogPanel } from "@/components/app/build-log-panel";
 import { EmptyState } from "@/components/app/empty-state";
+import { NavLink } from "@/components/app/nav-link";
 import { Pill } from "@/components/app/pill";
 import { StatusDot } from "@/components/app/status-dot";
 import { StepIcon } from "@/components/app/step-icon";
@@ -14,10 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bytes, durationBetween, logTime, when } from "@/lib/format";
+import { paths } from "@/lib/paths";
 import { deploymentStatus, TRIGGER_LABEL } from "@/lib/status";
 import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
 
-const ROUTE = "/authed/$org/p/$projectId/deployments/$deploymentId" as const;
+const ROUTE = "/authed/$org/p/$projectId/s/$se/deployments/$deploymentId" as const;
 
 function KV({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -29,14 +31,13 @@ function KV({ label, children }: { label: string; children: React.ReactNode }) {
 }
 
 export function DeploymentDetailPage() {
-  const { org, projectId, deploymentId } = useParams({ from: ROUTE });
-  const { env } = useSearch({ from: ROUTE });
-  const navigate = useNavigate();
+  const { org, projectId, se, deploymentId } = useParams({ from: ROUTE });
+  const router = useRouter();
   const qc = useQueryClient();
   const dq = useDeployment(org, deploymentId);
   const d = dq.data?.deployment;
   const build = useBuild(org, d?.build_id).data;
-  const { selected } = useSelectedServiceEnv(org, projectId, env ?? dq.data?.deployment.service_env_id);
+  const { selected } = useSelectedServiceEnv(org, projectId, se);
   const environments = useProject(org, projectId).data?.environments;
   const pushes = usePushes(org, projectId).data;
 
@@ -44,7 +45,7 @@ export function DeploymentDetailPage() {
     const notFound = dq.error instanceof ApiError && dq.error.status === 404;
     return (
       <div className="mx-auto max-w-5xl p-6">
-        <EmptyState icon={<ScrollText />} title={notFound ? "Deployment not found" : "Couldn't load this deployment"} action={<Button onClick={() => void navigate({ to: "/$org/p/$projectId/deployments", params: { org, projectId }, search: {} })}>Back to deployments</Button>}>
+        <EmptyState icon={<ScrollText />} title={notFound ? "Deployment not found" : "Couldn't load this deployment"} action={<Button onClick={() => router.history.push(paths.deployments(org, projectId, se))}>Back to deployments</Button>}>
           {(dq.error as Error).message}
         </EmptyState>
       </div>
@@ -71,22 +72,16 @@ export function DeploymentDetailPage() {
 
   return (
     <div className="mx-auto max-w-5xl p-6">
-      <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-2 text-muted">
-        <Link to="/$org/p/$projectId/deployments" params={{ org, projectId }} search={{ env }} className="hover:text-fg">Deployments</Link>
-        <span>/</span>
-        <span className="font-mono text-fg">{d.id}</span>
-      </nav>
-
       <div className="mb-6 flex gap-1" role="tablist" aria-label="Deployment sections">
         <span role="tab" aria-selected className="inline-flex h-8 items-center rounded-md bg-active px-3 font-medium">Deployment</span>
-        <Link to="/$org/p/$projectId/logs" params={{ org, projectId }} search={{ env: selected?.id }} role="tab" className="inline-flex h-8 items-center rounded-md px-3 text-muted hover:bg-hover hover:text-fg">Logs</Link>
+        <NavLink href={paths.logs(org, projectId, se)} role="tab" className="inline-flex h-8 items-center rounded-md px-3 text-muted hover:bg-hover hover:text-fg">Logs</NavLink>
       </div>
 
       <section className="mb-4 rounded-md bg-surface shadow-card" aria-label="Deployment details">
         <div className="flex h-14 items-center justify-between px-4">
           <h2 className="font-semibold tracking-[var(--tracking-ui)]">Deployment Details</h2>
           <div className="flex items-center gap-2">
-            <Button asChild variant="secondary"><Link to="/$org/p/$projectId/logs" params={{ org, projectId }} search={{ env: selected?.id }}><ScrollText strokeWidth={1.5} /> Logs</Link></Button>
+            <Button asChild variant="secondary"><NavLink href={paths.logs(org, projectId, se)}><ScrollText strokeWidth={1.5} /> Logs</NavLink></Button>
             <Menu>
               <MenuTrigger asChild><Button variant="secondary" size="icon" aria-label="More actions"><Ellipsis strokeWidth={1.5} /></Button></MenuTrigger>
               <MenuContent>

@@ -13,3 +13,8 @@ npm run typecheck && npm test && npm run build
 Pages: `/login`, `/signup`, `/design` (component showcase), `/:org` (projects), `/:org/p/:project` (overview),
 `.../deployments`, `.../deployments/:id` (details and build log, live while the build runs), `.../logs` (runtime logs),
 `.../metrics`. Tests live in `tests/`.
+
+## For whoever works on the control plane next
+
+[API_REQUESTS.md](API_REQUESTS.md) lists what the dashboard expects from the API that the control plane doesn't serve yet
+(today: the org usage endpoint that feeds the Usage page's meters), with the exact contract and where the data already lives.

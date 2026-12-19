@@ -3,6 +3,8 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ApiError } from "./api/client";
+import { Toaster } from "./components/ui/toaster";
+import { watchSystemTheme } from "./lib/theme";
 import { makeRouter } from "./router";
 import "./styles/globals.css";
 
@@ -18,11 +20,13 @@ const qc = new QueryClient({
   defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2 } },
 });
 const router = makeRouter(qc);
+watchSystemTheme(); // in "system" theme mode, follow the OS light/dark setting
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={qc}>
       <RouterProvider router={router} />
+      <Toaster />
     </QueryClientProvider>
   </StrictMode>,
 );

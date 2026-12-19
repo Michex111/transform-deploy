@@ -11,6 +11,18 @@ export type DeploymentDetail = S["DeploymentDetail"];
 export type Build = S["Build"];
 export type MetricsResult = S["MetricsResult"];
 export type MetricSeries = S["MetricSeries"];
+export type Role = S["Role"];
+export type Member = S["Member"];
+export type GitHubInstallation = S["GitHubInstallation"];
+export type GitHubInstallationList = S["GitHubInstallationList"];
+export type GitHubRepo = S["GitHubRepo"];
+export type ImportedProject = S["ImportedProject"];
+export type Plan = S["Plan"];
+export type PlanState = S["PlanState"];
+export type ApiEvent = S["Event"];
+export type EventKind = S["EventKind"];
+export type AuditEntry = S["AuditEntry"];
+export type Domain = S["Domain"];
 
 /** One build log line as the control plane streams it. */
 export interface BuildLogLine {
@@ -29,3 +41,7 @@ export interface RuntimeLogLine {
   done?: boolean;
   next?: string;
 }
+export type EnvState = S["EnvState"];
+export type EnvVar = S["EnvVar"];
+export type DeployProjectRequest = S["DeployProjectRequest"];
+export type DeployProjectResponse = S["DeployProjectResponse"];

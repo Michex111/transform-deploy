@@ -50,5 +50,6 @@ html {
 }
 body { margin: 0; font-size: 14px; line-height: 20px; }
 .num { font-variant-numeric: tabular-nums; }
+* { scrollbar-width: thin; scrollbar-color: var(--ds-gray-500) transparent; }
 :focus-visible { outline: 2px solid var(--ds-blue-700); outline-offset: 2px; }
 input:focus-visible { outline: none; } /* fields draw their own focus ring on the wrapper */

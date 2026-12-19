@@ -1,5 +1,5 @@
-import { MOCK, mockLiveBuild } from "@/api/mock";
-import type { BuildLogLine } from "@/api/types";
+import { MOCK, mockLiveBuild, mockFollowEvents } from "@/api/mock";
+import type { ApiEvent, BuildLogLine } from "@/api/types";
 
 /**
  * Follow a running build's log as server-sent events: `log` carries a line, `end` closes the stream.
@@ -29,4 +29,18 @@ export function parseNdjson<T>(text: string): T[] {
     }
   }
   return out;
+}
+
+/**
+ * Follow the org timeline live (server-sent events; each `event` carries one event, its id is the event id, so a
+ * reconnect resumes without gaps). Without `after` only new events arrive. Returns a function that stops following.
+ */
+export function followEvents(org: string, kinds: string[], onEvent: (e: ApiEvent) => void): () => void {
+  if (MOCK) return mockFollowEvents(kinds, onEvent);
+  const u = new URLSearchParams();
+  for (const k of kinds) u.append("kind", k);
+  const es = new EventSource(`/api/v1/orgs/${encodeURIComponent(org)}/events${u.size ? `?${u}` : ""}`);
+  es.addEventListener("event", (e) => onEvent(JSON.parse((e as MessageEvent<string>).data) as ApiEvent));
+  es.addEventListener("end", () => es.close());
+  return () => es.close();
 }

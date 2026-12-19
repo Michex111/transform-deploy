@@ -1,0 +1,114 @@
+# What the dashboard needs from the control plane
+
+A handoff for whoever works on `control-plane/` next. The dashboard (`web/`) is built against an in-browser mock
+(`web/src/api/mock/`, run with `npm run dev:mock`). Everything the mock serves that the real API does not yet is listed
+here with the exact contract the dashboard already calls, so the work is: implement it, regenerate the types, and delete
+nothing in the dashboard (it starts using the real endpoint on its own).
+
+Status of each item:
+
+| # | Item | Needs API work? |
+|---|------|-----------------|
+| 1 | Org usage (`GET /api/v1/orgs/{org}/usage`) | **Yes** |
+| 2 | Create New: Deployment, Domain, Environment Variable | No. Uses existing endpoints (documented below so they are not broken) |
+| 3 | "Mock role" switcher | No. Development-only, mock mode only |
+
+---
+
+## 1. Org usage: `GET /api/v1/orgs/{org}/usage`  (needed)
+
+### Why
+The Usage page (`web/src/features/org/usage.tsx`) shows the plan's limits (`GET /api/v1/orgs/{org}/plan`). It also draws a
+**meter** for each limit that has a count, such as "Services 3 / 25". There is no endpoint that says how much is used,
+so the dashboard calls this one. While the call fails (404 today), the Usage page falls back to plain limits and
+shows "Current usage isn't available from this control plane yet". Nothing breaks.
+
+### Contract (add to `control-plane/api/openapi.yaml`)
+Role: **viewer** (same as `GET .../plan`). Read-only, no side effects, safe to cache for a few seconds.
+
+```yaml
+  /api/v1/orgs/{org}/usage:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+    get:
+      operationId: getOrgUsage
+      tags: [orgs]
+      summary: What the organization uses now, to compare with its plan's limits (viewer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrgUsage" }
+        default: { $ref: "#/components/responses/Problem" }
+# components/schemas:
+    OrgUsage:
+      type: object
+      required: [services, instances, domains, builds_today, concurrent_builds, largest_disk_bytes, as_of]
+      properties:
+        services:           { type: integer, minimum: 0, description: "Active services (what `max_services` caps)" }
+        instances:          { type: integer, minimum: 0, description: "Instances desired across active services (what `max_instances` caps)" }
+        domains:            { type: integer, minimum: 0, description: "Custom domains; the platform's own names do not count (what `max_domains` caps)" }
+        builds_today:       { type: integer, minimum: 0, description: "Builds started in the last 24 hours (what `builds_per_day` caps)" }
+        concurrent_builds:  { type: integer, minimum: 0, description: "Builds running right now (what `concurrent_builds` caps)" }
+        largest_disk_bytes: { type: integer, format: int64, minimum: 0, description: "Size of the biggest single disk. `disk_max_gb` caps one disk, not the total" }
+        as_of:              { type: string, format: date-time }
+```
+Field names and types must match exactly: the dashboard reads them as `OrgUsage` in `web/src/api/org.ts`.
+
+### Where the numbers already exist
+Each counted quantity is already checked when a plan limit is enforced (`internal/entitlements`, `Checker.Limit`), so the
+counting queries exist or are a small variation:
+
+| Field | Existing query / code | Notes |
+|-------|----------------------|-------|
+| `services` | `CountActiveServices` (`store/queries/lifecycle.sql`) | Used by `pipeline/resolve.go` for `LimitServices` |
+| `domains` | `CountOrgCustomDomains` (`store/queries/edge.sql`) | Used by `api/handlers_domains.go` for `LimitDomains` |
+| `builds_today` | `CountBuildsInLastDay` (`store/queries/github.sql`) | Used by `pipeline/resolve.go` for `LimitBuildsPerDay` |
+| `concurrent_builds` | `CountRunningOrgBuilds` (`store/queries/builds.sql`) | Used by `server/worker.go` |
+| `instances` | **new query**: sum of desired instances over active service environments | `compute/check.go` checks `LimitInstances` per service only, so no org-wide sum exists yet; find where a service's instance count is stored (service settings / `GetServiceEnvInstances`) |
+| `largest_disk_bytes` | **new query**: `max(size_bytes)` over the org's volumes that are not removed | `volumes` table (`org_id`, `size_bytes`; queries in `store/queries/volumes.sql`) |
+
+Suggested handler: `internal/api/handlers_plans.go` (next to `GetOrgPlan`), using `s.requireOrg(ctx, req.Org, auth.RoleViewer)`.
+
+### Done means
+1. `openapi.yaml` has the operation and schema above; `make gen` (in `control-plane/`) is run so `apigen` compiles.
+2. A Go test (in `control-plane/tests/`, per the repo's test rule) covers: viewer can read it; another org's slug is a 404; counts match
+   after creating a service, a custom domain and a build; `instances` and `largest_disk_bytes` are 0 for an empty org.
+3. In `web/`: run `npm run gen:api` to put `getOrgUsage` in `src/api/schema.d.ts`. You may then replace the hand-written
+   `OrgUsage` interface in `src/api/org.ts` with `components["schemas"]["OrgUsage"]`. Nothing else changes.
+4. Check by hand: `make dev` in `control-plane`, `npm run dev` in `web`, open `/<org>/usage`. The "isn't available" note is gone and the meters show.
+
+### Not asked for, but worth knowing
+- Edge request rate (`edge_requests_per_sec`) has no meter because it is a rate, not a count. If you add a gauge for it, add a field and a meter; do not reuse the fields above.
+- The dashboard turns amber at 80% of a limit and red at 100%, the same 80% line as the disk-nearly-full event.
+
+---
+
+## 2. Create New: Deployment, Domain, Environment Variable  (no API work)
+
+The **Create New** menu in the top bar (`web/src/components/app/top-bar.tsx`) opens three sheets
+(`web/src/features/create/`). They use endpoints that already exist; this section lists the exact calls so a change to
+them is made knowingly. Menu entries are hidden below the role the endpoint needs.
+
+| Sheet | Calls | Role | Behaviour the dashboard relies on |
+|-------|-------|------|------------------------------------|
+| Deployment | `POST /orgs/{org}/projects/{project_id}/deploy` `{environment, force?, sha?, services?}` | developer | `202 {push_id, sha}`. `services` omitted or empty means every service in the environment. Any problem (for example the 404 `environment_not_found`) has its `detail` shown to the user in the sheet. |
+| Domain | `POST /orgs/{org}/service-envs/{id}/domains` `{hostname}` then `POST /orgs/{org}/domains/{domain_id}/verify` | admin | The create response must include `dns` (`txt_name`, `txt_value`, `cname_target`) so the records can be shown. `verify` should answer a failed check with a problem whose `detail` says what is missing; the dashboard shows it as is and lets the user retry. A `402` plan-limit problem is shown as is. |
+| Environment Variable | `PATCH /orgs/{org}/service-envs/{id}/env` `{set:[{key,value,secret}]}` | developer | Returns the new `EnvState`. Invalid names return a `422` problem with a `detail`. Secret values must never come back (`value` null). The service redeploys on change (the dashboard says so in its toast). |
+
+The dashboard checks variable names before sending them (`^[A-Za-z_][A-Za-z0-9_]*$`) and hostnames
+(`web/src/features/create/domain-sheet.tsx`). The API stays the authority; if its rules differ, make the API's `detail` clear and adjust the dashboard's pre-check.
+
+---
+
+## 3. "Mock role" switcher  (no API work)
+
+When the dashboard runs against the mock (`npm run dev:mock`), the account menu (bottom-left `···`) has a **Mock role**
+control (viewer, developer, admin, owner). It only changes what the mock `GET /api/v1/me` returns and what the mock
+endpoints allow, so permission-dependent screens can be tried without a second account. It is not shown against a real
+control plane, and no API change is needed.
+
+The real API's equivalent already exists: `GET /api/v1/me` returns `orgs[].role`, and the dashboard hides actions the
+role can't use (`web/src/lib/roles.ts`). The API still enforces roles itself and answers `403`; the dashboard shows that
+problem's `detail`.

@@ -1,4 +1,4 @@
-import { Link, useParams, useSearch } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { BarChart3, Rocket, ScrollText } from "lucide-react";
 import { useDeployments, useMetrics, useProject } from "@/api/hooks";
 import type { ServiceEnv } from "@/api/types";
@@ -6,6 +6,7 @@ import { ChartCard } from "@/components/app/chart-card";
 import { Sha } from "@/components/app/commit-ref";
 import { EmptyState } from "@/components/app/empty-state";
 import { GitHubMark } from "@/components/app/logo";
+import { NavLink } from "@/components/app/nav-link";
 import { PageHeader } from "@/components/app/page-header";
 import { Pill } from "@/components/app/pill";
 import { StatusDot } from "@/components/app/status-dot";
@@ -14,16 +15,15 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { durationBetween, number, when } from "@/lib/format";
 import { avg, chartRows, last } from "@/lib/metrics";
+import { paths } from "@/lib/paths";
 import { deploymentStatus } from "@/lib/status";
-import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
+import { useServiceEnvs } from "@/api/hooks";
 
 const ROUTE = "/authed/$org/p/$projectId/" as const;
 
 function ServiceCard({ org, projectId, se }: { org: string; projectId: string; se: ServiceEnv }) {
   const deps = useDeployments(org, se.id);
   const latest = deps.data?.[0];
-  const params = { org, projectId };
-  const search = { env: se.id };
   return (
     <Card>
       <CardHeader className="h-14">
@@ -40,9 +40,9 @@ function ServiceCard({ org, projectId, se }: { org: string; projectId: string; s
           </div>
         ) : <p className="text-muted">Nothing deployed yet.</p>}
         <div className="flex gap-2">
-          <Button asChild size="sm"><Link to="/$org/p/$projectId/deployments" params={params} search={search}><Rocket strokeWidth={1.5} /> Deployments</Link></Button>
-          <Button asChild size="sm"><Link to="/$org/p/$projectId/logs" params={params} search={search}><ScrollText strokeWidth={1.5} /> Logs</Link></Button>
-          <Button asChild size="sm"><Link to="/$org/p/$projectId/metrics" params={params} search={search}><BarChart3 strokeWidth={1.5} /> Metrics</Link></Button>
+          <Button asChild size="sm"><NavLink href={paths.deployments(org, projectId, se.id)}><Rocket strokeWidth={1.5} /> Deployments</NavLink></Button>
+          <Button asChild size="sm"><NavLink href={paths.logs(org, projectId, se.id)}><ScrollText strokeWidth={1.5} /> Logs</NavLink></Button>
+          <Button asChild size="sm"><NavLink href={paths.metrics(org, projectId, se.id)}><BarChart3 strokeWidth={1.5} /> Metrics</NavLink></Button>
         </div>
       </CardBody>
     </Card>
@@ -51,9 +51,12 @@ function ServiceCard({ org, projectId, se }: { org: string; projectId: string; s
 
 export function OverviewPage() {
   const { org, projectId } = useParams({ from: ROUTE });
-  const { env } = useSearch({ from: ROUTE });
   const detail = useProject(org, projectId);
-  const { all, selected, isLoading } = useSelectedServiceEnv(org, projectId, env);
+  const envsQ = useServiceEnvs(org, projectId);
+  const all = envsQ.data ?? [];
+  const isLoading = envsQ.isLoading;
+  // The charts below show the production environment of the first service (the service console has its own).
+  const selected = all.find((e) => e.environment_name === "production") ?? all[0];
   const m = useMetrics(org, selected?.id, ["requests", "cpu"], 3600);
   const series = m.data?.series ?? [];
   const req = series.find((s) => s.name === "requests");

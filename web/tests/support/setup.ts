@@ -14,3 +14,23 @@ Element.prototype.scrollIntoView ??= () => {};
 Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.releasePointerCapture ??= () => {};
 window.scrollTo = () => {};
+
+// jsdom has no matchMedia: a stub whose `matches` tests can flip (`setOsDark(true)`).
+let osDark = false;
+const listeners = new Set<() => void>();
+window.matchMedia = ((query: string) => ({
+  get matches() {
+    return query.includes("dark") ? osDark : false;
+  },
+  media: query,
+  addEventListener: (_: string, f: () => void) => listeners.add(f),
+  removeEventListener: (_: string, f: () => void) => listeners.delete(f),
+  addListener: () => {},
+  removeListener: () => {},
+  dispatchEvent: () => false,
+  onchange: null,
+})) as unknown as typeof window.matchMedia;
+export function setOsDark(v: boolean) {
+  osDark = v;
+  listeners.forEach((f) => f());
+}

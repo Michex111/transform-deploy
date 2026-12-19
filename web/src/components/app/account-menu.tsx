@@ -1,0 +1,90 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { Ellipsis, LogOut } from "lucide-react";
+import { api } from "@/api/client";
+import { useMe } from "@/api/hooks";
+import { getMockRole, MOCK, setMockRole } from "@/api/mock";
+import type { Role } from "@/api/types";
+import { Segmented } from "@/components/ui/segmented";
+import { ROLES } from "@/lib/roles";
+import { Button } from "@/components/ui/button";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { Avatar } from "./avatar";
+import { ThemeSegmented } from "./theme-toggle";
+
+/** Control-plane health for the menu's status line. */
+function useHealth() {
+  return useQuery({
+    queryKey: ["healthz"],
+    queryFn: async () => (await fetch("/healthz").catch(() => null))?.ok === true,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+export function UserRow() {
+  const me = useMe().data;
+  const health = useHealth();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  async function signOut() {
+    try {
+      await api("DELETE", "/api/v1/session");
+    } finally {
+      qc.clear();
+      void navigate({ to: "/login", search: {} });
+    }
+  }
+
+  return (
+    <div className="flex h-14 shrink-0 items-center gap-2 px-3">
+      <Avatar name={me?.user.display_name ?? "?"} size={24} />
+      <span className="min-w-0 flex-1 truncate tracking-[var(--tracking-ui)]">{me?.user.username}</span>
+      <Menu>
+        <MenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Account menu"><Ellipsis strokeWidth={1.5} /></Button>
+        </MenuTrigger>
+        <MenuContent side="top" align="start" className="w-72">
+          <div className="px-2 pb-2 pt-1">
+            <div className="font-medium">{me?.user.display_name}</div>
+            <div className="text-muted">{me?.user.email}</div>
+          </div>
+          <MenuSeparator />
+          <div className="flex h-9 items-center justify-between px-2">
+            <span>Theme</span>
+            <ThemeSegmented />
+          </div>
+          {MOCK && (
+            <>
+              <MenuSeparator />
+              <div className="px-2 pb-1 pt-1">
+                <div className="mb-1.5 text-xs text-muted">Mock role (development only)</div>
+                <Segmented
+                  fill
+                  label="Mock role"
+                  value={me?.orgs[0]?.role ?? getMockRole()}
+                  options={ROLES.map((r) => ({ value: r, label: r[0]!.toUpperCase() + r.slice(1) }))}
+                  onChange={(r: Role) => {
+                    setMockRole(r);
+                    void qc.invalidateQueries(); // refetch `me` and everything the role changes
+                  }}
+                />
+              </div>
+            </>
+          )}
+          <MenuSeparator />
+          <MenuItem onSelect={() => void signOut()}>
+            Sign out <LogOut strokeWidth={1.5} />
+          </MenuItem>
+          <MenuSeparator />
+          <div className="flex h-8 items-center gap-2 px-2 text-xs" role="status">
+            <span aria-hidden className={health.data === false ? "size-1.5 rounded-full bg-amber" : "size-1.5 rounded-full bg-blue"} />
+            <span className={health.data === false ? "text-amber" : "text-blue-text"}>{health.data === false ? "Control plane unreachable" : "All systems normal."}</span>
+          </div>
+        </MenuContent>
+      </Menu>
+    </div>
+  );
+}

@@ -19,7 +19,7 @@ export const meQuery = {
 export const useMe = () => useQuery(meQuery);
 
 export const useProjects = (org: string) =>
-  useQuery({ queryKey: ["projects", org], queryFn: () => get<{ items: Project[] }>(`${o(org)}/projects`).then((r) => r.items) });
+  useQuery({ queryKey: ["projects", org], enabled: !!org, queryFn: () => get<{ items: Project[] }>(`${o(org)}/projects`).then((r) => r.items) });
 
 export const useProject = (org: string, id: string) =>
   useQuery({ queryKey: ["project", org, id], queryFn: () => get<ProjectDetail>(`${o(org)}/projects/${id}`) });
@@ -36,6 +36,7 @@ export const usePushes = (org: string, projectId: string) =>
 export const useServiceEnvs = (org: string, projectId: string) =>
   useQuery({
     queryKey: ["service-envs", org, projectId],
+    enabled: !!org && !!projectId,
     queryFn: () => get<{ items: ServiceEnv[] }>(`${o(org)}/projects/${projectId}/service-envs`).then((r) => r.items),
   });
 

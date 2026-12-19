@@ -1,18 +1,17 @@
-import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { Calendar } from "lucide-react";
 import { useState } from "react";
 import { useMetrics } from "@/api/hooks";
 import type { MetricSeries } from "@/api/types";
 import { ChartCard } from "@/components/app/chart-card";
 import { PageHeader } from "@/components/app/page-header";
-import { ServiceEnvSelect } from "@/components/app/service-env-select";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { number } from "@/lib/format";
 import { avg, chartRows, last } from "@/lib/metrics";
 import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
 
-const ROUTE = "/authed/$org/p/$projectId/metrics" as const;
+const ROUTE = "/authed/$org/p/$projectId/s/$se/metrics" as const;
 const RANGES = [
   { value: "3600", label: "Last hour", start: "1h ago" },
   { value: "21600", label: "Last 6 hours", start: "6h ago" },
@@ -36,10 +35,8 @@ const PANELS: Panel[] = [
 const NAMES = [...new Set(PANELS.flatMap((p) => p.lines.map((l) => l.name)))];
 
 export function MetricsPage() {
-  const { org, projectId } = useParams({ from: ROUTE });
-  const { env } = useSearch({ from: ROUTE });
-  const navigate = useNavigate();
-  const { all, selected } = useSelectedServiceEnv(org, projectId, env);
+  const { org, projectId, se } = useParams({ from: ROUTE });
+  const { selected } = useSelectedServiceEnv(org, projectId, se);
   const [range, setRange] = useState("3600");
   const r = RANGES.find((x) => x.value === range)!;
   const q = useMetrics(org, selected?.id, NAMES, Number(range));
@@ -48,8 +45,7 @@ export function MetricsPage() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Metrics" description="Resource use and traffic for the selected service." />
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <ServiceEnvSelect envs={all} value={selected?.id} onChange={(id) => void navigate({ to: ".", search: { env: id } })} />
+      <div className="mb-4 flex items-center justify-end gap-2">
         <Select label="Time range" value={range} onChange={setRange} options={RANGES} icon={<Calendar className="size-4 text-muted" strokeWidth={1.5} />} className="min-w-44 justify-between" />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
