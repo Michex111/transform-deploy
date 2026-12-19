@@ -63,3 +63,19 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
     </Dialog.Root>
   );
 }
+
+/** A dialog that only informs: a title, some text, and one OK button. */
+export function InfoDialog({ open, onOpenChange, title, children }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; children: ReactNode }) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="fixed left-1/2 top-[22vh] z-50 w-[min(440px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-6 shadow-popover outline-none">
+          <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">{title}</Dialog.Title>
+          <Dialog.Description asChild><div className="mt-2 text-muted">{children}</div></Dialog.Description>
+          <div className="mt-6 flex justify-end"><Button onClick={() => onOpenChange(false)}>OK</Button></div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

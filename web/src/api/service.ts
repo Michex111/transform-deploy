@@ -21,3 +21,12 @@ export const useInstances = (org: string, serviceEnvId: string | undefined) =>
 
 export const useServiceSettings = (org: string, serviceEnvId: string | undefined) =>
   useQuery({ queryKey: ["settings", org, serviceEnvId], enabled: !!serviceEnvId, queryFn: () => get<ServiceSettings>(`${se(org, serviceEnvId!)}/settings`) });
+
+/** Stop a deployment that has not finished. The release that is running stays live. */
+export function useCancelDeployment(org: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => post<Deployment>(`/api/v1/orgs/${encodeURIComponent(org)}/deployments/${id}/cancel`),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["deployments"] }), qc.invalidateQueries({ queryKey: ["deployment"] }), qc.invalidateQueries({ queryKey: ["events", org] })]),
+  });
+}

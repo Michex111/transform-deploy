@@ -39,6 +39,12 @@ const logsSearch = (s: Record<string, unknown>): { q?: string; level?: string; s
 const activitySearch = (s: Record<string, unknown>): { group?: string } => (str(s.group) ? { group: str(s.group) } : {});
 const membersSearch = (s: Record<string, unknown>): { invite?: string } => (str(s.invite) ? { invite: str(s.invite) } : {});
 
+const deploymentsSearch = (s: Record<string, unknown>): { status?: string; trigger?: string; q?: string } => ({
+  ...(str(s.status) && { status: str(s.status) }),
+  ...(str(s.trigger) && { trigger: str(s.trigger) }),
+  ...(str(s.q) && { q: str(s.q) }),
+});
+
 const root = createRootRouteWithContext<{ qc: QueryClient }>()({
   component: Outlet,
   notFoundComponent: () => (
@@ -98,7 +104,7 @@ const settingsHooks = createRoute({ getParentRoute: () => projectSettings, path:
 const service = createRoute({ getParentRoute: () => project, path: "s/$se", component: Outlet });
 const serviceHome = createRoute({ getParentRoute: () => service, path: "/", staticData: { title: "Overview" }, component: ServiceOverviewPage });
 const deployments = createRoute({ getParentRoute: () => service, path: "deployments", component: Outlet });
-const deploymentList = createRoute({ getParentRoute: () => deployments, path: "/", staticData: { title: "Deployments" }, component: DeploymentsPage });
+const deploymentList = createRoute({ getParentRoute: () => deployments, path: "/", validateSearch: deploymentsSearch, staticData: { title: "Deployments" }, component: DeploymentsPage });
 const deployment = createRoute({ getParentRoute: () => deployments, path: "$deploymentId", staticData: { title: "Deployment", crumb: "deployment" }, component: DeploymentDetailPage });
 const logs = createRoute({ getParentRoute: () => service, path: "logs", validateSearch: logsSearch, staticData: { title: "Logs", panel: "logs" }, component: RuntimeLogsPage });
 const metrics = createRoute({ getParentRoute: () => service, path: "metrics", staticData: { title: "Metrics" }, component: MetricsPage });

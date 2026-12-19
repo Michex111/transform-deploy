@@ -69,3 +69,16 @@ route("GET", `${O}/settings`, ({ p }) => {
   const overrides = Object.fromEntries(settings.filter((s) => s.from === "override").map((s) => [s.key, s.value]));
   return json({ service_env_id: se.id, version: Object.keys(overrides).length, settings, overrides });
 });
+
+route("POST", "/api/v1/orgs/{org}/deployments/{id}/cancel", ({ p }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const d = allDeployments().find((x) => x.id === p[1]);
+  if (!d) return problem(404, "Deployment not found");
+  if (d.status !== "pending" && d.status !== "in_progress") return problem(409, "Already finished", "This deployment has already finished, so there is nothing to cancel.");
+  d.status = "canceled";
+  d.cancel_requested = true;
+  d.finished_at = new Date().toISOString();
+  audit("deployment.cancel", "deployment", d.id);
+  return json(d);
+});

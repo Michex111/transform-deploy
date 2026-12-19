@@ -58,7 +58,8 @@ describe("signed in", () => {
     await user.click(nav().getByRole("link", { name: "Deployments" }));
     expect(await screen.findByText("fix: round cart totals to cents")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Add Filter/ }));
-    await user.click(await screen.findByRole("menuitem", { name: "Error" }));
+    await user.click(await screen.findByRole("checkbox", { name: /Error/ }));
+    await user.keyboard("{Escape}"); // close the filter popover
     expect(await screen.findByText("refactor: split orders service")).toBeInTheDocument();
     expect(screen.queryByText("fix: round cart totals to cents")).not.toBeInTheDocument();
 
