@@ -19,6 +19,7 @@ import { DesignPage } from "@/features/design/design";
 import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
 import { MetricsPage } from "@/features/metrics/metrics";
 import { OverviewPage } from "@/features/project/overview";
+import { ServiceOverviewPage } from "@/features/service/overview";
 import { ProjectGeneralPage } from "@/features/project/settings-general";
 import { ProjectEnvironmentsPage } from "@/features/project/settings-environments";
 import { ProjectHooksPage } from "@/features/project/settings-hooks";
@@ -95,14 +96,7 @@ const settingsGeneral = createRoute({ getParentRoute: () => projectSettings, pat
 const settingsEnvironments = createRoute({ getParentRoute: () => projectSettings, path: "environments", staticData: settingsPanel, component: ProjectEnvironmentsPage });
 const settingsHooks = createRoute({ getParentRoute: () => projectSettings, path: "hooks", staticData: settingsPanel, component: ProjectHooksPage });
 const service = createRoute({ getParentRoute: () => project, path: "s/$se", component: Outlet });
-// The service overview arrives with the service console; until then a service opens on its deployments.
-const serviceHome = createRoute({
-  getParentRoute: () => service,
-  path: "/",
-  beforeLoad: ({ params }) => {
-    throw redirect({ to: "/$org/p/$projectId/s/$se/deployments", params });
-  },
-});
+const serviceHome = createRoute({ getParentRoute: () => service, path: "/", staticData: { title: "Overview" }, component: ServiceOverviewPage });
 const deployments = createRoute({ getParentRoute: () => service, path: "deployments", component: Outlet });
 const deploymentList = createRoute({ getParentRoute: () => deployments, path: "/", staticData: { title: "Deployments" }, component: DeploymentsPage });
 const deployment = createRoute({ getParentRoute: () => deployments, path: "$deploymentId", staticData: { title: "Deployment", crumb: "deployment" }, component: DeploymentDetailPage });

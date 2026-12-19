@@ -3,6 +3,7 @@ import type { ApiEvent, Role } from "../types";
 import { db } from "./data";
 import "./create";
 import "./project";
+import "./service";
 import { empty, json, problem, route } from "./router";
 
 const O = "/api/v1/orgs/{org}";
@@ -87,7 +88,8 @@ route("POST", `${O}/projects`, ({ body }) => {
 route("GET", `${O}/events`, ({ q }) => {
   const kinds = q.getAll("kind");
   const project = q.get("project");
-  const list = db.events.filter((e) => (!kinds.length || kinds.includes(e.kind)) && (!project || e.project_id === project));
+  const se = q.get("service_env");
+  const list = db.events.filter((e) => (!kinds.length || kinds.includes(e.kind)) && (!project || e.project_id === project) && (!se || e.service_env_id === se));
   return json(page(list, q.get("cursor"), Number(q.get("limit") ?? 50)));
 });
 route("GET", `${O}/plan`, () => json({ plan: db.plans.find((p) => p.id === db.planId), features: { shell: true, custom_domains: true, disks: true }, instance_types: db.instanceTypes.filter((t) => db.plans.find((p) => p.id === db.planId)!.limits.instance_types.includes(t.id)) }));

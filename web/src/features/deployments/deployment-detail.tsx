@@ -6,7 +6,9 @@ import { ApiError } from "@/api/client";
 import { Branch, Sha } from "@/components/app/commit-ref";
 import { BuildLogPanel } from "@/components/app/build-log-panel";
 import { EmptyState } from "@/components/app/empty-state";
+import { KV } from "@/components/app/kv";
 import { NavLink } from "@/components/app/nav-link";
+import { PreviewTile } from "@/components/app/preview-tile";
 import { Pill } from "@/components/app/pill";
 import { StatusDot } from "@/components/app/status-dot";
 import { StepIcon } from "@/components/app/step-icon";
@@ -20,15 +22,6 @@ import { deploymentStatus, TRIGGER_LABEL } from "@/lib/status";
 import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
 
 const ROUTE = "/authed/$org/p/$projectId/s/$se/deployments/$deploymentId" as const;
-
-function KV({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="text-muted">{label}</div>
-      <div className="mt-1 font-medium">{children}</div>
-    </div>
-  );
-}
 
 export function DeploymentDetailPage() {
   const { org, projectId, se, deploymentId } = useParams({ from: ROUTE });
@@ -92,10 +85,7 @@ export function DeploymentDetailPage() {
           </div>
         </div>
         <div className="grid gap-6 border-t border-line p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <div aria-hidden className="relative flex aspect-[16/10] items-end overflow-hidden rounded-md bg-[var(--ds-gray-100)] p-4 shadow-[inset_0_0_0_1px_var(--ds-ring)]">
-            <div className="absolute inset-0 opacity-60 [background:radial-gradient(60%_80%_at_20%_10%,color-mix(in_srgb,var(--ds-blue-700)_35%,transparent),transparent),radial-gradient(50%_60%_at_90%_90%,color-mix(in_srgb,var(--ds-purple-700)_30%,transparent),transparent)]" />
-            <div className="relative font-mono text-xs text-muted">{selected?.service_name ?? "service"} · {selected?.service_type}</div>
-          </div>
+          <PreviewTile caption={`${selected?.service_name ?? "service"} · ${selected?.service_type ?? ""}`} />
           <div className="grid grid-cols-2 content-start gap-x-6 gap-y-5">
             <KV label="Created">{when(d.created_at)}{push ? <span className="font-normal text-muted"> by {push.pusher}</span> : null}</KV>
             <KV label="Status"><StatusDot {...s} /></KV>

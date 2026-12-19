@@ -59,3 +59,6 @@ export function number(n: number, unit?: string): string {
       return Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
   }
 }
+
+/** Sizes the way plans and instance types name them: 512 MB means 512 MiB, 20 GB means 20 GiB. */
+export const binarySize = (n: number) => (n >= 2 ** 30 ? `${+(n / 2 ** 30).toFixed(1)} GB` : `${Math.round(n / 2 ** 20)} MB`);

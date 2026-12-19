@@ -43,6 +43,7 @@ export const NAV: NavItem[] = [
   { id: "project-activity", label: "Activity", icon: History, scope: "project", group: 0, href: (c) => paths.projectActivity(c.org, c.projectId!) },
   { id: "project-settings", label: "Settings", icon: Settings, scope: "project", group: 1, panel: "project-settings", href: (c) => paths.projectSettings(c.org, c.projectId!) },
 
+  { id: "service", label: "Overview", icon: LayoutDashboard, scope: "service", group: 0, exact: true, href: (c) => paths.service(c.org, c.projectId!, c.se!) },
   { id: "deployments", label: "Deployments", icon: Rocket, scope: "service", group: 0, href: (c) => paths.deployments(c.org, c.projectId!, c.se!) },
   { id: "logs", label: "Logs", icon: ScrollText, scope: "service", group: 1, panel: "logs", href: (c) => paths.logs(c.org, c.projectId!, c.se!) },
   { id: "metrics", label: "Metrics", icon: BarChart3, scope: "service", group: 1, href: (c) => paths.metrics(c.org, c.projectId!, c.se!) },

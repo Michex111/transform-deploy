@@ -48,3 +48,7 @@ export type DeployProjectResponse = S["DeployProjectResponse"];
 export type Environment = S["Environment"];
 export type DeployHook = S["DeployHook"];
 export type CreatedDeployHook = S["CreatedDeployHook"];
+export type InstancesState = S["InstancesState"];
+export type ServiceInstance = S["ServiceInstance"];
+export type ServiceSettings = S["ServiceSettings"];
+export type SettingValue = S["SettingValue"];

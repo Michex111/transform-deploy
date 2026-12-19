@@ -48,7 +48,7 @@ export function AppShell() {
     const list: CommandEntry[] = navFor(scopeOf(ctx), role).map((n) => ({ id: `nav-${n.id}`, title: n.label, subtitle: "Page", icon: <n.icon strokeWidth={1.5} />, run: go(n.href(ctx)) }));
     list.push({ id: "projects", title: "Projects", subtitle: org, icon: <LayoutGrid strokeWidth={1.5} />, run: go(paths.org(org)) });
     for (const p of projects) list.push({ id: `p-${p.id}`, title: p.full_name, subtitle: "Project", icon: <FolderGit2 strokeWidth={1.5} />, run: go(paths.project(org, p.id)) });
-    if (projectId) for (const e of envs) list.push({ id: `s-${e.id}`, title: serviceEnvLabel(e), subtitle: "Service", icon: <Box strokeWidth={1.5} />, run: go(paths.deployments(org, projectId, e.id)) });
+    if (projectId) for (const e of envs) list.push({ id: `s-${e.id}`, title: serviceEnvLabel(e), subtitle: "Service", icon: <Box strokeWidth={1.5} />, run: go(paths.service(org, projectId, e.id)) });
     return list;
   }, [org, projectId, se, projects, envs, router, role]);
 

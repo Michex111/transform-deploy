@@ -4,11 +4,11 @@ import { db } from "@/api/mock/data";
 import { openApp } from "../support/app";
 
 describe("project overview", () => {
-  it("shows each service with a row per environment, linking to its deployments", async () => {
+  it("shows each service with a row per environment, linking to its overview", async () => {
     openApp("/acme/p/p-1");
     const api = await screen.findByRole("region", { name: "api" });
-    expect(await within(api).findByRole("link", { name: "Open api in production" })).toHaveAttribute("href", "/acme/p/p-1/s/se-1/deployments");
-    expect(within(api).getByRole("link", { name: "Open api in staging" })).toHaveAttribute("href", "/acme/p/p-1/s/se-3/deployments");
+    expect(await within(api).findByRole("link", { name: "Open api in production" })).toHaveAttribute("href", "/acme/p/p-1/s/se-1");
+    expect(within(api).getByRole("link", { name: "Open api in staging" })).toHaveAttribute("href", "/acme/p/p-1/s/se-3");
     expect(within(screen.getByRole("region", { name: "web" })).getAllByRole("link")).toHaveLength(1);
     expect(await within(api).findByText("Building")).toBeInTheDocument(); // the production build in progress
   });

@@ -49,12 +49,12 @@ export function useImportProject(org: string) {
 // -- events, plan, audit ----------------------------------------------------------------------------------------------
 
 /** The org timeline, newest first, a page at a time. `kinds` narrows it (the parameter repeats). */
-export const useEvents = (org: string, kinds: string[], project?: string) =>
+export const useEvents = (org: string, kinds: string[], project?: string, serviceEnv?: string) =>
   useInfiniteQuery({
-    queryKey: ["events", org, kinds.join(","), project ?? ""],
+    queryKey: ["events", org, kinds.join(","), project ?? "", serviceEnv ?? ""],
     enabled: !!org,
     initialPageParam: "",
-    queryFn: ({ pageParam }) => get<{ items: ApiEvent[]; next_cursor?: string | null }>(`${o(org)}/events${q([["limit", 50], ["cursor", pageParam], ["project", project], ...kinds.map((k): [string, string] => ["kind", k])])}`),
+    queryFn: ({ pageParam }) => get<{ items: ApiEvent[]; next_cursor?: string | null }>(`${o(org)}/events${q([["limit", 50], ["cursor", pageParam], ["project", project], ["service_env", serviceEnv], ...kinds.map((k): [string, string] => ["kind", k])])}`),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
 

@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Meter } from "@/components/ui/meter";
 import { Skeleton } from "@/components/ui/skeleton";
-import { bytes } from "@/lib/format";
+import { binarySize } from "@/lib/format";
 
 const LIMITS: { key: keyof Plan["limits"]; label: string; fmt?: (v: never) => string }[] = [
   { key: "max_services", label: "Services" },
@@ -21,8 +21,6 @@ const LIMITS: { key: keyof Plan["limits"]; label: string; fmt?: (v: never) => st
   { key: "metrics_retention_days", label: "Metrics retention", fmt: ((v: number) => `${v} days`) as never },
   { key: "event_retention_days", label: "Activity retention", fmt: ((v: number) => `${v} days`) as never },
 ];
-/** Disk sizes the way plans name them: 20 GB means 20 GiB, so the meter reads 420 MB / 20 GB. */
-const diskSize = (n: number) => (n >= 2 ** 30 ? `${+(n / 2 ** 30).toFixed(1)} GB` : `${Math.round(n / 2 ** 20)} MB`);
 const show = (l: (typeof LIMITS)[number], p: Plan) => (l.fmt ? (l.fmt as (v: unknown) => string)(p.limits[l.key]) : String(p.limits[l.key]));
 
 export function UsagePage() {
@@ -56,7 +54,7 @@ export function UsagePage() {
               <Meter label="Custom domains" used={u.domains} cap={plan.limits.max_domains} />
               <Meter label="Builds today" used={u.builds_today} cap={plan.limits.builds_per_day} hint="Over the last 24 hours" />
               <Meter label="Running builds" used={u.concurrent_builds} cap={plan.limits.concurrent_builds} />
-              <Meter label="Largest disk" used={u.largest_disk_bytes} cap={plan.limits.disk_max_gb < 0 ? -1 : plan.limits.disk_max_gb * 2 ** 30} format={diskSize} hint="The plan caps each disk, not the total" />
+              <Meter label="Largest disk" used={u.largest_disk_bytes} cap={plan.limits.disk_max_gb < 0 ? -1 : plan.limits.disk_max_gb * 2 ** 30} format={binarySize} hint="The plan caps each disk, not the total" />
             </div>
           )}
           {usage.isError && <p className="mt-4 text-muted">Current usage isn't available from this control plane yet, so only the limits are shown.</p>}
@@ -69,7 +67,7 @@ export function UsagePage() {
       <section aria-labelledby="types">
         <h2 id="types" className="mb-3 text-xl font-semibold tracking-[-0.4px]">Instance types</h2>
         <DataTable loading={state.isLoading} rows={state.data?.instance_types ?? []} getKey={(t) => t.id}
-          columns={[{ id: "n", header: "Type", cell: (t) => <span className="font-medium">{t.name}</span> }, { id: "c", header: "vCPU", sort: (t) => t.cpu, cell: (t) => <span className="num">{t.cpu}</span> }, { id: "m", header: "Memory", sort: (t) => t.memory_bytes, cell: (t) => <span className="num">{bytes(t.memory_bytes)}</span> }]} />
+          columns={[{ id: "n", header: "Type", cell: (t) => <span className="font-medium">{t.name}</span> }, { id: "c", header: "vCPU", sort: (t) => t.cpu, cell: (t) => <span className="num">{t.cpu}</span> }, { id: "m", header: "Memory", sort: (t) => t.memory_bytes, cell: (t) => <span className="num">{binarySize(t.memory_bytes)}</span> }]} />
       </section>
       <section aria-labelledby="compare">
         <h2 id="compare" className="mb-3 text-xl font-semibold tracking-[-0.4px]">Compare plans</h2>
