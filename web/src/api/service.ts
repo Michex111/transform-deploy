@@ -30,3 +30,12 @@ export function useCancelDeployment(org: string) {
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["deployments"] }), qc.invalidateQueries({ queryKey: ["deployment"] }), qc.invalidateQueries({ queryKey: ["events", org] })]),
   });
 }
+
+/** Stop a queued or running build; the deployment waiting on it is canceled with it. */
+export function useCancelBuild(org: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (buildId: string) => post(`/api/v1/orgs/${encodeURIComponent(org)}/builds/${buildId}/cancel`),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["build"] }), qc.invalidateQueries({ queryKey: ["deployment"] }), qc.invalidateQueries({ queryKey: ["deployments"] })]),
+  });
+}

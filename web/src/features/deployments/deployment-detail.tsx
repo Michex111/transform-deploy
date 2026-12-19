@@ -1,83 +1,82 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useParams, useRouter } from "@tanstack/react-router";
-import { Copy, Ellipsis, ScrollText } from "lucide-react";
-import { useBuild, useDeployment, useProject, usePushes } from "@/api/hooks";
-import { ApiError } from "@/api/client";
-import { Branch, Sha } from "@/components/app/commit-ref";
+import { useParams } from "@tanstack/react-router";
+import { Copy, Ellipsis, ExternalLink, ScrollText } from "lucide-react";
+import { useState } from "react";
+import { useBuild, useDeployment, useDeployments, useProject, usePushes } from "@/api/hooks";
+import { useDomains } from "@/api/org";
+import { useCancelBuild } from "@/api/service";
 import { BuildLogPanel } from "@/components/app/build-log-panel";
-import { EmptyState } from "@/components/app/empty-state";
+import { Branch, Sha } from "@/components/app/commit-ref";
 import { KV } from "@/components/app/kv";
 import { NavLink } from "@/components/app/nav-link";
-import { PreviewTile } from "@/components/app/preview-tile";
 import { Pill } from "@/components/app/pill";
+import { PreviewTile } from "@/components/app/preview-tile";
 import { StatusDot } from "@/components/app/status-dot";
 import { StepIcon } from "@/components/app/step-icon";
 import { StepRow } from "@/components/app/step-row";
 import { Button } from "@/components/ui/button";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { ConfirmDialog } from "@/components/ui/confirm";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SplitButton } from "@/components/ui/split-button";
+import { toast } from "@/components/ui/toaster";
 import { bytes, durationBetween, logTime, when } from "@/lib/format";
 import { paths } from "@/lib/paths";
 import { deploymentStatus, TRIGGER_LABEL } from "@/lib/status";
 import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
+import { useDeploymentActions } from "./actions";
+import { TargetList } from "./targets";
 
-const ROUTE = "/authed/$org/p/$projectId/s/$se/deployments/$deploymentId" as const;
-
+/** The Deployment tab: what this deployment is and how to act on it, then its build, instances and events. */
 export function DeploymentDetailPage() {
-  const { org, projectId, se, deploymentId } = useParams({ from: ROUTE });
-  const router = useRouter();
+  const { org = "", projectId = "", se = "", deploymentId = "" } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string; deploymentId?: string };
   const qc = useQueryClient();
-  const dq = useDeployment(org, deploymentId);
-  const d = dq.data?.deployment;
+  const detail = useDeployment(org, deploymentId).data;
+  const d = detail?.deployment;
   const build = useBuild(org, d?.build_id).data;
   const { selected } = useSelectedServiceEnv(org, projectId, se);
-  const environments = useProject(org, projectId).data?.environments;
+  const project = useProject(org, projectId).data;
   const pushes = usePushes(org, projectId).data;
+  const domains = useDomains(org, selected?.id).data ?? [];
+  const all = useDeployments(org, selected?.id).data ?? [];
+  const { forDeployment, dialog, developer } = useDeploymentActions(org, selected, all);
+  const cancelBuild = useCancelBuild(org);
+  const [stopping, setStopping] = useState(false);
 
-  if (dq.isError) {
-    const notFound = dq.error instanceof ApiError && dq.error.status === 404;
-    return (
-      <div className="mx-auto max-w-5xl p-6">
-        <EmptyState icon={<ScrollText />} title={notFound ? "Deployment not found" : "Couldn't load this deployment"} action={<Button onClick={() => router.history.push(paths.deployments(org, projectId, se))}>Back to deployments</Button>}>
-          {(dq.error as Error).message}
-        </EmptyState>
-      </div>
-    );
-  }
-  if (!d) {
-    return (
-      <div className="mx-auto max-w-5xl space-y-4 p-6">
-        <Skeleton className="h-9 w-72" />
-        <Skeleton className="h-64" />
-        <Skeleton className="h-40" />
-      </div>
-    );
-  }
+  if (!d || !detail) return null; // the layout shows the skeleton and the errors
 
   const s = deploymentStatus(d);
   const current = selected?.current_deployment_id === d.id;
   const push = d.push_id ? pushes?.get(d.push_id) : undefined;
-  const branch = environments?.find((e) => e.id === selected?.environment_id)?.branch ?? "main";
+  const branch = project?.environments.find((e) => e.id === selected?.environment_id)?.branch ?? "main";
   const failed = d.status === "failed" || build?.status === "failed";
   const running = d.status === "in_progress" || d.status === "pending";
   const dur = durationBetween(d.started_at, d.finished_at);
-  const events = dq.data?.events ?? [];
+  const events = detail.events;
+  const live = domains.filter((x) => x.verified && x.url);
+  const act = forDeployment(d);
+  const github = project ? `https://github.com/${project.project.full_name}/commit/${d.sha}` : undefined;
+  const hasChange = act.redeploy || act.switchTo || act.cancel;
 
   return (
     <div className="mx-auto max-w-5xl p-6">
-      <div className="mb-6 flex gap-1" role="tablist" aria-label="Deployment sections">
-        <span role="tab" aria-selected className="inline-flex h-8 items-center rounded-md bg-active px-3 font-medium">Deployment</span>
-        <NavLink href={paths.logs(org, projectId, se)} role="tab" className="inline-flex h-8 items-center rounded-md px-3 text-muted hover:bg-hover hover:text-fg">Logs</NavLink>
-      </div>
-
       <section className="mb-4 rounded-md bg-surface shadow-card" aria-label="Deployment details">
-        <div className="flex h-14 items-center justify-between px-4">
+        <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2">
           <h2 className="font-semibold tracking-[var(--tracking-ui)]">Deployment Details</h2>
           <div className="flex items-center gap-2">
-            <Button asChild variant="secondary"><NavLink href={paths.logs(org, projectId, se)}><ScrollText strokeWidth={1.5} /> Logs</NavLink></Button>
+            <Button asChild variant="secondary"><NavLink href={paths.deploymentTab(org, projectId, se, d.id, "logs")}><ScrollText strokeWidth={1.5} /> Logs</NavLink></Button>
+            {current && (live[0]
+              ? <SplitButton asChild menu={<><MenuLabel>Domains</MenuLabel>{live.map((x) => <MenuItem key={x.id} asChild><a href={x.url} target="_blank" rel="noreferrer">{x.hostname} <ExternalLink strokeWidth={1.5} /></a></MenuItem>)}</>}><a href={live[0].url} target="_blank" rel="noreferrer">Visit</a></SplitButton>
+              : <Button disabled>Visit</Button>)}
             <Menu>
               <MenuTrigger asChild><Button variant="secondary" size="icon" aria-label="More actions"><Ellipsis strokeWidth={1.5} /></Button></MenuTrigger>
               <MenuContent>
+                {act.switchTo && <MenuItem onSelect={act.switchTo.run}>{act.switchTo.label}</MenuItem>}
+                {act.redeploy && <MenuItem onSelect={act.redeploy}>Redeploy</MenuItem>}
+                {act.cancel && <MenuItem className="text-red" onSelect={act.cancel}>Cancel Deployment</MenuItem>}
+                {hasChange && <MenuSeparator />}
+                <MenuItem asChild><NavLink href={paths.deploymentTab(org, projectId, se, d.id, "source")}>View Source</NavLink></MenuItem>
+                {github && <MenuItem asChild><a href={github} target="_blank" rel="noreferrer">View on GitHub <ExternalLink strokeWidth={1.5} /></a></MenuItem>}
                 <MenuItem onSelect={() => void navigator.clipboard?.writeText(d.sha)}>Copy commit SHA <Copy strokeWidth={1.5} /></MenuItem>
                 <MenuItem onSelect={() => void qc.invalidateQueries()}>Refresh</MenuItem>
               </MenuContent>
@@ -116,7 +115,24 @@ export function DeploymentDetailPage() {
             </>
           }
         >
+          {build && developer && (build.status === "running" || build.status === "queued") && (
+            <div className="flex items-center justify-between border-b border-line px-4 py-2">
+              <span className="text-muted">This build is still running.</span>
+              <Button size="sm" variant="secondary" onClick={() => setStopping(true)}>Cancel Build</Button>
+            </div>
+          )}
           {build ? <BuildLogPanel org={org} build={build} /> : <div className="p-4"><Skeleton className="h-40" /></div>}
+        </StepRow>
+        <StepRow
+          title="Deploy Targets"
+          right={
+            <>
+              <span className="num">{detail.targets.length > 0 ? `${detail.targets.length} ${detail.targets.length === 1 ? "instance" : "instances"}` : ""}</span>
+              <StepIcon state={failed || detail.targets.some((t) => t.status === "failed") ? "failed" : running ? "running" : d.status === "succeeded" ? "done" : "pending"} />
+            </>
+          }
+        >
+          <TargetList targets={detail.targets} waiting={running} />
         </StepRow>
         <StepRow
           title="Deployment Summary"
@@ -135,6 +151,20 @@ export function DeploymentDetailPage() {
           </ol>
         </StepRow>
       </section>
+
+      {dialog}
+      <ConfirmDialog
+        open={stopping}
+        onOpenChange={setStopping}
+        title="Cancel this build?"
+        description="Stops the build and cancels the deployment waiting on it. The release that is running stays live."
+        confirmLabel="Cancel Build"
+        tone="danger"
+        onConfirm={async () => {
+          await cancelBuild.mutateAsync(d.build_id);
+          toast.success("Build canceled");
+        }}
+      />
     </div>
   );
 }

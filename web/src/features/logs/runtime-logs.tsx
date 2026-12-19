@@ -2,6 +2,7 @@ import { useParams, useSearch } from "@tanstack/react-router";
 import { Download, Pause, Play, RefreshCw, ScrollText, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useRuntimeLogs } from "@/api/hooks";
+import { NavLink } from "@/components/app/nav-link";
 import { EmptyState } from "@/components/app/empty-state";
 import { LogHistogram } from "@/components/app/log-histogram";
 import { Button } from "@/components/ui/button";
@@ -10,21 +11,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { logTime } from "@/lib/format";
+import { paths } from "@/lib/paths";
 import { rowLevel } from "@/lib/logs";
 import { csv, useSetSearch } from "@/lib/search";
 import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
 
-const ROUTE = "/authed/$org/p/$projectId/s/$se/logs" as const;
-
 /** Runtime logs. The filters (level, source) live in the sidebar's Logs panel and arrive here as search params. */
 export function RuntimeLogsPage() {
-  const { org, projectId, se } = useParams({ from: ROUTE });
-  const search = useSearch({ from: ROUTE });
+  const { org = "", projectId = "", se = "", deploymentId } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string; deploymentId?: string };
+  const search = useSearch({ strict: false }) as { q?: string; level?: string; stream?: string };
   const set = useSetSearch();
   const { selected } = useSelectedServiceEnv(org, projectId, se);
   const [query, setQuery] = useState(search.q ?? "");
   const [live, setLive] = useState(true);
-  const q = useRuntimeLogs(org, selected?.id, { q: search.q ?? "", live });
+  const q = useRuntimeLogs(org, selected?.id, { q: search.q ?? "", live, deploymentId });
   const levels = csv(search.level);
   const streams = csv(search.stream);
 
@@ -49,6 +49,12 @@ export function RuntimeLogsPage() {
 
   return (
     <div className="min-w-0">
+      {deploymentId && (
+        <div className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-muted">
+          <span>Logs written while deployment <span className="font-mono text-fg">{deploymentId}</span> was the newest.</span>
+          <NavLink href={paths.logs(org, projectId, se)} className="ml-auto text-fg hover:underline">All service logs</NavLink>
+        </div>
+      )}
       <form
         className="flex flex-wrap items-center gap-2 p-4"
         onSubmit={(e) => {

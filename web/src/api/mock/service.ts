@@ -1,5 +1,5 @@
 /** The service console: redeploy and rollback, instances, settings. */
-import { allDeployments, db, dep } from "./data";
+import { allDeployments, buildOf, db, dep } from "./data";
 import { audit, needs } from "./org";
 import { json, problem, route } from "./router";
 
@@ -81,4 +81,16 @@ route("POST", "/api/v1/orgs/{org}/deployments/{id}/cancel", ({ p }) => {
   d.finished_at = new Date().toISOString();
   audit("deployment.cancel", "deployment", d.id);
   return json(d);
+});
+
+route("POST", "/api/v1/orgs/{org}/builds/{id}/cancel", ({ p }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const d = allDeployments().find((x) => x.build_id === p[1]);
+  if (!d) return problem(404, "Build not found");
+  if (d.status !== "pending" && d.status !== "in_progress") return problem(409, "Already finished", "This build has already finished, so there is nothing to stop.");
+  d.status = "canceled";
+  d.finished_at = new Date().toISOString();
+  audit("build.cancel", "build", d.build_id);
+  return json({ ...buildOf(d), status: "canceled", cancel_requested: true });
 });

@@ -1,4 +1,4 @@
-import { allDeployments, buildOf, db, metrics, mockBuildLines, pushesFor, runtimeLines } from "./data";
+import { allDeployments, buildOf, targetsOf, db, metrics, mockBuildLines, pushesFor, runtimeLines } from "./data";
 
 export const MOCK = import.meta.env.VITE_MOCK === "1" || (typeof localStorage !== "undefined" && localStorage.getItem("mock") === "1");
 export const MOCK_SESSION_KEY = "mock_session";
@@ -52,7 +52,7 @@ route("GET", `${O}/deployments/{id}`, ({ p }) => {
     { id: 2, kind: "build", message: "Build started on builder-1", created_at: d.started_at ?? d.created_at },
     ...(d.finished_at ? [{ id: 3, kind: d.status === "failed" ? "failed" : "ready", message: d.status === "failed" ? (d.error ?? "failed") : "Health check passed", created_at: d.finished_at }] : []),
   ];
-  return json({ deployment: d, targets: [], events });
+  return json({ deployment: d, targets: targetsOf(d), events });
 });
 route("GET", `${O}/builds/{id}/logs`, ({ p }) => {
   const d = allDeployments().find((x) => x.build_id === p[1]);
@@ -68,7 +68,9 @@ route(
   ({ q }) => {
     const search = (q.get("q") ?? "").toLowerCase();
     const tail = Number(q.get("tail") ?? 200);
-    return ndjson(runtimeLines(Date.now(), Math.min(tail, 200)).filter((l) => !search || l.data.toLowerCase().includes(search)));
+    const scoped = q.get("deployment_id"); // lines written while that deployment was the newest: an older one has fewer
+    const lines = runtimeLines(Date.now(), Math.min(tail, 200));
+    return ndjson((scoped && scoped !== db.serviceEnvs["p-1"]?.[0]?.current_deployment_id ? lines.slice(0, 40) : lines).filter((l) => !search || l.data.toLowerCase().includes(search)));
   },
   120,
 );

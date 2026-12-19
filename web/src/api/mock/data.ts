@@ -1,4 +1,4 @@
-import type { ApiEvent, AuditEntry, Build, DeployHook, Deployment, Domain, EnvState, Environment, GitHubInstallation, GitHubRepo, Member, MetricsResult, Me, Plan, Project, Role, ServiceEnv } from "../types";
+import type { ApiEvent, AuditEntry, Build, DeployHook, Deployment, DeploymentTarget, Domain, EnvState, Environment, GitHubInstallation, GitHubRepo, Member, MetricsResult, Me, Plan, Project, Role, ServiceEnv } from "../types";
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
@@ -167,15 +167,20 @@ export const resetMock = () => {
 };
 
 export const allDeployments = () => Object.values(db.deployments).flat();
+/** Why a push produced this deployment: the files that matched the service's watch patterns. */
+const decisionsFor = (d: Deployment) => {
+  const env = Object.values(db.serviceEnvs).flat().find((e) => (db.deployments[e.id] ?? []).includes(d));
+  return env ? [{ service: env.service_name, environment: env.environment_name, outcome: "build" as const, reason: "Files this service watches changed", build_id: d.build_id, base_sha: "0".repeat(10), matched_files: { "src/**": ["src/orders/handler.ts", "src/orders/totals.ts"], "package.json": ["package.json"] } }] : [];
+};
 export const pushesFor = (projectId: string) =>
   (db.serviceEnvs[projectId] ?? []).flatMap((e) => db.deployments[e.id] ?? []).filter((d) => d.push_id).map((d, i) => ({
     id: d.push_id!, seq: i + 1, ref: "refs/heads/main", before_sha: "0".repeat(10), after_sha: d.sha, pusher: "ada",
-    message: db.messages[d.id] ?? "chore: update dependencies", status: "resolved", source: "webhook", received_at: d.created_at, decisions: [],
+    message: db.messages[d.id] ?? "chore: update dependencies", status: "resolved", source: "webhook", received_at: d.created_at, decisions: decisionsFor(d),
   }));
 
 export const buildOf = (d: Deployment): Build => ({
   id: d.build_id, service_id: "svc", status: d.status === "in_progress" ? "running" : d.status === "failed" ? "failed" : d.status === "skipped" ? "canceled" : "succeeded",
-  sha: d.sha, content_key: "ck-" + d.sha, image: d.status === "succeeded" ? `registry.local/acme/api:${d.sha.slice(0, 7)}` : null,
+  sha: d.sha, content_key: "ck-" + d.sha, image: d.status === "succeeded" ? `registry.local/acme/api@sha256:${d.sha.padEnd(12, "0")}` : null, image_digest: d.status === "succeeded" ? `sha256:${d.sha.padEnd(16, "0")}` : null,
   image_size: 84_000_000, attempts: 1, cancel_requested: false, log_bytes: 4200, log_truncated: false,
   failure: d.status === "failed" ? "build" : null, error: d.error, created_at: d.created_at, started_at: d.started_at, finished_at: d.finished_at,
 });
@@ -249,3 +254,18 @@ export function setMockRole(role: Role) {
   db.me.orgs[0]!.role = role;
 }
 export const getMockRole = (): Role => db.me.orgs[0]!.role;
+
+/** Where a deployment ran: one row per instance of its service (a static site has none). */
+export function targetsOf(d: Deployment): DeploymentTarget[] {
+  const env = Object.values(db.serviceEnvs).flat().find((e) => (db.deployments[e.id] ?? []).includes(d));
+  if (!env || env.service_type === "static" || d.status === "pending" || d.status === "skipped" || (d.status === "in_progress" && d.trigger !== "manual")) return []; // a push is still building
+  const n = env.id === "se-1" ? 2 : 1;
+  const status = { succeeded: "running", in_progress: "starting", failed: "failed", superseded: "stopped", canceled: "stopped" }[d.status];
+  return Array.from({ length: n }, (_, i) => ({
+    instance: i, kept: d.id === "d-1" && i === 1, host_id: `h-${i + 1}`, host_name: `host-${i + 1}`, status: status ?? "unknown", port: d.status === "failed" ? null : 8000 + i,
+    error_code: d.status === "failed" ? "health_check_failed" : null,
+    detail: d.status === "failed" ? "The container did not answer /healthz within 30s" : null,
+    log_tail: d.status === "failed" ? "Error: listen EADDRINUSE: address already in use :::8000\n    at Server.setupListenHandle [as _listen2] (node:net:1817:16)\n    at listenInCluster (node:net:1865:12)" : null,
+    finished_at: d.finished_at ?? null,
+  }));
+}

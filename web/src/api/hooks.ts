@@ -1,6 +1,6 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { ApiError, apiText, get, qs, setCsrf } from "./client";
-import type { Build, DeploymentDetail, Deployment, MetricsResult, Me, Project, ProjectDetail, RuntimeLogLine, ServiceEnv } from "./types";
+import type { Build, DeploymentDetail, Deployment, MetricsResult, Me, Project, ProjectDetail, Push, RuntimeLogLine, ServiceEnv } from "./types";
 import { parseNdjson } from "@/lib/stream";
 
 const o = (org: string) => `/api/v1/orgs/${encodeURIComponent(org)}`;
@@ -24,12 +24,11 @@ export const useProjects = (org: string) =>
 export const useProject = (org: string, id: string) =>
   useQuery({ queryKey: ["project", org, id], queryFn: () => get<ProjectDetail>(`${o(org)}/projects/${id}`) });
 
-export interface PushLite { id: string; message: string; after_sha: string; pusher: string }
 /** Commit messages for push-triggered deployments, keyed by push id. */
 export const usePushes = (org: string, projectId: string) =>
   useQuery({
     queryKey: ["pushes", org, projectId],
-    queryFn: () => get<{ items: PushLite[] }>(`${o(org)}/projects/${projectId}/pushes`).then((r) => new Map(r.items.map((p) => [p.id, p]))),
+    queryFn: () => get<{ items: Push[] }>(`${o(org)}/projects/${projectId}/pushes`).then((r) => new Map(r.items.map((p) => [p.id, p]))),
     staleTime: 60_000,
   });
 
@@ -79,13 +78,13 @@ export const useMetrics = (org: string, serviceEnvId: string | undefined, series
   });
 
 /** Runtime logs: the last `tail` lines, optionally filtered; re-read every 2 s while `live`. */
-export const useRuntimeLogs = (org: string, serviceEnvId: string | undefined, opts: { q: string; live: boolean; tail?: number }) =>
+export const useRuntimeLogs = (org: string, serviceEnvId: string | undefined, opts: { q: string; live: boolean; tail?: number; deploymentId?: string }) =>
   useQuery({
-    queryKey: ["runtime-logs", org, serviceEnvId, opts.q, opts.tail ?? 200],
+    queryKey: ["runtime-logs", org, serviceEnvId, opts.q, opts.tail ?? 200, opts.deploymentId ?? ""],
     enabled: !!serviceEnvId,
     refetchInterval: opts.live ? 2000 : false,
     queryFn: async () => {
-      const text = await apiText(`${o(org)}/service-envs/${serviceEnvId}/logs${qs({ tail: opts.tail ?? 200, q: opts.q })}`);
+      const text = await apiText(`${o(org)}/service-envs/${serviceEnvId}/logs${qs({ tail: opts.tail ?? 200, q: opts.q, deployment_id: opts.deploymentId })}`);
       return parseNdjson<RuntimeLogLine>(text).filter((l) => l.data !== undefined);
     },
   });

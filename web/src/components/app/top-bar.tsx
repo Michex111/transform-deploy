@@ -73,17 +73,26 @@ export function TopBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
           />
         </>
       )}
-      <div className="pointer-events-none absolute inset-x-0 flex justify-center">
-        {staticData?.crumb === "deployment" && org && projectId && se ? (
-          <nav aria-label="Breadcrumb" className="pointer-events-auto flex items-center gap-2 text-muted">
+      {staticData?.crumb === "deployment" && org && projectId && se ? (
+        <>
+          <span aria-hidden className="text-faint">/</span>
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-muted">
             <NavLink href={paths.deployments(org, projectId, se)} className="hover:text-fg">Deployments</NavLink>
             <span aria-hidden>/</span>
-            <span className="font-mono text-fg">{deploymentId}</span>
+            {title === "Deployment" ? <span className="font-mono text-fg">{deploymentId}</span> : (
+              <>
+                <NavLink href={paths.deployment(org, projectId, se, deploymentId ?? "")} className="font-mono hover:text-fg">{deploymentId}</NavLink>
+                <span aria-hidden>/</span>
+                <span className="text-fg">{title}</span>
+              </>
+            )}
           </nav>
-        ) : (
+        </>
+      ) : (
+        <div className="pointer-events-none absolute inset-x-0 flex justify-center">
           <h2 className="font-medium tracking-[var(--tracking-ui)]">{staticData?.title}</h2>
-        )}
-      </div>
+        </div>
+      )}
       {org && atLeast(role, "developer") && (
         <div className="relative ml-auto">
           <Menu>

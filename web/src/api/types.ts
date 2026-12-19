@@ -52,3 +52,6 @@ export type InstancesState = S["InstancesState"];
 export type ServiceInstance = S["ServiceInstance"];
 export type ServiceSettings = S["ServiceSettings"];
 export type SettingValue = S["SettingValue"];
+export type Push = S["Push"];
+export type Decision = S["Decision"];
+export type DeploymentTarget = S["DeploymentTarget"];

@@ -14,6 +14,9 @@ import { MembersPage } from "@/features/org/members";
 import { OrgSettingsPage } from "@/features/org/settings";
 import { UsagePage } from "@/features/org/usage";
 import { DeploymentDetailPage } from "@/features/deployments/deployment-detail";
+import { DeploymentLayout } from "@/features/deployments/deployment-layout";
+import { DeploymentInstancesPage } from "@/features/deployments/instances-tab";
+import { DeploymentSourcePage } from "@/features/deployments/source-tab";
 import { DeploymentsPage } from "@/features/deployments/deployments";
 import { DesignPage } from "@/features/design/design";
 import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
@@ -105,7 +108,11 @@ const service = createRoute({ getParentRoute: () => project, path: "s/$se", comp
 const serviceHome = createRoute({ getParentRoute: () => service, path: "/", staticData: { title: "Overview" }, component: ServiceOverviewPage });
 const deployments = createRoute({ getParentRoute: () => service, path: "deployments", component: Outlet });
 const deploymentList = createRoute({ getParentRoute: () => deployments, path: "/", validateSearch: deploymentsSearch, staticData: { title: "Deployments" }, component: DeploymentsPage });
-const deployment = createRoute({ getParentRoute: () => deployments, path: "$deploymentId", staticData: { title: "Deployment", crumb: "deployment" }, component: DeploymentDetailPage });
+const deployment = createRoute({ getParentRoute: () => deployments, path: "$deploymentId", staticData: { title: "Deployment", crumb: "deployment" }, component: DeploymentLayout });
+const deploymentHome = createRoute({ getParentRoute: () => deployment, path: "/", staticData: { title: "Deployment", crumb: "deployment" }, component: DeploymentDetailPage });
+const deploymentLogs = createRoute({ getParentRoute: () => deployment, path: "logs", validateSearch: logsSearch, staticData: { title: "Logs", panel: "logs", crumb: "deployment" }, component: RuntimeLogsPage });
+const deploymentInstances = createRoute({ getParentRoute: () => deployment, path: "instances", staticData: { title: "Instances", crumb: "deployment" }, component: DeploymentInstancesPage });
+const deploymentSource = createRoute({ getParentRoute: () => deployment, path: "source", staticData: { title: "Source", crumb: "deployment" }, component: DeploymentSourcePage });
 const logs = createRoute({ getParentRoute: () => service, path: "logs", validateSearch: logsSearch, staticData: { title: "Logs", panel: "logs" }, component: RuntimeLogsPage });
 const metrics = createRoute({ getParentRoute: () => service, path: "metrics", staticData: { title: "Metrics" }, component: MetricsPage });
 
@@ -113,7 +120,7 @@ const tree = root.addChildren([
   login,
   signup,
   design,
-  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, projectActivity, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment]), logs, metrics])])])]),
+  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, projectActivity, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics])])])]),
 ]);
 
 export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", history });

@@ -15,6 +15,7 @@ export const paths = {
   service: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}`,
   deployments: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/deployments`,
   deployment: (o: string, p: string, s: string, id: string) => `/${o}/p/${p}/s/${s}/deployments/${id}`,
+  deploymentTab: (o: string, p: string, s: string, id: string, tab: "logs" | "instances" | "source") => `/${o}/p/${p}/s/${s}/deployments/${id}/${tab}`,
   logs: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/logs`,
   metrics: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/metrics`,
 } as const;
