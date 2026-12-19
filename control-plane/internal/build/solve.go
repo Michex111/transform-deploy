@@ -35,14 +35,14 @@ func (b *engine) Build(parent context.Context, req Request) error {
 
 	name, err := b.launch(ctx, req.ID)
 	if err != nil {
-		return b.fail(ctx, parent, "", err)
+		return b.fail(ctx, parent, "", false, err)
 	}
 	defer b.remove(name)
 	req.Log.Line("sys", b.describe())
 
 	c, err := b.connect(ctx, name)
 	if err != nil {
-		return b.fail(ctx, parent, name, err)
+		return b.fail(ctx, parent, name, false, err)
 	}
 	defer func() { _ = c.Close() }()
 
@@ -70,9 +70,10 @@ func (b *engine) Build(parent context.Context, req Request) error {
 
 	status := make(chan *bkclient.SolveStatus)
 	done := make(chan struct{})
+	prog := newProgress(req.Log)
 	go func() {
 		defer close(done)
-		newProgress(req.Log).run(status)
+		prog.run(status)
 	}()
 	_, serr := c.Solve(ctx, nil, opt, status)
 	<-done
@@ -81,7 +82,7 @@ func (b *engine) Build(parent context.Context, req Request) error {
 		if cw.over {
 			return Userf(FailLimit, "the build output is larger than %d MiB", limit>>20)
 		}
-		return b.fail(ctx, parent, name, serr)
+		return b.fail(ctx, parent, name, prog.outOfSpace, serr)
 	}
 	return cerr
 }
@@ -192,7 +193,10 @@ func (b *engine) connect(ctx context.Context, name string) (*bkclient.Client, er
 }
 
 // fail decides whether a failure is the user's or ours.
-func (b *engine) fail(ctx, parent context.Context, name string, err error) error {
+//
+// stepNoSpace is true when a step said the disk was full. That is checked first because it is evidence from the
+// moment it happened; looking at the disk afterwards depends on what BuildKit has cleaned up by then.
+func (b *engine) fail(ctx, parent context.Context, name string, stepNoSpace bool, err error) error {
 	if parent.Err() != nil {
 		return context.Cause(parent) // cancelled from outside: the worker decides what that means
 	}
@@ -210,7 +214,7 @@ func (b *engine) fail(ctx, parent context.Context, name string, err error) error
 	}
 	msg := clipMsg(err.Error())
 	switch {
-	case strings.Contains(msg, "no space left on device") || (name != "" && isBuildFailure(msg) && b.scratchFull(ctx, name)):
+	case errorSaidNoSpace(msg) || (name != "" && isBuildFailure(msg) && (stepNoSpace || b.scratchFull(ctx, name))):
 		return &UserError{Failure: FailDisk, Msg: fmt.Sprintf("the build ran out of scratch space (%d MiB)", b.cfg.Limits.DiskBytes>>20), Err: nil}
 	case isBuildFailure(msg):
 		return &UserError{Failure: FailBuild, Msg: msg}
@@ -253,6 +257,35 @@ type progress struct {
 	start map[string]time.Time
 	done  map[string]bool
 	buf   map[string]*bytes.Buffer
+
+	// outOfSpace is set when a step printed, or BuildKit reported, that the disk is full. BuildKit's own error
+	// for such a step is only "exit code 1", and by the time the build is classified the step's files may
+	// already be gone, so the disk itself can no longer say so reliably.
+	outOfSpace bool
+}
+
+// Progress is what the status stream said beyond the log lines.
+type Progress struct {
+	// OutOfSpace is true when a step reported that the disk is full.
+	OutOfSpace bool
+}
+
+// errorSaidNoSpace is saidNoSpace for BuildKit's error text. For a step that failed, that text quotes the step's
+// command ("process \"...\" did not complete successfully: exit code: 1"), which the user wrote, so only what
+// follows the quotation counts.
+func errorSaidNoSpace(msg string) bool {
+	if start := strings.Index(msg, "process \""); start >= 0 {
+		if end := strings.Index(msg[start:], "\" did not complete successfully"); end >= 0 {
+			msg = msg[:start] + msg[start+end:] // without the quoted command
+		}
+	}
+	return saidNoSpace(msg)
+}
+
+// saidNoSpace recognizes the kernel's ENOSPC message as tools print it. A build can print it on purpose; all
+// that earns it is the user's own "disk" failure instead of "build", never ours.
+func saidNoSpace(s string) bool {
+	return strings.Contains(strings.ToLower(s), "no space left on device")
 }
 
 func newProgress(log Sink) *progress {
@@ -293,6 +326,7 @@ func (p *progress) run(ch <-chan *bkclient.SolveStatus) {
 			p.flush(d, n)
 			switch {
 			case v.Error != "":
+				p.outOfSpace = p.outOfSpace || errorSaidNoSpace(v.Error)
 				p.log.Line("err", fmt.Sprintf("#%d ERROR: %s", n, clipMsg(v.Error)))
 			case v.Cached:
 				p.log.Line("out", fmt.Sprintf("#%d CACHED", n))
@@ -336,6 +370,7 @@ func (p *progress) output(l *bkclient.VertexLog) {
 			buf.WriteString(line)
 			return
 		}
+		p.outOfSpace = p.outOfSpace || saidNoSpace(line)
 		p.log.Line(streamName(int(l.Stream)), fmt.Sprintf("#%d %s", n, strings.TrimRight(line, "\r\n")))
 	}
 }
@@ -344,6 +379,7 @@ func (p *progress) output(l *bkclient.VertexLog) {
 func (p *progress) flush(d string, n int) {
 	for _, stream := range []string{"out", "err"} {
 		if buf := p.buf[d+"/"+stream]; buf != nil && buf.Len() > 0 {
+			p.outOfSpace = p.outOfSpace || saidNoSpace(buf.String())
 			p.log.Line(stream, fmt.Sprintf("#%d %s", n, strings.TrimRight(buf.String(), "\r\n")))
 			buf.Reset()
 		}
@@ -351,5 +387,9 @@ func (p *progress) flush(d string, n int) {
 }
 
 // LogProgress reads BuildKit's status stream until it closes and writes it to
-// log as plain lines.
-func LogProgress(ch <-chan *bkclient.SolveStatus, log Sink) { newProgress(log).run(ch) }
+// log as plain lines. It says what else the stream showed.
+func LogProgress(ch <-chan *bkclient.SolveStatus, log Sink) Progress {
+	p := newProgress(log)
+	p.run(ch)
+	return Progress{OutOfSpace: p.outOfSpace}
+}

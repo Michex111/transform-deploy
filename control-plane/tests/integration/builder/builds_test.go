@@ -142,6 +142,20 @@ func TestLimitsStopRunawayBuilds(t *testing.T) {
 			t.Fatalf("got %v\n%s", err, log.text())
 		}
 	})
+	t.Run("scratch space freed before the build ends", func(t *testing.T) {
+		// The disk is empty again by the time the build is classified, so only what the step said can show it was
+		// full. This is the case that depended on timing when the disk itself was the only evidence.
+		_, log, err := e.build(ctx, container(".", "Dockerfile"), map[string]string{"Dockerfile": "FROM busybox\nRUN dd if=/dev/zero of=/big bs=1M count=900; rm -f /big; exit 1\n"})
+		if !isUser(err, build.FailDisk) {
+			t.Fatalf("got %v\n%s", err, log.text())
+		}
+	})
+	t.Run("a failure that only mentions space in its name is an ordinary one", func(t *testing.T) {
+		_, log, err := e.build(ctx, container(".", "Dockerfile"), map[string]string{"Dockerfile": "FROM busybox\nRUN echo no space left on device is not what happened >/dev/null; exit 3\n"})
+		if !isUser(err, build.FailBuild) {
+			t.Fatalf("got %v\n%s", err, log.text())
+		}
+	})
 	t.Run("memory", func(t *testing.T) {
 		_, log, err := e.build(ctx, container(".", "Dockerfile"), map[string]string{"Dockerfile": "FROM busybox\nRUN a=xxxxxxxxxxxxxxxx; while true; do a=\"$a$a\"; done\n"})
 		if !isUser(err, build.FailOOM) {

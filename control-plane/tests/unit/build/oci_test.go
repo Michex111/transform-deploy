@@ -155,3 +155,66 @@ func TestBuildProgressReadsLikeALog(t *testing.T) {
 		t.Fatalf("got:\n%s\nwant:\n%s", strings.Join(l.got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// BuildKit's own error for a step that filled the disk is only "exit code 1", and by the time the build is
+// classified the step's files may be gone, so what the step printed is the evidence.
+func TestAStepThatSaysTheDiskIsFullIsRecognized(t *testing.T) {
+	d := digest.FromString("step")
+	t0 := time.Now()
+	t1 := t0.Add(time.Second)
+	run := func(st ...*client.SolveStatus) build.Progress {
+		ch := make(chan *client.SolveStatus, len(st))
+		for _, s := range st {
+			ch <- s
+		}
+		close(ch)
+		return build.LogProgress(ch, &lines{})
+	}
+	started := &client.Vertex{Digest: d, Name: "[2/2] RUN make", Started: &t0}
+	done := func(errText string) *client.Vertex {
+		return &client.Vertex{Digest: d, Name: "[2/2] RUN make", Started: &t0, Completed: &t1, Error: errText}
+	}
+	for name, tc := range map[string]struct {
+		st   []*client.SolveStatus
+		want bool
+	}{
+		"printed on stderr": {[]*client.SolveStatus{
+			{Vertexes: []*client.Vertex{started}, Logs: []*client.VertexLog{{Vertex: d, Stream: 2, Data: []byte("dd: error writing '/big': No space left on device\n")}}},
+		}, true},
+		"split over two chunks": {[]*client.SolveStatus{
+			{Vertexes: []*client.Vertex{started}, Logs: []*client.VertexLog{{Vertex: d, Stream: 2, Data: []byte("write failed: no space ")}, {Vertex: d, Stream: 2, Data: []byte("left on device\n")}}},
+		}, true},
+		"an unfinished last line, read when the step ends": {[]*client.SolveStatus{
+			{Vertexes: []*client.Vertex{started}, Logs: []*client.VertexLog{{Vertex: d, Stream: 1, Data: []byte("cp: write error: No space left on device")}}},
+			{Vertexes: []*client.Vertex{done("exit code: 1")}},
+		}, true},
+		"in the step's error": {[]*client.SolveStatus{
+			{Vertexes: []*client.Vertex{started}},
+			{Vertexes: []*client.Vertex{done("failed to copy: no space left on device")}},
+		}, true},
+		"the step's own command says it, in BuildKit's error": {[]*client.SolveStatus{
+			{Vertexes: []*client.Vertex{started}},
+			{Vertexes: []*client.Vertex{done("process \"/bin/sh -c echo no space left on device\" did not complete successfully: exit code: 3")}},
+		}, false},
+		"the same, as the whole solve reports it": {[]*client.SolveStatus{
+			{Vertexes: []*client.Vertex{started}},
+			{Vertexes: []*client.Vertex{done("failed to solve: process \"/bin/sh -c echo no space left on device\" did not complete successfully: exit code: 3")}},
+		}, false},
+		"the command and the cause both say it": {[]*client.SolveStatus{
+			{Vertexes: []*client.Vertex{started}},
+			{Vertexes: []*client.Vertex{done("process \"/bin/sh -c echo no space left on device\" did not complete successfully: write /x: no space left on device")}},
+		}, true},
+		"ordinary output": {[]*client.SolveStatus{
+			{Vertexes: []*client.Vertex{started}, Logs: []*client.VertexLog{{Vertex: d, Stream: 1, Data: []byte("compiling\n")}}},
+			{Vertexes: []*client.Vertex{done("exit code: 2")}},
+		}, false},
+		"only the step's name says it": {[]*client.SolveStatus{
+			{Vertexes: []*client.Vertex{{Digest: d, Name: "RUN echo no space left on device", Started: &t0}}, Logs: []*client.VertexLog{{Vertex: d, Stream: 1, Data: []byte("ok\n")}}},
+			{Vertexes: []*client.Vertex{{Digest: d, Name: "RUN echo no space left on device", Started: &t0, Completed: &t1}}},
+		}, false},
+	} {
+		if got := run(tc.st...).OutOfSpace; got != tc.want {
+			t.Errorf("%s: OutOfSpace = %v, want %v", name, got, tc.want)
+		}
+	}
+}
