@@ -1,0 +1,70 @@
+import { mockFetch, MOCK } from "./mock";
+
+/** An RFC 9457 problem, as the control plane reports every error. */
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public title: string,
+    public detail?: string,
+  ) {
+    super(detail ? `${title}: ${detail}` : title);
+  }
+}
+
+let csrf: string | undefined;
+export const setCsrf = (t: string | undefined) => {
+  csrf = t;
+};
+
+/** Where to send someone who is not signed in. The control plane validates `return_to` itself. */
+export function loginUrl(returnTo = location.pathname + location.search) {
+  return `/auth/login?return_to=${encodeURIComponent(returnTo)}`;
+}
+
+async function request(method: string, path: string, init?: { body?: unknown; accept?: string }): Promise<Response> {
+  if (MOCK) return mockFetch(method, path);
+  const headers: Record<string, string> = { Accept: init?.accept ?? "application/json" };
+  if (init?.body !== undefined) headers["Content-Type"] = "application/json";
+  // Cookie sessions must send the CSRF token on unsafe methods (it comes from GET /api/v1/me).
+  if (method !== "GET" && csrf) headers["X-CSRF-Token"] = csrf;
+  const res = await fetch(path, {
+    method,
+    headers,
+    credentials: "same-origin",
+    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  return res;
+}
+
+async function check(res: Response): Promise<Response> {
+  if (res.ok) return res;
+  let title = res.statusText || "Request failed";
+  let detail: string | undefined;
+  try {
+    const p = (await res.json()) as { title?: string; detail?: string };
+    title = p.title ?? title;
+    detail = p.detail;
+  } catch {
+    /* not a problem document */
+  }
+  throw new ApiError(res.status, title, detail);
+}
+
+export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await check(await request(method, path, { body }));
+  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+}
+
+export async function apiText(path: string): Promise<string> {
+  const res = await check(await request("GET", path, { accept: "application/x-ndjson" }));
+  return res.text();
+}
+
+export const get = <T>(path: string) => api<T>("GET", path);
+
+export function qs(params: Record<string, string | number | boolean | undefined>) {
+  const u = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") u.set(k, String(v));
+  const s = u.toString();
+  return s ? `?${s}` : "";
+}

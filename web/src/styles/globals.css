@@ -1,0 +1,54 @@
+@import "tailwindcss";
+@import "./tokens.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "Geist";
+  src: url("../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --color-bg: var(--ds-bg-200);
+  --color-surface: var(--ds-bg-100);
+  --color-fg: var(--ds-gray-1000);
+  --color-muted: var(--ds-gray-900);
+  --color-faint: var(--ds-gray-600);
+  --color-hover: var(--ds-alpha-100);
+  --color-active: var(--ds-alpha-200);
+  --color-line: var(--ds-divider);
+  --color-blue: var(--ds-blue-700);
+  --color-blue-text: var(--ds-blue-900);
+  --color-red: var(--ds-red-700);
+  --color-amber: var(--ds-amber-700);
+  --color-green: var(--ds-green-700);
+  --color-teal: var(--ds-teal-700);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 12px;
+  --shadow-card: var(--ds-shadow-card);
+  --shadow-popover: var(--ds-shadow-popover);
+  --tracking-ui: -0.02em;    /* nav, buttons, labels: -0.28px at 14px */
+  --tracking-title: -0.04em; /* page titles: -0.96px at 24px */
+}
+
+/* The root stays 16px so rem-based sizes (icons, padding, text-sm = 14px) match the measured spec; the UI default is 14/20 on body. */
+html {
+  background: var(--ds-bg-200);
+  color: var(--ds-gray-1000);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+body { margin: 0; font-size: 14px; line-height: 20px; }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--ds-blue-700); outline-offset: 2px; }
+input:focus-visible { outline: none; } /* fields draw their own focus ring on the wrapper */
