@@ -19,6 +19,9 @@ import { DesignPage } from "@/features/design/design";
 import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
 import { MetricsPage } from "@/features/metrics/metrics";
 import { OverviewPage } from "@/features/project/overview";
+import { ProjectGeneralPage } from "@/features/project/settings-general";
+import { ProjectEnvironmentsPage } from "@/features/project/settings-environments";
+import { ProjectHooksPage } from "@/features/project/settings-hooks";
 import { ProjectsPage } from "@/features/projects/projects";
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
@@ -85,6 +88,12 @@ const audit = createRoute({ getParentRoute: () => org, path: "audit", staticData
 const orgSettings = createRoute({ getParentRoute: () => org, path: "settings", staticData: { title: "Organization Settings", panel: "org-settings" }, component: OrgSettingsPage });
 const project = createRoute({ getParentRoute: () => org, path: "p/$projectId", component: Outlet });
 const overview = createRoute({ getParentRoute: () => project, path: "/", staticData: { title: "Overview" }, component: OverviewPage });
+const projectActivity = createRoute({ getParentRoute: () => project, path: "activity", validateSearch: activitySearch, staticData: { title: "Activity" }, component: ActivityPage });
+const projectSettings = createRoute({ getParentRoute: () => project, path: "settings", component: Outlet });
+const settingsPanel = { title: "Project Settings", panel: "project-settings" } as const;
+const settingsGeneral = createRoute({ getParentRoute: () => projectSettings, path: "/", staticData: settingsPanel, component: ProjectGeneralPage });
+const settingsEnvironments = createRoute({ getParentRoute: () => projectSettings, path: "environments", staticData: settingsPanel, component: ProjectEnvironmentsPage });
+const settingsHooks = createRoute({ getParentRoute: () => projectSettings, path: "hooks", staticData: settingsPanel, component: ProjectHooksPage });
 const service = createRoute({ getParentRoute: () => project, path: "s/$se", component: Outlet });
 // The service overview arrives with the service console; until then a service opens on its deployments.
 const serviceHome = createRoute({
@@ -104,7 +113,7 @@ const tree = root.addChildren([
   login,
   signup,
   design,
-  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment]), logs, metrics])])])]),
+  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, projectActivity, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment]), logs, metrics])])])]),
 ]);
 
 export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", history });

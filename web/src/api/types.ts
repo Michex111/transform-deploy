@@ -45,3 +45,6 @@ export type EnvState = S["EnvState"];
 export type EnvVar = S["EnvVar"];
 export type DeployProjectRequest = S["DeployProjectRequest"];
 export type DeployProjectResponse = S["DeployProjectResponse"];
+export type Environment = S["Environment"];
+export type DeployHook = S["DeployHook"];
+export type CreatedDeployHook = S["CreatedDeployHook"];

@@ -45,18 +45,18 @@ function EventRow({ org, e }: { org: string; e: ApiEvent }) {
 
 /** The organization's timeline, newest first, kept current over a server-sent event stream. */
 export function ActivityPage() {
-  const { org = "" } = useParams({ strict: false }) as { org?: string };
+  const { org = "", projectId } = useParams({ strict: false }) as { org?: string; projectId?: string };
   const { group } = useSearch({ strict: false }) as { group?: string };
   const set = useSetSearch();
   const kinds = useMemo(() => kindsOfGroup(group), [group]);
-  const q = useEvents(org, kinds);
+  const q = useEvents(org, kinds, projectId);
   const [live, setLive] = useState<ApiEvent[]>([]);
 
   // Events that arrive while the page is open are held here and merged over the loaded pages.
   useEffect(() => {
     setLive([]);
-    return followEvents(org, kinds, (e) => setLive((l) => (l.some((x) => x.id === e.id) ? l : [e, ...l])));
-  }, [org, kinds]);
+    return followEvents(org, kinds, (e) => setLive((l) => (l.some((x) => x.id === e.id) ? l : [e, ...l])), projectId);
+  }, [org, kinds, projectId]);
 
   const events = useMemo(() => {
     const loaded = (q.data?.pages ?? []).flatMap((p) => p.items);
@@ -66,7 +66,7 @@ export function ActivityPage() {
 
   return (
     <div className="mx-auto max-w-4xl p-6">
-      <PageHeader title="Activity" description="Everything that happened to this organization's services, as it happens." />
+      <PageHeader title="Activity" description={projectId ? "Everything that happened to this project's services, as it happens." : "Everything that happened to this organization's services, as it happens."} />
       <div role="group" aria-label="Filter by type" className="mb-4 flex flex-wrap gap-2">
         {[{ id: undefined, label: "All" }, ...EVENT_GROUPS].map((g) => (
           <Button key={g.id ?? "all"} size="sm" variant={g.id === group ? "primary" : "secondary"} className="rounded-full" aria-pressed={g.id === group} onClick={() => set({ group: g.id })}>{g.label}</Button>

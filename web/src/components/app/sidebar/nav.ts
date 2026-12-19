@@ -4,7 +4,7 @@ import { atLeast } from "@/lib/roles";
 import { paths } from "@/lib/paths";
 
 /** A sidebar panel a page can drill into (a `‹` back button, a title, page-specific controls). */
-export type PanelId = "logs" | "org-settings";
+export type PanelId = "logs" | "org-settings" | "project-settings";
 
 export type Scope = "org" | "project" | "service";
 export interface NavCtx {
@@ -40,6 +40,8 @@ export const NAV: NavItem[] = [
   { id: "org-settings", label: "Settings", icon: Settings, scope: "org", group: 2, panel: "org-settings", href: (c) => paths.orgSettings(c.org) },
 
   { id: "project", label: "Overview", icon: LayoutDashboard, scope: "project", group: 0, exact: true, href: (c) => paths.project(c.org, c.projectId!) },
+  { id: "project-activity", label: "Activity", icon: History, scope: "project", group: 0, href: (c) => paths.projectActivity(c.org, c.projectId!) },
+  { id: "project-settings", label: "Settings", icon: Settings, scope: "project", group: 1, panel: "project-settings", href: (c) => paths.projectSettings(c.org, c.projectId!) },
 
   { id: "deployments", label: "Deployments", icon: Rocket, scope: "service", group: 0, href: (c) => paths.deployments(c.org, c.projectId!, c.se!) },
   { id: "logs", label: "Logs", icon: ScrollText, scope: "service", group: 1, panel: "logs", href: (c) => paths.logs(c.org, c.projectId!, c.se!) },

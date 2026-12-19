@@ -2,6 +2,7 @@
 import type { ApiEvent, Role } from "../types";
 import { db } from "./data";
 import "./create";
+import "./project";
 import { empty, json, problem, route } from "./router";
 
 const O = "/api/v1/orgs/{org}";
@@ -76,6 +77,7 @@ route("POST", `${O}/projects`, ({ body }) => {
   const project = { id, provider: "github" as const, full_name: repo.full_name, default_branch: repo.default_branch, config_path: config_path || "transform.yaml", created_at: new Date().toISOString() };
   db.projects.push(project);
   db.serviceEnvs[id] = [];
+  db.environments[id] = [{ id: "env-production", name: "production", branch: repo.default_branch, auto_deploy: true }];
   repo.project_id = id;
   audit("project.import", "project", id, { repo: repo.full_name });
   return json({ project, environments: [{ id: "env-production", name: "production", branch: repo.default_branch }], push_id: null }, 201);
@@ -84,7 +86,8 @@ route("POST", `${O}/projects`, ({ body }) => {
 // -- events (the live stream is mockFollowEvents below), plan, audit, domains ----------------------------------------
 route("GET", `${O}/events`, ({ q }) => {
   const kinds = q.getAll("kind");
-  const list = db.events.filter((e) => !kinds.length || kinds.includes(e.kind));
+  const project = q.get("project");
+  const list = db.events.filter((e) => (!kinds.length || kinds.includes(e.kind)) && (!project || e.project_id === project));
   return json(page(list, q.get("cursor"), Number(q.get("limit") ?? 50)));
 });
 route("GET", `${O}/plan`, () => json({ plan: db.plans.find((p) => p.id === db.planId), features: { shell: true, custom_domains: true, disks: true }, instance_types: db.instanceTypes.filter((t) => db.plans.find((p) => p.id === db.planId)!.limits.instance_types.includes(t.id)) }));
@@ -93,7 +96,7 @@ route("GET", `${O}/audit`, ({ q }) => needs("admin") ?? json(page(db.audit, q.ge
 route("GET", `${O}/service-envs/{id}/domains`, ({ p }) => json({ items: db.domains[p[1]!] ?? [] }));
 
 /** Emits a new timeline event every few seconds (the live timeline in mock mode). */
-export function mockFollowEvents(kinds: string[], onEvent: (e: ApiEvent) => void): () => void {
+export function mockFollowEvents(kinds: string[], onEvent: (e: ApiEvent) => void, project?: string): () => void {
   const templates: [ApiEvent["kind"], string, Record<string, unknown>][] = [
     ["deploy.started", "se-1", { deployment_id: "d-0", build_id: "b-0", trigger: "push", message: "feat: stream order status over SSE" }],
     ["instance.restarted", "se-1", { instance: 0 }],
@@ -104,7 +107,7 @@ export function mockFollowEvents(kinds: string[], onEvent: (e: ApiEvent) => void
     const [kind, seId, payload] = templates[i++ % templates.length]!;
     const e: ApiEvent = { id: db.nextEventId++, kind, project_id: "p-1", service_env_id: seId, actor_kind: "system", actor_id: null, payload, created_at: new Date().toISOString() };
     db.events.unshift(e);
-    if (!kinds.length || kinds.includes(kind)) onEvent(e);
+    if ((!kinds.length || kinds.includes(kind)) && (!project || project === e.project_id)) onEvent(e);
   }, 6000);
   return () => clearInterval(id);
 }

@@ -21,3 +21,18 @@ export function OrgSettingsPanel({ onBack }: { onBack: () => void }) {
   const { org = "" } = useParams({ strict: false }) as { org?: string };
   return <LinksPanel title="Settings" onBack={onBack} links={[{ label: "General", href: paths.orgSettings(org), exact: true }]} />;
 }
+
+export function ProjectSettingsPanel({ onBack }: { onBack: () => void }) {
+  const { org = "", projectId = "" } = useParams({ strict: false }) as { org?: string; projectId?: string };
+  return (
+    <LinksPanel
+      title="Settings"
+      onBack={onBack}
+      links={[
+        { label: "General", href: paths.projectSettings(org, projectId), exact: true },
+        { label: "Environments", href: paths.projectEnvironments(org, projectId) },
+        { label: "Deploy hooks", href: paths.projectHooks(org, projectId) },
+      ]}
+    />
+  );
+}

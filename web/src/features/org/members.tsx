@@ -103,7 +103,7 @@ export function MembersPage() {
         title={removing?.user_id === me?.id ? "Leave this organization?" : `Remove ${removing?.display_name}?`}
         description={removing?.user_id === me?.id ? "You will lose access to its projects." : "They will lose access to this organization's projects."}
         confirmLabel={removing?.user_id === me?.id ? "Leave" : "Remove"}
-        onConfirm={() => remove.mutateAsync(removing!.user_id).then(() => { toast.success(removing?.user_id === me?.id ? "You left the organization" : `Removed ${removing?.display_name}`); }).catch((e) => { toast.error(msg(e)); throw e; })} />
+        onConfirm={() => remove.mutateAsync(removing!.user_id).then(() => { toast.success(removing?.user_id === me?.id ? "You left the organization" : `Removed ${removing?.display_name}`); })} />
     </div>
   );
 }

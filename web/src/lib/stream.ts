@@ -35,9 +35,10 @@ export function parseNdjson<T>(text: string): T[] {
  * Follow the org timeline live (server-sent events; each `event` carries one event, its id is the event id, so a
  * reconnect resumes without gaps). Without `after` only new events arrive. Returns a function that stops following.
  */
-export function followEvents(org: string, kinds: string[], onEvent: (e: ApiEvent) => void): () => void {
-  if (MOCK) return mockFollowEvents(kinds, onEvent);
+export function followEvents(org: string, kinds: string[], onEvent: (e: ApiEvent) => void, project?: string): () => void {
+  if (MOCK) return mockFollowEvents(kinds, onEvent, project);
   const u = new URLSearchParams();
+  if (project) u.append("project", project);
   for (const k of kinds) u.append("kind", k);
   const es = new EventSource(`/api/v1/orgs/${encodeURIComponent(org)}/events${u.size ? `?${u}` : ""}`);
   es.addEventListener("event", (e) => onEvent(JSON.parse((e as MessageEvent<string>).data) as ApiEvent));

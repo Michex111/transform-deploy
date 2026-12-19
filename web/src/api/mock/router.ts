@@ -39,8 +39,7 @@ route("GET", `${O}/projects/{id}`, ({ p }) => {
   if (!pr) return problem(404, "Project not found");
   const envs = db.serviceEnvs[pr.id] ?? [];
   const services = [...new Map(envs.map((e) => [e.service_id, { id: e.service_id, name: e.service_name, type: e.service_type, status: e.service_status }])).values()];
-  const environments = [...new Set(envs.map((e) => e.environment_name))].map((n) => ({ id: `env-${n}`, name: n, branch: n === "production" ? "main" : n }));
-  return json({ project: pr, environments, services });
+  return json({ project: pr, environments: db.environments[pr.id] ?? [], services });
 });
 route("GET", `${O}/projects/{id}/pushes`, ({ p }) => json({ items: pushesFor(p[1]!) }));
 route("GET", `${O}/projects/{id}/service-envs`, ({ p }) => json({ items: db.serviceEnvs[p[1]!] ?? [] }));

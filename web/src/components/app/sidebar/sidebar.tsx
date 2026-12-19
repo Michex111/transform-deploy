@@ -6,9 +6,9 @@ import { NavLink } from "../nav-link";
 import { navFor, scopeOf, type NavItem, type PanelId } from "./nav";
 import { useRole } from "@/lib/roles";
 import { LogsPanel } from "./panels/logs-panel";
-import { OrgSettingsPanel } from "./panels/org-settings-panel";
+import { OrgSettingsPanel, ProjectSettingsPanel } from "./panels/links-panel";
 
-const PANELS: Record<PanelId, ComponentType<{ onBack: () => void }>> = { logs: LogsPanel, "org-settings": OrgSettingsPanel };
+const PANELS: Record<PanelId, ComponentType<{ onBack: () => void }>> = { logs: LogsPanel, "org-settings": OrgSettingsPanel, "project-settings": ProjectSettingsPanel };
 
 const rowCls = "flex h-9 items-center gap-3 rounded-md px-2 tracking-[var(--tracking-ui)] hover:bg-hover data-[active]:bg-active data-[active]:font-medium [&_svg]:size-4 [&_svg]:text-muted";
 

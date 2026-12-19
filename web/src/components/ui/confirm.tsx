@@ -10,8 +10,12 @@ import { Input } from "./input";
 export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = "Confirm", tone = "default", requireText, onConfirm }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: ReactNode; confirmLabel?: string; tone?: "default" | "danger"; requireText?: string; onConfirm: () => void | Promise<unknown> }) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
   useEffect(() => {
-    if (open) setTyped("");
+    if (open) {
+      setTyped("");
+      setError(undefined);
+    }
   }, [open]);
   const ok = !requireText || typed === requireText;
 
@@ -30,6 +34,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
               <Input aria-label={`Type ${requireText} to confirm`} value={typed} onChange={(e) => setTyped(e.target.value)} className="font-mono" />
             </div>
           )}
+          {error && <div role="alert" className="mt-4 rounded-md bg-red/10 p-3 text-red">{error}</div>}
           <div className="mt-6 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button
@@ -37,9 +42,14 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
               disabled={!ok || busy}
               onClick={async () => {
                 setBusy(true);
+                setError(undefined);
                 try {
                   await onConfirm();
                   onOpenChange(false);
+                } catch (e) {
+                  // The dialog stays open and says why (an API problem's detail, when it has one).
+                  const detail = (e as { detail?: unknown })?.detail;
+                  setError(typeof detail === "string" ? detail : e instanceof Error ? e.message : "Something went wrong.");
                 } finally {
                   setBusy(false);
                 }

@@ -53,7 +53,7 @@ describe("signed in", () => {
 
     // Deployments: commit messages come from pushes; the filter narrows the list.
     const nav = () => within(screen.getByRole("navigation", { name: "Main" }));
-    await user.click((await screen.findAllByRole("link", { name: /Deployments/ }))[0]!);
+    await user.click(await screen.findByRole("link", { name: "Open api in production" }));
     expect(await screen.findByText("fix: round cart totals to cents")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Add Filter/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Error" }));

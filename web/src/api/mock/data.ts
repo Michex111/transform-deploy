@@ -1,4 +1,4 @@
-import type { ApiEvent, AuditEntry, Build, Deployment, Domain, EnvState, GitHubInstallation, GitHubRepo, Member, MetricsResult, Me, Plan, Project, Role, ServiceEnv } from "../types";
+import type { ApiEvent, AuditEntry, Build, DeployHook, Deployment, Domain, EnvState, Environment, GitHubInstallation, GitHubRepo, Member, MetricsResult, Me, Plan, Project, Role, ServiceEnv } from "../types";
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
@@ -150,7 +150,14 @@ function seed() {
     "se-3": { version: 2, deployed_version: 1, vars: [envVar("DATABASE_URL", true, null, 60 * 24 * 5), envVar("LOG_LEVEL", false, "debug", 60 * 24 * 2)] },
     "se-4": { version: 0, deployed_version: 0, vars: [] },
   };
-  return { org, me, projects, serviceEnvs, deployments, env, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
+  const environments: Record<string, Environment[]> = {
+    "p-1": [{ id: "env-production", name: "production", branch: "main", auto_deploy: true }, { id: "env-staging", name: "staging", branch: "staging", auto_deploy: true }],
+    "p-2": [{ id: "env-production", name: "production", branch: "main", auto_deploy: true }],
+  };
+  const hooks: Record<string, DeployHook[]> = {
+    "p-1": [{ id: "hook-1", name: "ci", environment: "production", hint: "…a1b2", created_at: ago(60 * 24 * 21), last_used_at: ago(60 * 26) }],
+  };
+  return { org, me, projects, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
 }
 
 export type Db = ReturnType<typeof seed>;
