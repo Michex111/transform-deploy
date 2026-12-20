@@ -53,3 +53,42 @@ body { margin: 0; font-size: 14px; line-height: 20px; }
 * { scrollbar-width: thin; scrollbar-color: var(--ds-gray-500) transparent; }
 :focus-visible { outline: 2px solid var(--ds-blue-700); outline-offset: 2px; }
 input:focus-visible { outline: none; } /* fields draw their own focus ring on the wrapper */
+
+/*
+ * Overlay motion (PLAN §3.2). Radix keeps an element mounted while its closing animation runs, so each overlay has an
+ * enter animation on data-state=open and an exit on data-state=closed. Under prefers-reduced-motion there are none, and
+ * Radix unmounts at once.
+ */
+:root {
+  --td-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --td-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --td-ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes td-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes td-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes td-pop-in { from { opacity: 0; transform: translateY(-2px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes td-pop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-2px) scale(0.96); } }
+@keyframes td-zoom-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes td-zoom-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.98); } }
+@keyframes td-slide-in-right { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes td-slide-out-right { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes td-slide-in-left { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes td-slide-out-left { from { transform: none; } to { transform: translateX(-100%); } }
+
+.td-overlay[data-state="open"] { animation: td-fade-in 150ms var(--td-ease); }
+.td-overlay[data-state="closed"] { animation: td-fade-out 150ms var(--td-ease) forwards; }
+.td-pop { transform-origin: var(--radix-popper-transform-origin, top); }
+.td-pop[data-state="open"] { animation: td-pop-in 150ms var(--td-ease); }
+.td-pop[data-state="closed"] { animation: td-pop-out 100ms var(--td-ease) forwards; }
+.td-tip[data-state="delayed-open"], .td-tip[data-state="instant-open"] { animation: td-fade-in 100ms var(--td-ease); }
+.td-tip[data-state="closed"] { animation: td-fade-out 75ms var(--td-ease) forwards; }
+.td-dialog[data-state="open"] { animation: td-zoom-in 200ms var(--td-ease-out); }
+.td-dialog[data-state="closed"] { animation: td-zoom-out 150ms var(--td-ease) forwards; }
+.td-sheet[data-state="open"] { animation: td-slide-in-right 250ms var(--td-ease-sheet); }
+.td-sheet[data-state="closed"] { animation: td-slide-out-right 200ms var(--td-ease) forwards; }
+.td-sheet-left[data-state="open"] { animation: td-slide-in-left 250ms var(--td-ease-sheet); }
+.td-sheet-left[data-state="closed"] { animation: td-slide-out-left 200ms var(--td-ease) forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .td-overlay, .td-pop, .td-tip, .td-dialog, .td-sheet, .td-sheet-left { animation: none !important; }
+}

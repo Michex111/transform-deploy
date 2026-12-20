@@ -10,7 +10,7 @@ export const PopoverClose = P.Close;
 export function PopoverContent({ className, align = "start", sideOffset = 6, ...p }: ComponentProps<typeof P.Content>) {
   return (
     <P.Portal>
-      <P.Content align={align} sideOffset={sideOffset} className={cn("z-50 rounded-lg bg-surface shadow-popover outline-none", className)} {...p} />
+      <P.Content align={align} sideOffset={sideOffset} className={cn("td-pop z-50 rounded-lg bg-surface shadow-popover outline-none", className)} {...p} />
     </P.Portal>
   );
 }

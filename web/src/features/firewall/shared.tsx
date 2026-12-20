@@ -84,8 +84,8 @@ export function AttackModeDialog({ fw, open, onOpenChange }: { fw: Fw; open: boo
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="fixed left-1/2 top-[16vh] z-50 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-6 shadow-popover outline-none">
+        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="td-dialog fixed left-1/2 top-[16vh] z-50 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-6 shadow-popover outline-none">
           <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">Enable Attack Mode</Dialog.Title>
           <Dialog.Description className="mt-2 text-muted">Every visitor has to pass a challenge before reaching the service. Use it while you are under attack; real visitors will notice. It applies immediately, without publishing.</Dialog.Description>
           <div className="mt-4"><RadioCards label="Duration" value={hours} onChange={setHours} options={HOURS} /></div>

@@ -51,8 +51,8 @@ function RuleEditor({ fw, id }: { fw: Fw; id: string }) {
   return (
     <Dialog.Root open onOpenChange={(o) => !o && close()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="fixed inset-x-3 inset-y-3 z-50 mx-auto flex max-w-3xl flex-col rounded-lg bg-bg shadow-popover outline-none sm:inset-y-6">
+        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="td-dialog fixed inset-x-3 inset-y-3 z-50 mx-auto flex max-w-3xl flex-col rounded-lg bg-bg shadow-popover outline-none sm:inset-y-6">
           <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
             <div>
               <button onClick={close} className="mb-1 text-muted hover:text-fg">← All Rules</button>
@@ -109,8 +109,8 @@ function IpDialog({ fw, kind, id }: { fw: Fw; kind: "ip" | "bypass"; id: string 
   return (
     <Dialog.Root open onOpenChange={(o) => !o && close()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="fixed left-1/2 top-[14vh] z-50 w-[min(480px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-6 shadow-popover outline-none">
+        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="td-dialog fixed left-1/2 top-[14vh] z-50 w-[min(480px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-6 shadow-popover outline-none">
           <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">{existing ? `Edit ${noun}` : `Add ${noun}`}</Dialog.Title>
           <Dialog.Description className="mt-1 text-muted">{kind === "ip" ? "Deny traffic from an address or range." : "Skip the system mitigations for an address or range. Requests count toward your bill."}</Dialog.Description>
           <div className="mt-4 grid gap-4">

@@ -1,15 +1,15 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ComponentType, ReactElement } from "react";
-import { createRootRouteWithContext, createRoute, createRouter, Link, Outlet, redirect, type AnyRoute, type RouterHistory } from "@tanstack/react-router";
+import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect, type AnyRoute, type RouterHistory } from "@tanstack/react-router";
 import { FileQuestion } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { meQuery } from "@/api/hooks";
 import { AppShell } from "@/components/app/app-shell";
+import { ErrorPage, NotFoundPage } from "@/features/platform/error-pages";
 import { EmptyState } from "@/components/app/empty-state";
 import type { PanelId } from "@/components/app/sidebar/nav";
 import { PLATFORM_PANELS, type PanelSpec } from "@/components/app/sidebar/platform";
 import { PlaceholderPage } from "@/features/platform/placeholder";
-import { Button } from "@/components/ui/button";
 import { LoginPage, SignupPage } from "@/features/auth/auth";
 import { ActivityPage } from "@/features/activity/activity";
 import { AuditPage } from "@/features/org/audit";
@@ -78,11 +78,7 @@ const deploymentsSearch = (s: Record<string, unknown>): { status?: string; trigg
 
 const root = createRootRouteWithContext<{ qc: QueryClient }>()({
   component: Outlet,
-  notFoundComponent: () => (
-    <div className="flex min-h-screen items-center justify-center">
-      <EmptyState icon={<FileQuestion />} title="Page not found" action={<Button asChild variant="primary"><Link to="/">Go home</Link></Button>}>There is nothing at this address.</EmptyState>
-    </div>
-  ),
+  notFoundComponent: () => <div className="min-h-screen"><NotFoundPage /></div>,
 });
 
 const login = createRoute({ getParentRoute: () => root, path: "/login", validateSearch: authSearch, component: LoginPage });
@@ -94,6 +90,7 @@ const authed = createRoute({
   getParentRoute: () => root,
   id: "authed",
   component: AppShell,
+  notFoundComponent: NotFoundPage,
   beforeLoad: async ({ context, location }) => {
     try {
       await context.qc.ensureQueryData(meQuery);
@@ -103,6 +100,11 @@ const authed = createRoute({
     }
   },
 });
+
+// Pages the account menu points at. Account arrives in phase 25, the marketing pages and docs in phase 28; until then a
+// placeholder keeps the menu honest. An organization may not be called any of these (reserved slugs, see openapi.yaml).
+const menuPages = ["account", "changelog", "help", "docs"].map((path) => createRoute({ getParentRoute: () => authed, path, staticData: { title: path[0]!.toUpperCase() + path.slice(1) }, component: PlaceholderPage as () => ReactElement }));
+const homePage = createRoute({ getParentRoute: () => root, path: "/home", staticData: { title: "Home" }, component: PlaceholderPage as () => ReactElement });
 
 const home = createRoute({
   getParentRoute: () => authed,
@@ -213,10 +215,11 @@ const tree = root.addChildren([
   login,
   signup,
   design,
-  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, ...orgPlatform, project.addChildren([overview, projectActivity, ...projectPlatform, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced]), ...servicePlatform])])])]),
+  homePage,
+  authed.addChildren([home, ...menuPages, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, ...orgPlatform, project.addChildren([overview, projectActivity, ...projectPlatform, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced]), ...servicePlatform])])])]),
 ]);
 
-export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", history });
+export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", defaultErrorComponent: ErrorPage, history });
 
 declare module "@tanstack/react-router" {
   interface Register {

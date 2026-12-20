@@ -8,8 +8,8 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(640px,100vw)] flex-col bg-bg shadow-popover outline-none sm:inset-y-3 sm:right-3 sm:rounded-lg">
+        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="td-sheet fixed inset-y-0 right-0 z-50 flex w-[min(640px,100vw)] flex-col bg-bg shadow-popover outline-none sm:inset-y-3 sm:right-3 sm:rounded-lg">
           <div className="flex items-start justify-between gap-4 px-6 pb-3 pt-5">
             <div>
               <Dialog.Title className="text-xl font-semibold tracking-[var(--tracking-ui)]">{title}</Dialog.Title>

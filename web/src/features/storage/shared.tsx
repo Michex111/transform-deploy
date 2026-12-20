@@ -38,12 +38,12 @@ export const AccessPill = ({ access }: { access: BlobAccess }) => (
 );
 export const regionLabel = (regions: { id: string; label: string }[] | undefined, id: string) => regions?.find((r) => r.id === id)?.label ?? id;
 
-const shell = "fixed left-1/2 top-[10vh] z-50 max-h-[80vh] w-[min(520px,calc(100vw-32px))] -translate-x-1/2 overflow-auto rounded-lg bg-surface p-6 shadow-popover outline-none";
+const shell = "td-dialog fixed left-1/2 top-[10vh] z-50 max-h-[80vh] w-[min(520px,calc(100vw-32px))] -translate-x-1/2 overflow-auto rounded-lg bg-surface p-6 shadow-popover outline-none";
 export function Modal({ open, onOpenChange, title, description, children, footer }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: ReactNode; children: ReactNode; footer: ReactNode }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content className={shell}>
           <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">{title}</Dialog.Title>
           {description ? <Dialog.Description className="mt-1 text-muted">{description}</Dialog.Description> : <Dialog.Description className="sr-only">{title}</Dialog.Description>}

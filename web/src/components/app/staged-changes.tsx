@@ -58,8 +58,8 @@ export function StagedChanges({ changes, onPublish, onDiscard, canPublish = true
       )}
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-          <Dialog.Content className="fixed left-1/2 top-[18vh] z-50 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface shadow-popover outline-none">
+          <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
+          <Dialog.Content className="td-dialog fixed left-1/2 top-[18vh] z-50 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface shadow-popover outline-none">
             <div className="p-6 pb-4">
               <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">Review Change</Dialog.Title>
               <Dialog.Description className="mt-2 text-muted">The following changes have been staged and are not yet live. Review them below and click publish to apply them to production.</Dialog.Description>

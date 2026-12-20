@@ -137,6 +137,7 @@ export function RuntimeLogsPage() {
 
   return (
     <div className="min-w-0">
+      <h1 className="sr-only">Logs</h1>
       {deploymentId && (
         <div className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-muted">
           <span>Logs written while deployment <span className="font-mono text-fg">{deploymentId}</span> was the newest.</span>

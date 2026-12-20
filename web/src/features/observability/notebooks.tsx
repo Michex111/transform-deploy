@@ -28,8 +28,8 @@ function NameDialog({ open, onOpenChange, title, initial = "", action, onSubmit 
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { if (o) setName(initial); onOpenChange(o); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="fixed left-1/2 top-[22vh] z-50 w-[min(440px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-6 shadow-popover outline-none">
+        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="td-dialog fixed left-1/2 top-[22vh] z-50 w-[min(440px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-6 shadow-popover outline-none">
           <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">{title}</Dialog.Title>
           <Dialog.Description className="sr-only">Give the notebook a name.</Dialog.Description>
           <form className="mt-4" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await onSubmit(name.trim()); onOpenChange(false); } finally { setBusy(false); } }}>

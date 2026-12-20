@@ -10,6 +10,7 @@ import { paths } from "@/lib/paths";
 import { useRole } from "@/lib/roles";
 import { serviceEnvLabel } from "@/lib/useServiceEnv";
 import { UserRow } from "./account-menu";
+import { EdgeToggle } from "./sidebar/edge-toggle";
 import { OrgSwitcher } from "./org-switcher";
 import { navFor, scopeOf } from "./sidebar/nav";
 import { SidebarNav } from "./sidebar/sidebar";
@@ -40,8 +41,8 @@ function MobileNav({ open, onOpenChange, onFind }: { open: boolean; onOpenChange
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 md:hidden" />
-        <Dialog.Content aria-label="Navigation" aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 flex w-[min(300px,85vw)] flex-col border-r border-line bg-bg outline-none md:hidden">
+        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50 md:hidden" />
+        <Dialog.Content aria-label="Navigation" aria-describedby={undefined} className="td-sheet-left fixed inset-y-0 left-0 z-50 flex w-[min(300px,85vw)] flex-col border-r border-line bg-bg outline-none md:hidden">
           <Dialog.Title className="sr-only">Navigation</Dialog.Title>
           <SidebarBody onFind={onFind} />
         </Dialog.Content>
@@ -68,6 +69,9 @@ export function AppShell() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setFinding(true);
+      } else if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setCollapsed((c) => !c);
       } else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "f") {
         e.preventDefault();
         setFinding(true);
@@ -92,12 +96,21 @@ export function AppShell() {
   return (
     <div className="flex h-screen overflow-hidden">
       <a href="#main" className="sr-only z-[60] rounded-md bg-surface px-3 py-2 shadow-popover focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
-      <aside aria-label="Sidebar" className={cn("hidden w-[255px] shrink-0 flex-col border-r border-line bg-bg md:flex", collapsed && "md:hidden")}>
-        <SidebarBody onFind={() => setFinding(true)} />
-      </aside>
+      {/* The wrapper's width animates; the sidebar inside keeps its width and slides out, so nothing reflows. */}
+      <div className={cn("group/sidebar relative hidden shrink-0 transition-[width] duration-200 ease-out motion-reduce:transition-none md:block", collapsed ? "w-0" : "w-[255px]")}>
+        <aside
+          aria-label="Sidebar"
+          inert={collapsed}
+          aria-hidden={collapsed || undefined}
+          className={cn("flex h-full w-[255px] flex-col overflow-hidden border-r border-line bg-bg transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none", collapsed && "-translate-x-2 opacity-0")}
+        >
+          <SidebarBody onFind={() => setFinding(true)} />
+        </aside>
+        {!collapsed && <EdgeToggle onClick={() => setCollapsed(true)} />}
+      </div>
       <MobileNav open={mobileOpen} onOpenChange={setMobileOpen} onFind={() => { setMobileOpen(false); setFinding(true); }} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} onOpenMobile={() => setMobileOpen(true)} />
+        <TopBar collapsed={collapsed} onShow={() => setCollapsed(false)} onOpenMobile={() => setMobileOpen(true)} />
         <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto outline-none">
           <Outlet />
         </main>

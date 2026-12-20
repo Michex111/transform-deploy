@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { Ellipsis, LogOut } from "lucide-react";
+import { useNavigate, useParams, useRouter } from "@tanstack/react-router";
+import { BookOpen, Ellipsis, History, Home, LifeBuoy, LogOut, Settings } from "lucide-react";
+import { useOrgPlan } from "@/api/org";
+import { paths } from "@/lib/paths";
 import { api } from "@/api/client";
 import { useMe } from "@/api/hooks";
 import { getMockRole, MOCK, setMockRole } from "@/api/mock";
@@ -28,7 +30,12 @@ export function UserRow() {
   const me = useMe().data;
   const health = useHealth();
   const navigate = useNavigate();
+  const router = useRouter();
   const qc = useQueryClient();
+  const { org } = useParams({ strict: false }) as { org?: string };
+  const slug = org ?? me?.orgs[0]?.org.slug ?? "";
+  const hobby = useOrgPlan(slug).data?.plan.id === "hobby";
+  const go = (href: string) => () => router.history.push(href);
 
   async function signOut() {
     try {
@@ -54,10 +61,16 @@ export function UserRow() {
             <div className="text-muted">{me?.user.email}</div>
           </div>
           <MenuSeparator />
+          <MenuItem onSelect={go("/account")}>Account Settings <Settings strokeWidth={1.5} /></MenuItem>
           <div className="flex h-9 items-center justify-between px-2">
             <span>Theme</span>
             <ThemeSegmented />
           </div>
+          <MenuSeparator />
+          <MenuItem onSelect={go("/home")}>Home Page <Home strokeWidth={1.5} /></MenuItem>
+          <MenuItem onSelect={go("/changelog")}>Changelog <History strokeWidth={1.5} /></MenuItem>
+          <MenuItem onSelect={go("/help")}>Help <LifeBuoy strokeWidth={1.5} /></MenuItem>
+          <MenuItem onSelect={go("/docs")}>Docs <BookOpen strokeWidth={1.5} /></MenuItem>
           {MOCK && (
             <>
               <MenuSeparator />
@@ -78,8 +91,15 @@ export function UserRow() {
           )}
           <MenuSeparator />
           <MenuItem onSelect={() => void signOut()}>
-            Sign out <LogOut strokeWidth={1.5} />
+            Log Out <LogOut strokeWidth={1.5} />
           </MenuItem>
+          {hobby && slug && (
+            <>
+              <MenuSeparator />
+              {/* Billing arrives in phase 25; until then the plan and its limits are on Usage. */}
+              <MenuItem onSelect={go(paths.usage(slug))} className="h-8 justify-center bg-[var(--ds-gray-1000)] font-medium text-[var(--ds-bg-100)] data-[highlighted]:bg-[var(--ds-gray-900)] [&_svg]:text-[var(--ds-bg-100)]">Upgrade to Pro</MenuItem>
+            </>
+          )}
           <MenuSeparator />
           <div className="flex h-8 items-center gap-2 px-2 text-xs" role="status">
             <span aria-hidden className={health.data === false ? "size-1.5 rounded-full bg-amber" : "size-1.5 rounded-full bg-blue"} />

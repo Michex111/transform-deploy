@@ -17,6 +17,7 @@ export function DeploymentLayout() {
 
   return (
     <div>
+      <h1 className="sr-only">Deployment {deploymentId}</h1>
       <div className="border-b border-line px-6 py-2">
         <PillTabs label="Deployment sections" tabs={[
           { label: "Deployment", href: base, exact: true },

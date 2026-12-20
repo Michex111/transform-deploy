@@ -13,7 +13,7 @@ export function MenuContent({ className, align = "end", sideOffset = 6, ...p }: 
       <DropdownMenu.Content
         align={align}
         sideOffset={sideOffset}
-        className={cn("z-50 min-w-52 rounded-lg bg-surface p-1.5 shadow-popover outline-none", className)}
+        className={cn("td-pop z-50 min-w-52 rounded-lg bg-surface p-1.5 shadow-popover outline-none", className)}
         {...p}
       />
     </DropdownMenu.Portal>

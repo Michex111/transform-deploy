@@ -207,8 +207,8 @@ export function ChartCard({
       {expandable && (
         <Dialog.Root open={big} onOpenChange={setBig}>
           <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-            <Dialog.Content className="fixed left-1/2 top-[10vh] z-50 w-[min(960px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-4 shadow-popover outline-none">
+            <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
+            <Dialog.Content className="td-dialog fixed left-1/2 top-[10vh] z-50 w-[min(960px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-4 shadow-popover outline-none">
               <div className="mb-2 flex items-center justify-between">
                 <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">{title}</Dialog.Title>
                 <Dialog.Close asChild><Button variant="ghost" size="icon" aria-label="Close"><X strokeWidth={1.5} /></Button></Dialog.Close>

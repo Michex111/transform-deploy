@@ -17,7 +17,7 @@ import { ScopeSwitcher } from "./scope-switcher";
  * The 56px bar: sidebar toggle, then the scope breadcrumb (project / service switchers, each with a clear button that goes
  * one level up), and the page title in the middle. Deep pages show a breadcrumb in place of the title.
  */
-export function TopBar({ collapsed, onToggle, onOpenMobile }: { collapsed: boolean; onToggle: () => void; onOpenMobile: () => void }) {
+export function TopBar({ collapsed, onShow, onOpenMobile }: { collapsed: boolean; onShow: () => void; onOpenMobile: () => void }) {
   const { org, projectId, se, deploymentId } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string; deploymentId?: string };
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -39,11 +39,13 @@ export function TopBar({ collapsed, onToggle, onOpenMobile }: { collapsed: boole
 
   return (
     <header className="relative flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
-      <Tooltip content={collapsed ? "Show sidebar" : "Hide sidebar"}>
-        <Button variant="ghost" size="icon" aria-label={collapsed ? "Show sidebar" : "Hide sidebar"} onClick={onToggle} className="hidden md:inline-flex">
-          <PanelLeft strokeWidth={1.5} />
-        </Button>
-      </Tooltip>
+      {collapsed && (
+        <Tooltip content="Open sidebar">
+          <Button variant="ghost" size="icon" aria-label="Open sidebar" onClick={onShow} className="hidden md:inline-flex">
+            <PanelLeft strokeWidth={1.5} />
+          </Button>
+        </Tooltip>
+      )}
       <Button variant="ghost" size="icon" aria-label="Open navigation" onClick={onOpenMobile} className="md:hidden"><Menu strokeWidth={1.5} /></Button>
       <span className="hidden sm:inline md:hidden"><Wordmark /></span>
       {org && projectId && (

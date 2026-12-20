@@ -55,8 +55,8 @@ export function TopNCard({ title, rows, limit = 5, actions, empty = "No data in 
       {rows.length === 0 ? <div className="px-4 pb-6 pt-2 text-center text-muted">{empty}</div> : <Rows rows={rows.slice(0, limit)} actions={actions} />}
       <Dialog.Root open={all} onOpenChange={setAll}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-          <Dialog.Content className="fixed left-1/2 top-[10vh] z-50 max-h-[80vh] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 overflow-auto rounded-lg bg-surface py-2 shadow-popover outline-none">
+          <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
+          <Dialog.Content className="td-dialog fixed left-1/2 top-[10vh] z-50 max-h-[80vh] w-[min(640px,calc(100vw-32px))] -translate-x-1/2 overflow-auto rounded-lg bg-surface py-2 shadow-popover outline-none">
             <div className="flex items-center justify-between px-4 py-2">
               <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">{title}</Dialog.Title>
               <Dialog.Close asChild><Button variant="ghost" size="icon" aria-label="Close"><X strokeWidth={1.5} /></Button></Dialog.Close>
