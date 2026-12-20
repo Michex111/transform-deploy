@@ -641,3 +641,18 @@ to a pre-opened new-alert sheet, and Traffic has Add Filter (`filter=dim:value,.
 card). Storage: a Type filter on the stores list, and Upload now has a menu with Upload folder (keeps relative paths). Daemons: a time
 range; Restarts counts inside it (`from`/`to` on `daemons`). Analytics: a UTM Parameters card (source, medium, campaign, term,
 content) with click-to-filter. Not built: the OWASP ruleset, drag-reorder of firewall rules, the dotted CDN map, custom analytics events.
+
+Phase 28 added the public site: `/` (home, for signed-out visitors; signed-in visitors go to their dashboard), `/home` (always), `/pricing`,
+`/changelog`, `/help` and `/docs`. They sit outside the signed-in shell under one `MarketingLayout` (sticky header, mega footer, theme
+control), load on demand, and live in `src/features/marketing/` (home sections, pricing, plan data, motion helpers) and
+`src/features/docs/` (reader). Content is Markdown in `web/docs/<group>/<slug>.md` with `title`, `description`, `order` front matter
+(groups: start, run, ship, observe, secure, manage, reference) and `web/docs/changelog/*.md` (`date`, `title`, `tag`), rendered with `marked`.
+The sidebar's Storage "Documentation" and "SDK" links now open `/docs/storage`. Animations are CSS only (hero wake loop, rotating lines,
+marquee, wake timeline, typing terminal, spotlight cards, scroll reveal, price tween) and all stop under `prefers-reduced-motion`, where
+the page shows its finished state. `plans.ts` holds the public plan sheet; `tests/marketing/plans.test.ts` fails if it drifts from the mock
+plan catalog or from `docs/limits.md`.
+Seeded, not measured: the "38 ms" median wake (`WAKE_MS` in `hero.tsx`) must come from real data before launch (Business_strategy.md §9).
+Deviations from the plan: framework names are plain wordmarks, not logos; the docs REST API page is a short guide that points at
+`control-plane/api/API_REFERENCE.md` (173 KB) instead of embedding it; the OG image is an SVG (`public/og.svg`), because there is no PNG
+tooling here; the closing CTA copies `transform deploy` (the CLI is a Go binary, not an npm package).
+Not built: annual-price toggle persistence, a Guides section beyond the docs pages, the "Recently shipped" row on the home page.

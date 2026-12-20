@@ -1,7 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ComponentType, ReactElement } from "react";
-import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect, type AnyRoute, type RouterHistory } from "@tanstack/react-router";
-import { FileQuestion } from "lucide-react";
+import { createRootRouteWithContext, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, type AnyRoute, type RouterHistory } from "@tanstack/react-router";
 import { ApiError } from "@/api/client";
 import { meQuery } from "@/api/hooks";
 import { AppShell } from "@/components/app/app-shell";
@@ -11,11 +10,11 @@ import { BillingPage } from "@/features/billing/billing";
 import { InvoicesPage, SpendPage } from "@/features/billing/spend-invoices";
 import { GitPage, NotificationsPage, ProtectionPage } from "@/features/team/protection-git-notifications";
 import { WebhooksPage } from "@/features/team/webhooks";
-import { EmptyState } from "@/components/app/empty-state";
 import type { PanelId } from "@/components/app/sidebar/nav";
 import { PLATFORM_PANELS, type PanelSpec } from "@/components/app/sidebar/platform";
 import { PlaceholderPage } from "@/features/platform/placeholder";
 import { LoginPage, SignupPage } from "@/features/auth/auth";
+import { MarketingLayout } from "@/features/marketing/layout";
 import { ActivityPage } from "@/features/activity/activity";
 import { AuditPage } from "@/features/org/audit";
 import { MembersPage } from "@/features/org/members";
@@ -107,21 +106,32 @@ const authed = createRoute({
   },
 });
 
-// Pages the account menu points at. Account arrives in phase 25, the marketing pages and docs in phase 28; until then a
-// placeholder keeps the menu honest. An organization may not be called any of these (reserved slugs, see openapi.yaml).
-const menuPages = ["changelog", "help", "docs"].map((path) => createRoute({ getParentRoute: () => authed, path, staticData: { title: path[0]!.toUpperCase() + path.slice(1) }, component: PlaceholderPage as () => ReactElement }));
-const homePage = createRoute({ getParentRoute: () => root, path: "/home", staticData: { title: "Home" }, component: PlaceholderPage as () => ReactElement });
-
-const home = createRoute({
-  getParentRoute: () => authed,
+// The public site: home, pricing, changelog, help and the docs. They share one layout (header, footer, no sidebar), load on
+// demand, and are open to everyone. A signed-in visitor to `/` goes straight to their dashboard; `/home` always shows the page.
+// An organization may not be called any of these (reserved slugs, see openapi.yaml).
+const marketing = createRoute({ getParentRoute: () => root, id: "marketing", component: MarketingLayout });
+const landing = createRoute({
+  getParentRoute: () => marketing,
   path: "/",
   beforeLoad: async ({ context }) => {
-    const me = await context.qc.ensureQueryData(meQuery);
-    const first = me.orgs.find((m) => m.org.slug === me.default_org)?.org.slug ?? me.orgs[0]?.org.slug;
-    if (first) throw redirect({ to: "/$org", params: { org: first } });
+    try {
+      const me = await context.qc.ensureQueryData(meQuery);
+      const first = me.orgs.find((m) => m.org.slug === me.default_org)?.org.slug ?? me.orgs[0]?.org.slug;
+      if (first) throw redirect({ to: "/$org", params: { org: first } });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return; // signed out: show the home page
+      throw e;
+    }
   },
-  component: () => <EmptyState icon={<FileQuestion />} title="No organization yet">Ask an owner to add you to an organization, or create one from the CLI.</EmptyState>,
+  component: lazyRouteComponent(() => import("@/features/marketing/home"), "HomePage"),
 });
+const homePage = createRoute({ getParentRoute: () => marketing, path: "/home", component: lazyRouteComponent(() => import("@/features/marketing/home"), "HomePage") });
+const pricingPage = createRoute({ getParentRoute: () => marketing, path: "/pricing", component: lazyRouteComponent(() => import("@/features/marketing/pricing"), "PricingPage") });
+const changelogPage = createRoute({ getParentRoute: () => marketing, path: "/changelog", component: lazyRouteComponent(() => import("@/features/marketing/changelog"), "ChangelogPage") });
+const helpPage = createRoute({ getParentRoute: () => marketing, path: "/help", component: lazyRouteComponent(() => import("@/features/marketing/help"), "HelpPage") });
+const docsRoot = createRoute({ getParentRoute: () => marketing, path: "/docs", component: lazyRouteComponent(() => import("@/features/docs/docs"), "DocsLayout") });
+const docsIndex = createRoute({ getParentRoute: () => docsRoot, path: "/", component: lazyRouteComponent(() => import("@/features/docs/docs"), "DocsIndex") });
+const docsPage = createRoute({ getParentRoute: () => docsRoot, path: "$", component: lazyRouteComponent(() => import("@/features/docs/docs"), "DocPageView") });
 
 // The signed-in person's own pages, outside any team.
 const accountRoot = createRoute({ getParentRoute: () => authed, path: "account", component: Outlet });
@@ -230,8 +240,8 @@ const tree = root.addChildren([
   login,
   signup,
   design,
-  homePage,
-  authed.addChildren([home, ...menuPages, accountRoot.addChildren(accountPages), org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, ...teamSettings, ...orgPlatform, project.addChildren([overview, projectActivity, ...projectPlatform, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced]), ...servicePlatform])])])]),
+  marketing.addChildren([landing, homePage, pricingPage, changelogPage, helpPage, docsRoot.addChildren([docsIndex, docsPage])]),
+  authed.addChildren([accountRoot.addChildren(accountPages), org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, ...teamSettings, ...orgPlatform, project.addChildren([overview, projectActivity, ...projectPlatform, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced]), ...servicePlatform])])])]),
 ]);
 
 export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", defaultErrorComponent: ErrorPage, history });

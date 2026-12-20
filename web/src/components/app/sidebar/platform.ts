@@ -67,7 +67,7 @@ export const PLATFORM_PANELS: Partial<Record<PanelId, PanelSpec>> = {
     title: "Storage",
     area: "stores/blob",
     base: "store",
-    links: [page("Manage Blobs", ""), { heading: "Database" }, page("Getting Started", "start"), page("Projects", "projects"), page("Keys", "keys"), page("Settings", "settings"), { heading: "Resources" }, { label: "Documentation", external: "https://docs.example.com/blob" }, { label: "SDK", external: "https://docs.example.com/blob/sdk" }],
+    links: [page("Manage Blobs", ""), { heading: "Database" }, page("Getting Started", "start"), page("Projects", "projects"), page("Keys", "keys"), page("Settings", "settings"), { heading: "Resources" }, { label: "Documentation", external: "/docs/storage" }, { label: "SDK", external: "/docs/storage#sdk" }],
   },
   sandboxes: {
     title: "Sandboxes",
