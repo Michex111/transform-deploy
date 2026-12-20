@@ -90,10 +90,10 @@ describe("platform navigation", () => {
 
   it("has a page behind every row of every platform panel", async () => {
     const user = userEvent.setup();
-    openApp("/acme/p/p-1/s/se-1/cdn/routing");
-    await screen.findByRole("heading", { level: 1, name: "Routing Rules" });
-    await user.click(within(panel()).getByRole("link", { name: "Caches" }));
-    await screen.findByRole("heading", { level: 1, name: "Caches" });
+    openApp("/acme/sandboxes");
+    await screen.findByRole("heading", { level: 1, name: "Sandboxes" });
+    await user.click(within(panel()).getByRole("link", { name: "Snapshots" }));
+    await screen.findByRole("heading", { level: 1, name: "Snapshots" });
     expect(screen.getByText("Coming soon")).toBeInTheDocument();
   });
 });

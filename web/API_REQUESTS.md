@@ -278,7 +278,37 @@ Changes are **staged**: the dashboard edits a draft and nothing is enforced unti
 - **Not built:** alerts (the Overview card is disabled), the OWASP ruleset (shown as "Coming soon"), AI rule generation
   (disabled), drag-to-reorder (rules have up/down buttons instead), IPv6 addresses, the Traffic page's "Add filter".
 
-### 6.7 Not planned yet, listed so nobody is surprised
+### 6.7 CDN (phase 16): `/api/v1/orgs/{org}/service-envs/{id}/cdn/...`
+
+Redirects and routing rules take effect at once. Nothing is staged and nothing needs a deployment; each change is logged.
+
+| Endpoint | Role | Body / query | Answer |
+|---|---|---|---|
+| `GET summary` | viewer | `from, to` (epoch seconds) | `{routers[{name, requests, share}], hosts[…same], requests{total, error_rate, ttfb_p90, series[12], errors[12], ttfb[12]}, caching{hit_rate, hits, misses, bypasses, *_series[12]}, static{requests, bytes, series[12], top[{path, requests, bytes}]}}`. All from the router request log (6.1). `hit_rate` is hits over all requests; "static" is requests whose path ends in a file extension. |
+| `POST purge` | developer | `{kind: tag\|path\|all, tags?[], paths?[], layer?: edge\|origin}` | 201 `{id, at, actor, kind, targets[], layer}`. 400 for an empty list, a path not starting with `/`, more than 16 entries, or `all` without a `layer`. Tags and paths always clear the edge cache. Also an org audit entry `cdn.purge`. |
+| `GET purges` | viewer | | `{items[]}`, newest first. |
+| `GET redirects` | viewer | | `{items[{id, source, destination, status, case_sensitive}], limit}` (`limit` from `platform-limits`; 0 on Hobby). |
+| `POST redirects` | developer | `{source, destination, status, case_sensitive}` | 201. 400 bad input (`source` starts with `/`; `destination` starts with `/`, `http://` or `https://`; `status` 301, 302, 307, 308; not the same as the source). 409 over the limit (Hobby: "Redirects are part of Pro.") or a source that already has one (compared case-insensitively unless `case_sensitive`). |
+| `PUT redirects/{rid}`, `DELETE redirects/{rid}` | developer | same body | 200 / 204; 404 unknown. |
+| `POST redirects/import` | developer | `{items[]}` | 201 `{added, skipped}`. All or nothing: one bad item is a 400 naming its number. Sources that already exist are skipped. |
+| `GET routes` | viewer | | `{items[], limit}` in evaluation order. |
+| `POST routes`, `PUT routes/{rid}`, `DELETE routes/{rid}` | developer | `{name, description, enabled, case_sensitive, conditions, actions[{action, params}]}` | 201 / 200 / 204. 400 for a bad rule (same check as the dashboard: `routeError` in `web/src/lib/cdn.ts`), 409 over the limit. Each writes a history entry ("You created / updated / enabled / disabled / deleted rule “X”"). |
+| `PUT routes/order` | developer | `{ids[]}` | Every rule exactly once, or 400. The order is the evaluation order. |
+| `GET routes/history` | viewer | | `{items[{id, at, actor, text}]}`. |
+
+- **Conditions** are the `lib/conditions` groups (ORed groups of ANDed tests) over `path, host, method, header, query, cookie`.
+  A `path` test may use `:name` and `*`; `case_sensitive` applies to path tests.
+- **Actions**, applied in order: `rewrite {to}`, `redirect {to, status}`, `status {code 100–599}`, `response_header {name,
+  value}`, `request_header {name, value}`, `request_query {name, value}`.
+- **Order a router applies things in:** firewall, redirects (first match), routing rules (top to bottom; a rewrite or redirect
+  ends the chain), cache, service. The dashboard's Routing Order sheet shows this, so it has to be true.
+- **Router work this needs:** redirects and rules pushed to every router without a deploy (a version number on the
+  configuration is enough), cache tagging (`Cache-Tag` response header from the service) and purge by tag or path prefix, a
+  per-request record of which cache layer answered.
+- **Not built:** the dotted world map, rule hit counts, "Case Sensitive" per condition (it is per rule), version history with
+  restore, cache purge by environment (a service environment is already one environment).
+
+### 6.8 Not planned yet, listed so nobody is surprised
 
 Staged firewall configuration with publish and discard, cache purge, redirects and routing rules, a vitals beacon, OTLP
 ingest for traces, blob stores, and sandbox machines (on top of `internal/microvm`). Each is described in the phase that

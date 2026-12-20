@@ -34,6 +34,7 @@ import type { MetricsSearch } from "@/lib/metrics";
 import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
 import { MetricsChartPage } from "@/features/metrics/chart-page";
 import { NotebookPage } from "@/features/observability/notebooks";
+import { CDN_PAGES, CDN_SUBPAGES } from "@/features/cdn/pages";
 import { FIREWALL_PAGES } from "@/features/firewall/pages";
 import { OBSERVABILITY_PAGES } from "@/features/observability/pages";
 import { TracesPage } from "@/features/traces/traces";
@@ -177,7 +178,7 @@ const placeholders = (parent: AnyRoute, scope: "org" | "service", panels: { id: 
     if (!here) continue;
     for (const l of spec.links) {
       if (!("to" in l) || (l.scopes && !l.scopes.includes(scope))) continue;
-      out.push(createRoute({ getParentRoute: () => parent, path: l.to ? `${spec.area}/${l.to}` : spec.area, staticData: { title: l.to ? l.label : spec.title, panel: id, ...(l.to ? { crumb: [spec.title, l.label] } : {}) }, component: ((id === "observability" ? OBSERVABILITY_PAGES[l.to] : id === "firewall" ? FIREWALL_PAGES[l.to] : undefined) ?? PlaceholderPage) as () => ReactElement, ...(id === "observability" && l.to === "instances" ? { validateSearch: instanceSearch } : {}) }));
+      out.push(createRoute({ getParentRoute: () => parent, path: l.to ? `${spec.area}/${l.to}` : spec.area, staticData: { title: l.to ? l.label : spec.title, panel: id, ...(l.to ? { crumb: [spec.title, l.label] } : {}) }, component: ((id === "observability" ? OBSERVABILITY_PAGES[l.to] : id === "firewall" ? FIREWALL_PAGES[l.to] : id === "cdn" ? CDN_PAGES[l.to] : undefined) ?? PlaceholderPage) as () => ReactElement, ...(id === "observability" && l.to === "instances" ? { validateSearch: instanceSearch } : {}) }));
     }
   }
   for (const [path, title] of plain) out.push(createRoute({ getParentRoute: () => parent, path, staticData: { title }, component: PlaceholderPage }));
@@ -186,7 +187,8 @@ const placeholders = (parent: AnyRoute, scope: "org" | "service", panels: { id: 
 const platformPanels = (Object.entries(PLATFORM_PANELS) as [PanelId, PanelSpec][]).map(([id, spec]) => ({ id, spec }));
 const orgPlatform = [...placeholders(org, "org", platformPanels, [["stores", "Storage"], ["drives", "Drives"]]), notebookDetail(org)];
 const projectPlatform = placeholders(project, "org", [], [["stores", "Storage"], ["daemons", "Daemons"]]);
-const servicePlatform = [...placeholders(service, "service", platformPanels, [["analytics", "Analytics"], ["speed-insights", "Speed Insights"]]), tracesRoute, instanceChart, routeDetail, notebookDetail(service)];
+const cdnSubpages: AnyRoute[] = CDN_SUBPAGES.map((c) => createRoute({ getParentRoute: () => service, path: `cdn/${c.path}`, staticData: { title: c.crumb[c.crumb.length - 1]!, panel: "cdn", crumb: c.crumb }, component: c.component as () => ReactElement }));
+const servicePlatform = [...placeholders(service, "service", platformPanels, [["analytics", "Analytics"], ["speed-insights", "Speed Insights"]]), ...cdnSubpages, tracesRoute, instanceChart, routeDetail, notebookDetail(service)];
 
 const tree = root.addChildren([
   login,

@@ -506,6 +506,7 @@ Every phase follows the same pattern:
   - Attack Mode asks for confirmation.
 
 ### Phase 16: CDN
+- **Built** as planned except: no dotted world map (the edge-router and host lists show shares instead), purge has no environment choice (a service environment is one environment), and Static assets replaces ISR on the overview.
 - **Panel:** `cdn`.
 - **Pages:** Overview (edge-router list, map, three cards), Caches (Purge and History tabs as routes), Redirects (table and sheet), Routing Rules (Rules and History tabs, list with reorder and toggle), New/Edit Rule page, the View Code dialog, and the Routing Order sheet.
 - **Mock:**

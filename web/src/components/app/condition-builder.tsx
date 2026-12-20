@@ -67,11 +67,11 @@ export function ConditionBuilder({ attrs, groups, onChange }: { attrs: Attr[]; g
 }
 
 /** The "Then" half: an action picker (name and one line each), then the fields that action needs, in a row. */
-export function ActionBuilder({ actions, value, onChange }: { actions: ActionDef[]; value: ActionValue; onChange: (v: ActionValue) => void }) {
+export function ActionBuilder({ actions, value, onChange, lead: word = "Then", onRemove }: { actions: ActionDef[]; value: ActionValue; onChange: (v: ActionValue) => void; lead?: string; onRemove?: () => void }) {
   const def = actions.find((a) => a.id === value.action);
   return (
     <div className={`${box} flex flex-wrap items-center gap-2`}>
-      <span className={lead}>Then</span>
+      <span className={lead}>{word}</span>
       <Select label="Action" value={value.action} onChange={(id) => onChange(defaultAction(actions.find((a) => a.id === id)!))} options={actions.map((a) => ({ value: a.id, label: a.label, hint: a.hint }))} className="w-48 justify-between" />
       {def?.fields.map((f) => (
         <span key={f.id} className="flex items-center gap-2">
@@ -83,6 +83,7 @@ export function ActionBuilder({ actions, value, onChange }: { actions: ActionDef
           )}
         </span>
       ))}
+      {onRemove && <Button variant="ghost" size="icon" aria-label="Remove action" onClick={onRemove}><Trash2 strokeWidth={1.5} /></Button>}
     </div>
   );
 }

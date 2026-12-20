@@ -273,3 +273,18 @@ Planned in `PLATFORM_PLAN.md`; the pages arrive in phases 13 to 20. Phase 12 add
 - **Attack Mode** is the one thing that is *not* staged: it asks for a duration (or until turned off), applies at once and
   shows a banner on the Overview.
 - Pages: `features/firewall/` (`overview`, `rules`, `activity` for audit, traffic, bots and persistent actions, `shared`).
+
+## CDN (phase 16)
+
+- **Pages that are routes, tabs that are links.** Caches has Purge Cache / History and Routing Rules has Rules / History as
+  `UnderlineTabs` whose active tab comes from the URL (`RouteTabs`), so each is linkable. The panel row stays lit on them and
+  the top bar shows three parts ("CDN / Caches / History").
+- **A rule is a page, not a dialog.** `/cdn/routing/new` and `/cdn/routing/$rid` are whole pages (`route-editor.tsx`), because
+  a rule can have several actions. It uses the same `ConditionBuilder` and `ActionBuilder` as the firewall; `ActionBuilder`
+  gained `lead` ("Then" / "And") and `onRemove`, so a rule can have many actions.
+- **Applies at once.** Redirects and routing rules are not staged (unlike the firewall); the toggle, up/down buttons and
+  delete save straight away. Every change lands in the History tab.
+- **Plan-gated, not hidden.** Without redirects on the plan the page shows an `UpsellBanner` and disables Add Redirect and
+  Import CSV; the buttons also wait until the limit has loaded, so they never flash enabled.
+- **Purge** reveals fields per kind (tags, paths, or a cache layer for "All content"); "All content" asks to confirm first.
+- **Order sheets** (`OrderSheet`) list a rail of numbered stages: Routing Order and Cache Order.
