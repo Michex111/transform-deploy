@@ -4,7 +4,7 @@ import { atLeast } from "@/lib/roles";
 import { paths } from "@/lib/paths";
 
 /** A sidebar panel a page can drill into (a `‹` back button, a title, page-specific controls). */
-export type PanelId = "logs" | "metrics" | "org-settings" | "project-settings";
+export type PanelId = "logs" | "metrics" | "org-settings" | "service-settings" | "project-settings";
 
 export type Scope = "org" | "project" | "service";
 export interface NavCtx {
@@ -53,6 +53,7 @@ export const NAV: NavItem[] = [
   { id: "connect", label: "Connect", icon: Plug, scope: "service", group: 2, href: (c) => paths.connect(c.org, c.projectId!, c.se!) },
   { id: "env", label: "Environment Variables", icon: Braces, scope: "service", group: 3, href: (c) => paths.env(c.org, c.projectId!, c.se!) },
   { id: "domains", label: "Domains", icon: Globe, scope: "service", group: 3, href: (c) => paths.domains(c.org, c.projectId!, c.se!) },
+  { id: "service-settings", label: "Settings", icon: Settings, scope: "service", group: 4, panel: "service-settings", href: (c) => paths.serviceSettings(c.org, c.projectId!, c.se!) },
 ];
 
 export const scopeOf = (c: NavCtx): Scope => (c.se ? "service" : c.projectId ? "project" : "org");

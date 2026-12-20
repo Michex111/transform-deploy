@@ -1,4 +1,5 @@
 /** The service console: redeploy and rollback, instances, settings. */
+import type { ServiceEnv } from "../types";
 import { allDeployments, buildOf, db, dep } from "./data";
 import { audit, needs } from "./org";
 import { json, problem, route } from "./router";
@@ -45,9 +46,9 @@ route("GET", `${O}/instances`, ({ p }) => {
   const se = envOf(p[1]!);
   if (!se) return problem(404, "Service not found");
   if (se.service_type === "static") return json({ instance_type: null, cpu: null, memory_bytes: null, deployed: 0, desired: 0, deployment_id: null, instances: [] });
-  const count = se.id === "se-1" ? 2 : 1;
+  const count = Number(settingsOf(se).settings.find((x) => x.key === "run.instances")?.value ?? 1);
   return json({
-    instance_type: "small", cpu: 0.5, memory_bytes: 512 * 2 ** 20, deployed: count, desired: count, deployment_id: null,
+    instance_type: settingsOf(se).settings.find((x) => x.key === "run.instance_type")?.value ?? "small", cpu: 0.5, memory_bytes: 512 * 2 ** 20, deployed: count, desired: count, deployment_id: null,
     instances: Array.from({ length: count }, (_, i) => ({
       instance: i, app: `s-${se.id}${i ? `-${i}` : ""}`, host: `host-${i + 1}`, host_id: `h-${i + 1}`, port: 8000 + i, state: "running", draining: false,
       running_since: new Date(Date.now() - (95 + i) * 60_000).toISOString(), restarts: i === 0 && se.id === "se-1" ? 1 : 0, cpu_pct: 18 + i * 7, memory_bytes: (210 + i * 40) * 2 ** 20,
@@ -55,19 +56,87 @@ route("GET", `${O}/instances`, ({ p }) => {
   });
 });
 
+type Setting = { key: string; kind: "string" | "int" | "number"; doc: string; value: string; from: "override" | "transform.yaml" | "default"; file?: string };
+
+/** What transform.yaml and the defaults say, before any override. */
+function baseSettings(se: { id: string; service_type: string }): Setting[] {
+  if (se.service_type === "static") return [{ key: "static.dir", kind: "string", doc: "Directory of the build output to serve", value: "dist", from: "transform.yaml" }];
+  const yaml = se.id === "se-1";
+  return [
+    { key: "run.instances", kind: "int", doc: "How many copies of the service run (1 to 100, within the plan)", value: yaml ? "2" : "1", from: yaml ? "transform.yaml" : "default" },
+    { key: "run.instance_type", kind: "string", doc: "The size of each instance", value: se.id === "se-3" ? "nano" : "small", from: "transform.yaml" },
+    { key: "run.port", kind: "int", doc: "The port the process listens on", value: "8000", from: "transform.yaml" },
+    { key: "run.command", kind: "string", doc: "The command that starts the process; empty runs the image's own", value: "", from: "default" },
+    { key: "health.timeout", kind: "int", doc: "Seconds a new instance has to answer its health check", value: "30", from: "default" },
+  ];
+}
+export function settingsOf(se: { id: string; service_type: string }) {
+  const ov = db.settingOverrides[se.id] ?? {};
+  const settings = baseSettings(se).map((b): Setting => (b.key in ov ? { ...b, value: ov[b.key]!, from: "override", file: b.from === "transform.yaml" ? b.value : undefined } : { ...b, file: b.from === "transform.yaml" ? b.value : undefined }));
+  return { service_env_id: se.id, version: Object.keys(ov).length, settings, overrides: { ...ov } };
+}
+
 route("GET", `${O}/settings`, ({ p }) => {
   const se = envOf(p[1]!);
   if (!se) return problem(404, "Service not found");
-  const staging = se.environment_name === "staging";
-  const settings = se.service_type === "static"
-    ? [{ key: "static.dir", kind: "string", doc: "Directory of the build output to serve", value: "dist", from: "transform.yaml", file: "transform.yaml" }]
-    : [
-        { key: "run.instances", kind: "int", doc: "How many copies of the service run (1 to 100, within the plan)", value: se.id === "se-1" ? "2" : "1", from: se.id === "se-1" ? "transform.yaml" : "default", file: se.id === "se-1" ? "transform.yaml" : undefined },
-        { key: "run.instance_type", kind: "string", doc: "The size of each instance", value: "small", from: staging ? "override" : "transform.yaml", file: staging ? undefined : "transform.yaml" },
-        { key: "run.port", kind: "int", doc: "The port the process listens on", value: "8000", from: "transform.yaml", file: "transform.yaml" },
-      ];
-  const overrides = Object.fromEntries(settings.filter((s) => s.from === "override").map((s) => [s.key, s.value]));
-  return json({ service_env_id: se.id, version: Object.keys(overrides).length, settings, overrides });
+  return json(settingsOf(se));
+});
+
+route("PATCH", `${O}/settings`, ({ p, body }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const se = envOf(p[1]!);
+  if (!se) return problem(404, "Service not found");
+  const { set = {}, unset = [] } = (body ?? {}) as { set?: Record<string, string>; unset?: string[] };
+  const base = baseSettings(se);
+  const plan = db.plans.find((x) => x.id === db.planId)!;
+  for (const [k, v] of Object.entries(set)) {
+    const def = base.find((b) => b.key === k);
+    if (!def) return problem(422, "Unknown setting", `${k} is not a setting of this service.`);
+    if (def.kind === "int" && !/^\d+$/.test(v) && !(k === "run.command")) return problem(422, "Invalid value", `${k} must be a whole number.`);
+    if (k === "run.instances" && (Number(v) < 1 || Number(v) > 100)) return problem(422, "Invalid value", "run.instances is 1 to 100.");
+    if (k === "run.instances" && Number(v) > plan.limits.max_instances) return problem(402, "Plan limit reached", `Your plan allows ${plan.limits.max_instances} instances.`);
+    if (k === "run.instance_type" && !plan.limits.instance_types.includes(v)) return problem(402, "Not in this plan", `Your plan's instance types are ${plan.limits.instance_types.join(", ")}.`);
+  }
+  const ov = (db.settingOverrides[se.id] ??= {});
+  for (const k of unset) delete ov[k];
+  for (const [k, v] of Object.entries(set)) ov[k] = v;
+  audit("settings.changed", "service_env", se.id, { keys: [...Object.keys(set), ...unset] });
+  let push: string | null = null;
+  if (se.current_deployment_id) {
+    const n = allDeployments().length + 1;
+    const d = dep(`d-${n}`, se.id, se.current_build_id ?? `b-${n}`, "in_progress", se.deployed_sha ?? "0000000", 0, 0, "env_change");
+    (db.deployments[se.id] ??= []).unshift(d);
+    push = `push-settings-${n}`;
+  }
+  return json({ settings: settingsOf(se), push_id: push });
+});
+
+// -- suspend, resume, delete, restore ---------------------------------------------------------------------------------
+const flag = (path: "suspend" | "resume" | "restore", min: "developer" | "admin", apply: (se: ServiceEnv) => Response | void, kind: string) =>
+  route("POST", `${O}/${path}`, ({ p }) => {
+    const deny = needs(min);
+    if (deny) return deny;
+    const se = envOf(p[1]!);
+    if (!se) return problem(404, "Service not found");
+    const bad = apply(se);
+    if (bad) return bad;
+    audit(kind, "service_env", se.id, {});
+    return json(se);
+  });
+flag("suspend", "developer", (se) => (se.deleted ? problem(409, "Service is deleted", "Restore it first.") : se.suspended ? problem(409, "Already suspended", "This service is already stopped.") : void (se.suspended = true)), "service.suspended");
+flag("resume", "developer", (se) => (se.suspended ? void (se.suspended = false) : problem(409, "Not suspended", "This service is running.")), "service.resumed");
+flag("restore", "admin", (se) => (se.deleted ? void (se.deleted = false) : problem(409, "Not deleted", "This service was not deleted.")), "service.restored");
+route("DELETE", `${O}`, ({ p }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  const se = envOf(p[1]!);
+  if (!se) return problem(404, "Service not found");
+  if (se.deleted) return problem(409, "Already deleted", "This service is already deleted.");
+  se.deleted = true;
+  se.suspended = false;
+  audit("service.deleted", "service_env", se.id, {});
+  return json(se);
 });
 
 route("POST", "/api/v1/orgs/{org}/deployments/{id}/cancel", ({ p }) => {

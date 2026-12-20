@@ -166,7 +166,9 @@ function seed() {
     "se-1": { attached: true, origin: "transform.yaml", mount_path: "/data", size_bytes: 5 * GiB, used_bytes: Math.round(4.3 * GiB), used_at: ago(1), host: "host-1", status: "active", delete_after: null, warning: "nearly_full", driver: "local", limit: "soft" },
     "se-3": { attached: false, origin: null, mount_path: "/data", size_bytes: 1 * GiB, used_bytes: Math.round(0.2 * GiB), used_at: ago(60 * 24), host: "host-2", status: "removing", delete_after: new Date(Date.now() + 5 * 86400_000).toISOString(), warning: null, driver: "local", limit: "soft" },
   };
-  return { org, me, projects, disks, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
+  // transform.yaml overrides set from the dashboard, by service env (staging runs a bigger instance than its file says).
+  const settingOverrides: Record<string, Record<string, string>> = { "se-3": { "run.instance_type": "small" } };
+  return { org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
 }
 
 export type Db = ReturnType<typeof seed>;

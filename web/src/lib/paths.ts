@@ -24,5 +24,6 @@ export const paths = {
   env: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/env`,
   domains: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/domains`,
   connect: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/connect`,
+  serviceSettings: (o: string, p: string, s: string, page: "" | "runtime" | "environment" | "advanced" = "") => `/${o}/p/${p}/s/${s}/settings${page ? `/${page}` : ""}`,
   metricsChart: (o: string, p: string, s: string, chart: string) => `/${o}/p/${p}/s/${s}/metrics/${chart}`,
 } as const;

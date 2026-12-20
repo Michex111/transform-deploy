@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, get, post } from "./client";
-import type { Deployment, DiskState, InstancesState, ServiceSettings, ShellTicket } from "./types";
+import type { Deployment, DiskState, InstancesState, ServiceEnv, ServiceSettings, ShellTicket } from "./types";
 
 const se = (org: string, id: string) => `/api/v1/orgs/${encodeURIComponent(org)}/service-envs/${id}`;
 
@@ -57,3 +57,30 @@ export function useDeleteDisk(org: string, serviceEnvId: string | undefined) {
 
 /** A one-use ticket to open a shell in one instance (developer; the plan must include shells). Good for 30 seconds. */
 export const createShellTicket = (org: string, serviceEnvId: string, instance: number) => post<ShellTicket>(`${se(org, serviceEnvId)}/shell-tickets`, { instance });
+
+const refresh = (qc: ReturnType<typeof useQueryClient>, org: string) => Promise.all([qc.invalidateQueries({ queryKey: ["service-envs", org] }), qc.invalidateQueries({ queryKey: ["project", org] }), qc.invalidateQueries({ queryKey: ["events", org] }), qc.invalidateQueries({ queryKey: ["instances", org] })]);
+
+/** Override or restore settings (developer). transform.yaml stays the base. A deployed service is re-resolved so the change takes effect. */
+export function useUpdateSettings(org: string, serviceEnvId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: { set?: Record<string, string>; unset?: string[] }) => api<{ settings: ServiceSettings; push_id?: string | null }>("PATCH", `${se(org, serviceEnvId!)}/settings`, b),
+    onSuccess: (r) => {
+      qc.setQueryData(["settings", org, serviceEnvId], r.settings);
+      return Promise.all([qc.invalidateQueries({ queryKey: ["deployments"] }), qc.invalidateQueries({ queryKey: ["instances", org] }), qc.invalidateQueries({ queryKey: ["events", org] })]);
+    },
+  });
+}
+
+/** Suspend (developer) stops the service; Resume starts it again. Delete (admin) takes it out of use; Restore brings it back. */
+export function useServiceLifecycle(org: string, serviceEnvId: string | undefined) {
+  const qc = useQueryClient();
+  const run = (method: "POST" | "DELETE", action?: string) => api<ServiceEnv>(method, `${se(org, serviceEnvId!)}${action ? `/${action}` : ""}`, method === "POST" ? {} : undefined);
+  const opts = { onSuccess: () => refresh(qc, org) };
+  return {
+    suspend: useMutation({ mutationFn: () => run("POST", "suspend"), ...opts }),
+    resume: useMutation({ mutationFn: () => run("POST", "resume"), ...opts }),
+    remove: useMutation({ mutationFn: () => run("DELETE"), ...opts }),
+    restore: useMutation({ mutationFn: () => run("POST", "restore"), ...opts }),
+  };
+}

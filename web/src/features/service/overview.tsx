@@ -198,6 +198,13 @@ export function ServiceOverviewPage() {
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title={selected?.service_name ?? "Service"} description={selected && <span className="capitalize">{selected.environment_name} · {selected.service_type}</span>} />
 
+      {selected?.suspended && (
+        <div role="status" className="mb-4 flex items-center gap-3 rounded-md bg-amber/10 px-4 py-3 text-amber">
+          <AlertTriangle className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+          <span className="flex-1">This service is suspended. Its addresses answer 503 and deployments wait.</span>
+          <NavLink href={paths.serviceSettings(org, projectId, se, "advanced")} className="underline">Resume in Settings</NavLink>
+        </div>
+      )}
       {stale && (
         <div role="status" className="mb-4 flex items-center gap-3 rounded-md bg-amber/10 px-4 py-3 text-amber">
           <AlertTriangle className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />

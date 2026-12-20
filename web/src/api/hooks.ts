@@ -34,11 +34,12 @@ export const usePushes = (org: string, projectId: string) =>
     staleTime: 60_000,
   });
 
-export const useServiceEnvs = (org: string, projectId: string) =>
+/** The services of a project. Deleted ones are left out unless `includeDeleted` (the settings pages, to offer a restore). */
+export const useServiceEnvs = (org: string, projectId: string, includeDeleted = false) =>
   useQuery({
-    queryKey: ["service-envs", org, projectId],
+    queryKey: ["service-envs", org, projectId, includeDeleted],
     enabled: !!org && !!projectId,
-    queryFn: () => get<{ items: ServiceEnv[] }>(`${o(org)}/projects/${projectId}/service-envs`).then((r) => r.items),
+    queryFn: () => get<{ items: ServiceEnv[] }>(`${o(org)}/projects/${projectId}/service-envs${includeDeleted ? "?include_deleted=true" : ""}`).then((r) => r.items),
   });
 
 /** Deployments poll while any is still running, so the list updates without a reload. */

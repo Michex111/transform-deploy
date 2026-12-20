@@ -42,7 +42,7 @@ route("GET", `${O}/projects/{id}`, ({ p }) => {
   return json({ project: pr, environments: db.environments[pr.id] ?? [], services });
 });
 route("GET", `${O}/projects/{id}/pushes`, ({ p }) => json({ items: pushesFor(p[1]!) }));
-route("GET", `${O}/projects/{id}/service-envs`, ({ p }) => json({ items: db.serviceEnvs[p[1]!] ?? [] }));
+route("GET", `${O}/projects/{id}/service-envs`, ({ p, q }) => json({ items: (db.serviceEnvs[p[1]!] ?? []).filter((e) => !e.deleted || q.get("include_deleted") === "true") }));
 route("GET", `${O}/service-envs/{id}/deployments`, ({ p }) => json({ items: db.deployments[p[1]!] ?? [] }));
 route("GET", `${O}/deployments/{id}`, ({ p }) => {
   const d = allDeployments().find((x) => x.id === p[1]);

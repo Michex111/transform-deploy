@@ -36,3 +36,19 @@ export function ProjectSettingsPanel({ onBack }: { onBack: () => void }) {
     />
   );
 }
+
+export function ServiceSettingsPanel({ onBack }: { onBack: () => void }) {
+  const { org = "", projectId = "", se = "" } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string };
+  return (
+    <LinksPanel
+      title="Settings"
+      onBack={onBack}
+      links={[
+        { label: "General", href: paths.serviceSettings(org, projectId, se), exact: true },
+        { label: "Runtime", href: paths.serviceSettings(org, projectId, se, "runtime") },
+        { label: "Environment", href: paths.serviceSettings(org, projectId, se, "environment") },
+        { label: "Advanced", href: paths.serviceSettings(org, projectId, se, "advanced") },
+      ]}
+    />
+  );
+}

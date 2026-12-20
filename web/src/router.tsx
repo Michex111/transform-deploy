@@ -13,6 +13,7 @@ import { AuditPage } from "@/features/org/audit";
 import { MembersPage } from "@/features/org/members";
 import { OrgSettingsPage } from "@/features/org/settings";
 import { UsagePage } from "@/features/org/usage";
+import { ServiceAdvancedPage, ServiceEnvironmentPage, ServiceGeneralPage, ServiceRuntimePage } from "@/features/service-settings/pages";
 import { ConnectPage } from "@/features/connect/connect";
 import { DomainsPage } from "@/features/domains/domains";
 import { EnvPage } from "@/features/env/env";
@@ -146,11 +147,18 @@ const connect = createRoute({ getParentRoute: () => service, path: "connect", st
 const envPage = createRoute({ getParentRoute: () => service, path: "env", staticData: { title: "Environment Variables" }, component: EnvPage });
 const domainsPage = createRoute({ getParentRoute: () => service, path: "domains", staticData: { title: "Domains" }, component: DomainsPage });
 
+const svcSettings = createRoute({ getParentRoute: () => service, path: "settings", component: Outlet });
+const svcPanel = { title: "Settings", panel: "service-settings" } as const;
+const svcSettingsGeneral = createRoute({ getParentRoute: () => svcSettings, path: "/", staticData: svcPanel, component: ServiceGeneralPage });
+const svcSettingsRuntime = createRoute({ getParentRoute: () => svcSettings, path: "runtime", staticData: svcPanel, component: ServiceRuntimePage });
+const svcSettingsEnvironment = createRoute({ getParentRoute: () => svcSettings, path: "environment", staticData: svcPanel, component: ServiceEnvironmentPage });
+const svcSettingsAdvanced = createRoute({ getParentRoute: () => svcSettings, path: "advanced", staticData: svcPanel, component: ServiceAdvancedPage });
+
 const tree = root.addChildren([
   login,
   signup,
   design,
-  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, projectActivity, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage])])])]),
+  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, projectActivity, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced])])])])]),
 ]);
 
 export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", history });
