@@ -524,6 +524,7 @@ Every phase follows the same pattern:
   - Reordering persists.
 
 ### Phase 17: Analytics and Speed Insights
+- **Built** as planned except: no UTM Parameters tab and no events, the feature cards are a grid rather than a carousel, Speed Insights has no map (a Countries list only), and there is no environment select (a service environment is one environment).
 - **Analytics:** the disabled hero with the faded demo preview, then Enable (gated on plan), then the dashboard (KPI tabs, chart, five bar-list cards, filter chips in the URL).
 - **Speed Insights:** the Get Started card (framework select, steps, code tabs), the Desktop/Mobile toggle, the metric cards, the detail panel with percentile toggles and thresholds, the Routes/Paths three-column lists, and Countries.
 - **Mock:** `GET/PUT analytics/config`, `GET analytics?…`, `GET/PUT insights/config`, `GET insights?device&metric&pct`.

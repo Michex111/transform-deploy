@@ -288,3 +288,18 @@ Planned in `PLATFORM_PLAN.md`; the pages arrive in phases 13 to 20. Phase 12 add
   Import CSV; the buttons also wait until the limit has loaded, so they never flash enabled.
 - **Purge** reveals fields per kind (tags, paths, or a cache layer for "All content"); "All content" asks to confirm first.
 - **Order sheets** (`OrderSheet`) list a rail of numbered stages: Routing Order and Cache Order.
+
+## Analytics and Speed Insights (phase 17)
+
+- **Off is a page, not an error.** While a service has either turned off, its page explains it. Analytics shows the pitch,
+  six feature cards and the whole dashboard faded behind a "Demo Data" badge (`inert`, hidden from assistive tech, not
+  clickable). Speed Insights shows "Get Started": a framework select, a code card and three numbered steps. Both gate Enable on
+  admin and the plan, with an `UpsellBanner` on a plan that lacks it.
+- **Click to filter.** Every row of the Analytics cards is a button. A click adds a chip (`?filter=country:US,page:%2Fpricing`);
+  a chip removes itself, "Clear all" removes them all. One value per dimension.
+- **A metric is a pressed button.** In Speed Insights each metric card is `aria-pressed`, the active one has a left accent,
+  and the panel on the right follows it. Device, percentile, navigation type and metric all live in the URL.
+- **Score bands everywhere.** Red under 50, amber 50 to 90, teal over 90: the ring, the distribution bar under each card, and the
+  three Routes/Paths columns use the same colors (`RATING_COLOR`).
+- **Data stays on screen while it changes** (`placeholderData: keepPreviousData`), so switching device or metric does not flash
+  a skeleton.

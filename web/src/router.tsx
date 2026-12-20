@@ -34,7 +34,9 @@ import type { MetricsSearch } from "@/lib/metrics";
 import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
 import { MetricsChartPage } from "@/features/metrics/chart-page";
 import { NotebookPage } from "@/features/observability/notebooks";
+import { AnalyticsPage } from "@/features/analytics/analytics";
 import { CDN_PAGES, CDN_SUBPAGES } from "@/features/cdn/pages";
+import { SpeedInsightsPage } from "@/features/insights/insights";
 import { FIREWALL_PAGES } from "@/features/firewall/pages";
 import { OBSERVABILITY_PAGES } from "@/features/observability/pages";
 import { TracesPage } from "@/features/traces/traces";
@@ -188,7 +190,9 @@ const platformPanels = (Object.entries(PLATFORM_PANELS) as [PanelId, PanelSpec][
 const orgPlatform = [...placeholders(org, "org", platformPanels, [["stores", "Storage"], ["drives", "Drives"]]), notebookDetail(org)];
 const projectPlatform = placeholders(project, "org", [], [["stores", "Storage"], ["daemons", "Daemons"]]);
 const cdnSubpages: AnyRoute[] = CDN_SUBPAGES.map((c) => createRoute({ getParentRoute: () => service, path: `cdn/${c.path}`, staticData: { title: c.crumb[c.crumb.length - 1]!, panel: "cdn", crumb: c.crumb }, component: c.component as () => ReactElement }));
-const servicePlatform = [...placeholders(service, "service", platformPanels, [["analytics", "Analytics"], ["speed-insights", "Speed Insights"]]), ...cdnSubpages, tracesRoute, instanceChart, routeDetail, notebookDetail(service)];
+const analyticsRoute = createRoute({ getParentRoute: () => service, path: "analytics", staticData: { title: "Analytics" }, component: AnalyticsPage });
+const insightsRoute = createRoute({ getParentRoute: () => service, path: "speed-insights", staticData: { title: "Speed Insights" }, component: SpeedInsightsPage });
+const servicePlatform = [...placeholders(service, "service", platformPanels), ...cdnSubpages, analyticsRoute, insightsRoute, tracesRoute, instanceChart, routeDetail, notebookDetail(service)];
 
 const tree = root.addChildren([
   login,

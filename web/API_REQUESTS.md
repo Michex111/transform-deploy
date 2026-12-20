@@ -308,7 +308,36 @@ Redirects and routing rules take effect at once. Nothing is staged and nothing n
 - **Not built:** the dotted world map, rule hit counts, "Case Sensitive" per condition (it is per rule), version history with
   restore, cache purge by environment (a service environment is already one environment).
 
-### 6.8 Not planned yet, listed so nobody is surprised
+### 6.8 Web Analytics and Speed Insights (phase 17): `/api/v1/orgs/{org}/service-envs/{id}/...`
+
+Both are per service environment, off until an admin turns them on, and need a plan that includes them
+(`platform-limits`: `analytics`, `speed_insights`).
+
+| Endpoint | Role | Body / query | Answer |
+|---|---|---|---|
+| `GET analytics/config`, `GET insights/config` | viewer | | `{enabled, since}` (`since`: when it was last turned on; nothing is counted before it). |
+| `PUT analytics/config`, `PUT insights/config` | admin | `{enabled: bool}` | The config. 409 "… is part of Pro." when turning on without the plan; turning off is always allowed. Written to the org audit log (`analytics.enable`, `insights.disable`, …). |
+| `GET analytics` | viewer | `from, to` (epoch seconds), `filter=dim:value,dim:value` (values URI-encoded) | 409 while off. `{from, to, totals{visitors, page_views, bounce_rate}, previous{…same, for the period just before, for the change pills}, series[{t, …totals}], rows{page, route, hostname, referrer, country, device, browser, os: [{key, visitors}]}}`; rows are the top 10 by visitors. Filters are ANDed. |
+| `GET insights` | viewer | `from, to, device=desktop\|mobile, metric=res\|fcp\|lcp\|inp\|cls\|ttfb, pct=75\|90\|95\|99, nav=all\|hard\|soft` | 409 while off. `{samples, metrics[{id, value, score, dist{good, ni, poor}}], series[{t, value\|null}], routes[], paths[], countries[] : {key, value, score, samples}}`. `value` is at the chosen percentile; `series`, `routes`, `paths` and `countries` are for the chosen `metric`. |
+
+- **Analytics needs no script.** The routers already log every request, so a visitor is a client address plus its User-Agent,
+  a page view is a successful GET for something that is not a file, and bots and `curl` are left out. A session (for the
+  bounce rate) is one visitor on one day; a bounce is a session with one page view. The mock cannot tell (its stream is
+  thinned), so it counts a seeded 45% of sessions as bounces. Device, browser and OS come from the User-Agent. Referrers are
+  the host of the `Referer` header, or "Direct". UTM parameters, events and flags are not built.
+- **Speed Insights needs a beacon.** A page loads `/_transform/insights.js` (the edge serves it; there is nothing to
+  install), which reports `{route, path, nav: hard|soft, device, fcp, lcp, inp, cls, ttfb}` once per page view to an
+  endpoint the router exposes. The control plane stores the reports (or digests per route/device/country/hour) and answers
+  percentiles. The mock makes one report per page view up from a per-route base speed.
+- **Scoring** (`web/src/lib/insights.ts`, mirrored by the mock): each timing has a good and a poor limit (LCP 2.5s / 4s, FCP
+  1.8s / 3s, INP 200ms / 500ms, CLS 0.1 / 0.25, TTFB 0.8s / 1.8s). Score is 90 to 100 up to good, 50 to 90 up to poor, then
+  under 50. RES is the weighted score of the five 75th-percentile values (LCP 30%, INP 30%, FCP 15%, CLS 15%, TTFB 10%).
+  The dashboard's three columns (Poor under 50, Needs Improvement 50 to 90, Great over 90) use the same bands, so the
+  server must send `score` computed this way.
+- **Not built:** analytics custom events, UTM and flags, a world map in Speed Insights, per-environment selection (a service
+  environment is one environment), a data-retention setting.
+
+### 6.9 Not planned yet, listed so nobody is surprised
 
 Staged firewall configuration with publish and discard, cache purge, redirects and routing rules, a vitals beacon, OTLP
 ingest for traces, blob stores, and sandbox machines (on top of `internal/microvm`). Each is described in the phase that
