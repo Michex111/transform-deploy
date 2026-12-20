@@ -1,9 +1,10 @@
-import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
+import { NavLink } from "@/components/app/nav-link";
 import { ChartCard } from "@/components/app/chart-card";
 import { PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { number } from "@/lib/format";
+import { paths } from "@/lib/paths";
 import { avg, CHARTS, chartRows, last, type ChartDef } from "@/lib/metrics";
 import type { MetricSeries } from "@/api/types";
 import { MetricsControls, useMetricsView } from "./shared";
@@ -19,10 +20,14 @@ export function seriesValues(def: ChartDef, by: Map<string, MetricSeries>) {
 
 export function MetricsPage() {
   const v = useMetricsView(CHARTS);
+  const q = new URLSearchParams();
+  if (v.range.value !== "1h") q.set("range", v.range.value);
+  if (v.instance !== undefined) q.set("instance", String(v.instance));
+  const tail = q.size ? `?${q}` : "";
   const by = new Map<string, MetricSeries>((v.q.data?.series ?? []).map((s) => [s.name, s]));
   return (
     <div className="mx-auto max-w-6xl p-6">
-      <PageHeader title="Metrics" description="Resource use and traffic for the selected service." actions={<MetricsControls org={v.org} serviceEnvId={v.selected?.id} range={v.range.value} instance={v.instance} />} />
+      <PageHeader title="Instances" description="Resource use and traffic for the selected service." actions={<MetricsControls org={v.org} serviceEnvId={v.selected?.id} instance={v.instance} />} />
       <div className="grid gap-4 md:grid-cols-2">
         {v.loading
           ? CHARTS.map((c) => <Skeleton key={c.id} className="h-60" />)
@@ -37,9 +42,9 @@ export function MetricsPage() {
                 yFormat={(x) => number(x, c.unit)}
                 series={seriesValues(c, by)}
                 action={
-                  <Link to="/$org/p/$projectId/s/$se/metrics/$chart" params={{ org: v.org, projectId: v.projectId, se: v.se, chart: c.id }} search={{ range: v.range.value === "1h" ? undefined : v.range.value, instance: v.instance }} aria-label={`Open ${c.title}`} className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg">
+                  <NavLink href={`${paths.metricsChart(v.org, v.projectId, v.se, c.id)}${tail}`} aria-label={`Open ${c.title}`} className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg">
                     <ChevronRight className="size-4" strokeWidth={1.5} />
-                  </Link>
+                  </NavLink>
                 }
               />
             ))}

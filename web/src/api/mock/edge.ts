@@ -9,6 +9,8 @@ import { db } from "./data";
 import { json, problem, route } from "./router";
 
 export interface EdgeSample {
+  /** The service environment that served it. */
+  service: string;
   /** Epoch milliseconds. */
   t: number;
   host: string;
@@ -122,6 +124,7 @@ export function edgeSamples(seId: string, from: number, to: number, now = Date.n
       const cache = rt.cacheable ? pick(r, ["HIT", "MISS", "BYPASS"] as const, [78, 18, 4]) : "BYPASS";
       const [asn, as_name] = bot ? ASNS[0] : pick(r, ASNS);
       out.push({
+        service: seId,
         t: b + Math.floor(r() * step),
         host: prof.host,
         path: pick(r, rt.sample),
@@ -147,13 +150,67 @@ export function edgeSamples(seId: string, from: number, to: number, now = Date.n
   return out.sort((a, b) => a.t - b.t);
 }
 
-export const GROUPS = ["route", "path", "host", "method", "status", "ip", "country", "as_name", "ua", "bot", "referrer", "router", "cache"] as const;
+export const GROUPS = ["route", "path", "host", "method", "status", "ip", "country", "as_name", "ua", "bot", "referrer", "router", "cache", "service"] as const;
 export type EdgeGroup = (typeof GROUPS)[number];
-const keyOf = (s: EdgeSample, g: EdgeGroup): string => (g === "bot" ? (s.bot?.name ?? "—") : g === "status" ? String(s.status) : g === "referrer" ? (s.referrer ?? "Direct") : String(s[g]));
+export const envLabel = (seId: string) => {
+  const e = Object.values(db.serviceEnvs).flat().find((x) => x.id === seId);
+  return e ? `${e.service_name} · ${e.environment_name}` : seId;
+};
+/** The value of a dimension for a sample, as text (what grouping and filtering compare). */
+export const dimValue = (s: EdgeSample, g: EdgeGroup): string => (g === "bot" ? (s.bot?.name ?? "") : g === "status" ? String(s.status) : g === "referrer" ? (s.referrer ?? "Direct") : g === "service" ? envLabel(s.service) : String(s[g]));
 const p75 = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.ceil(xs.length * 0.75) - 1)]! : 0);
+
+/** The request series over a range and the biggest values of one dimension. Used by the per-service and the org endpoints. */
+export function summarize(samples: EdgeSample[], from: number, to: number, group: EdgeGroup, limit: number) {
+  const buckets = 48;
+  const step = Math.max(60_000, Math.ceil((to - from) / buckets / 60_000) * 60_000);
+  const series = Array.from({ length: Math.ceil((to - from) / step) }, (_, i) => ({ t: Math.floor((from + i * step) / 1000), requests: 0, s2xx: 0, s3xx: 0, s4xx: 0, s5xx: 0, hit: 0, miss: 0, bypass: 0, bytes_out: 0, bytes_in: 0 }));
+  const groups = new Map<string, { ref: string; requests: number; errors: number; cached: number; miss: number; bypass: number; bytes_out: number; bytes_in: number; ms: number[]; series: number[] }>();
+  let total = 0;
+  for (const s of samples) {
+    const b = series[Math.min(series.length - 1, Math.floor((s.t - from) / step))]!;
+    b.requests += s.w;
+    b[`s${Math.floor(s.status / 100)}xx` as "s2xx"] += s.w;
+    b[s.cache === "HIT" ? "hit" : s.cache === "MISS" ? "miss" : "bypass"] += s.w;
+    b.bytes_out += s.bytes_out * s.w;
+    b.bytes_in += s.bytes_in * s.w;
+    total += s.w;
+    const k = dimValue(s, group);
+    const g = groups.get(k) ?? { ref: group === "service" ? s.service : "", requests: 0, errors: 0, cached: 0, miss: 0, bypass: 0, bytes_out: 0, bytes_in: 0, ms: [], series: new Array(12).fill(0) as number[] };
+    g.requests += s.w;
+    if (s.status >= 500) g.errors += s.w;
+    if (s.cache === "HIT") g.cached += s.w;
+    else if (s.cache === "MISS") g.miss += s.w;
+    else g.bypass += s.w;
+    g.bytes_out += s.bytes_out * s.w;
+    g.bytes_in += s.bytes_in * s.w;
+    g.ms.push(s.ms);
+    g.series[Math.min(11, Math.floor(((s.t - from) / (to - from)) * 12))]! += s.w;
+    groups.set(k, g);
+  }
+  return {
+    from: Math.floor(from / 1000),
+    to: Math.floor(to / 1000),
+    step: step / 1000,
+    total,
+    series,
+    group,
+    groups: [...groups.entries()].map(([key, g]) => ({ key, ref: g.ref || undefined, requests: g.requests, errors: g.errors, cached: g.cached, miss: g.miss, bypass: g.bypass, bytes_out: g.bytes_out, bytes_in: g.bytes_in, p75_ms: p75(g.ms), series: g.series })).sort((a, b) => b.requests - a.requests).slice(0, limit),
+  };
+}
 
 const O = "/api/v1/orgs/{org}/service-envs/{id}";
 const known = (id: string) => Object.values(db.serviceEnvs).flat().some((e) => e.id === id);
+
+/** Reads `from`, `to` (epoch seconds), `group` and `limit` the way both summary endpoints take them. */
+export function summaryArgs(q: URLSearchParams, now = Date.now()): { from: number; to: number; group: EdgeGroup; limit: number } | Response {
+  const to = q.get("to") ? Number(q.get("to")) * 1000 : now;
+  const from = q.get("from") ? Number(q.get("from")) * 1000 : to - 12 * 60 * MIN;
+  if (!(to > from)) return problem(400, "Bad range", "to must be after from");
+  const group = (q.get("group") ?? "route") as EdgeGroup;
+  if (!GROUPS.includes(group)) return problem(400, "Unknown group", `group must be one of ${GROUPS.join(", ")}`);
+  return { from, to, group, limit: Math.min(Number(q.get("limit") ?? 50) || 50, 200) };
+}
 
 /**
  * GET …/edge/summary?from&to&group&limit: the request series over the range and the biggest values of one dimension.
@@ -162,42 +219,7 @@ const known = (id: string) => Object.values(db.serviceEnvs).flat().some((e) => e
 route("GET", `${O}/edge/summary`, ({ p, q }) => {
   if (!known(p[1]!)) return problem(404, "Service environment not found");
   const now = Date.now();
-  const to = q.get("to") ? Number(q.get("to")) * 1000 : now;
-  const from = q.get("from") ? Number(q.get("from")) * 1000 : to - 12 * 60 * MIN;
-  if (!(to > from)) return problem(400, "Bad range", "to must be after from");
-  const group = (q.get("group") ?? "route") as EdgeGroup;
-  if (!GROUPS.includes(group)) return problem(400, "Unknown group", `group must be one of ${GROUPS.join(", ")}`);
-  const limit = Math.min(Number(q.get("limit") ?? 50) || 50, 200);
-  const samples = edgeSamples(p[1]!, from, to, now);
-
-  const buckets = 48;
-  const step = Math.max(60_000, Math.ceil((to - from) / buckets / 60_000) * 60_000);
-  const series = Array.from({ length: Math.ceil((to - from) / step) }, (_, i) => ({ t: Math.floor((from + i * step) / 1000), requests: 0, s2xx: 0, s3xx: 0, s4xx: 0, s5xx: 0, hit: 0, miss: 0, bypass: 0, bytes_out: 0 }));
-  const groups = new Map<string, { requests: number; errors: number; cached: number; ms: number[]; series: number[] }>();
-  let total = 0;
-  for (const s of samples) {
-    const b = series[Math.min(series.length - 1, Math.floor((s.t - from) / step))]!;
-    b.requests += s.w;
-    b[`s${Math.floor(s.status / 100)}xx` as "s2xx"] += s.w;
-    b[s.cache === "HIT" ? "hit" : s.cache === "MISS" ? "miss" : "bypass"] += s.w;
-    b.bytes_out += s.bytes_out * s.w;
-    total += s.w;
-    const k = keyOf(s, group);
-    const g = groups.get(k) ?? { requests: 0, errors: 0, cached: 0, ms: [], series: new Array(12).fill(0) as number[] };
-    g.requests += s.w;
-    if (s.status >= 500) g.errors += s.w;
-    if (s.cache === "HIT") g.cached += s.w;
-    g.ms.push(s.ms);
-    g.series[Math.min(11, Math.floor(((s.t - from) / (to - from)) * 12))]! += s.w;
-    groups.set(k, g);
-  }
-  return json({
-    from: Math.floor(from / 1000),
-    to: Math.floor(to / 1000),
-    step: step / 1000,
-    total,
-    series,
-    group,
-    groups: [...groups.entries()].map(([key, g]) => ({ key, requests: g.requests, errors: g.errors, cached: g.cached, p75_ms: p75(g.ms), series: g.series })).sort((a, b) => b.requests - a.requests).slice(0, limit),
-  });
+  const a = summaryArgs(q, now);
+  if (a instanceof Response) return a;
+  return json(summarize(edgeSamples(p[1]!, a.from, a.to, now), a.from, a.to, a.group, a.limit));
 });

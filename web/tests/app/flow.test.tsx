@@ -40,7 +40,7 @@ describe("signed out", () => {
 });
 
 describe("signed in", () => {
-  it("goes from sign-in through projects, a deployment's build log, runtime logs and metrics", async () => {
+  it("goes from sign-in through projects, a deployment's build log, runtime logs and observability", async () => {
     const user = userEvent.setup();
     const router = open("/login?return_to=%2Facme");
     await user.click(await screen.findByRole("button", { name: /Continue with Transform ID/ }));
@@ -77,10 +77,10 @@ describe("signed in", () => {
     expect(await screen.findByRole("table", { name: "Runtime logs" })).toBeInTheDocument();
     expect(await screen.findAllByRole("row")).not.toHaveLength(0);
 
-    // Metrics: the sidebar is showing the Logs panel, so go Back to the root list first.
+    // Observability: the sidebar is showing the Logs panel, so go Back to the root list first.
     await user.click(screen.getByRole("button", { name: "Back" }));
-    await user.click(nav().getByRole("link", { name: "Metrics" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Metrics" })).toBeInTheDocument();
-    expect(await screen.findByRole("region", { name: "Latency" })).toBeInTheDocument();
+    await user.click(nav().getByRole("link", { name: "Observability" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Observability" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Edge Requests" })).toBeInTheDocument();
   });
 });

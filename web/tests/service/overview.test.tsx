@@ -131,7 +131,7 @@ describe("cards", () => {
     expect((await within(activity).findAllByRole("listitem")).length).toBeGreaterThan(1);
     expect(within(activity).getByRole("link", { name: "View all" })).toHaveAttribute("href", "/acme/p/p-1/activity");
     expect(within(screen.getByRole("region", { name: "Domains" })).getByText("api.storefront.acme.app")).toBeInTheDocument();
-    expect(within(screen.getByRole("main")).getByRole("link", { name: "Metrics" })).toHaveAttribute("href", "/acme/p/p-1/s/se-1/metrics"); // the card, not the sidebar
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Metrics" })).toHaveAttribute("href", "/acme/p/p-1/s/se-1/observability/instances"); // the card, not the sidebar
   });
 
   it("a static site has no instances", async () => {
@@ -153,7 +153,7 @@ describe("service navigation", () => {
     openApp("/acme/p/p-1/s/se-1");
     await card();
     const nav = within(screen.getByRole("navigation", { name: "Main", hidden: true }));
-    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Deployments", "Logs", "Traces", "Analytics", "Speed Insights", "Metrics", "Observability", "Firewall", "CDN", "Compute", "Disk", "Shell", "Connect", "Environment Variables", "Domains", "Settings"]);
+    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Deployments", "Logs", "Traces", "Analytics", "Speed Insights", "Observability", "Firewall", "CDN", "Compute", "Disk", "Shell", "Connect", "Environment Variables", "Domains", "Settings"]);
     expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     expect(nav.getByRole("link", { name: "Deployments" })).not.toHaveAttribute("aria-current");
   });

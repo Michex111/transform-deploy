@@ -189,7 +189,38 @@ and which router answered. A client IP should be stored hashed or truncated unle
 blob stores; sandboxes; `pro_ranges`; `observability_plus`; `analytics`; `speed_insights`. These could instead be new keys of
 the existing plan `limits`; the mock keeps them apart so the generated types do not change.
 
-### 6.3 Not planned yet, listed so nobody is surprised
+### 6.4 Observability (phase 13): `/api/v1/orgs/{org}/observability/...`
+
+All of it is computed from the per-request records of 6.1. The mock does the same over its fake traffic
+(`web/src/api/mock/observability.ts`). `from` and `to` are epoch seconds. A `service_env` narrows to one service
+environment; `env` narrows to the environments with that name; neither means every service of the org.
+
+| Endpoint | Body or query | Answer |
+|---|---|---|
+| `GET summary` | `from, to, group, limit, service_env?, env?` | The 6.1 summary across the services in scope, plus `environments` (the names that exist, for the select). With `group=service` each group carries `ref` (the service environment id) and `project_id`, so a row can open that service; a service with no traffic still has a row. |
+| `POST query` | `{metric, agg, by[], filter, service_env?, env?, from, to}` | `{metric, agg, by, from, to, step, ts[], rows[{key{dim:value}, total, values[]}]}`, at most 50 rows, largest first. |
+| `GET/POST notebooks`, `GET/PUT/DELETE notebooks/{id}` | `{name, cells[{id, title, query}]}` | A notebook is a name and a list of saved queries. 403 if the plan has none, 409 at the plan's count. |
+| `GET/POST alerts`, `PATCH/DELETE alerts/{id}` | `{name, query, window_min, op: gt\|lt, threshold}`; PATCH `{enabled}` | A rule with `state` (`ok`, `firing`, `disabled`) and `value` (the number over the window when last checked). |
+
+- **Metrics** the query accepts: `requests`, `errors` (5xx), `latency` (ms), `bytes_out`, `bytes_in`, `cache_hits`.
+  **Aggregations**: only `sum` for counts and bytes; `avg, min, max, p75, p95, p99` for latency. Anything else is a 400.
+- **`by`**: up to three of `service, route, path, host, method, status, cache, country, as_name, ua, bot, referrer, router, ip`.
+- **`filter`**: ORed groups of ANDed conditions `{attr, op, value}`, `op` being one of `eq, neq, in, nin, contains,
+  ncontains, starts, ends, regex, exists` (a list for `in`/`nin` is comma-separated). The dashboard also reads and writes the
+  filter as text, e.g. `status:500 route:/v1/orders OR status:429`, in the page's URL; the server only sees the groups.
+- **Alerts raise an event.** When a rule goes from not firing to firing the control plane writes an `alert.fired` event
+  (`project_id` and `service_env_id` of the rule's service if it has one; payload `{alert_id, alert, summary, value,
+  threshold}`). It is *not in the generated `EventKind` yet*: add it, and add it to the notification kinds so it reaches the
+  bell. The dashboard already treats it as one (`lib/events.ts`, `lib/notifications.ts`). Rules need a checker that runs at
+  least every minute; the mock checks when the list is read.
+- **Plan gates** (6.2): ranges past 12 hours and custom queries need `observability_plus`; notebooks and alerts need a
+  non-zero count in `limits`.
+
+The Instances page keeps using the existing `GET .../metrics` (CPU, memory, restarts, latency, network per instance); only
+the page moved from `/metrics` to `/observability/instances`. The Disks, Sandboxes and Blob rows are placeholders until the
+phases that make those resources.
+
+### 6.5 Not planned yet, listed so nobody is surprised
 
 Staged firewall configuration with publish and discard, cache purge, redirects and routing rules, a vitals beacon, OTLP
 ingest for traces, blob stores, and sandbox machines (on top of `internal/microvm`). Each is described in the phase that

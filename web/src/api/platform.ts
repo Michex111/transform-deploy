@@ -34,12 +34,20 @@ export interface EdgeBucket {
   miss: number;
   bypass: number;
   bytes_out: number;
+  bytes_in: number;
 }
 export interface EdgeGroupRow {
   key: string;
+  /** For service groups, the service environment (and its project) the row is about. */
+  ref?: string;
+  project_id?: string;
   requests: number;
   errors: number;
   cached: number;
+  miss: number;
+  bypass: number;
+  bytes_out: number;
+  bytes_in: number;
   p75_ms: number;
   /** Twelve counts across the range, for the trend beside the number. */
   series: number[];
@@ -53,7 +61,7 @@ export interface EdgeSummary {
   group: string;
   groups: EdgeGroupRow[];
 }
-export type EdgeGroup = "route" | "path" | "host" | "method" | "status" | "ip" | "country" | "as_name" | "ua" | "bot" | "referrer" | "router" | "cache";
+export type EdgeGroup = "service" | "route" | "path" | "host" | "method" | "status" | "ip" | "country" | "as_name" | "ua" | "bot" | "referrer" | "router" | "cache";
 
 /**
  * What the edge served a service environment over a range: the request series and the biggest values of one dimension.

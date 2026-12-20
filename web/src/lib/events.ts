@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, ArrowUpCircle, Ban, CheckCircle2, CircleDot, HardDrive, Pause, Play, RefreshCw, Rocket, Settings, SkipForward, Terminal, Trash2, Undo2, XCircle } from "lucide-react";
+import { AlertTriangle, Siren, ArrowUpCircle, Ban, CheckCircle2, CircleDot, HardDrive, Pause, Play, RefreshCw, Rocket, Settings, SkipForward, Terminal, Trash2, Undo2, XCircle } from "lucide-react";
 import type { ApiEvent } from "@/api/types";
 
 export type Tone = "ok" | "bad" | "warn" | "info" | "muted";
@@ -17,11 +17,12 @@ export const EVENT_GROUPS: { id: string; label: string; prefixes: string[] }[] =
   { id: "service", label: "Services", prefixes: ["service.", "settings."] },
   { id: "disk", label: "Disk", prefixes: ["disk."] },
   { id: "shell", label: "Shell", prefixes: ["shell."] },
+  { id: "alerts", label: "Alerts", prefixes: ["alert."] },
   { id: "org", label: "Organization", prefixes: ["org."] },
 ];
 
 const ALL_KINDS: string[] = [
-  "deploy.started", "deploy.succeeded", "deploy.failed", "deploy.canceled", "deploy.skipped",
+  "alert.fired", "deploy.started", "deploy.succeeded", "deploy.failed", "deploy.canceled", "deploy.skipped",
   "org.plan_changed", "org.suspended", "org.resumed", "settings.changed",
   "service.suspended", "service.resumed", "service.deleted", "service.restored",
   "instance.crashed", "instance.oom", "instance.restarted", "instance.unhealthy",
@@ -41,6 +42,8 @@ const str = (v: unknown) => (typeof v === "string" ? v : undefined);
  */
 export function describeEvent(e: ApiEvent): EventView {
   const p = e.payload ?? {};
+  // Not in the generated list of kinds yet (see API_REQUESTS.md); written as text so the type check does not mind.
+  if ((e.kind as string) === "alert.fired") return { icon: Siren, tone: "bad", text: `Alert “${str(p.alert) ?? "alert"}” fired${str(p.summary) ? `: ${str(p.summary)}` : ""}` };
   switch (e.kind) {
     case "deploy.started": return { icon: Rocket, tone: "info", text: `Deployment started${str(p.message) ? `: ${str(p.message)}` : ""}` };
     case "deploy.succeeded": return { icon: CheckCircle2, tone: "ok", text: `Deployment is live${str(p.message) ? `: ${str(p.message)}` : ""}` };

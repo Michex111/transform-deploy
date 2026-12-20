@@ -4,7 +4,7 @@ import type { ApiEvent } from "@/api/types";
 import { followEvents } from "@/lib/stream";
 
 /** What is worth a person's attention: things that broke or are about to. (The timeline has the rest.) */
-export const NOTIFY_KINDS = ["deploy.failed", "instance.crashed", "instance.oom", "instance.unhealthy", "disk.nearly_full", "disk.full", "disk.host_unavailable", "org.suspended"];
+export const NOTIFY_KINDS = ["alert.fired", "deploy.failed", "instance.crashed", "instance.oom", "instance.unhealthy", "disk.nearly_full", "disk.full", "disk.host_unavailable", "org.suspended"];
 
 interface Marks {
   read: number[];

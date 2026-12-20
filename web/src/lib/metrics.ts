@@ -61,15 +61,8 @@ export const CHARTS: ChartDef[] = [
 export const chartById = (id: string | undefined) => CHARTS.find((c) => c.id === id);
 export const GROUPS = ["Compute", "Traffic", "Latency", "Network"] as const;
 
-export const METRIC_RANGES = [
-  { value: "1h", label: "Last hour", seconds: 3600, start: "1h ago" },
-  { value: "6h", label: "Last 6 hours", seconds: 21600, start: "6h ago" },
-  { value: "24h", label: "Last 24 hours", seconds: 86400, start: "24h ago" },
-  { value: "7d", label: "Last 7 days", seconds: 604800, start: "7d ago" },
-] as const;
-export type MetricRange = (typeof METRIC_RANGES)[number]["value"];
-export interface MetricsSearch { range?: MetricRange; instance?: number }
-export const rangeOf = (v: string | undefined) => METRIC_RANGES.find((r) => r.value === v) ?? METRIC_RANGES[0];
+/** The page also has a `?range=` (see lib/timerange.ts); the instance narrows every chart to one. */
+export interface MetricsSearch { instance?: number }
 
 export interface SeriesStats { min: number; avg: number; p95: number; max: number; last: number }
 /** Min, average, 95th percentile, max and latest of what was measured (nulls are gaps, not zeros). */

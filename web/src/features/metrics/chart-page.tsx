@@ -1,11 +1,13 @@
-import { Link, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { ChevronLeft, FileQuestion } from "lucide-react";
+import { NavLink } from "@/components/app/nav-link";
 import { ChartCard } from "@/components/app/chart-card";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { number } from "@/lib/format";
+import { paths } from "@/lib/paths";
 import { chartById, chartRows, stats } from "@/lib/metrics";
 import type { MetricSeries } from "@/api/types";
 import { seriesValues } from "./metrics";
@@ -18,13 +20,15 @@ export function MetricsChartPage() {
   const v = useMetricsView(def ? [def] : []);
   if (!def) return <EmptyState icon={<FileQuestion strokeWidth={1.5} />} title="No such chart">{`There is no metric called “${chart}”.`}</EmptyState>;
   const by = new Map<string, MetricSeries>((v.q.data?.series ?? []).map((s) => [s.name, s]));
-  const search = { range: v.range.value === "1h" ? undefined : v.range.value, instance: v.instance };
+  const q = new URLSearchParams();
+  if (v.range.value !== "1h") q.set("range", v.range.value);
+  if (v.instance !== undefined) q.set("instance", String(v.instance));
   return (
     <div className="mx-auto max-w-6xl p-6">
-      <Link to="/$org/p/$projectId/s/$se/metrics" params={{ org: v.org, projectId: v.projectId, se: v.se }} search={search} className="mb-3 inline-flex items-center gap-1 text-muted hover:text-fg">
-        <ChevronLeft className="size-4" strokeWidth={1.5} /> Metrics
-      </Link>
-      <PageHeader title={def.title} description={def.description} actions={<MetricsControls org={v.org} serviceEnvId={v.selected?.id} range={v.range.value} instance={v.instance} />} />
+      <NavLink href={`${paths.metrics(v.org, v.projectId, v.se)}${q.size ? `?${q}` : ""}`} className="mb-3 inline-flex items-center gap-1 text-muted hover:text-fg">
+        <ChevronLeft className="size-4" strokeWidth={1.5} /> Instances
+      </NavLink>
+      <PageHeader title={def.title} description={def.description} actions={<MetricsControls org={v.org} serviceEnvId={v.selected?.id} instance={v.instance} />} />
       {v.loading ? (
         <Skeleton className="h-[460px]" />
       ) : (

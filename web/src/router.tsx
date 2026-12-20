@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import type { ReactElement } from "react";
 import { createRootRouteWithContext, createRoute, createRouter, Link, Outlet, redirect, type AnyRoute, type RouterHistory } from "@tanstack/react-router";
 import { FileQuestion } from "lucide-react";
 import { ApiError } from "@/api/client";
@@ -29,10 +30,13 @@ import { DeploymentSourcePage } from "@/features/deployments/source-tab";
 import { DeploymentsPage } from "@/features/deployments/deployments";
 import { DesignPage } from "@/features/design/design";
 import type { LogSearch } from "@/lib/logfilters";
-import { METRIC_RANGES, type MetricsSearch } from "@/lib/metrics";
+import type { MetricsSearch } from "@/lib/metrics";
 import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
 import { MetricsChartPage } from "@/features/metrics/chart-page";
-import { MetricsPage } from "@/features/metrics/metrics";
+import { NotebookPage } from "@/features/observability/notebooks";
+import { OBSERVABILITY_PAGES } from "@/features/observability/pages";
+import { RouteDetailPage } from "@/features/observability/resources";
+
 import { OverviewPage } from "@/features/project/overview";
 import { ServiceOverviewPage } from "@/features/service/overview";
 import { ProjectGeneralPage } from "@/features/project/settings-general";
@@ -126,14 +130,17 @@ const deploymentLogs = createRoute({ getParentRoute: () => deployment, path: "lo
 const deploymentInstances = createRoute({ getParentRoute: () => deployment, path: "instances", staticData: { title: "Instances", crumb: "deployment" }, component: DeploymentInstancesPage });
 const deploymentSource = createRoute({ getParentRoute: () => deployment, path: "source", staticData: { title: "Source", crumb: "deployment" }, component: DeploymentSourcePage });
 const logs = createRoute({ getParentRoute: () => service, path: "logs", validateSearch: logsSearch, staticData: { title: "Logs", panel: "logs" }, component: RuntimeLogsPage });
-const metricsSearch = (s: Record<string, unknown>): MetricsSearch => {
-  const range = METRIC_RANGES.find((r) => r.value === s.range)?.value;
+const instanceSearch = (s: Record<string, unknown>): MetricsSearch => {
   const i = Number(s.instance);
-  return { ...(range ? { range } : {}), ...(s.instance !== undefined && s.instance !== "" && Number.isInteger(i) && i >= 0 ? { instance: i } : {}) };
+  return s.instance !== undefined && s.instance !== "" && Number.isInteger(i) && i >= 0 ? { instance: i } : {};
 };
+// Metrics became the Instances page of Observability (see PLATFORM_PLAN.md); the old URLs lead there.
 const metrics = createRoute({ getParentRoute: () => service, path: "metrics", component: Outlet });
-const metricsHome = createRoute({ getParentRoute: () => metrics, path: "/", validateSearch: metricsSearch, staticData: { title: "Metrics", panel: "metrics" }, component: MetricsPage });
-const metricsChart = createRoute({ getParentRoute: () => metrics, path: "$chart", validateSearch: metricsSearch, staticData: { title: "Metrics", panel: "metrics" }, component: MetricsChartPage });
+const metricsHome = createRoute({ getParentRoute: () => metrics, path: "/", beforeLoad: ({ params, search }) => { throw redirect({ to: `/${(params as { org: string }).org}/p/${(params as { projectId: string }).projectId}/s/${(params as { se: string }).se}/observability/instances`, search } as never); }, component: Outlet });
+const metricsChart = createRoute({ getParentRoute: () => metrics, path: "$chart", beforeLoad: ({ params, search }) => { const p = params as { org: string; projectId: string; se: string; chart: string }; throw redirect({ to: `/${p.org}/p/${p.projectId}/s/${p.se}/observability/instances/${p.chart}`, search } as never); }, component: Outlet });
+const instanceChart: AnyRoute = createRoute({ getParentRoute: () => service, path: "observability/instances/$chart", validateSearch: instanceSearch, staticData: { title: "Instances", panel: "observability", crumb: ["Observability", "Instances"] }, component: MetricsChartPage });
+const routeDetail: AnyRoute = createRoute({ getParentRoute: () => service, path: "observability/services/route", staticData: { title: "Services", panel: "observability", crumb: ["Observability", "Services"] }, component: RouteDetailPage });
+const notebookDetail = (parent: AnyRoute): AnyRoute => createRoute({ getParentRoute: () => parent, path: "observability/notebooks/$id", staticData: { title: "Notebooks", panel: "observability", crumb: ["Observability", "Notebooks"] }, component: NotebookPage });
 
 const compute = createRoute({ getParentRoute: () => service, path: "compute", staticData: { title: "Compute" }, component: ComputePage });
 const disk = createRoute({ getParentRoute: () => service, path: "disk", staticData: { title: "Disk" }, component: DiskPage });
@@ -167,16 +174,16 @@ const placeholders = (parent: AnyRoute, scope: "org" | "service", panels: { id: 
     if (!here) continue;
     for (const l of spec.links) {
       if (!("to" in l) || (l.scopes && !l.scopes.includes(scope))) continue;
-      out.push(createRoute({ getParentRoute: () => parent, path: l.to ? `${spec.area}/${l.to}` : spec.area, staticData: { title: l.to ? l.label : spec.title, panel: id, ...(l.to ? { crumb: [spec.title, l.label] } : {}) }, component: PlaceholderPage }));
+      out.push(createRoute({ getParentRoute: () => parent, path: l.to ? `${spec.area}/${l.to}` : spec.area, staticData: { title: l.to ? l.label : spec.title, panel: id, ...(l.to ? { crumb: [spec.title, l.label] } : {}) }, component: ((id === "observability" ? OBSERVABILITY_PAGES[l.to] : undefined) ?? PlaceholderPage) as () => ReactElement, ...(id === "observability" && l.to === "instances" ? { validateSearch: instanceSearch } : {}) }));
     }
   }
   for (const [path, title] of plain) out.push(createRoute({ getParentRoute: () => parent, path, staticData: { title }, component: PlaceholderPage }));
   return out;
 };
 const platformPanels = (Object.entries(PLATFORM_PANELS) as [PanelId, PanelSpec][]).map(([id, spec]) => ({ id, spec }));
-const orgPlatform = placeholders(org, "org", platformPanels, [["stores", "Storage"], ["drives", "Drives"]]);
+const orgPlatform = [...placeholders(org, "org", platformPanels, [["stores", "Storage"], ["drives", "Drives"]]), notebookDetail(org)];
 const projectPlatform = placeholders(project, "org", [], [["stores", "Storage"], ["daemons", "Daemons"]]);
-const servicePlatform = placeholders(service, "service", platformPanels, [["traces", "Traces"], ["analytics", "Analytics"], ["speed-insights", "Speed Insights"]]);
+const servicePlatform = [...placeholders(service, "service", platformPanels, [["traces", "Traces"], ["analytics", "Analytics"], ["speed-insights", "Speed Insights"]]), instanceChart, routeDetail, notebookDetail(service)];
 
 const tree = root.addChildren([
   login,

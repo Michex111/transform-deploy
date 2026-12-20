@@ -17,7 +17,8 @@ export const paths = {
   deployment: (o: string, p: string, s: string, id: string) => `/${o}/p/${p}/s/${s}/deployments/${id}`,
   deploymentTab: (o: string, p: string, s: string, id: string, tab: "logs" | "instances" | "source") => `/${o}/p/${p}/s/${s}/deployments/${id}/${tab}`,
   logs: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/logs`,
-  metrics: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/metrics`,
+  /** Metrics became the Instances page of Observability; `/metrics` URLs redirect there. */
+  metrics: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/observability/instances`,
   compute: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/compute`,
   disk: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/disk`,
   shell: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/shell`,
@@ -29,5 +30,5 @@ export const paths = {
   orgArea: (o: string, area: string, sub = "") => `/${o}/${area}${sub ? `/${sub}` : ""}`,
   projectArea: (o: string, p: string, area: string, sub = "") => `/${o}/p/${p}/${area}${sub ? `/${sub}` : ""}`,
   serviceArea: (o: string, p: string, s: string, area: string, sub = "") => `/${o}/p/${p}/s/${s}/${area}${sub ? `/${sub}` : ""}`,
-  metricsChart: (o: string, p: string, s: string, chart: string) => `/${o}/p/${p}/s/${s}/metrics/${chart}`,
+  metricsChart: (o: string, p: string, s: string, chart: string) => `/${o}/p/${p}/s/${s}/observability/instances/${chart}`,
 } as const;

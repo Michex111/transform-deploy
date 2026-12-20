@@ -454,6 +454,7 @@ Every phase follows the same pattern:
   - The staged-changes flow counts, discards and publishes.
 
 ### Phase 13: Observability (org and service), replacing Metrics
+- **Built:** every page above except Disks, Sandboxes and Blob, which stay placeholders until phases 20, 19 and 18 give them data. The route detail is `/observability/services/route?path=` (a path cannot sit in the URL path). Instances is the old Metrics page.
 - **Routes:** `/$org/observability[/query|/notebooks|/notebooks/$id|/alerts|/<resource>]` and `/s/$se/observability/...`. Redirect `/s/$se/metrics/*` there.
 - **Pages:** Overview, Query, Notebooks (list and detail), Alerts (list and create sheet), plus the resource pages: Services (the Phase 7 charts plus the route table and route detail), Instances, Disks, Sandboxes, Edge Requests (with the group-by switcher), Caching, Data Transfer, Builds, Blob.
 - **Behaviour:**

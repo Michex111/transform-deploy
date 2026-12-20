@@ -108,3 +108,31 @@ export function actionError(v: ActionValue, defs: ActionDef[]): string | undefin
   for (const f of d.fields) if (!f.optional && !v.params[f.id]?.trim()) return `${d.label}: ${f.label} is required.`;
   return undefined;
 }
+
+/** Does one value satisfy a condition? (`actual` is the request's value for the condition's attribute.) */
+export function testCondition(actual: string, c: Pick<Condition, "op" | "value">): boolean {
+  const list = () => c.value.split(",").map((x) => x.trim()).filter(Boolean);
+  switch (c.op) {
+    case "eq": return actual === c.value;
+    case "neq": return actual !== c.value;
+    case "in": return list().includes(actual);
+    case "nin": return !list().includes(actual);
+    case "contains": return actual.includes(c.value);
+    case "ncontains": return !actual.includes(c.value);
+    case "starts": return actual.startsWith(c.value);
+    case "ends": return actual.endsWith(c.value);
+    case "regex":
+      try {
+        return new RegExp(c.value).test(actual);
+      } catch {
+        return false;
+      }
+    case "exists": return actual !== "";
+    default: return false;
+  }
+}
+/** Groups are ORed, the conditions in a group ANDed. No conditions at all matches everything. */
+export function matchGroups(groups: Groups, get: (attr: string, c: Condition) => string): boolean {
+  const live = groups.filter((g) => g.length > 0);
+  return live.length === 0 || live.some((g) => g.every((c) => testCondition(get(c.attr, c), c)));
+}

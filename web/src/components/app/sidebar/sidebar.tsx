@@ -6,7 +6,6 @@ import { NavLink } from "../nav-link";
 import { navFor, scopeOf, type NavItem, type PanelId } from "./nav";
 import { useRole } from "@/lib/roles";
 import { LogsPanel } from "./panels/logs-panel";
-import { MetricsPanel } from "./panels/metrics-panel";
 import { OrgSettingsPanel, ProjectSettingsPanel, ServiceSettingsPanel } from "./panels/links-panel";
 import { PlatformPanel } from "./panels/platform-panel";
 
@@ -18,7 +17,6 @@ interface PanelProps {
 const platform = (id: PanelId) => (p: PanelProps) => <PlatformPanel id={id} {...p} />;
 const PANELS: Record<PanelId, ComponentType<PanelProps>> = {
   logs: LogsPanel,
-  metrics: MetricsPanel,
   "org-settings": OrgSettingsPanel,
   "project-settings": ProjectSettingsPanel,
   "service-settings": ServiceSettingsPanel,

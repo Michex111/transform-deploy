@@ -225,3 +225,21 @@ Planned in `PLATFORM_PLAN.md`; the pages arrive in phases 13 to 20. Phase 12 add
   and CDN rule editors. `ConfirmDialog` accepts a list for `requireText` (delete a store: its name, then "delete my blob").
 - **Mock.** `api/mock/edge.ts` makes repeatable edge traffic and serves `edge/summary`; `api/mock/platform.ts` serves what each
   plan includes. See `API_REQUESTS.md` section 6.
+
+## Observability (phase 13)
+
+- **One panel, two scopes.** The Observability panel (`sidebar/platform.ts`) replaces the service Metrics panel. At the org
+  (`/$org/observability/...`) tables are grouped by service and a row opens that service's page; in a service
+  (`/s/$se/observability/...`) the same pages are by route. The environment select shows only at the org, since a service
+  already is one environment.
+- **Pages** live in `features/observability/`: `resources.tsx` (overview, services and route detail, edge requests, caching,
+  data transfer, builds, instances), `query.tsx`, `notebooks.tsx`, `alerts.tsx`; `pages.tsx` maps panel rows to them (a row not
+  in the map still shows the placeholder: Disks, Sandboxes, Blob). Metrics became **Instances**; `/metrics` URLs redirect.
+- **The query is the URL.** `?metric=&agg=&by=a,b&f=status:500` (plus `range`, `env`, `view`) is everything the Query page
+  shows, so a link shares it, and a chart's Explore query button is a link to it. The filter text is parsed by
+  `lib/observability.ts` (`parseFilter`/`filterToText`); the same text and the builder are two views of one condition list.
+  Parsed conditions get ids from their position: **a query key is made of them, so ids must not be random** or the page
+  refetches forever.
+- **The filter box commits on Enter or blur**, not per keystroke, and shows what is wrong as you type.
+- **Plan gates:** without `observability_plus` the Query page is read-only with a note; notebooks and alerts show an empty
+  state with the button disabled.

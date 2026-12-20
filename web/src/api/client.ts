@@ -71,5 +71,6 @@ export function qs(params: Record<string, string | number | boolean | undefined>
 
 // Write helpers. A cookie session needs the CSRF token on these (set from GET /api/v1/me), which `request` adds.
 export const post = <T>(path: string, body?: unknown) => api<T>("POST", path, body ?? {});
+export const put = <T>(path: string, body: unknown) => api<T>("PUT", path, body);
 export const patch = <T>(path: string, body: unknown) => api<T>("PATCH", path, body);
 export const del = (path: string) => api<void>("DELETE", path);

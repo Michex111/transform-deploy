@@ -1,10 +1,10 @@
-import { Archive, BarChart3, Boxes, Braces, Cog, Cpu, Database, Eye, Gauge, Globe, HardDrive, History, LayoutDashboard, LayoutGrid, LineChart, ListTree, Network, Plug, Rocket, ScrollText, Settings, Shield, ShieldCheck, Terminal, Users, Zap, type LucideIcon } from "lucide-react";
+import { Archive, Boxes, Braces, Cog, Cpu, Database, Eye, Gauge, Globe, HardDrive, History, LayoutDashboard, LayoutGrid, LineChart, ListTree, Network, Plug, Rocket, ScrollText, Settings, Shield, ShieldCheck, Terminal, Users, Zap, type LucideIcon } from "lucide-react";
 import type { Role } from "@/api/types";
 import { atLeast } from "@/lib/roles";
 import { paths } from "@/lib/paths";
 
 /** A sidebar panel a page can drill into (a `‹` back button, a title, page-specific controls). */
-export type PanelId = "logs" | "metrics" | "org-settings" | "service-settings" | "project-settings" | "observability" | "firewall" | "cdn" | "sandboxes";
+export type PanelId = "logs" | "org-settings" | "service-settings" | "project-settings" | "observability" | "firewall" | "cdn" | "sandboxes";
 
 export type Scope = "org" | "project" | "service";
 export interface NavCtx {
@@ -55,8 +55,6 @@ export const NAV: NavItem[] = [
   { id: "traces", label: "Traces", icon: ListTree, scope: "service", group: 1, href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "traces") },
   { id: "analytics", label: "Analytics", icon: LineChart, scope: "service", group: 1, href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "analytics") },
   { id: "speed-insights", label: "Speed Insights", icon: Zap, scope: "service", group: 1, href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "speed-insights") },
-  // Phase 13 replaces Metrics with Observability.
-  { id: "metrics", label: "Metrics", icon: BarChart3, scope: "service", group: 1, panel: "metrics", href: (c) => paths.metrics(c.org, c.projectId!, c.se!) },
   { id: "observability", label: "Observability", icon: Eye, scope: "service", group: 1, panel: "observability", href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "observability") },
   { id: "firewall", label: "Firewall", icon: Shield, scope: "service", group: 1, panel: "firewall", href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "firewall") },
   { id: "cdn", label: "CDN", icon: Network, scope: "service", group: 1, panel: "cdn", href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "cdn") },

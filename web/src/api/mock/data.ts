@@ -1,3 +1,4 @@
+import type { AlertRule, Notebook } from "@/lib/observability";
 import type { ApiEvent, AuditEntry, Build, DeployHook, Deployment, DeploymentTarget, DiskState, Domain, EnvState, Environment, GitHubInstallation, GitHubRepo, Member, MetricsResult, Me, Plan, Project, Role, ServiceEnv } from "../types";
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
@@ -168,7 +169,14 @@ function seed() {
   };
   // transform.yaml overrides set from the dashboard, by service env (staging runs a bigger instance than its file says).
   const settingOverrides: Record<string, Record<string, string>> = { "se-3": { "run.instance_type": "small" } };
-  return { org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
+  // Observability: saved queries and alert rules (see ./observability.ts).
+  const notebooks: Notebook[] = [
+    { id: "nb-1", name: "Checkout latency", created_by: "Ada Lovelace", created_at: ago(60 * 24 * 6), updated_at: ago(60 * 24 * 2), cells: [{ id: "c-1", title: "Slowest routes (p95)", query: { metric: "latency", agg: "p95", by: ["route"], filter: [] } }] },
+  ];
+  const alerts: AlertRule[] = [
+    { id: "al-1", name: "High 5xx count", query: { metric: "errors", agg: "sum", by: [], filter: [], service_env: "se-1" }, window_min: 15, op: "gt", threshold: 100000, enabled: true, state: "ok", value: 0, created_at: ago(60 * 24 * 9) },
+  ];
+  return { notebooks, alerts, nextObsId: 100, org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
 }
 
 export type Db = ReturnType<typeof seed>;

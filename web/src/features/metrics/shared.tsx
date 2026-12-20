@@ -1,12 +1,15 @@
 import { useParams, useSearch } from "@tanstack/react-router";
-import { Calendar, Server } from "lucide-react";
+import { Server } from "lucide-react";
 import { useMemo } from "react";
 import { useDeployments, useMetrics } from "@/api/hooks";
 import { useInstances } from "@/api/service";
 import type { Marker } from "@/components/app/chart-card";
+import { rangeGates, usePlatformLimits } from "@/api/platform";
+import { TimeRange, useUrlRange, type RangeState } from "@/components/app/time-range";
 import { Select } from "@/components/ui/select";
 import { shortSha } from "@/lib/format";
-import { METRIC_RANGES, rangeOf, type ChartDef, type MetricRange, type MetricsSearch } from "@/lib/metrics";
+import type { ChartDef, MetricsSearch } from "@/lib/metrics";
+import { timeWindow } from "@/lib/timerange";
 import { useSetSearch } from "@/lib/search";
 import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
 
@@ -15,7 +18,9 @@ export function useMetricsView(defs: ChartDef[]) {
   const { org = "", projectId = "", se } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string };
   const search = useSearch({ strict: false }) as MetricsSearch;
   const { selected, isLoading } = useSelectedServiceEnv(org, projectId, se);
-  const range = rangeOf(search.range);
+  const url = useUrlRange("1h");
+  const w = timeWindow(url.value, url.since, url.until);
+  const range = { value: url.value, seconds: Math.max(60, Math.round((w.to - w.from) / 1000)), start: url.value === "custom" ? "Start" : `${url.value} ago` };
   const names = useMemo(() => [...new Set(defs.flatMap((d) => d.lines.map((l) => l.name)))], [defs]);
   const q = useMetrics(org, selected?.id, names, range.seconds, search.instance);
   const deployments = useDeployments(org, selected?.id);
@@ -26,8 +31,10 @@ export function useMetricsView(defs: ChartDef[]) {
   return { org, projectId, se: se ?? "", selected, loading: isLoading || !selected || q.isLoading, q, range, instance: search.instance, markers };
 }
 
-export function MetricsControls({ org, serviceEnvId, range, instance }: { org: string; serviceEnvId: string | undefined; range: MetricRange; instance: number | undefined }) {
+export function MetricsControls({ org, serviceEnvId, instance }: { org: string; serviceEnvId: string | undefined; instance: number | undefined }) {
   const set = useSetSearch();
+  const url = useUrlRange("1h");
+  const gates = rangeGates(usePlatformLimits(org).data?.limits);
   const instances = useInstances(org, serviceEnvId).data?.instances ?? [];
   return (
     <div className="flex items-center gap-2">
@@ -41,7 +48,7 @@ export function MetricsControls({ org, serviceEnvId, range, instance }: { org: s
           className="min-w-44 justify-between"
         />
       )}
-      <Select label="Time range" value={range} onChange={(v) => set({ range: v === "1h" ? undefined : v })} options={METRIC_RANGES.map((r) => ({ value: r.value, label: r.label }))} icon={<Calendar className="size-4 text-muted" strokeWidth={1.5} />} className="min-w-44 justify-between" />
+      <TimeRange {...(url as RangeState)} gates={gates} />
     </div>
   );
 }

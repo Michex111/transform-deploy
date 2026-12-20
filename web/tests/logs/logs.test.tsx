@@ -196,6 +196,6 @@ describe("page", () => {
     const main = within(screen.getByRole("main"));
     expect(main.getByRole("link", { name: /Build logs/ })).toHaveAttribute("href", "/acme/p/p-1/s/se-2/deployments/d-5");
     expect(main.getByRole("link", { name: /Activity/ })).toHaveAttribute("href", "/acme/p/p-1/activity");
-    expect(main.getByRole("link", { name: /Metrics/ })).toHaveAttribute("href", "/acme/p/p-1/s/se-2/metrics");
+    expect(main.getByRole("link", { name: /Metrics/ })).toHaveAttribute("href", "/acme/p/p-1/s/se-2/observability/instances");
   });
 });
