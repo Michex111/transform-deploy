@@ -38,7 +38,7 @@ function seed() {
     "p-1": [
       se("se-1", "api", "container", "production", "86ea0e9c1f", "d-1", "b-1"),
       se("se-2", "web", "static", "production", "86ea0e9c1f", "d-5", "b-5"),
-      se("se-3", "api", "container", "staging", "ac6e028b77", "d-7", "b-7"),
+      se("se-3", "api", "container", "staging", "ac6e028b77", "d-7", "b-7", { sleeping: true, slept_at: ago(42) }),
     ],
     "p-2": [se("se-4", "site", "static", "production", "4f2a9d0e11", "d-9", "b-9")],
   };
@@ -182,7 +182,12 @@ function seed() {
   ];
   const blob = seedBlob(env, serviceEnvs, ago);
   const sandbox = seedSandboxes(ago, (m) => new Date(Date.now() + m * 60_000).toISOString());
-  return { blob, sandbox, firewall: {} as Record<string, FwStore>, cdn: {} as Record<string, CdnStore>, web: {} as Record<string, WebStore>, notebooks, alerts, nextObsId: 100, org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
+  /** How long each wake took (ms) and when, per service environment: what the wake-time numbers are made of. */
+  const wakes: Record<string, { at: string; ms: number }[]> = {
+    "se-1": [{ at: ago(60 * 20), ms: 38 }, { at: ago(60 * 9), ms: 52 }, { at: ago(60 * 3), ms: 41 }],
+    "se-3": [{ at: ago(60 * 14), ms: 44 }, { at: ago(60 * 2), ms: 36 }],
+  };
+  return { wakes, blob, sandbox, firewall: {} as Record<string, FwStore>, cdn: {} as Record<string, CdnStore>, web: {} as Record<string, WebStore>, notebooks, alerts, nextObsId: 100, org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
 }
 
 export type Db = ReturnType<typeof seed>;
@@ -285,6 +290,9 @@ export function metrics(names: string[], from: number, to: number, step: number,
     latency_p50: ["seconds", (x) => 0.018 + 0.006 * Math.sin(x / 8)],
     latency_p95: ["seconds", (x) => 0.09 + 0.04 * Math.sin(x / 6)],
     latency_p99: ["seconds", (x) => 0.22 + 0.1 * Math.sin(x / 5)],
+    wake_p50: ["seconds", (x) => 0.038 + 0.008 * Math.sin(x / 7)],
+    wake_p95: ["seconds", (x) => 0.071 + 0.016 * Math.sin(x / 5)],
+    wakes: ["count", (x) => (Math.sin(x / 3) > 0.55 ? 1 : 0)],
     network_rx: ["bytes_per_second", (x) => 120e3 + 60e3 * Math.sin(x / 6)],
     network_tx: ["bytes_per_second", (x) => 480e3 + 160e3 * Math.sin(x / 6)],
   };

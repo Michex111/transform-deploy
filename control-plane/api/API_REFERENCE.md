@@ -21,7 +21,7 @@
 - [members](#members) (4)
 - [github](#github) (2)
 - [projects](#projects) (8)
-- [deployments](#deployments) (25)
+- [deployments](#deployments) (26)
 - [builds](#builds) (4)
 - [domains](#domains) (4)
 - [events](#events) (1)
@@ -590,6 +590,23 @@ Schema: [ServiceEnv](#schema-serviceenv)
 
 ```bash
 curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_env_id>/suspend' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/wake`
+
+**Wake a sleeping service now instead of on its next request (developer)** · operationId `wakeServiceEnv` · **planned**
+
+Starts the service and answers when it is ready to take requests. 409 when it is not asleep, and when it is suspended or deleted (resume or restore it instead).
+
+**Answer** `200`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `woke_in_ms` | integer | yes | How long the wake took, in milliseconds |
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_env_id>/wake' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
 ```
 
@@ -2906,6 +2923,8 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `host` | string, nullable |  | Name of the host it runs on |
 | `port` | integer, nullable |  | Host port of the running container |
 | `suspended` | boolean |  | Stopped by a person: it answers 503 and takes no deployments until resumed |
+| `sleeping` | boolean |  | Planned. Asleep: idle past `run.sleep.after`, nothing running, and the next request wakes it. Never true for a static service. |
+| `slept_at` | string (date-time), nullable |  | Planned. When it fell asleep; null while awake. |
 | `deleted` | boolean |  | Deleted: not listed unless asked for, not deployed by pushes, can be restored |
 
 <a id="schema-serviceenvlist"></a>
@@ -3311,7 +3330,7 @@ What to publish in DNS for an unverified custom hostname.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `key` | string | yes |  |
-| `kind` | `string` \| `int` \| `number` | yes |  |
+| `kind` | `string` \| `int` \| `number` \| `bool` | yes |  |
 | `doc` | string | yes |  |
 | `value` | string | yes | What is in force; empty when nothing sets it |
 | `from` | `override` \| `transform.yaml` \| `default` | yes |  |
@@ -3415,6 +3434,21 @@ What to publish in DNS for an unverified custom hostname.
 | `desired` | integer, nullable |  | How many the deployment in progress is moving to. |
 | `deployment_id` | string (uuid), nullable |  | The deployment changing the instances |
 | `instances` | [ServiceInstance](#schema-serviceinstance)[] | yes |  |
+| `sleep` | [SleepState](#schema-sleepstate) |  |  |
+
+<a id="schema-sleepstate"></a>
+### SleepState
+
+Planned. How the service sleeps and wakes. Absent for a static service.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `enabled` | boolean | yes | Whether it sleeps when idle (`run.sleep.enabled`). Always true on a plan without always-on. |
+| `after_min` | integer | yes | Idle minutes before it sleeps (`run.sleep.after`). |
+| `sleeping` | boolean | yes |  |
+| `slept_at` | string (date-time), nullable | yes |  |
+| `wake_p50_ms` | integer, nullable | yes | Median time to wake over the last 24 hours, in milliseconds; null when it has not woken. |
+| `wakes_24h` | integer | yes | How many times it woke in the last 24 hours. |
 
 <a id="schema-serviceinstance"></a>
 ### ServiceInstance
@@ -3426,7 +3460,7 @@ What to publish in DNS for an unverified custom hostname.
 | `host` | string | yes |  |
 | `host_id` | string (uuid) | yes |  |
 | `port` | integer, nullable |  |  |
-| `state` | string | yes | running, draining (being replaced), stopped, unknown (the host has not reported it yet) or host_offline. It is what the host last said: the containers it listed when it connected, and the readings it sends while they run.  |
+| `state` | string | yes | running, draining (being replaced), stopped, sleeping (planned: paused until the next request), unknown (the host has not reported it yet) or host_offline. It is what the host last said: the containers it listed when it connected, and the readings it sends while they run.  |
 | `draining` | boolean | yes |  |
 | `running_since` | string (date-time), nullable |  | When the release it runs was started. |
 | `restarts` | integer, nullable |  |  |
@@ -3438,7 +3472,7 @@ What to publish in DNS for an unverified custom hostname.
 
 A series a query can ask for. The list grows with the platform.
 
-Type: `cpu` \| `memory` \| `memory_limit` \| `network_rx` \| `network_tx` \| `restarts` \| `requests` \| `status_2xx` \| `status_3xx` \| `status_4xx` \| `status_5xx` \| `latency_p50` \| `latency_p95` \| `latency_p99`
+Type: `cpu` \| `memory` \| `memory_limit` \| `network_rx` \| `network_tx` \| `restarts` \| `requests` \| `status_2xx` \| `status_3xx` \| `status_4xx` \| `status_5xx` \| `latency_p50` \| `latency_p95` \| `latency_p99` \| `wake_p50` \| `wake_p95` \| `wakes`
 
 <a id="schema-metricseries"></a>
 ### MetricSeries
@@ -3552,6 +3586,8 @@ Type: [Condition](#schema-condition)[][]
 | `observability_plus` | boolean | yes | Ranges up to 30 days and custom queries |
 | `analytics` | boolean | yes |  |
 | `speed_insights` | boolean | yes |  |
+| `always_on` | boolean | yes | May turn `run.sleep.enabled` off, so services stay awake |
+| `sleep_after_max_min` | integer | yes | The longest `run.sleep.after`, in minutes |
 
 <a id="schema-platformlimitsresponse"></a>
 ### PlatformLimitsResponse

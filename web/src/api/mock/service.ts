@@ -2,6 +2,7 @@
 import type { ServiceEnv } from "../types";
 import { allDeployments, buildOf, db, dep } from "./data";
 import { audit, needs } from "./org";
+import { limitsNow } from "./platform";
 import { json, problem, route } from "./router";
 
 const O = "/api/v1/orgs/{org}/service-envs/{id}";
@@ -47,16 +48,18 @@ route("GET", `${O}/instances`, ({ p }) => {
   if (!se) return problem(404, "Service not found");
   if (se.service_type === "static") return json({ instance_type: null, cpu: null, memory_bytes: null, deployed: 0, desired: 0, deployment_id: null, instances: [] });
   const count = Number(settingsOf(se).settings.find((x) => x.key === "run.instances")?.value ?? 1);
+  const asleep = !!se.sleeping;
   return json({
+    sleep: sleepState(se),
     instance_type: settingsOf(se).settings.find((x) => x.key === "run.instance_type")?.value ?? "small", cpu: 0.5, memory_bytes: 512 * 2 ** 20, deployed: count, desired: count, deployment_id: null,
     instances: Array.from({ length: count }, (_, i) => ({
-      instance: i, app: `s-${se.id}${i ? `-${i}` : ""}`, host: `host-${i + 1}`, host_id: `h-${i + 1}`, port: 8000 + i, state: "running", draining: false,
-      running_since: new Date(Date.now() - (95 + i) * 60_000).toISOString(), restarts: i === 0 && se.id === "se-1" ? 1 : 0, cpu_pct: 18 + i * 7, memory_bytes: (210 + i * 40) * 2 ** 20,
+      instance: i, app: `s-${se.id}${i ? `-${i}` : ""}`, host: `host-${i + 1}`, host_id: `h-${i + 1}`, port: asleep ? null : 8000 + i, state: asleep ? "sleeping" : "running", draining: false,
+      running_since: asleep ? null : new Date(Date.now() - (95 + i) * 60_000).toISOString(), restarts: i === 0 && se.id === "se-1" ? 1 : 0, cpu_pct: asleep ? null : 18 + i * 7, memory_bytes: asleep ? null : (210 + i * 40) * 2 ** 20,
     })),
   });
 });
 
-type Setting = { key: string; kind: "string" | "int" | "number"; doc: string; value: string; from: "override" | "transform.yaml" | "default"; file?: string };
+type Setting = { key: string; kind: "string" | "int" | "number" | "bool"; doc: string; value: string; from: "override" | "transform.yaml" | "default"; file?: string };
 
 /** What transform.yaml and the defaults say, before any override. */
 function baseSettings(se: { id: string; service_type: string }): Setting[] {
@@ -67,8 +70,24 @@ function baseSettings(se: { id: string; service_type: string }): Setting[] {
     { key: "run.instance_type", kind: "string", doc: "The size of each instance", value: se.id === "se-3" ? "nano" : "small", from: "transform.yaml" },
     { key: "run.port", kind: "int", doc: "The port the process listens on", value: "8000", from: "transform.yaml" },
     { key: "run.command", kind: "string", doc: "The command that starts the process; empty runs the image's own", value: "", from: "default" },
+    { key: "run.sleep.enabled", kind: "bool", doc: "Sleep when no request has come for a while, and wake on the next one. A plan without always-on cannot turn this off.", value: "true", from: "default" },
+    { key: "run.sleep.after", kind: "int", doc: "Minutes without a request before the service sleeps: 5, 10, 15, 30 or 60, within the plan", value: "15", from: "default" },
     { key: "health.timeout", kind: "int", doc: "Seconds a new instance has to answer its health check", value: "30", from: "default" },
   ];
+}
+export const SLEEP_AFTER = [5, 10, 15, 30, 60];
+/** How the service sleeps now: what the plan allows decides, whatever the settings say. */
+export function sleepConfig(se: { id: string; service_type: string }) {
+  const s = settingsOf(se).settings;
+  const lim = limitsNow();
+  const enabled = lim.always_on ? s.find((x) => x.key === "run.sleep.enabled")?.value !== "false" : true;
+  const after = Math.min(Number(s.find((x) => x.key === "run.sleep.after")?.value ?? 15), lim.sleep_after_max_min);
+  return { enabled, after_min: after };
+}
+const median = (v: number[]) => (v.length ? [...v].sort((a, b) => a - b)[Math.floor((v.length - 1) / 2)]! : null);
+export function sleepState(se: ServiceEnv) {
+  const recent = (db.wakes[se.id] ?? []).filter((w) => Date.parse(w.at) > Date.now() - 86_400_000);
+  return { ...sleepConfig(se), sleeping: !!se.sleeping, slept_at: se.sleeping ? se.slept_at ?? null : null, wake_p50_ms: median(recent.map((w) => w.ms)), wakes_24h: recent.length };
 }
 export function settingsOf(se: { id: string; service_type: string }) {
   const ov = db.settingOverrides[se.id] ?? {};
@@ -96,6 +115,10 @@ route("PATCH", `${O}/settings`, ({ p, body }) => {
     if (def.kind === "int" && !/^\d+$/.test(v) && !(k === "run.command")) return problem(422, "Invalid value", `${k} must be a whole number.`);
     if (k === "run.instances" && (Number(v) < 1 || Number(v) > 100)) return problem(422, "Invalid value", "run.instances is 1 to 100.");
     if (k === "run.instances" && Number(v) > plan.limits.max_instances) return problem(402, "Plan limit reached", `Your plan allows ${plan.limits.max_instances} instances.`);
+    if (k === "run.sleep.enabled" && v !== "true" && v !== "false") return problem(422, "Invalid value", "run.sleep.enabled is true or false.");
+    if (k === "run.sleep.enabled" && v === "false" && !limitsNow().always_on) return problem(402, "Not in this plan", "Always-on is part of Pro. Your plan's services sleep when idle.");
+    if (k === "run.sleep.after" && !SLEEP_AFTER.includes(Number(v))) return problem(422, "Invalid value", `run.sleep.after is one of ${SLEEP_AFTER.join(", ")} minutes.`);
+    if (k === "run.sleep.after" && Number(v) > limitsNow().sleep_after_max_min) return problem(402, "Plan limit reached", `Your plan allows sleeping after at most ${limitsNow().sleep_after_max_min} minutes.`);
     if (k === "run.instance_type" && !plan.limits.instance_types.includes(v)) return problem(402, "Not in this plan", `Your plan's instance types are ${plan.limits.instance_types.join(", ")}.`);
   }
   const ov = (db.settingOverrides[se.id] ??= {});
@@ -103,13 +126,32 @@ route("PATCH", `${O}/settings`, ({ p, body }) => {
   for (const [k, v] of Object.entries(set)) ov[k] = v;
   audit("settings.changed", "service_env", se.id, { keys: [...Object.keys(set), ...unset] });
   let push: string | null = null;
-  if (se.current_deployment_id) {
+  if (se.sleeping && !sleepConfig(se).enabled) { se.sleeping = false; se.slept_at = null; } // always-on: it wakes now and stays up
+  const sleepOnly = [...Object.keys(set), ...unset].every((k) => k.startsWith("run.sleep."));
+  if (se.current_deployment_id && !sleepOnly) { // sleep settings are read by the edge, so they need no deployment
     const n = allDeployments().length + 1;
     const d = dep(`d-${n}`, se.id, se.current_build_id ?? `b-${n}`, "in_progress", se.deployed_sha ?? "0000000", 0, 0, "env_change");
     (db.deployments[se.id] ??= []).unshift(d);
     push = `push-settings-${n}`;
   }
   return json({ settings: settingsOf(se), push_id: push });
+});
+
+/** Start a sleeping service now rather than on its next request. */
+route("POST", `${O}/wake`, ({ p }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const se = envOf(p[1]!);
+  if (!se) return problem(404, "Service not found");
+  if (se.deleted || se.suspended) return problem(409, "Can't wake it", se.deleted ? "This service is deleted. Restore it first." : "This service is suspended. Resume it instead.");
+  if (!se.sleeping) return problem(409, "Already awake", "This service is not asleep.");
+  const list = (db.wakes[se.id] ??= []);
+  const ms = 34 + ((list.length * 11) % 41);
+  se.sleeping = false;
+  se.slept_at = null;
+  list.push({ at: new Date().toISOString(), ms });
+  audit("service.woke", "service_env", se.id, { ms });
+  return json({ woke_in_ms: ms });
 });
 
 // -- suspend, resume, delete, restore ---------------------------------------------------------------------------------
@@ -124,7 +166,7 @@ const flag = (path: "suspend" | "resume" | "restore", min: "developer" | "admin"
     audit(kind, "service_env", se.id, {});
     return json(se);
   });
-flag("suspend", "developer", (se) => (se.deleted ? problem(409, "Service is deleted", "Restore it first.") : se.suspended ? problem(409, "Already suspended", "This service is already stopped.") : void (se.suspended = true)), "service.suspended");
+flag("suspend", "developer", (se) => (se.deleted ? problem(409, "Service is deleted", "Restore it first.") : se.suspended ? problem(409, "Already suspended", "This service is already stopped.") : void (se.sleeping = false, se.slept_at = null, se.suspended = true)), "service.suspended");
 flag("resume", "developer", (se) => (se.suspended ? void (se.suspended = false) : problem(409, "Not suspended", "This service is running.")), "service.resumed");
 flag("restore", "admin", (se) => (se.deleted ? void (se.deleted = false) : problem(409, "Not deleted", "This service was not deleted.")), "service.restored");
 route("DELETE", `${O}`, ({ p }) => {

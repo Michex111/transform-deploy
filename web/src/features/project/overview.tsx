@@ -35,7 +35,7 @@ function EnvRow({ org, projectId, se }: { org: string; projectId: string; se: Se
     <div className="relative flex h-12 items-center gap-3 border-t border-line px-4 first:border-0 hover:bg-hover/50">
       <NavLink href={paths.service(org, projectId, se.id)} className="absolute inset-0" aria-label={`Open ${se.service_name} in ${se.environment_name}`} />
       <Pill solid={se.environment_name === "production"} className="w-24 justify-center capitalize">{se.environment_name}</Pill>
-      <span className="min-w-0 flex-1">{latest ? <StatusDot {...deploymentStatus(latest)} className="text-fg" /> : <span className="text-muted">Not deployed</span>}</span>
+      <span className="min-w-0 flex-1">{se.sleeping ? <StatusDot status="sleeping" className="text-fg" /> : latest ? <StatusDot {...deploymentStatus(latest)} className="text-fg" /> : <span className="text-muted">Not deployed</span>}</span>
       <span className="hidden w-24 sm:block">{se.deployed_sha ? <Sha sha={se.deployed_sha} /> : null}</span>
       <span className="num hidden w-20 text-right text-muted sm:block">{latest ? when(latest.created_at) : ""}</span>
       <Menu>

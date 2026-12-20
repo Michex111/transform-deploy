@@ -90,7 +90,7 @@ describe("environment variables out of date", () => {
   it("warns and redeploys", async () => {
     const user = userEvent.setup();
     openApp("/acme/p/p-1/s/se-3");
-    const banner = await screen.findByRole("status");
+    const banner = (await screen.findByText(/Environment variables changed/)).closest("[role=status]") as HTMLElement; // se-3 is asleep too, so there are two banners
     expect(banner).toHaveTextContent(/Environment variables changed/);
     await user.click(within(banner).getByRole("button", { name: "Redeploy" }));
     await waitFor(() => expect(screen.queryByText(/Environment variables changed/)).not.toBeInTheDocument());

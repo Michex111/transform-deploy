@@ -626,6 +626,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wake a sleeping service now instead of on its next request (developer)
+         * @description Starts the service and answers when it is ready to take requests. 409 when it is not asleep, and when it is suspended
+         *     or deleted (resume or restore it instead).
+         */
+        post: operations["wakeServiceEnv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org}/service-envs/{service_env_id}/resume": {
         parameters: {
             query?: never;
@@ -2493,6 +2518,13 @@ export interface components {
             port?: number | null;
             /** @description Stopped by a person: it answers 503 and takes no deployments until resumed */
             suspended?: boolean;
+            /** @description Planned. Asleep: idle past `run.sleep.after`, nothing running, and the next request wakes it. Never true for a static service. */
+            sleeping?: boolean;
+            /**
+             * Format: date-time
+             * @description Planned. When it fell asleep; null while awake.
+             */
+            slept_at?: string | null;
             /** @description Deleted: not listed unless asked for, not deployed by pushes, can be restored */
             deleted?: boolean;
         };
@@ -2854,7 +2886,7 @@ export interface components {
             /** @example run.command */
             key: string;
             /** @enum {string} */
-            kind: "string" | "int" | "number";
+            kind: "string" | "int" | "number" | "bool";
             doc: string;
             /** @description What is in force; empty when nothing sets it */
             value: string;
@@ -2986,6 +3018,21 @@ export interface components {
              */
             deployment_id?: string | null;
             instances: components["schemas"]["ServiceInstance"][];
+            sleep?: components["schemas"]["SleepState"];
+        };
+        /** @description Planned. How the service sleeps and wakes. Absent for a static service. */
+        SleepState: {
+            /** @description Whether it sleeps when idle (`run.sleep.enabled`). Always true on a plan without always-on. */
+            enabled: boolean;
+            /** @description Idle minutes before it sleeps (`run.sleep.after`). */
+            after_min: number;
+            sleeping: boolean;
+            /** Format: date-time */
+            slept_at: string | null;
+            /** @description Median time to wake over the last 24 hours, in milliseconds; null when it has not woken. */
+            wake_p50_ms: number | null;
+            /** @description How many times it woke in the last 24 hours. */
+            wakes_24h: number;
         };
         ServiceInstance: {
             instance: number;
@@ -2996,8 +3043,9 @@ export interface components {
             host_id: string;
             port?: number | null;
             /**
-             * @description running, draining (being replaced), stopped, unknown (the host has not reported it yet) or host_offline. It is what the host
-             *     last said: the containers it listed when it connected, and the readings it sends while they run.
+             * @description running, draining (being replaced), stopped, sleeping (planned: paused until the next request), unknown (the host has not
+             *     reported it yet) or host_offline. It is what the host last said: the containers it listed when it connected, and the readings
+             *     it sends while they run.
              */
             state: string;
             draining: boolean;
@@ -3015,7 +3063,7 @@ export interface components {
          * @description A series a query can ask for. The list grows with the platform.
          * @enum {string}
          */
-        MetricSeriesName: "cpu" | "memory" | "memory_limit" | "network_rx" | "network_tx" | "restarts" | "requests" | "status_2xx" | "status_3xx" | "status_4xx" | "status_5xx" | "latency_p50" | "latency_p95" | "latency_p99";
+        MetricSeriesName: "cpu" | "memory" | "memory_limit" | "network_rx" | "network_tx" | "restarts" | "requests" | "status_2xx" | "status_3xx" | "status_4xx" | "status_5xx" | "latency_p50" | "latency_p95" | "latency_p99" | "wake_p50" | "wake_p95" | "wakes";
         MetricSeries: {
             name: components["schemas"]["MetricSeriesName"];
             /** @description percent, bytes, bytes_per_second, per_second, count or seconds */
@@ -3113,6 +3161,10 @@ export interface components {
             observability_plus: boolean;
             analytics: boolean;
             speed_insights: boolean;
+            /** @description May turn `run.sleep.enabled` off, so services stay awake */
+            always_on: boolean;
+            /** @description The longest `run.sleep.after`, in minutes */
+            sleep_after_max_min: number;
         };
         PlatformLimitsResponse: {
             plan: string;
@@ -5057,6 +5109,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceEnv"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    wakeServiceEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description How long the wake took, in milliseconds */
+                        woke_in_ms: number;
+                    };
                 };
             };
             default: components["responses"]["Problem"];

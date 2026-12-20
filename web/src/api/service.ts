@@ -72,6 +72,15 @@ export function useUpdateSettings(org: string, serviceEnvId: string | undefined)
   });
 }
 
+/** Wake a sleeping service now (developer). It answers with how long the wake took. */
+export function useWake(org: string, serviceEnvId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => post<{ woke_in_ms: number }>(`${se(org, serviceEnvId!)}/wake`, {}),
+    onSuccess: () => refresh(qc, org).then(() => qc.invalidateQueries({ queryKey: ["instances", org] })),
+  });
+}
+
 /** Suspend (developer) stops the service; Resume starts it again. Delete (admin) takes it out of use; Restore brings it back. */
 export function useServiceLifecycle(org: string, serviceEnvId: string | undefined) {
   const qc = useQueryClient();

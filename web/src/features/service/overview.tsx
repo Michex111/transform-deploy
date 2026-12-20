@@ -5,6 +5,7 @@ import { useDeployments, useMetrics, useProject, usePushes } from "@/api/hooks";
 import { ApiError } from "@/api/client";
 import { useDomains, useEnv, useEvents } from "@/api/org";
 import { useCreateDeployment, useInstances, useServiceSettings } from "@/api/service";
+import { SleepBanner } from "@/features/compute/sleep";
 import { Avatar } from "@/components/app/avatar";
 import { Branch, Sha } from "@/components/app/commit-ref";
 import { EmptyState } from "@/components/app/empty-state";
@@ -205,6 +206,7 @@ export function ServiceOverviewPage() {
           <NavLink href={paths.serviceSettings(org, projectId, se, "advanced")} className="underline">Resume in Settings</NavLink>
         </div>
       )}
+      {selected && <SleepBanner org={org} se={selected} />}
       {stale && (
         <div role="status" className="mb-4 flex items-center gap-3 rounded-md bg-amber/10 px-4 py-3 text-amber">
           <AlertTriangle className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />

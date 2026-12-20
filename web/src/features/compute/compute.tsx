@@ -1,5 +1,5 @@
 import { Link, useParams } from "@tanstack/react-router";
-import { Server, Terminal } from "lucide-react";
+import { Moon, Server, Terminal } from "lucide-react";
 import { useInstances } from "@/api/service";
 import type { ServiceInstance } from "@/api/types";
 import { EmptyState } from "@/components/app/empty-state";
@@ -11,6 +11,7 @@ import { DataTable, type Column } from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
+import { SleepBanner } from "./sleep";
 import { binarySize, when } from "@/lib/format";
 import { paths } from "@/lib/paths";
 import { INSTANCE_DOT, instanceState } from "@/lib/status";
@@ -73,6 +74,7 @@ export function ComputePage() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Compute" description="The instances this service runs on." />
+      {selected && <SleepBanner org={org} se={selected} />}
       {!selected || q.isLoading ? (
         <Skeleton className="h-64" />
       ) : isStatic ? (
@@ -86,13 +88,24 @@ export function ComputePage() {
               <KV label="CPU">{d?.cpu != null ? `${d.cpu} vCPU` : "—"}</KV>
               <KV label="Memory">{d?.memory_bytes ? binarySize(d.memory_bytes) : "—"}</KV>
               <KV label="Running">
-                {d ? `${d.deployed} of ${d.desired ?? d.deployed}` : "—"}
+                {d?.sleep?.sleeping ? <span className="inline-flex items-center gap-1.5"><Moon className="size-3.5 text-muted" strokeWidth={1.5} aria-hidden />Asleep</span> : d ? `${d.deployed} of ${d.desired ?? d.deployed}` : "—"}
                 {d?.deployment_id && d.desired != null && d.desired !== d.deployed && (
                   <span className="text-muted"> · <NavLink href={paths.deployment(org, projectId, se, d.deployment_id)} className="underline">changing</NavLink></span>
                 )}
               </KV>
             </div>
           </Card>
+          {d?.sleep && (
+            <Card role="region" aria-label="Sleep">
+              <CardHeader><CardTitle>Sleep</CardTitle></CardHeader>
+              <div className="grid gap-4 px-4 pb-4 sm:grid-cols-4">
+                <KV label="State">{d.sleep.sleeping ? "Sleeping" : "Awake"}</KV>
+                <KV label="Sleeps after">{d.sleep.enabled ? `${d.sleep.after_min} min idle` : "Never (always on)"}</KV>
+                <KV label="Median wake">{d.sleep.wake_p50_ms != null ? `${d.sleep.wake_p50_ms} ms` : "—"}</KV>
+                <KV label="Wakes (24h)">{d.sleep.wakes_24h}</KV>
+              </div>
+            </Card>
+          )}
           <DataTable
             columns={cols}
             rows={d?.instances ?? []}

@@ -612,3 +612,12 @@ Phase 23 gave Blob stores credentials: an S3-compatible key pair per store (Acce
 and read-only tokens, a Keys page, a `.env.local` sheet that issues fresh credentials once, environments and token kind on the
 connect dialogs (plus optional S3 variables), a Revoke Token notice on Projects, and a Store Access (private/public) card.
 `PATCH stores/{sid}` now takes `name`, `access` or both. Connections report `token_kind` and `s3`; stores report `s3_endpoint`.
+
+Phase 24 added sleep and wake. Settings `run.sleep.enabled` (bool) and `run.sleep.after` (5, 10, 15, 30 or 60 minutes) apply
+at once, with no deployment, because the edge reads them. A plan without always-on (`always_on: false` in platform limits) is
+always on the sleep schedule and capped at `sleep_after_max_min` (Hobby 15; Pro and Scale 60); turning sleep off there is a
+402. `POST service-envs/{id}/wake` starts a sleeping service now. `GET .../instances` gains `sleep {enabled, after_min,
+sleeping, slept_at, wake_p50_ms, wakes_24h}` and the instance state `sleeping`; a service environment has `sleeping` and
+`slept_at`. The Metrics page has a Wake time chart from the series `wake_p50`, `wake_p95` (seconds) and `wakes` (count).
+What the control plane must build: the edge holds requests for a sleeping app and signals a wake; the host agent keeps a
+paused or checkpointed container and resumes it; each wake's duration is recorded.

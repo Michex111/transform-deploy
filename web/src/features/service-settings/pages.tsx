@@ -13,6 +13,7 @@ import { toast } from "@/components/ui/toaster";
 import { atLeast, useRole } from "@/lib/roles";
 import { problem, SettingsFrame } from "./frame";
 import { SettingCard } from "./setting-card";
+import { SleepCard } from "./sleep-card";
 
 function Settings({ org, seId, group }: { org: string; seId: string; group: (key: string) => boolean }) {
   const q = useServiceSettings(org, seId);
@@ -51,7 +52,7 @@ export function ServiceGeneralPage() {
 export function ServiceRuntimePage() {
   return (
     <SettingsFrame title="Runtime" description="How many instances run, how big they are, and what they run.">
-      {(se, { org }) => (se.service_type === "static" ? <p className="text-muted">A static site is served from the edge, so it has no runtime settings.</p> : <Settings org={org} seId={se.id} group={(k) => k.startsWith("run.")} />)}
+      {(se, { org }) => (se.service_type === "static" ? <p className="text-muted">A static site is served from the edge, so it has no runtime settings.</p> : <><SleepCard org={org} seId={se.id} /><Settings org={org} seId={se.id} group={(k) => k.startsWith("run.") && !k.startsWith("run.sleep.")} /></>)}
     </SettingsFrame>
   );
 }

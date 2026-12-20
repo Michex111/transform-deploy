@@ -677,6 +677,30 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ServiceEnv" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/wake:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    post:
+      operationId: wakeServiceEnv
+      tags: [deployments, planned]
+      x-status: planned
+      x-min-role: developer
+      summary: Wake a sleeping service now instead of on its next request (developer)
+      description: |
+        Starts the service and answers when it is ready to take requests. 409 when it is not asleep, and when it is suspended
+        or deleted (resume or restore it instead).
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [woke_in_ms]
+                properties:
+                  woke_in_ms: { type: integer, description: "How long the wake took, in milliseconds" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/service-envs/{service_env_id}/resume:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -4015,6 +4039,8 @@ components:
         host: { type: string, nullable: true, description: Name of the host it runs on }
         port: { type: integer, nullable: true, description: Host port of the running container }
         suspended: { type: boolean, description: "Stopped by a person: it answers 503 and takes no deployments until resumed" }
+        sleeping: { type: boolean, description: "Planned. Asleep: idle past `run.sleep.after`, nothing running, and the next request wakes it. Never true for a static service." }
+        slept_at: { type: string, format: date-time, nullable: true, description: "Planned. When it fell asleep; null while awake." }
         deleted: { type: boolean, description: "Deleted: not listed unless asked for, not deployed by pushes, can be restored" }
     ServiceEnvList:
       type: object
@@ -4420,7 +4446,7 @@ components:
       required: [key, kind, doc, value, from]
       properties:
         key: { type: string, example: run.command }
-        kind: { type: string, enum: [string, int, number] }
+        kind: { type: string, enum: [string, int, number, bool] }
         doc: { type: string }
         value: { type: string, description: "What is in force; empty when nothing sets it" }
         from: { type: string, enum: [override, transform.yaml, default] }
@@ -4530,6 +4556,19 @@ components:
         instances:
           type: array
           items: { $ref: "#/components/schemas/ServiceInstance" }
+        sleep:
+          $ref: "#/components/schemas/SleepState"
+    SleepState:
+      type: object
+      description: "Planned. How the service sleeps and wakes. Absent for a static service."
+      required: [enabled, after_min, sleeping, slept_at, wake_p50_ms, wakes_24h]
+      properties:
+        enabled: { type: boolean, description: "Whether it sleeps when idle (`run.sleep.enabled`). Always true on a plan without always-on." }
+        after_min: { type: integer, description: "Idle minutes before it sleeps (`run.sleep.after`)." }
+        sleeping: { type: boolean }
+        slept_at: { type: string, format: date-time, nullable: true }
+        wake_p50_ms: { type: integer, nullable: true, description: "Median time to wake over the last 24 hours, in milliseconds; null when it has not woken." }
+        wakes_24h: { type: integer, description: "How many times it woke in the last 24 hours." }
     ServiceInstance:
       type: object
       required: [instance, app, host, host_id, state, draining]
@@ -4542,8 +4581,9 @@ components:
         state:
           type: string
           description: |
-            running, draining (being replaced), stopped, unknown (the host has not reported it yet) or host_offline. It is what the host
-            last said: the containers it listed when it connected, and the readings it sends while they run.
+            running, draining (being replaced), stopped, sleeping (planned: paused until the next request), unknown (the host has not
+            reported it yet) or host_offline. It is what the host last said: the containers it listed when it connected, and the readings
+            it sends while they run.
         draining: { type: boolean }
         running_since: { type: string, format: date-time, nullable: true, description: When the release it runs was started. }
         restarts: { type: integer, nullable: true }
@@ -4552,7 +4592,7 @@ components:
     MetricSeriesName:
       type: string
       description: A series a query can ask for. The list grows with the platform.
-      enum: [cpu, memory, memory_limit, network_rx, network_tx, restarts, requests, status_2xx, status_3xx, status_4xx, status_5xx, latency_p50, latency_p95, latency_p99]
+      enum: [cpu, memory, memory_limit, network_rx, network_tx, restarts, requests, status_2xx, status_3xx, status_4xx, status_5xx, latency_p50, latency_p95, latency_p99, wake_p50, wake_p95, wakes]
     MetricSeries:
       type: object
       required: [name, unit, points]
@@ -4696,6 +4736,8 @@ components:
       - observability_plus
       - analytics
       - speed_insights
+      - always_on
+      - sleep_after_max_min
       properties:
         firewall:
           type: object
@@ -4736,6 +4778,12 @@ components:
           type: boolean
         speed_insights:
           type: boolean
+        always_on:
+          type: boolean
+          description: May turn `run.sleep.enabled` off, so services stay awake
+        sleep_after_max_min:
+          type: integer
+          description: The longest `run.sleep.after`, in minutes
     PlatformLimitsResponse:
       type: object
       required:
