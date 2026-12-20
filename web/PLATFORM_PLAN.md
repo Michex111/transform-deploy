@@ -474,6 +474,7 @@ Every phase follows the same pattern:
   - The `/metrics` redirect works.
 
 ### Phase 14: Traces
+- **Built** as planned, except the Environment filter group (a service environment already is one) and the Timeline group is a list of ranges in the panel plus the full time-range control on the page. Trace detail is the sheet `?trace=<id>`.
 - **Panel:** `traces`, with Spans/Traces mode and the filter groups (`?list`, `env`, `status`, `kind`, `service`, `span`, `method`, `route`, `path`, `range`).
 - **Pages:** the table, Live (polling every 5 s in mock), the trace detail sheet with the waterfall and attributes, "View logs" (opens Logs filtered), and the Configure Tracing sheet.
 - **Mock:** `GET traces`, `GET traces/$id`, `GET tracing/config`.

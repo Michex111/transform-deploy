@@ -220,7 +220,30 @@ The Instances page keeps using the existing `GET .../metrics` (CPU, memory, rest
 the page moved from `/metrics` to `/observability/instances`. The Disks, Sandboxes and Blob rows are placeholders until the
 phases that make those resources.
 
-### 6.5 Not planned yet, listed so nobody is surprised
+### 6.5 Traces (phase 14): `/api/v1/orgs/{org}/service-envs/{id}/...`
+
+| Endpoint | Query | Answer |
+|---|---|---|
+| `GET traces` | `from, to` (epoch s), `list=spans\|traces`, `q`, `status, kind, service, span, method, route, path` (comma lists), `limit` (max 200) | `{list, total, items[], facets{status, kind, service, span, method, route, path: {value: count}}}`, newest first. |
+| `GET traces/{trace_id}` | | `{trace_id, spans[]}`: every span of one trace. 404 if unknown or past retention. |
+| `GET tracing/config` | | `{endpoint, protocol, token}`: where to send OTLP/HTTP and the bearer token that lets it. |
+
+- **Span**: `{trace_id, span_id, parent_id|null, name, service, kind: server|client|internal|producer|consumer,
+  status: ok|error, start (epoch ms), duration_ms, attributes{}}`. The root span (no parent) carries `http.method`,
+  `http.route`, `url.path` and `http.status_code`; the traces list is built from it.
+- **`list=traces`** returns one row per trace: `{trace_id, start, method, route, path, status_code, duration_ms, span_count,
+  error}`; `error` is true if any span errored.
+- **Facets** count the window's spans (or traces) after `q` but *before* the facet filters, so a filter list still shows
+  what else could be picked.
+- **`q`** is `service:postgres status:error duration>100 checkout`: words ANDed; `key:value` for `span, route, path`
+  (contains) and `service, method, kind, status` (exact); `duration>N` / `duration<N` in milliseconds; a bare word is a
+  substring of the span name, route or path. An unknown key is a 400 with a message the page shows.
+- **Ingest** is OTLP over HTTP at `endpoint`, authenticated by the token. Retention should follow the plan (the Environment
+  filter of Vercel's page is left out: a service environment already is one).
+- The "View logs for this trace" button opens Logs with `since`/`until` set to the trace's window (a second either side);
+  linking spans to log lines by trace id would be better and needs the log lines to carry it.
+
+### 6.6 Not planned yet, listed so nobody is surprised
 
 Staged firewall configuration with publish and discard, cache purge, redirects and routing rules, a vitals beacon, OTLP
 ingest for traces, blob stores, and sandbox machines (on top of `internal/microvm`). Each is described in the phase that

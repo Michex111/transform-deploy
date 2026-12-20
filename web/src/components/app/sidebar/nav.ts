@@ -4,7 +4,7 @@ import { atLeast } from "@/lib/roles";
 import { paths } from "@/lib/paths";
 
 /** A sidebar panel a page can drill into (a `‹` back button, a title, page-specific controls). */
-export type PanelId = "logs" | "org-settings" | "service-settings" | "project-settings" | "observability" | "firewall" | "cdn" | "sandboxes";
+export type PanelId = "logs" | "traces" | "org-settings" | "service-settings" | "project-settings" | "observability" | "firewall" | "cdn" | "sandboxes";
 
 export type Scope = "org" | "project" | "service";
 export interface NavCtx {
@@ -52,7 +52,7 @@ export const NAV: NavItem[] = [
   { id: "service", label: "Overview", icon: LayoutDashboard, scope: "service", group: 0, exact: true, href: (c) => paths.service(c.org, c.projectId!, c.se!) },
   { id: "deployments", label: "Deployments", icon: Rocket, scope: "service", group: 0, href: (c) => paths.deployments(c.org, c.projectId!, c.se!) },
   { id: "logs", label: "Logs", icon: ScrollText, scope: "service", group: 1, panel: "logs", href: (c) => paths.logs(c.org, c.projectId!, c.se!) },
-  { id: "traces", label: "Traces", icon: ListTree, scope: "service", group: 1, href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "traces") },
+  { id: "traces", label: "Traces", icon: ListTree, scope: "service", group: 1, panel: "traces", href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "traces") },
   { id: "analytics", label: "Analytics", icon: LineChart, scope: "service", group: 1, href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "analytics") },
   { id: "speed-insights", label: "Speed Insights", icon: Zap, scope: "service", group: 1, href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "speed-insights") },
   { id: "observability", label: "Observability", icon: Eye, scope: "service", group: 1, panel: "observability", href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "observability") },

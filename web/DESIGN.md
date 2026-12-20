@@ -243,3 +243,17 @@ Planned in `PLATFORM_PLAN.md`; the pages arrive in phases 13 to 20. Phase 12 add
 - **The filter box commits on Enter or blur**, not per keystroke, and shows what is wrong as you type.
 - **Plan gates:** without `observability_plus` the Query page is read-only with a note; notebooks and alerts show an empty
   state with the button disabled.
+
+## Traces (phase 14)
+
+- **The URL is the view.** `?list=traces&status=error&service=postgres&q=…&range=6h&live=1&trace=<id>`; the page and the
+  Traces panel both call `useTraceView()` (`features/traces/view.ts`) and share one request, so the panel's counts are the
+  page's facets. A trace opens as a right sheet (`?trace=`), so a link shares it and closing it removes the param.
+- **Panel:** a Spans | Traces switch, then collapsible filter groups (Timeline, Status, Kind, Service, Span for spans;
+  Status, Method, Route, Path for traces), each a `CheckboxList` with counts and "No options." when empty. The page also has
+  the full `TimeRange`, with the plan-gated options shown locked.
+- **Search box** is the same Enter-or-blur pattern as the Query page: the error shows as you type, the query runs on commit.
+- **Waterfall:** spans in tree order (`spanTree`), a bar placed by start and length within the trace, colored by kind (red
+  for an error); picking a span shows its attributes.
+- **Mock:** time is cut into 10-second slots and a trace is a pure function of (service environment, slot), so ids are stable
+  across ranges and a trace id is enough to rebuild it (`api/mock/traces.ts`).

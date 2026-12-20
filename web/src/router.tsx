@@ -35,6 +35,7 @@ import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
 import { MetricsChartPage } from "@/features/metrics/chart-page";
 import { NotebookPage } from "@/features/observability/notebooks";
 import { OBSERVABILITY_PAGES } from "@/features/observability/pages";
+import { TracesPage } from "@/features/traces/traces";
 import { RouteDetailPage } from "@/features/observability/resources";
 
 import { OverviewPage } from "@/features/project/overview";
@@ -138,6 +139,7 @@ const instanceSearch = (s: Record<string, unknown>): MetricsSearch => {
 const metrics = createRoute({ getParentRoute: () => service, path: "metrics", component: Outlet });
 const metricsHome = createRoute({ getParentRoute: () => metrics, path: "/", beforeLoad: ({ params, search }) => { throw redirect({ to: `/${(params as { org: string }).org}/p/${(params as { projectId: string }).projectId}/s/${(params as { se: string }).se}/observability/instances`, search } as never); }, component: Outlet });
 const metricsChart = createRoute({ getParentRoute: () => metrics, path: "$chart", beforeLoad: ({ params, search }) => { const p = params as { org: string; projectId: string; se: string; chart: string }; throw redirect({ to: `/${p.org}/p/${p.projectId}/s/${p.se}/observability/instances/${p.chart}`, search } as never); }, component: Outlet });
+const tracesRoute: AnyRoute = createRoute({ getParentRoute: () => service, path: "traces", staticData: { title: "Traces", panel: "traces" }, component: TracesPage });
 const instanceChart: AnyRoute = createRoute({ getParentRoute: () => service, path: "observability/instances/$chart", validateSearch: instanceSearch, staticData: { title: "Instances", panel: "observability", crumb: ["Observability", "Instances"] }, component: MetricsChartPage });
 const routeDetail: AnyRoute = createRoute({ getParentRoute: () => service, path: "observability/services/route", staticData: { title: "Services", panel: "observability", crumb: ["Observability", "Services"] }, component: RouteDetailPage });
 const notebookDetail = (parent: AnyRoute): AnyRoute => createRoute({ getParentRoute: () => parent, path: "observability/notebooks/$id", staticData: { title: "Notebooks", panel: "observability", crumb: ["Observability", "Notebooks"] }, component: NotebookPage });
@@ -183,7 +185,7 @@ const placeholders = (parent: AnyRoute, scope: "org" | "service", panels: { id: 
 const platformPanels = (Object.entries(PLATFORM_PANELS) as [PanelId, PanelSpec][]).map(([id, spec]) => ({ id, spec }));
 const orgPlatform = [...placeholders(org, "org", platformPanels, [["stores", "Storage"], ["drives", "Drives"]]), notebookDetail(org)];
 const projectPlatform = placeholders(project, "org", [], [["stores", "Storage"], ["daemons", "Daemons"]]);
-const servicePlatform = [...placeholders(service, "service", platformPanels, [["traces", "Traces"], ["analytics", "Analytics"], ["speed-insights", "Speed Insights"]]), instanceChart, routeDetail, notebookDetail(service)];
+const servicePlatform = [...placeholders(service, "service", platformPanels, [["analytics", "Analytics"], ["speed-insights", "Speed Insights"]]), tracesRoute, instanceChart, routeDetail, notebookDetail(service)];
 
 const tree = root.addChildren([
   login,
