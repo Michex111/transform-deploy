@@ -1,4 +1,4 @@
-import type { ApiEvent, AuditEntry, Build, DeployHook, Deployment, DeploymentTarget, Domain, EnvState, Environment, GitHubInstallation, GitHubRepo, Member, MetricsResult, Me, Plan, Project, Role, ServiceEnv } from "../types";
+import type { ApiEvent, AuditEntry, Build, DeployHook, Deployment, DeploymentTarget, DiskState, Domain, EnvState, Environment, GitHubInstallation, GitHubRepo, Member, MetricsResult, Me, Plan, Project, Role, ServiceEnv } from "../types";
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
@@ -157,7 +157,13 @@ function seed() {
   const hooks: Record<string, DeployHook[]> = {
     "p-1": [{ id: "hook-1", name: "ci", environment: "production", hint: "…a1b2", created_at: ago(60 * 24 * 21), last_used_at: ago(60 * 26) }],
   };
-  return { org, me, projects, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
+  // Disks by service env. The production API has a 5 GiB disk that is nearly full; staging's was detached and is waiting for deletion.
+  const GiB = 2 ** 30;
+  const disks: Record<string, DiskState> = {
+    "se-1": { attached: true, origin: "transform.yaml", mount_path: "/data", size_bytes: 5 * GiB, used_bytes: Math.round(4.3 * GiB), used_at: ago(1), host: "host-1", status: "active", delete_after: null, warning: "nearly_full", driver: "local", limit: "soft" },
+    "se-3": { attached: false, origin: null, mount_path: "/data", size_bytes: 1 * GiB, used_bytes: Math.round(0.2 * GiB), used_at: ago(60 * 24), host: "host-2", status: "removing", delete_after: new Date(Date.now() + 5 * 86400_000).toISOString(), warning: null, driver: "local", limit: "soft" },
+  };
+  return { org, me, projects, disks, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
 }
 
 export type Db = ReturnType<typeof seed>;

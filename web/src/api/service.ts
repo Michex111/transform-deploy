@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { get, post } from "./client";
-import type { Deployment, InstancesState, ServiceSettings } from "./types";
+import { api, get, post } from "./client";
+import type { Deployment, DiskState, InstancesState, ServiceSettings, ShellTicket } from "./types";
 
 const se = (org: string, id: string) => `/api/v1/orgs/${encodeURIComponent(org)}/service-envs/${id}`;
 
@@ -17,7 +17,7 @@ export function useCreateDeployment(org: string, serviceEnvId: string | undefine
 }
 
 export const useInstances = (org: string, serviceEnvId: string | undefined) =>
-  useQuery({ queryKey: ["instances", org, serviceEnvId], enabled: !!serviceEnvId, refetchInterval: 15_000, queryFn: () => get<InstancesState>(`${se(org, serviceEnvId!)}/instances`) });
+  useQuery({ queryKey: ["instances", org, serviceEnvId], enabled: !!serviceEnvId, refetchInterval: 10_000, queryFn: () => get<InstancesState>(`${se(org, serviceEnvId!)}/instances`) });
 
 export const useServiceSettings = (org: string, serviceEnvId: string | undefined) =>
   useQuery({ queryKey: ["settings", org, serviceEnvId], enabled: !!serviceEnvId, queryFn: () => get<ServiceSettings>(`${se(org, serviceEnvId!)}/settings`) });
@@ -39,3 +39,21 @@ export function useCancelBuild(org: string) {
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["build"] }), qc.invalidateQueries({ queryKey: ["deployment"] }), qc.invalidateQueries({ queryKey: ["deployments"] })]),
   });
 }
+
+export const useDisk = (org: string, serviceEnvId: string | undefined) =>
+  useQuery({ queryKey: ["disk", org, serviceEnvId], enabled: !!serviceEnvId, refetchInterval: 30_000, queryFn: () => get<DiskState>(`${se(org, serviceEnvId!)}/disk`) });
+
+/** Delete the data of a detached disk now, without waiting for the retention period (admin). It cannot be brought back. */
+export function useDeleteDisk(org: string, serviceEnvId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<DiskState>("DELETE", `${se(org, serviceEnvId!)}/disk`),
+    onSuccess: (d) => {
+      qc.setQueryData(["disk", org, serviceEnvId], d);
+      void qc.invalidateQueries({ queryKey: ["events", org] });
+    },
+  });
+}
+
+/** A one-use ticket to open a shell in one instance (developer; the plan must include shells). Good for 30 seconds. */
+export const createShellTicket = (org: string, serviceEnvId: string, instance: number) => post<ShellTicket>(`${se(org, serviceEnvId)}/shell-tickets`, { instance });

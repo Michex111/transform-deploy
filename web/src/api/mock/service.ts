@@ -94,3 +94,40 @@ route("POST", "/api/v1/orgs/{org}/builds/{id}/cancel", ({ p }) => {
   audit("build.cancel", "build", d.build_id);
   return json({ ...buildOf(d), status: "canceled", cancel_requested: true });
 });
+
+route("GET", `${O}/disk`, ({ p }) => {
+  const se = envOf(p[1]!);
+  if (!se) return problem(404, "Service not found");
+  return json(db.disks[se.id] ?? { attached: false, driver: "local", limit: "soft" });
+});
+
+route("DELETE", `${O}/disk`, ({ p }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  const se = envOf(p[1]!);
+  if (!se) return problem(404, "Service not found");
+  const d = db.disks[se.id];
+  if (!d?.status) return problem(404, "No disk", "This service never had a disk.");
+  if (d.attached) return problem(409, "The service still has a disk", "Detach it first (remove run.disk from transform.yaml or the settings), then delete its data.");
+  if (d.status === "removed") return problem(409, "Already deleted", "The data of this disk is gone.");
+  d.status = "removed";
+  d.used_bytes = 0;
+  d.delete_after = null;
+  audit("disk.removed", "service_env", se.id, {});
+  return json(d);
+});
+
+route("POST", `${O}/shell-tickets`, ({ p, body }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const se = envOf(p[1]!);
+  if (!se) return problem(404, "Service not found");
+  const plan = db.plans.find((x) => x.id === db.planId)!;
+  if (!plan.limits.shell) return problem(403, "Shells are not part of this plan", "Upgrade the plan to open a shell in a running instance.");
+  if (se.service_type === "static") return problem(422, "Nothing to open", "A static site has no instances.");
+  const instance = (body as { instance?: number } | undefined)?.instance ?? 0;
+  const count = se.id === "se-1" ? 2 : 1;
+  if (instance >= count) return problem(404, "No such instance", `This service runs ${count} instance${count === 1 ? "" : "s"}.`);
+  audit("shell.opened", "service_env", se.id, { instance });
+  return json({ ticket: `tk_${Math.random().toString(36).slice(2, 14)}`, expires_at: new Date(Date.now() + 30_000).toISOString(), instance, path: `/api/v1/orgs/${p[0]}/service-envs/${se.id}/shell` }, 201);
+});

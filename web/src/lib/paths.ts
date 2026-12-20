@@ -18,5 +18,8 @@ export const paths = {
   deploymentTab: (o: string, p: string, s: string, id: string, tab: "logs" | "instances" | "source") => `/${o}/p/${p}/s/${s}/deployments/${id}/${tab}`,
   logs: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/logs`,
   metrics: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/metrics`,
+  compute: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/compute`,
+  disk: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/disk`,
+  shell: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/shell`,
   metricsChart: (o: string, p: string, s: string, chart: string) => `/${o}/p/${p}/s/${s}/metrics/${chart}`,
 } as const;

@@ -1,5 +1,5 @@
 import { useParams } from "@tanstack/react-router";
-import { Activity, AlertTriangle, ChevronDown, Copy, Ellipsis, ExternalLink, Globe, Plus, Rocket, ScrollText, Undo2 } from "lucide-react";
+import { Activity, AlertTriangle, ChevronDown, ChevronRight, Copy, Ellipsis, ExternalLink, Globe, Plus, Rocket, ScrollText, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { useDeployments, useMetrics, useProject, usePushes } from "@/api/hooks";
 import { ApiError } from "@/api/client";
@@ -88,12 +88,12 @@ function MetricsCard({ org, projectId, se }: { org: string; projectId: string; s
   );
 }
 
-function InstancesCard({ org, se, isStatic }: { org: string; se: string; isStatic: boolean }) {
+function InstancesCard({ org, se, isStatic, href }: { org: string; se: string; isStatic: boolean; href: string }) {
   const q = useInstances(org, se);
   const d = q.data;
   return (
     <Card aria-label="Instances" role="region">
-      <CardHeader><CardTitle>Instances</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Instances</CardTitle><NavLink href={href} aria-label="Open Compute" className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg"><ChevronRight className="size-4" strokeWidth={1.5} /></NavLink></CardHeader>
       <div className="px-4 pb-4">
         {q.isLoading ? <Skeleton className="h-16" /> : isStatic ? <p className="text-muted">A static site is served from the edge. It has no instances.</p> : d && d.instances.length > 0 ? (
           <>
@@ -273,7 +273,7 @@ export function ServiceOverviewPage() {
       {selected && (
         <div className="grid gap-4 md:grid-cols-2">
           <MetricsCard org={org} projectId={projectId} se={selected.id} />
-          <InstancesCard org={org} se={selected.id} isStatic={selected.service_type === "static"} />
+          <InstancesCard org={org} se={selected.id} isStatic={selected.service_type === "static"} href={paths.compute(org, projectId, se)} />
           <DomainsCard domains={domains} canAdd={atLeast(role, "admin")} onAdd={() => setAddingDomain(true)} />
           <ActivityCard org={org} projectId={projectId} se={selected.id} />
         </div>

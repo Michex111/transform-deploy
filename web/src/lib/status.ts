@@ -22,3 +22,7 @@ export const TRIGGER_LABEL: Record<Deployment["trigger"], string> = {
   rollback: "Rollback",
   env_change: "Environment change",
 };
+
+/** The colour of an instance's state dot (running, draining, stopped, unknown, host_offline). */
+export const INSTANCE_DOT: Record<string, string> = { running: "bg-teal", draining: "bg-amber", host_offline: "bg-red", stopped: "bg-[var(--ds-gray-600)]", unknown: "bg-[var(--ds-gray-600)]" };
+export const instanceState = (s: string) => s.replace("_", " ");

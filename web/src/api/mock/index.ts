@@ -10,3 +10,4 @@ import "./org";
 export { MOCK, MOCK_SESSION_KEY, mockFetch, mockFollowLogs, mockLiveBuild, route } from "./router";
 export { resetMock, mockBuildLines, setMockRole, getMockRole } from "./data";
 export { mockFollowEvents } from "./org";
+export { mockShell } from "./shell";

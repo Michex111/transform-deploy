@@ -1,5 +1,6 @@
-import { MOCK, mockFollowEvents, mockFollowLogs, mockLiveBuild } from "@/api/mock";
-import type { ApiEvent, BuildLogLine, RuntimeLogLine } from "@/api/types";
+import { MOCK, mockFollowEvents, mockFollowLogs, mockLiveBuild, mockShell } from "@/api/mock";
+import type { ShellEvents, ShellHandle } from "@/api/mock/shell";
+import type { ApiEvent, BuildLogLine, RuntimeLogLine, ShellTicket } from "@/api/types";
 import type { LogQuery } from "@/lib/logfilters";
 
 /**
@@ -92,4 +93,50 @@ export function followLogs(org: string, serviceEnvId: string, f: Pick<LogQuery, 
     }
   })();
   return () => ctl.abort();
+}
+
+export type { ShellEvents, ShellHandle };
+
+/**
+ * Open a shell with a ticket from `createShellTicket`: a WebSocket (subprotocol `transform.shell.v1`) whose first message
+ * starts the shell. Binary frames in carry output (first byte: 1 standard output, 2 standard error); binary frames out are
+ * standard input. The last message is `exit` or `error`, then the socket closes.
+ */
+export function openShell(ticket: ShellTicket, size: { cols: number; rows: number }, ev: ShellEvents): ShellHandle {
+  if (MOCK) return mockShell(ticket, size, ev);
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${ticket.path}?ticket=${encodeURIComponent(ticket.ticket)}`, "transform.shell.v1");
+  ws.binaryType = "arraybuffer";
+  const enc = new TextEncoder();
+  let ended = false; // an exit or error message came: the close that follows is expected
+  ws.onopen = () => ws.send(JSON.stringify({ type: "start", command: [], tty: true, cols: size.cols, rows: size.rows }));
+  ws.onmessage = (m) => {
+    if (typeof m.data === "string") {
+      let msg: { type?: string; code?: number | string; message?: string };
+      try {
+        msg = JSON.parse(m.data);
+      } catch {
+        return;
+      }
+      if (msg.type === "started") ev.onStarted();
+      else if (msg.type === "exit") {
+        ended = true;
+        ev.onExit(Number(msg.code ?? 0));
+      } else if (msg.type === "error") {
+        ended = true;
+        ev.onError(String(msg.code ?? "error"), msg.message ?? "The shell stopped.");
+      }
+      return;
+    }
+    const b = new Uint8Array(m.data as ArrayBuffer);
+    if (b.length > 1) ev.onOutput(b.subarray(1));
+  };
+  ws.onclose = () => {
+    if (!ended) ev.onError("closed", "The connection was closed.");
+    ev.onClose();
+  };
+  return {
+    send: (data) => ws.readyState === WebSocket.OPEN && ws.send(enc.encode(data)),
+    resize: (cols, rows) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: "resize", cols, rows })),
+    close: () => ws.close(),
+  };
 }
