@@ -68,14 +68,14 @@ export const useBuildLog = (org: string, buildId: string | undefined, enabled: b
     queryFn: async () => parseNdjson<import("./types").BuildLogLine>(await apiText(`${o(org)}/builds/${buildId}/logs`)),
   });
 
-export const useMetrics = (org: string, serviceEnvId: string | undefined, series: string[], rangeSeconds: number) =>
+export const useMetrics = (org: string, serviceEnvId: string | undefined, series: string[], rangeSeconds: number, instance?: number) =>
   useQuery({
-    queryKey: ["metrics", org, serviceEnvId, series.join(","), rangeSeconds],
+    queryKey: ["metrics", org, serviceEnvId, series.join(","), rangeSeconds, instance ?? null],
     enabled: !!serviceEnvId,
     refetchInterval: 30_000,
     queryFn: () => {
       const to = Math.floor(Date.now() / 1000);
-      return get<MetricsResult>(`${o(org)}/service-envs/${serviceEnvId}/metrics${qs({ series: series.join(","), from: to - rangeSeconds, to })}`);
+      return get<MetricsResult>(`${o(org)}/service-envs/${serviceEnvId}/metrics${qs({ series: series.join(","), from: to - rangeSeconds, to, instance })}`);
     },
   });
 

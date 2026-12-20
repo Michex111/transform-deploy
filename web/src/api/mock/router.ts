@@ -85,7 +85,8 @@ route("GET", `${O}/service-envs/{id}/metrics`, ({ q }) => {
   const to = Number(q.get("to") ?? Math.floor(Date.now() / 1000));
   const from = Number(q.get("from") ?? to - 3600);
   const step = Number(q.get("step") ?? Math.max(15, Math.floor((to - from) / 120)));
-  return json(metrics((q.get("series") ?? "").split(",").filter(Boolean), from, to, step));
+  const instance = q.get("instance");
+  return json(metrics((q.get("series") ?? "").split(",").filter(Boolean), from, to, step, instance === null ? undefined : Number(instance)));
 });
 
 /** Serve a request from the in-browser mock backend. Unknown routes are a 404 problem. */

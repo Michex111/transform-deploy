@@ -4,7 +4,7 @@ import { atLeast } from "@/lib/roles";
 import { paths } from "@/lib/paths";
 
 /** A sidebar panel a page can drill into (a `‹` back button, a title, page-specific controls). */
-export type PanelId = "logs" | "org-settings" | "project-settings";
+export type PanelId = "logs" | "metrics" | "org-settings" | "project-settings";
 
 export type Scope = "org" | "project" | "service";
 export interface NavCtx {
@@ -46,7 +46,7 @@ export const NAV: NavItem[] = [
   { id: "service", label: "Overview", icon: LayoutDashboard, scope: "service", group: 0, exact: true, href: (c) => paths.service(c.org, c.projectId!, c.se!) },
   { id: "deployments", label: "Deployments", icon: Rocket, scope: "service", group: 0, href: (c) => paths.deployments(c.org, c.projectId!, c.se!) },
   { id: "logs", label: "Logs", icon: ScrollText, scope: "service", group: 1, panel: "logs", href: (c) => paths.logs(c.org, c.projectId!, c.se!) },
-  { id: "metrics", label: "Metrics", icon: BarChart3, scope: "service", group: 1, href: (c) => paths.metrics(c.org, c.projectId!, c.se!) },
+  { id: "metrics", label: "Metrics", icon: BarChart3, scope: "service", group: 1, panel: "metrics", href: (c) => paths.metrics(c.org, c.projectId!, c.se!) },
 ];
 
 export const scopeOf = (c: NavCtx): Scope => (c.se ? "service" : c.projectId ? "project" : "org");

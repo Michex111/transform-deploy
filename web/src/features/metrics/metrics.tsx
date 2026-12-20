@@ -1,68 +1,46 @@
-import { useParams } from "@tanstack/react-router";
-import { Calendar } from "lucide-react";
-import { useState } from "react";
-import { useMetrics } from "@/api/hooks";
-import type { MetricSeries } from "@/api/types";
+import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { ChartCard } from "@/components/app/chart-card";
 import { PageHeader } from "@/components/app/page-header";
-import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { number } from "@/lib/format";
-import { avg, chartRows, last } from "@/lib/metrics";
-import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
+import { avg, CHARTS, chartRows, last, type ChartDef } from "@/lib/metrics";
+import type { MetricSeries } from "@/api/types";
+import { MetricsControls, useMetricsView } from "./shared";
 
-const ROUTE = "/authed/$org/p/$projectId/s/$se/metrics" as const;
-const RANGES = [
-  { value: "3600", label: "Last hour", start: "1h ago" },
-  { value: "21600", label: "Last 6 hours", start: "6h ago" },
-  { value: "86400", label: "Last 24 hours", start: "24h ago" },
-];
-const BLUE = "var(--ds-blue-700)";
-const AMBER = "var(--ds-amber-700)";
-const RED = "var(--ds-red-700)";
-const GRAY = "var(--ds-gray-600)";
-const TEAL = "var(--ds-teal-700)";
-
-interface Panel { title: string; unit: string; lines: { name: string; label: string; color: string }[]; value?: "last" | "avg" }
-const PANELS: Panel[] = [
-  { title: "Requests", unit: "per_second", lines: [{ name: "requests", label: "Requests", color: BLUE }] },
-  { title: "Responses", unit: "per_second", lines: [{ name: "status_2xx", label: "2XX", color: TEAL }, { name: "status_4xx", label: "4XX", color: AMBER }, { name: "status_5xx", label: "5XX", color: RED }] },
-  { title: "Latency", unit: "seconds", lines: [{ name: "latency_p50", label: "p50", color: BLUE }, { name: "latency_p95", label: "p95", color: AMBER }, { name: "latency_p99", label: "p99", color: RED }] },
-  { title: "CPU", unit: "percent", lines: [{ name: "cpu", label: "CPU", color: BLUE }] },
-  { title: "Memory", unit: "bytes", lines: [{ name: "memory", label: "Used", color: BLUE }, { name: "memory_limit", label: "Limit", color: GRAY }] },
-  { title: "Network", unit: "bytes_per_second", lines: [{ name: "network_rx", label: "Incoming", color: AMBER }, { name: "network_tx", label: "Outgoing", color: BLUE }] },
-];
-const NAMES = [...new Set(PANELS.flatMap((p) => p.lines.map((l) => l.name)))];
+/** The headline numbers under a chart's title: one per line, the latest value or the average over the range. */
+export function seriesValues(def: ChartDef, by: Map<string, MetricSeries>) {
+  return def.lines.map((l) => {
+    const s = by.get(l.name);
+    const v = def.value === "avg" ? avg(s) : last(s);
+    return { key: l.name, label: l.label, color: l.color, value: v === undefined ? "—" : number(v, def.unit) };
+  });
+}
 
 export function MetricsPage() {
-  const { org, projectId, se } = useParams({ from: ROUTE });
-  const { selected } = useSelectedServiceEnv(org, projectId, se);
-  const [range, setRange] = useState("3600");
-  const r = RANGES.find((x) => x.value === range)!;
-  const q = useMetrics(org, selected?.id, NAMES, Number(range));
-  const by = new Map<string, MetricSeries>((q.data?.series ?? []).map((s) => [s.name, s]));
-
+  const v = useMetricsView(CHARTS);
+  const by = new Map<string, MetricSeries>((v.q.data?.series ?? []).map((s) => [s.name, s]));
   return (
     <div className="mx-auto max-w-6xl p-6">
-      <PageHeader title="Metrics" description="Resource use and traffic for the selected service." />
-      <div className="mb-4 flex items-center justify-end gap-2">
-        <Select label="Time range" value={range} onChange={setRange} options={RANGES} icon={<Calendar className="size-4 text-muted" strokeWidth={1.5} />} className="min-w-44 justify-between" />
-      </div>
+      <PageHeader title="Metrics" description="Resource use and traffic for the selected service." actions={<MetricsControls org={v.org} serviceEnvId={v.selected?.id} range={v.range.value} instance={v.instance} />} />
       <div className="grid gap-4 md:grid-cols-2">
-        {q.isLoading || !selected
-          ? PANELS.map((p) => <Skeleton key={p.title} className="h-60" />)
-          : PANELS.map((p) => (
+        {v.loading
+          ? CHARTS.map((c) => <Skeleton key={c.id} className="h-60" />)
+          : CHARTS.map((c) => (
               <ChartCard
-                key={p.title}
-                title={p.title}
-                startLabel={r.start}
-                data={chartRows(q.data?.series ?? [], p.lines.map((l) => l.name))}
-                yFormat={(v) => number(v, p.unit)}
-                series={p.lines.map((l) => {
-                  const s = by.get(l.name);
-                  const v = p.title === "Requests" || p.title === "Responses" || p.title === "Network" ? avg(s) : last(s);
-                  return { key: l.name, label: l.label, color: l.color, value: v === undefined ? "—" : number(v, p.unit) };
-                })}
+                key={c.id}
+                title={c.title}
+                startLabel={v.range.start}
+                withDate={v.range.seconds >= 86400}
+                markers={v.markers}
+                data={chartRows(v.q.data?.series ?? [], c.lines.map((l) => l.name))}
+                yFormat={(x) => number(x, c.unit)}
+                series={seriesValues(c, by)}
+                action={
+                  <Link to="/$org/p/$projectId/s/$se/metrics/$chart" params={{ org: v.org, projectId: v.projectId, se: v.se, chart: c.id }} search={{ range: v.range.value === "1h" ? undefined : v.range.value, instance: v.instance }} aria-label={`Open ${c.title}`} className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg">
+                    <ChevronRight className="size-4" strokeWidth={1.5} />
+                  </Link>
+                }
               />
             ))}
       </div>

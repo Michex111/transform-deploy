@@ -246,13 +246,15 @@ export function nextRuntimeLine(afterMs: number, nowMs: number, instances: numbe
 }
 export const runtimeLines = (now: number, n: number) => runtimeLinesBetween(0, now + 1, n, 1);
 
-export function metrics(names: string[], from: number, to: number, step: number): MetricsResult {
+export function metrics(names: string[], from: number, to: number, step: number, instance?: number): MetricsResult {
   const defs: Record<string, [string, (x: number) => number]> = {
     cpu: ["percent", (x) => 18 + 12 * Math.sin(x / 9) + 6 * Math.sin(x / 2.3)],
     memory: ["bytes", (x) => 210e6 + 30e6 * Math.sin(x / 15) + x * 0.2e6],
     memory_limit: ["bytes", () => 512 * 2 ** 20],
     requests: ["per_second", (x) => 40 + 22 * Math.sin(x / 7) + 8 * Math.sin(x / 1.7)],
     status_2xx: ["per_second", (x) => 36 + 20 * Math.sin(x / 7)],
+    status_3xx: ["per_second", (x) => Math.max(0, 1.2 + 0.8 * Math.sin(x / 4))],
+    restarts: ["count", (x) => (x > 40 ? 1 : 0)],
     status_4xx: ["per_second", (x) => Math.max(0, 2 + 1.5 * Math.sin(x / 5))],
     status_5xx: ["per_second", (x) => (Math.sin(x / 11) > 0.92 ? 3 : 0)],
     latency_p50: ["seconds", (x) => 0.018 + 0.006 * Math.sin(x / 8)],
@@ -264,7 +266,9 @@ export function metrics(names: string[], from: number, to: number, step: number)
   const series = names.filter((n) => n in defs).map((n) => {
     const [unit, f] = defs[n]!;
     const points: (number | null)[][] = [];
-    for (let t = from, i = 0; t < to; t += step, i++) points.push([t, Math.max(0, f(i))]);
+    // One instance's share of the sum: the first takes a little more (it is the one that restarted).
+    const share = instance === undefined || n === "memory_limit" || n.startsWith("latency") ? 1 : instance === 0 ? 0.6 : 0.4;
+    for (let t = from, i = 0; t < to; t += step, i++) points.push([t, Math.max(0, f(i) * share)]);
     return { name: n as MetricsResult["series"][number]["name"], unit, points };
   });
   return { from, to, step_seconds: step, resolution_seconds: 60, series };

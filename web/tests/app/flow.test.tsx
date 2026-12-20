@@ -81,6 +81,6 @@ describe("signed in", () => {
     await user.click(screen.getByRole("button", { name: "Back" }));
     await user.click(nav().getByRole("link", { name: "Metrics" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Metrics" })).toBeInTheDocument();
-    expect(await screen.findByText("Latency")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Latency" })).toBeInTheDocument();
   });
 });

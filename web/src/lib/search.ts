@@ -10,7 +10,7 @@ export const toCsv = (a: string[]): string | undefined => (a.length ? a.join(","
  */
 export function useSetSearch() {
   const router = useRouter();
-  return (patch: Record<string, string | undefined>) => {
+  return (patch: Record<string, string | number | undefined>) => {
     void router.navigate({
       to: router.state.location.pathname,
       search: (prev: Record<string, unknown>) => {

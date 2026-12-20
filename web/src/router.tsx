@@ -20,7 +20,9 @@ import { DeploymentSourcePage } from "@/features/deployments/source-tab";
 import { DeploymentsPage } from "@/features/deployments/deployments";
 import { DesignPage } from "@/features/design/design";
 import type { LogSearch } from "@/lib/logfilters";
+import { METRIC_RANGES, type MetricsSearch } from "@/lib/metrics";
 import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
+import { MetricsChartPage } from "@/features/metrics/chart-page";
 import { MetricsPage } from "@/features/metrics/metrics";
 import { OverviewPage } from "@/features/project/overview";
 import { ServiceOverviewPage } from "@/features/service/overview";
@@ -115,13 +117,20 @@ const deploymentLogs = createRoute({ getParentRoute: () => deployment, path: "lo
 const deploymentInstances = createRoute({ getParentRoute: () => deployment, path: "instances", staticData: { title: "Instances", crumb: "deployment" }, component: DeploymentInstancesPage });
 const deploymentSource = createRoute({ getParentRoute: () => deployment, path: "source", staticData: { title: "Source", crumb: "deployment" }, component: DeploymentSourcePage });
 const logs = createRoute({ getParentRoute: () => service, path: "logs", validateSearch: logsSearch, staticData: { title: "Logs", panel: "logs" }, component: RuntimeLogsPage });
-const metrics = createRoute({ getParentRoute: () => service, path: "metrics", staticData: { title: "Metrics" }, component: MetricsPage });
+const metricsSearch = (s: Record<string, unknown>): MetricsSearch => {
+  const range = METRIC_RANGES.find((r) => r.value === s.range)?.value;
+  const i = Number(s.instance);
+  return { ...(range ? { range } : {}), ...(s.instance !== undefined && s.instance !== "" && Number.isInteger(i) && i >= 0 ? { instance: i } : {}) };
+};
+const metrics = createRoute({ getParentRoute: () => service, path: "metrics", component: Outlet });
+const metricsHome = createRoute({ getParentRoute: () => metrics, path: "/", validateSearch: metricsSearch, staticData: { title: "Metrics", panel: "metrics" }, component: MetricsPage });
+const metricsChart = createRoute({ getParentRoute: () => metrics, path: "$chart", validateSearch: metricsSearch, staticData: { title: "Metrics", panel: "metrics" }, component: MetricsChartPage });
 
 const tree = root.addChildren([
   login,
   signup,
   design,
-  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, projectActivity, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics])])])]),
+  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, projectActivity, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart])])])])]),
 ]);
 
 export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", history });
