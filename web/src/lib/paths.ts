@@ -7,6 +7,10 @@ export const paths = {
   usage: (o: string) => `/${o}/usage`,
   audit: (o: string) => `/${o}/audit`,
   orgSettings: (o: string) => `/${o}/settings`,
+  /** Team settings pages: billing, spend, invoices, webhooks, protection, git, notifications. */
+  teamSettings: (o: string, page: "billing" | "spend" | "invoices" | "webhooks" | "protection" | "git" | "notifications") => `/${o}/settings/${page}`,
+  billing: (o: string) => `/${o}/settings/billing`,
+  account: (page: "" | "settings" | "authentication" | "tokens" = "") => `/account${page ? `/${page}` : ""}`,
   project: (o: string, p: string) => `/${o}/p/${p}`,
   projectActivity: (o: string, p: string) => `/${o}/p/${p}/activity`,
   projectSettings: (o: string, p: string) => `/${o}/p/${p}/settings`,

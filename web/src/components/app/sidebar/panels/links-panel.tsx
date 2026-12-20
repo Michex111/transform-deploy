@@ -1,5 +1,6 @@
 import { useParams } from "@tanstack/react-router";
 import { paths } from "@/lib/paths";
+import { atLeast, useRole } from "@/lib/roles";
 import { NavLink } from "../../nav-link";
 import { PanelHeader } from "../panel";
 
@@ -19,7 +20,21 @@ export function LinksPanel({ title, links, onBack }: { title: string; links: { l
 
 export function OrgSettingsPanel({ onBack }: { onBack: () => void }) {
   const { org = "" } = useParams({ strict: false }) as { org?: string };
-  return <LinksPanel title="Settings" onBack={onBack} links={[{ label: "General", href: paths.orgSettings(org), exact: true }]} />;
+  const admin = atLeast(useRole(org), "admin");
+  const t = (page: Parameters<typeof paths.teamSettings>[1]) => paths.teamSettings(org, page);
+  return (
+    <LinksPanel
+      title="Settings"
+      onBack={onBack}
+      links={[
+        { label: "General", href: paths.orgSettings(org), exact: true },
+        ...(admin ? [{ label: "Billing", href: t("billing") }, { label: "Spend Management", href: t("spend") }, { label: "Invoices", href: t("invoices") }] : []),
+        { label: "Members", href: paths.members(org) },
+        ...(admin ? [{ label: "Webhooks", href: t("webhooks") }, { label: "Deployment Protection", href: t("protection") }, { label: "Git", href: t("git") }] : []),
+        { label: "My Notifications", href: t("notifications") },
+      ]}
+    />
+  );
 }
 
 export function ProjectSettingsPanel({ onBack }: { onBack: () => void }) {

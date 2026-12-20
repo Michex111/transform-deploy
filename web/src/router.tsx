@@ -6,6 +6,11 @@ import { ApiError } from "@/api/client";
 import { meQuery } from "@/api/hooks";
 import { AppShell } from "@/components/app/app-shell";
 import { ErrorPage, NotFoundPage } from "@/features/platform/error-pages";
+import { AccountAuthenticationPage, AccountOverviewPage, AccountSettingsPage, AccountTokensPage } from "@/features/account/account";
+import { BillingPage } from "@/features/billing/billing";
+import { InvoicesPage, SpendPage } from "@/features/billing/spend-invoices";
+import { GitPage, NotificationsPage, ProtectionPage } from "@/features/team/protection-git-notifications";
+import { WebhooksPage } from "@/features/team/webhooks";
 import { EmptyState } from "@/components/app/empty-state";
 import type { PanelId } from "@/components/app/sidebar/nav";
 import { PLATFORM_PANELS, type PanelSpec } from "@/components/app/sidebar/platform";
@@ -104,7 +109,7 @@ const authed = createRoute({
 
 // Pages the account menu points at. Account arrives in phase 25, the marketing pages and docs in phase 28; until then a
 // placeholder keeps the menu honest. An organization may not be called any of these (reserved slugs, see openapi.yaml).
-const menuPages = ["account", "changelog", "help", "docs"].map((path) => createRoute({ getParentRoute: () => authed, path, staticData: { title: path[0]!.toUpperCase() + path.slice(1) }, component: PlaceholderPage as () => ReactElement }));
+const menuPages = ["changelog", "help", "docs"].map((path) => createRoute({ getParentRoute: () => authed, path, staticData: { title: path[0]!.toUpperCase() + path.slice(1) }, component: PlaceholderPage as () => ReactElement }));
 const homePage = createRoute({ getParentRoute: () => root, path: "/home", staticData: { title: "Home" }, component: PlaceholderPage as () => ReactElement });
 
 const home = createRoute({
@@ -112,11 +117,17 @@ const home = createRoute({
   path: "/",
   beforeLoad: async ({ context }) => {
     const me = await context.qc.ensureQueryData(meQuery);
-    const first = me.orgs[0]?.org.slug;
+    const first = me.orgs.find((m) => m.org.slug === me.default_org)?.org.slug ?? me.orgs[0]?.org.slug;
     if (first) throw redirect({ to: "/$org", params: { org: first } });
   },
   component: () => <EmptyState icon={<FileQuestion />} title="No organization yet">Ask an owner to add you to an organization, or create one from the CLI.</EmptyState>,
 });
+
+// The signed-in person's own pages, outside any team.
+const accountRoot = createRoute({ getParentRoute: () => authed, path: "account", component: Outlet });
+const accountPages = ([["/", "Account", AccountOverviewPage], ["settings", "Account Settings", AccountSettingsPage], ["authentication", "Authentication", AccountAuthenticationPage], ["tokens", "Tokens", AccountTokensPage]] as const).map(([path, title, component]) =>
+  createRoute({ getParentRoute: () => accountRoot, path, staticData: { title }, component: component as () => ReactElement }),
+);
 
 // URL tree: /$org → /p/$projectId → /s/$se (a service in an environment) → its pages. See DESIGN.md.
 const org = createRoute({ getParentRoute: () => authed, path: "$org", component: Outlet });
@@ -127,6 +138,9 @@ const members = createRoute({ getParentRoute: () => org, path: "members", valida
 const usage = createRoute({ getParentRoute: () => org, path: "usage", staticData: { title: "Usage" }, component: UsagePage });
 const audit = createRoute({ getParentRoute: () => org, path: "audit", staticData: { title: "Audit log" }, component: AuditPage });
 const orgSettings = createRoute({ getParentRoute: () => org, path: "settings", staticData: { title: "Organization Settings", panel: "org-settings" }, component: OrgSettingsPage });
+const teamSettings = ([["billing", "Billing", BillingPage], ["spend", "Spend Management", SpendPage], ["invoices", "Invoices", InvoicesPage], ["webhooks", "Webhooks", WebhooksPage], ["protection", "Deployment Protection", ProtectionPage], ["git", "Git", GitPage], ["notifications", "My Notifications", NotificationsPage]] as const).map(([path, title, component]) =>
+  createRoute({ getParentRoute: () => org, path: `settings/${path}`, validateSearch: (s: Record<string, unknown>) => ({ ...(typeof s.checkout === "string" && { checkout: s.checkout }), ...(s.portal !== undefined && { portal: String(s.portal) }) }), staticData: { title, panel: "org-settings" }, component: component as () => ReactElement }),
+);
 const project = createRoute({ getParentRoute: () => org, path: "p/$projectId", component: Outlet });
 const overview = createRoute({ getParentRoute: () => project, path: "/", staticData: { title: "Overview" }, component: OverviewPage });
 const projectActivity = createRoute({ getParentRoute: () => project, path: "activity", validateSearch: activitySearch, staticData: { title: "Activity" }, component: ActivityPage });
@@ -217,7 +231,7 @@ const tree = root.addChildren([
   signup,
   design,
   homePage,
-  authed.addChildren([home, ...menuPages, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, ...orgPlatform, project.addChildren([overview, projectActivity, ...projectPlatform, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced]), ...servicePlatform])])])]),
+  authed.addChildren([home, ...menuPages, accountRoot.addChildren(accountPages), org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, ...teamSettings, ...orgPlatform, project.addChildren([overview, projectActivity, ...projectPlatform, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced]), ...servicePlatform])])])]),
 ]);
 
 export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", defaultErrorComponent: ErrorPage, history });

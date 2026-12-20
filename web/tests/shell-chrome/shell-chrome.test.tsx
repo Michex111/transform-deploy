@@ -97,12 +97,12 @@ describe("account menu", () => {
     expect((await open(user)).queryByRole("menuitem", { name: "Upgrade to Pro" })).not.toBeInTheDocument();
   });
 
-  it("Upgrade to Pro shows on the Hobby plan and opens the plan page", async () => {
+  it("Upgrade to Pro shows on the Hobby plan and opens billing", async () => {
     const user = userEvent.setup();
     const router = openApp("/acme", undefined, (d) => void (d.planId = "hobby"));
     const menu = await open(user);
     await user.click(await menu.findByRole("menuitem", { name: "Upgrade to Pro" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/acme/usage"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/acme/settings/billing"));
   });
 });
 

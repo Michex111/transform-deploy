@@ -9,6 +9,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { FormCard } from "@/components/ui/form-card";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
+import { DeleteProjectCard, ProjectProtectionCard } from "./protection-delete";
 import { when } from "@/lib/format";
 import { paths } from "@/lib/paths";
 import { atLeast, useRole } from "@/lib/roles";
@@ -41,6 +42,8 @@ export function ProjectGeneralPage() {
       <FormCard tone="danger" title="Archive Project" description="Pushes stop being processed. Running services are left alone, so nothing goes offline."
         help={admin ? "The repository can be imported again later." : "Only admins can archive a project."}
         action={{ label: "Archive Project", disabled: !admin, onClick: () => setArchiving(true) }} />
+      <ProjectProtectionCard org={org} projectId={projectId} admin={admin} />
+      <DeleteProjectCard org={org} projectId={projectId} name={name} admin={admin} />
       <ConfirmDialog open={archiving} onOpenChange={setArchiving} tone="danger" title={`Archive ${name}?`} requireText={name} confirmLabel="Archive"
         description="Pushes to this repository will stop deploying. Services that are running keep running."
         onConfirm={async () => {

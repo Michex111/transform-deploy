@@ -176,7 +176,7 @@ describe("page menu", () => {
     await user.click(screen.getByRole("menuitem", { name: "Deployment Retention" }));
     const info = await screen.findByRole("dialog", { name: "Deployment Retention" });
     expect(await within(info).findByText(/30 days/)).toBeInTheDocument();
-    expect(within(info).getByText(/Team plan/)).toBeInTheDocument();
+    expect(within(info).getByText(/Pro plan/)).toBeInTheDocument();
     await user.click(within(info).getByRole("button", { name: "OK" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 

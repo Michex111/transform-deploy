@@ -621,3 +621,14 @@ sleeping, slept_at, wake_p50_ms, wakes_24h}` and the instance state `sleeping`; 
 `slept_at`. The Metrics page has a Wake time chart from the series `wake_p50`, `wake_p95` (seconds) and `wakes` (count).
 What the control plane must build: the edge holds requests for a sleeping app and signals a wake; the host agent keeps a
 paused or checkpointed container and resumes it; each wake's duration is recorded.
+
+Phase 25 added the pages around the person and the team. Account (`/account`, outside any team, with its own sidebar): Overview
+(teams, invitations to accept or decline), Settings (default team, delete account), Authentication (linked sign-in methods, never
+the last one removed) and Tokens (personal access tokens, shown once). Team settings: Billing (plan cards, hosted checkout,
+portal, billing email), Spend Management, Invoices, Webhooks (signed, test send, delivery log), Deployment Protection,
+Git and My Notifications, plus Delete Team and Leave Team on General. Projects can override protection and be deleted for good
+(`POST projects/{id}/delete`; the existing `DELETE projects/{id}` still archives). Every "Upgrade" now opens
+`/{org}/settings/billing`, and Hobby sees a promo card in the sidebar that stays closed for 30 days once dismissed. The plan
+"Team" is now shown as "Pro" (id `team` is unchanged). Prices are drafts: Hobby $0, Pro $12, Scale $49 per team per month, two
+months free when paid yearly; they live in `mock/account-seed.ts` and come back as `catalog` from `GET billing`.
+Not built: the account-level Billing Information and Invoices pages Vercel has; billing belongs to the team here.

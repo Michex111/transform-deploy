@@ -16,11 +16,11 @@
 
 ## Contents
 
-- [account](#account) (2)
-- [orgs](#orgs) (10)
+- [account](#account) (15)
+- [orgs](#orgs) (11)
 - [members](#members) (4)
 - [github](#github) (2)
-- [projects](#projects) (8)
+- [projects](#projects) (9)
 - [deployments](#deployments) (26)
 - [builds](#builds) (4)
 - [domains](#domains) (4)
@@ -37,6 +37,9 @@
 - [drives](#drives) (1)
 - [daemons](#daemons) (1)
 - [hosts](#hosts) (5)
+- [billing](#billing) (9)
+- [webhooks](#webhooks) (6)
+- [protection](#protection) (4)
 - [Control-plane work by area](#control-plane-work-by-area)
 - [Schemas](#schemas)
 
@@ -57,6 +60,46 @@ curl -X GET 'https://transform.example/api/v1/me' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
 ```
 
+### `PATCH /api/v1/me`
+
+**Choose your default team (any signed-in user)** · operationId `updateMe` · **planned**
+
+Name, username and avatar belong to transform-identity; change them there.
+
+**Body**
+
+Schema: [MeInput](#schema-meinput)
+
+**Answer** `200`
+
+Schema: [Me](#schema-me)
+
+```bash
+curl -X PATCH 'https://transform.example/api/v1/me' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"default_org":"string"}'
+```
+
+### `DELETE /api/v1/me`
+
+**Delete your account (any signed-in user)** · operationId `deleteMe` · **planned**
+
+`confirm` is your username. 409 while you are the only owner of a team that has other members: hand it over or delete it first.
+
+**Body**
+
+Schema: [ConfirmInput](#schema-confirminput)
+
+**Answer** `204` done
+
+```bash
+curl -X DELETE 'https://transform.example/api/v1/me' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"confirm":"string"}'
+```
+
 ### `DELETE /api/v1/session`
 
 **Sign out (ends the cookie session)** · operationId `deleteSession` · live
@@ -66,6 +109,167 @@ curl -X GET 'https://transform.example/api/v1/me' \
 ```bash
 curl -X DELETE 'https://transform.example/api/v1/session' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `GET /api/v1/me/tokens`
+
+**Your personal access tokens (any signed-in user)** · operationId `listPersonalTokens` · **planned**
+
+Never includes a token's value, only the last four characters.
+
+**Answer** `200`
+
+Schema: [PersonalTokenList](#schema-personaltokenlist)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/me/tokens' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/me/tokens`
+
+**Create a personal access token (any signed-in user)** · operationId `createPersonalToken` · **planned**
+
+Returns the token once, in this response. Send it as `Authorization: Bearer <token>` or give it to `transform login --token`. `scope` is `full` (every team you belong to) or one team's slug.
+
+**Body**
+
+Schema: [PersonalTokenInput](#schema-personaltokeninput)
+
+**Answer** `201`
+
+Schema: [PersonalTokenCreated](#schema-personaltokencreated)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/me/tokens' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"string"}'
+```
+
+### `DELETE /api/v1/me/tokens/{token_id}`
+
+**Revoke a personal access token (any signed-in user)** · operationId `deletePersonalToken` · **planned**
+
+It stops working at once and leaves the list.
+
+**Answer** `204` done
+
+```bash
+curl -X DELETE 'https://transform.example/api/v1/me/tokens/<token_id>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `GET /api/v1/me/invites`
+
+**Invitations to join teams (any signed-in user)** · operationId `listMyInvites` · **planned**
+
+**Answer** `200`
+
+Schema: [InviteList](#schema-invitelist)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/me/invites' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/invites/{invite_id}/accept`
+
+**Accept an invitation (any signed-in user)** · operationId `acceptInvite` · **planned**
+
+You become a member with the role in the invitation. Answers the updated `Me`.
+
+**Answer** `200`
+
+Schema: [Me](#schema-me)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/invites/<invite_id>/accept' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/invites/{invite_id}/decline`
+
+**Decline an invitation (any signed-in user)** · operationId `declineInvite` · **planned**
+
+**Answer** `204` done
+
+```bash
+curl -X POST 'https://transform.example/api/v1/invites/<invite_id>/decline' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `GET /api/v1/me/identities`
+
+**Sign-in methods linked to your account (any signed-in user)** · operationId `listIdentities` · **planned**
+
+**Answer** `200`
+
+Schema: [IdentityList](#schema-identitylist)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/me/identities' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/me/identities/{provider}`
+
+**Link a sign-in method (any signed-in user)** · operationId `linkIdentity` · **planned**
+
+Answers `url` to send the browser to when the provider needs a consent screen; the identity appears after it returns. `url` is null when it was linked at once.
+
+**Answer** `200`
+
+Schema: [IdentityLink](#schema-identitylink)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/me/identities/<provider>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `DELETE /api/v1/me/identities/{provider}`
+
+**Unlink a sign-in method (any signed-in user)** · operationId `unlinkIdentity` · **planned**
+
+409 when it is the last one: you would not be able to sign in.
+
+**Answer** `204` done
+
+```bash
+curl -X DELETE 'https://transform.example/api/v1/me/identities/<provider>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `GET /api/v1/me/notification-prefs`
+
+**Which events notify you, and where (any signed-in user)** · operationId `getNotificationPrefs` · **planned**
+
+**Answer** `200`
+
+Schema: [NotificationPrefs](#schema-notificationprefs)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/me/notification-prefs' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `PUT /api/v1/me/notification-prefs`
+
+**Replace your notification preferences (any signed-in user)** · operationId `setNotificationPrefs` · **planned**
+
+**Body**
+
+Schema: [NotificationPrefs](#schema-notificationprefs)
+
+**Answer** `200`
+
+Schema: [NotificationPrefs](#schema-notificationprefs)
+
+```bash
+curl -X PUT 'https://transform.example/api/v1/me/notification-prefs' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"prefs":{"deploy_failed":{"in_app":false,"email":false},"alert_fired":{"in_app":false,"email":false},"usage_80":{"in_app":false,"email":false},"invite":{"in_app":false,"email":false}}}'
 ```
 
 ## orgs
@@ -229,6 +433,25 @@ Schema: [OrgUsage](#schema-orgusage)
 ```bash
 curl -X GET 'https://transform.example/api/v1/orgs/acme/usage' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/orgs/{org}/delete`
+
+**Delete the organization and everything in it (owner)** · operationId `deleteOrg` · **planned**
+
+`confirm` is the slug. It cannot be undone.
+
+**Body**
+
+Schema: [ConfirmInput](#schema-confirminput)
+
+**Answer** `204` done
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/delete' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"confirm":"string"}'
 ```
 
 ## members
@@ -465,6 +688,25 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/
 ```bash
 curl -X DELETE 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/environments/<environment_id>' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/orgs/{org}/projects/{project_id}/delete`
+
+**Delete a project and everything in it (admin)** · operationId `deleteProject` · **planned**
+
+Unlike archiving, this removes its services, deployments, builds, environment variables, domains and logs. `confirm` is the repository name after the slash. It cannot be undone.
+
+**Body**
+
+Schema: [ConfirmInput](#schema-confirminput)
+
+**Answer** `204` done
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/delete' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"confirm":"string"}'
 ```
 
 ## deployments
@@ -2622,6 +2864,315 @@ curl -X POST 'https://transform.example/api/v1/hosts/<host_id>/enable' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
 ```
 
+## billing
+
+Plan, checkout, spend limit and invoices.
+
+### `GET /api/v1/orgs/{org}/billing`
+
+**The plan, price, renewal, payment method and billing email (admin)** · operationId `getBilling` · **planned**
+
+**Answer** `200`
+
+Schema: [Billing](#schema-billing)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/billing' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `PATCH /api/v1/orgs/{org}/billing`
+
+**Change the billing email (owner)** · operationId `updateBilling` · **planned**
+
+**Body**
+
+Schema: [BillingPatch](#schema-billingpatch)
+
+**Answer** `200`
+
+Schema: [Billing](#schema-billing)
+
+```bash
+curl -X PATCH 'https://transform.example/api/v1/orgs/acme/billing' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"billing_email":"string"}'
+```
+
+### `POST /api/v1/orgs/{org}/billing/checkout`
+
+**Start a paid plan (owner)** · operationId `startCheckout` · **planned**
+
+Answers the hosted checkout's `url`; the dashboard sends the browser there and card details never touch Transform. When checkout completes the provider's webhook changes the plan and the browser returns to `/{org}/settings/billing?checkout=success`. 409 when already on that plan.
+
+**Body**
+
+Schema: [CheckoutInput](#schema-checkoutinput)
+
+**Answer** `200`
+
+Schema: [UrlResult](#schema-urlresult)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/billing/checkout' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"plan":"string","interval":"month"}'
+```
+
+### `POST /api/v1/orgs/{org}/billing/portal`
+
+**Open the provider's page for the card and invoices (owner)** · operationId `openBillingPortal` · **planned**
+
+**Answer** `200`
+
+Schema: [UrlResult](#schema-urlresult)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/billing/portal' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/orgs/{org}/billing/cancel`
+
+**Go back to Hobby (owner)** · operationId `cancelSubscription` · **planned**
+
+Takes effect now; nothing is refunded. Limits of Hobby apply at once, so what is over them stops being allowed rather than being deleted.
+
+**Answer** `200`
+
+Schema: [Billing](#schema-billing)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/billing/cancel' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `GET /api/v1/orgs/{org}/billing/spend`
+
+**Spend limit and alert thresholds (admin)** · operationId `getSpend` · **planned**
+
+**Answer** `200`
+
+Schema: [SpendSettings](#schema-spendsettings)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/billing/spend' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `PUT /api/v1/orgs/{org}/billing/spend`
+
+**Set the spend limit and alerts (owner)** · operationId `setSpend` · **planned**
+
+402 on a plan with no paid usage (Hobby).
+
+**Body**
+
+Schema: [SpendInput](#schema-spendinput)
+
+**Answer** `200`
+
+Schema: [SpendSettings](#schema-spendsettings)
+
+```bash
+curl -X PUT 'https://transform.example/api/v1/orgs/acme/billing/spend' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"limit_cents":0,"alerts":[50],"pause_at_limit":false}'
+```
+
+### `GET /api/v1/orgs/{org}/invoices`
+
+**Invoices, newest first (admin)** · operationId `listInvoices` · **planned**
+
+**Answer** `200`
+
+Schema: [InvoiceList](#schema-invoicelist)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/invoices' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `GET /api/v1/orgs/{org}/invoices/{invoice_id}/pdf`
+
+**An invoice as a PDF (admin)** · operationId `getInvoicePdf` · **planned**
+
+**Answer** `200` the PDF
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/invoices/<invoice_id>/pdf' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+## webhooks
+
+Signed HTTP callbacks for organization events.
+
+### `GET /api/v1/orgs/{org}/webhooks`
+
+**Webhooks of the organization (admin)** · operationId `listWebhooks` · **planned**
+
+**Answer** `200`
+
+Schema: [WebhookList](#schema-webhooklist)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/webhooks' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/orgs/{org}/webhooks`
+
+**Create a webhook (admin)** · operationId `createWebhook` · **planned**
+
+`url` must be https. Returns the signing secret once; each delivery carries `X-Transform-Signature: sha256=<hmac of the body>`. At most 10 per organization (409).
+
+**Body**
+
+Schema: [WebhookInput](#schema-webhookinput)
+
+**Answer** `201`
+
+Schema: [WebhookCreated](#schema-webhookcreated)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/webhooks' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"string","events":["deploy.started"]}'
+```
+
+### `PATCH /api/v1/orgs/{org}/webhooks/{webhook_id}`
+
+**Turn a webhook on or off, or change what it listens to (admin)** · operationId `updateWebhook` · **planned**
+
+**Body**
+
+Schema: [WebhookPatch](#schema-webhookpatch)
+
+**Answer** `200`
+
+Schema: [Webhook](#schema-webhook)
+
+```bash
+curl -X PATCH 'https://transform.example/api/v1/orgs/acme/webhooks/<webhook_id>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"enabled":false,"events":["deploy.started"]}'
+```
+
+### `DELETE /api/v1/orgs/{org}/webhooks/{webhook_id}`
+
+**Delete a webhook (admin)** · operationId `deleteWebhook` · **planned**
+
+**Answer** `204` done
+
+```bash
+curl -X DELETE 'https://transform.example/api/v1/orgs/acme/webhooks/<webhook_id>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/orgs/{org}/webhooks/{webhook_id}/test`
+
+**Send a ping and record the delivery (admin)** · operationId `testWebhook` · **planned**
+
+**Answer** `201`
+
+Schema: [WebhookDelivery](#schema-webhookdelivery)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/webhooks/<webhook_id>/test' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `GET /api/v1/orgs/{org}/webhooks/{webhook_id}/deliveries`
+
+**The last 10 deliveries (admin)** · operationId `listWebhookDeliveries` · **planned**
+
+**Answer** `200`
+
+Schema: [WebhookDeliveryList](#schema-webhookdeliverylist)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/webhooks/<webhook_id>/deliveries' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+## protection
+
+Password or members-only access to non-production deployments.
+
+### `GET /api/v1/orgs/{org}/protection`
+
+**Protection of non-production deployments (admin)** · operationId `getProtection` · **planned**
+
+**Answer** `200`
+
+Schema: [Protection](#schema-protection)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/protection' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `PUT /api/v1/orgs/{org}/protection`
+
+**Protect non-production deployments (owner)** · operationId `setProtection` · **planned**
+
+`members` asks visitors to sign in as a member; `password` asks for a shared password (8 to 64 characters; send it when switching to `password` and when changing it). 402 on a plan without deployment protection.
+
+**Body**
+
+Schema: [ProtectionInput](#schema-protectioninput)
+
+**Answer** `200`
+
+Schema: [Protection](#schema-protection)
+
+```bash
+curl -X PUT 'https://transform.example/api/v1/orgs/acme/protection' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"mode":"off","shareable_links":false}'
+```
+
+### `GET /api/v1/orgs/{org}/projects/{project_id}/protection`
+
+**A project's protection, or that it follows the organization (admin)** · operationId `getProjectProtection` · **planned**
+
+**Answer** `200`
+
+Schema: [ProjectProtection](#schema-projectprotection)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/protection' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `PUT /api/v1/orgs/{org}/projects/{project_id}/protection`
+
+**Override protection for one project (admin)** · operationId `setProjectProtection` · **planned**
+
+`inherit` follows the organization.
+
+**Body**
+
+Schema: [ProjectProtectionInput](#schema-projectprotectioninput)
+
+**Answer** `200`
+
+Schema: [ProjectProtection](#schema-projectprotection)
+
+```bash
+curl -X PUT 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/protection' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"mode":"inherit"}'
+```
+
 ## Control-plane work by area
 
 What each area asks of the edge routers and the control plane, beyond serving the endpoints above.
@@ -2774,6 +3325,7 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `orgs` | [OrgMembership](#schema-orgmembership)[] | yes |  |
 | `auth_method` | `session` \| `jwt` \| `api_key` | yes |  |
 | `is_platform_admin` | boolean | yes |  |
+| `default_org` | string, nullable |  | Planned. Slug of the team the dashboard opens first; null opens the first team in the list. |
 | `csrf_token` | string |  | Present for cookie sessions. Send it as X-CSRF-Token on unsafe requests. |
 
 <a id="schema-createorgrequest"></a>
@@ -3588,6 +4140,7 @@ Type: [Condition](#schema-condition)[][]
 | `speed_insights` | boolean | yes |  |
 | `always_on` | boolean | yes | May turn `run.sleep.enabled` off, so services stay awake |
 | `sleep_after_max_min` | integer | yes | The longest `run.sleep.after`, in minutes |
+| `deployment_protection` | boolean | yes | May protect non-production deployments with a password or members-only access |
 
 <a id="schema-platformlimitsresponse"></a>
 ### PlatformLimitsResponse
@@ -4325,6 +4878,310 @@ Counts per value, for the filter panel
 |---|---|---|---|
 | `vars` | object[] | yes |  |
 | `content` | string | yes | The same variables as a ready-to-paste .env file |
+
+<a id="schema-confirminput"></a>
+### ConfirmInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `confirm` | string | yes | What must be typed to confirm: a slug, a username or a name, as the operation says |
+
+<a id="schema-meinput"></a>
+### MeInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `default_org` | string, nullable |  | Slug of the team to open first |
+
+<a id="schema-personaltoken"></a>
+### PersonalToken
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `name` | string | yes |  |
+| `scope` | string | yes | full, or one team's slug |
+| `hint` | string | yes | The last 4 characters of the token |
+| `created_at` | string (date-time) | yes |  |
+| `last_used_at` | string (date-time), nullable | yes |  |
+| `expires_at` | string (date-time), nullable | yes |  |
+
+<a id="schema-personaltokenlist"></a>
+### PersonalTokenList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [PersonalToken](#schema-personaltoken)[] | yes |  |
+
+<a id="schema-personaltokeninput"></a>
+### PersonalTokenInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | string | yes |  |
+| `scope` | string |  | full (the default) or a team slug |
+| `expires_in_days` | integer, nullable |  | Omit or null for a token that does not expire |
+
+<a id="schema-personaltokencreated"></a>
+### PersonalTokenCreated
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `token` | [PersonalToken](#schema-personaltoken) | yes |  |
+| `value` | string | yes | trf_pat_ followed by 32 characters. Shown once. |
+
+<a id="schema-invite"></a>
+### Invite
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `org` | object | yes |  |
+| `role` | `viewer` \| `developer` \| `admin` \| `owner` | yes |  |
+| `invited_by` | string | yes | Display name of the person who invited you |
+| `created_at` | string (date-time) | yes |  |
+
+<a id="schema-invitelist"></a>
+### InviteList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [Invite](#schema-invite)[] | yes |  |
+
+<a id="schema-identity"></a>
+### Identity
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `provider` | `github` \| `google` \| `email` | yes |  |
+| `label` | string | yes | The login or address at that provider |
+| `linked_at` | string (date-time) | yes |  |
+
+<a id="schema-identitylist"></a>
+### IdentityList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [Identity](#schema-identity)[] | yes |  |
+| `available` | `github` \| `google` \| `email`[] | yes | Providers that are not linked yet |
+
+<a id="schema-identitylink"></a>
+### IdentityLink
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `url` | string, nullable | yes |  |
+
+<a id="schema-notificationchannels"></a>
+### NotificationChannels
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `in_app` | boolean | yes |  |
+| `email` | boolean | yes |  |
+
+<a id="schema-notificationprefs"></a>
+### NotificationPrefs
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `prefs` | object | yes |  |
+
+<a id="schema-paymentmethod"></a>
+### PaymentMethod
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `brand` | string | yes |  |
+| `last4` | string | yes |  |
+| `exp_month` | integer | yes |  |
+| `exp_year` | integer | yes |  |
+
+<a id="schema-catalogplan"></a>
+### CatalogPlan
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `plan` | string | yes | The plan id |
+| `name` | string | yes |  |
+| `price_cents` | integer | yes | Per team per month |
+| `annual_price_cents` | integer | yes | Per team per month when paid yearly |
+
+<a id="schema-billing"></a>
+### Billing
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `plan` | string | yes |  |
+| `plan_name` | string | yes |  |
+| `price_cents` | integer | yes |  |
+| `interval` | `month` \| `year` | yes |  |
+| `renews_at` | string (date-time), nullable | yes |  |
+| `billing_email` | string | yes |  |
+| `payment_method` | [PaymentMethod](#schema-paymentmethod) |  |  |
+| `catalog` | [CatalogPlan](#schema-catalogplan)[] | yes |  |
+
+<a id="schema-billingpatch"></a>
+### BillingPatch
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `billing_email` | string (email) | yes |  |
+
+<a id="schema-checkoutinput"></a>
+### CheckoutInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `plan` | string | yes | A paid plan id |
+| `interval` | `month` \| `year` | yes |  |
+
+<a id="schema-urlresult"></a>
+### UrlResult
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `url` | string | yes |  |
+
+<a id="schema-spendsettings"></a>
+### SpendSettings
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `limit_cents` | integer, nullable | yes | Monthly cap on usage beyond the plan; null for no limit |
+| `alerts` | `50` \| `75` \| `100`[] | yes | Percentages of the limit that send a notification |
+| `pause_at_limit` | boolean | yes | Pause projects when the limit is reached |
+| `spent_cents` | integer | yes | Usage beyond the plan so far this month |
+
+<a id="schema-spendinput"></a>
+### SpendInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `limit_cents` | integer, nullable | yes |  |
+| `alerts` | `50` \| `75` \| `100`[] | yes |  |
+| `pause_at_limit` | boolean | yes |  |
+
+<a id="schema-invoice"></a>
+### Invoice
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `number` | string | yes |  |
+| `date` | string (date-time) | yes |  |
+| `amount_cents` | integer | yes |  |
+| `status` | `paid` \| `open` \| `void` | yes |  |
+| `pdf_url` | string | yes |  |
+
+<a id="schema-invoicelist"></a>
+### InvoiceList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [Invoice](#schema-invoice)[] | yes |  |
+
+<a id="schema-webhookeventkind"></a>
+### WebhookEventKind
+
+Type: `deploy.started` \| `deploy.succeeded` \| `deploy.failed` \| `instance.restarted` \| `service.sleeping` \| `service.woke` \| `alert.fired` \| `alert.resolved` \| `usage.threshold` \| `member.added` \| `member.removed`
+
+<a id="schema-webhookdelivery"></a>
+### WebhookDelivery
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `event` | string | yes | A WebhookEventKind, or ping |
+| `status` | integer, nullable | yes | The HTTP status the endpoint answered; null when it did not answer |
+| `ms` | integer | yes |  |
+| `at` | string (date-time) | yes |  |
+| `ok` | boolean | yes |  |
+
+<a id="schema-webhookdeliverylist"></a>
+### WebhookDeliveryList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [WebhookDelivery](#schema-webhookdelivery)[] | yes |  |
+
+<a id="schema-webhook"></a>
+### Webhook
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `url` | string | yes |  |
+| `events` | [WebhookEventKind](#schema-webhookeventkind)[] | yes |  |
+| `enabled` | boolean | yes |  |
+| `created_at` | string (date-time) | yes |  |
+| `secret_hint` | string | yes | The last 4 characters of the signing secret |
+| `last_delivery` | [WebhookDelivery](#schema-webhookdelivery) |  |  |
+
+<a id="schema-webhooklist"></a>
+### WebhookList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [Webhook](#schema-webhook)[] | yes |  |
+
+<a id="schema-webhookinput"></a>
+### WebhookInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `url` | string (uri) | yes |  |
+| `events` | [WebhookEventKind](#schema-webhookeventkind)[] | yes |  |
+
+<a id="schema-webhookpatch"></a>
+### WebhookPatch
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `enabled` | boolean |  |  |
+| `events` | [WebhookEventKind](#schema-webhookeventkind)[] |  |  |
+
+<a id="schema-webhookcreated"></a>
+### WebhookCreated
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `webhook` | [Webhook](#schema-webhook) | yes |  |
+| `secret` | string | yes | whsec_ followed by 32 characters. Shown once. |
+
+<a id="schema-protection"></a>
+### Protection
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `mode` | `off` \| `members` \| `password` | yes |  |
+| `password_set` | boolean | yes |  |
+| `shareable_links` | boolean | yes | Members may create links that let one person in without signing in |
+
+<a id="schema-protectioninput"></a>
+### ProtectionInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `mode` | `off` \| `members` \| `password` | yes |  |
+| `password` | string |  |  |
+| `shareable_links` | boolean | yes |  |
+
+<a id="schema-projectprotection"></a>
+### ProjectProtection
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `mode` | `inherit` \| `off` \| `members` \| `password` | yes |  |
+| `password_set` | boolean | yes |  |
+
+<a id="schema-projectprotectioninput"></a>
+### ProjectProtectionInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `mode` | `inherit` \| `off` \| `members` \| `password` | yes |  |
+| `password` | string |  |  |
 
 <a id="schema-blobobject"></a>
 ### BlobObject

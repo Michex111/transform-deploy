@@ -1,3 +1,4 @@
+import { seedAccount } from "./account-seed";
 import type { CdnStore } from "@/lib/cdn";
 import type { WebStore } from "./web-stats";
 import { seedBlob, seedSandboxes } from "./blob-seed";
@@ -142,7 +143,7 @@ function seed() {
   const limits = (o: Partial<Plan["limits"]>): Plan["limits"] => ({ max_services: 3, max_instances: 3, instance_types: ["nano"], shell: false, disk_max_gb: 1, log_retention_days: 3, metrics_retention_days: 3, concurrent_builds: 1, builds_per_day: 20, max_domains: 3, edge_requests_per_sec: 20, event_retention_days: 7, ...o });
   const plans: Plan[] = [
     { id: "hobby", name: "Hobby", rank: 1, limits: limits({}) },
-    { id: "team", name: "Team", rank: 2, limits: limits({ max_services: 25, max_instances: 25, instance_types: ["nano", "small", "medium"], shell: true, disk_max_gb: 20, log_retention_days: 14, metrics_retention_days: 30, concurrent_builds: 3, builds_per_day: 200, max_domains: 25, edge_requests_per_sec: 200, event_retention_days: 30 }) },
+    { id: "team", name: "Pro", rank: 2, limits: limits({ max_services: 25, max_instances: 25, instance_types: ["nano", "small", "medium"], shell: true, disk_max_gb: 20, log_retention_days: 14, metrics_retention_days: 30, concurrent_builds: 3, builds_per_day: 200, max_domains: 25, edge_requests_per_sec: 200, event_retention_days: 30 }) },
     { id: "scale", name: "Scale", rank: 3, limits: limits({ max_services: 200, max_instances: 200, instance_types: ["nano", "small", "medium", "large"], shell: true, disk_max_gb: 200, log_retention_days: 30, metrics_retention_days: 90, concurrent_builds: 10, builds_per_day: 2000, max_domains: 200, edge_requests_per_sec: 2000, event_retention_days: 90 }) },
   ];
   const instanceTypes = [
@@ -187,7 +188,8 @@ function seed() {
     "se-1": [{ at: ago(60 * 20), ms: 38 }, { at: ago(60 * 9), ms: 52 }, { at: ago(60 * 3), ms: 41 }],
     "se-3": [{ at: ago(60 * 14), ms: 44 }, { at: ago(60 * 2), ms: 36 }],
   };
-  return { wakes, blob, sandbox, firewall: {} as Record<string, FwStore>, cdn: {} as Record<string, CdnStore>, web: {} as Record<string, WebStore>, notebooks, alerts, nextObsId: 100, org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
+  const account = seedAccount(ago, (m) => new Date(Date.now() + m * 60_000).toISOString());
+  return { account, wakes, blob, sandbox, firewall: {} as Record<string, FwStore>, cdn: {} as Record<string, CdnStore>, web: {} as Record<string, WebStore>, notebooks, alerts, nextObsId: 100, org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
 }
 
 export type Db = ReturnType<typeof seed>;

@@ -14,10 +14,15 @@ export function durationBetween(start?: string | null, end?: string | null, now 
   return duration((end ? Date.parse(end) : now) - Date.parse(start));
 }
 
-/** Relative under a day ("12m ago"), "May 15" within the year, else with the year. */
+/** Relative under a day ("12m ago", "in 3h"), "May 15" within the year, else with the year. */
 export function when(iso: string, now = new Date()): string {
   const d = new Date(iso);
   const sec = Math.round((now.getTime() - d.getTime()) / 1000);
+  if (sec <= -60) { // a moment that has not come yet: a renewal, an expiry
+    if (sec > -3600) return `in ${Math.floor(-sec / 60)}m`;
+    if (sec > -86400) return `in ${Math.floor(-sec / 3600)}h`;
+    return format(d, d.getFullYear() === now.getFullYear() ? "MMM d" : "MMM d, yyyy");
+  }
   if (sec < 60) return "just now";
   if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
   if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;

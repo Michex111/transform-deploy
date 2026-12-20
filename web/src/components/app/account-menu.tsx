@@ -61,7 +61,7 @@ export function UserRow() {
             <div className="text-muted">{me?.user.email}</div>
           </div>
           <MenuSeparator />
-          <MenuItem onSelect={go("/account")}>Account Settings <Settings strokeWidth={1.5} /></MenuItem>
+          <MenuItem onSelect={go(paths.account())}>Account Settings <Settings strokeWidth={1.5} /></MenuItem>
           <div className="flex h-9 items-center justify-between px-2">
             <span>Theme</span>
             <ThemeSegmented />
@@ -96,8 +96,7 @@ export function UserRow() {
           {hobby && slug && (
             <>
               <MenuSeparator />
-              {/* Billing arrives in phase 25; until then the plan and its limits are on Usage. */}
-              <MenuItem onSelect={go(paths.usage(slug))} className="h-8 justify-center bg-[var(--ds-gray-1000)] font-medium text-[var(--ds-bg-100)] data-[highlighted]:bg-[var(--ds-gray-900)] [&_svg]:text-[var(--ds-bg-100)]">Upgrade to Pro</MenuItem>
+                            <MenuItem onSelect={go(paths.billing(slug))} className="h-8 justify-center bg-[var(--ds-gray-1000)] font-medium text-[var(--ds-bg-100)] data-[highlighted]:bg-[var(--ds-gray-900)] [&_svg]:text-[var(--ds-bg-100)]">Upgrade to Pro</MenuItem>
             </>
           )}
           <MenuSeparator />

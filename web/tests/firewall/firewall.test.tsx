@@ -344,9 +344,10 @@ describe("firewall pages", () => {
     const user = userEvent.setup();
     const router = openApp(`${PATH}/traffic`);
     await screen.findByRole("main");
-    await user.click(await main().findByRole("button", { name: "Denied" }));
+    // The chart legend has a "Denied" button too once its data arrives; the action buttons are the first of them.
+    await user.click((await main().findAllByRole("button", { name: "Denied" }))[0]!);
     await waitFor(() => expect(router.state.location.search).toMatchObject({ action: "denied" }));
-    expect(main().getByRole("button", { name: "Denied" })).toHaveAttribute("aria-pressed", "true");
+    expect(main().getAllByRole("button", { name: "Denied" })[0]).toHaveAttribute("aria-pressed", "true");
   });
 
   it("bot management: the share of bot traffic, the lists, and Configure stages a setting", async () => {

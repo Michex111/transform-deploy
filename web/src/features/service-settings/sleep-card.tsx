@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { NavLink } from "@/components/app/nav-link";
+import { paths } from "@/lib/paths";
 import { usePlatformLimits } from "@/api/platform";
 import { useInstances, useServiceSettings, useUpdateSettings } from "@/api/service";
 import { Select } from "@/components/ui/select";
@@ -42,7 +44,7 @@ export function SleepCard({ org, seId }: { org: string; seId: string }) {
     <FormCard
       title="Sleep when idle"
       description="A service with no traffic sleeps, so it costs nothing, and wakes on the next request."
-      help={!canEdit ? "This needs the developer role." : lockedOn ? "Always-on is part of Pro. Your plan's services sleep when idle." : enabled ? undefined : "Always on: the service keeps running and answers without a wake-up."}
+      help={!canEdit ? "This needs the developer role." : lockedOn ? <>Always-on is part of Pro. Your plan's services sleep when idle. <NavLink href={paths.billing(org)} className="text-blue-text hover:underline">Upgrade</NavLink></> : enabled ? undefined : "Always on: the service keeps running and answers without a wake-up."}
       action={{ label: "Save", disabled: !canEdit || !dirty, pending: update.isPending, onClick: save }}
     >
       <div className="grid gap-4">

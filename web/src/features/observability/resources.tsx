@@ -72,7 +72,7 @@ function ObsUpsell({ s }: { s: ReturnType<typeof useObsScope> }) {
   if (!s.limits || s.limits.observability_plus) return null;
   return (
     <div className="mb-4">
-      <UpsellBanner dismissKey="obs-plus" actionLabel="Upgrade" onAction={() => void router.history.push(paths.usage(s.org))}>
+      <UpsellBanner dismissKey="obs-plus" actionLabel="Upgrade" onAction={() => void router.history.push(paths.billing(s.org))}>
         <b>Upgrade to Pro</b> to get custom alerts, custom queries and 30-day retention.
       </UpsellBanner>
     </div>

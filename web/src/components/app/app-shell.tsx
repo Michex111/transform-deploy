@@ -13,6 +13,7 @@ import { UserRow } from "./account-menu";
 import { EdgeToggle } from "./sidebar/edge-toggle";
 import { OrgSwitcher } from "./org-switcher";
 import { navFor, scopeOf } from "./sidebar/nav";
+import { PromoCard } from "./sidebar/promo-card";
 import { SidebarNav } from "./sidebar/sidebar";
 import { TopBar } from "./top-bar";
 
@@ -29,6 +30,7 @@ function SidebarBody({ onFind }: { onFind: () => void }) {
         </button>
       </div>
       <SidebarNav />
+      <PromoCard />
       <UserRow />
     </>
   );

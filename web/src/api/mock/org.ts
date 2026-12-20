@@ -8,7 +8,7 @@ import { empty, json, problem, route } from "./router";
 
 const O = "/api/v1/orgs/{org}";
 const RANK: Record<Role, number> = { viewer: 0, developer: 1, admin: 2, owner: 3 };
-export const actorRole = () => db.me.orgs[0]!.role;
+export const actorRole = (): Role => db.me.orgs[0]?.role ?? "viewer";
 export const needs = (min: Role) => (RANK[actorRole()] >= RANK[min] ? null : problem(403, "Not allowed", `This needs the ${min} role or higher.`));
 export const audit = (action: string, target_kind: string, target_id: string, metadata: Record<string, unknown> = {}) =>
   db.audit.unshift({ id: db.nextAuditId++, actor_kind: "user", actor_user_id: db.me.user.id, action, target_kind, target_id, metadata, created_at: new Date().toISOString() });
@@ -59,6 +59,7 @@ route("DELETE", `${O}/members/{id}`, ({ p }) => {
   if (m.role === "owner" && db.members.filter((x) => x.role === "owner").length === 1) return problem(409, "Last owner", "The organization needs at least one owner.");
   if (m.role === "owner" && actorRole() !== "owner") return problem(403, "Not allowed", "Only owners can remove owners.");
   db.members = db.members.filter((x) => x !== m);
+  if (self) db.me.orgs = db.me.orgs.filter((o) => o.org.slug !== p[0]); // leaving a team takes it out of your list
   audit("member.remove", "user", m.user_id);
   return empty();
 });

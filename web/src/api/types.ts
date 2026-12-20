@@ -58,3 +58,21 @@ export type SettingValue = S["SettingValue"];
 export type Push = S["Push"];
 export type Decision = S["Decision"];
 export type DeploymentTarget = S["DeploymentTarget"];
+
+// Account, billing and team settings (phase 25)
+export type PersonalToken = S["PersonalToken"];
+export type Invite = S["Invite"];
+export type Identity = S["Identity"];
+export type IdentityProvider = Identity["provider"];
+export type NotificationPrefs = S["NotificationPrefs"]["prefs"];
+export type NotificationKind = keyof NotificationPrefs;
+export type Billing = S["Billing"];
+export type CatalogPlan = S["CatalogPlan"];
+export type PaymentMethod = S["PaymentMethod"];
+export type SpendSettings = S["SpendSettings"];
+export type Invoice = S["Invoice"];
+export type Webhook = S["Webhook"];
+export type WebhookDelivery = S["WebhookDelivery"];
+export type WebhookEventKind = S["WebhookEventKind"];
+export type Protection = S["Protection"];
+export type ProjectProtection = S["ProjectProtection"];

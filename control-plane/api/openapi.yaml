@@ -54,6 +54,12 @@ tags:
     description: "A project's always-on services"
   - name: platform
     description: 'Plan limits and edge summaries shared by several pages'
+  - name: billing
+    description: 'Plan, checkout, spend limit and invoices'
+  - name: webhooks
+    description: 'Signed HTTP callbacks for organization events'
+  - name: protection
+    description: 'Password or members-only access to non-production deployments'
 paths:
   /api/v1/me:
     get:
@@ -66,6 +72,42 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateMe
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Choose your default team (any signed-in user)
+      description: |
+        Name, username and avatar belong to transform-identity; change them there.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteMe
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Delete your account (any signed-in user)
+      description: |
+        `confirm` is your username. 409 while you are the only owner of a team that has other members: hand it over or delete it first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmInput" }
+      responses:
+        "204": { description: done }
         default: { $ref: "#/components/responses/Problem" }
   /api/v1/session:
     delete:
@@ -2718,6 +2760,599 @@ paths:
                 $ref: '#/components/schemas/Insights'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/me/tokens:
+    get:
+      operationId: listPersonalTokens
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Your personal access tokens (any signed-in user)
+      description: |
+        Never includes a token's value, only the last four characters.
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonalTokenList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createPersonalToken
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Create a personal access token (any signed-in user)
+      description: |
+        Returns the token once, in this response. Send it as `Authorization: Bearer <token>` or give it to `transform login --token`. `scope` is `full` (every team you belong to) or one team's slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonalTokenInput" }
+      responses:
+        "201":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonalTokenCreated" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/tokens/{token_id}:
+    delete:
+      operationId: deletePersonalToken
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Revoke a personal access token (any signed-in user)
+      description: |
+        It stops working at once and leaves the list.
+      parameters:
+      - name: token_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/invites:
+    get:
+      operationId: listMyInvites
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Invitations to join teams (any signed-in user)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InviteList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/invites/{invite_id}/accept:
+    post:
+      operationId: acceptInvite
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Accept an invitation (any signed-in user)
+      description: |
+        You become a member with the role in the invitation. Answers the updated `Me`.
+      parameters:
+      - name: invite_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/invites/{invite_id}/decline:
+    post:
+      operationId: declineInvite
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Decline an invitation (any signed-in user)
+      parameters:
+      - name: invite_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/identities:
+    get:
+      operationId: listIdentities
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Sign-in methods linked to your account (any signed-in user)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IdentityList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/identities/{provider}:
+    post:
+      operationId: linkIdentity
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Link a sign-in method (any signed-in user)
+      description: |
+        Answers `url` to send the browser to when the provider needs a consent screen; the identity appears after it returns. `url` is null when it was linked at once.
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IdentityLink" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: unlinkIdentity
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Unlink a sign-in method (any signed-in user)
+      description: |
+        409 when it is the last one: you would not be able to sign in.
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/notification-prefs:
+    get:
+      operationId: getNotificationPrefs
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Which events notify you, and where (any signed-in user)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPrefs" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setNotificationPrefs
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Replace your notification preferences (any signed-in user)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationPrefs" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPrefs" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/billing:
+    get:
+      operationId: getBilling
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: The plan, price, renewal, payment method and billing email (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Billing" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateBilling
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Change the billing email (owner)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BillingPatch" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Billing" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/billing/checkout:
+    post:
+      operationId: startCheckout
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Start a paid plan (owner)
+      description: |
+        Answers the hosted checkout's `url`; the dashboard sends the browser there and card details never touch Transform. When checkout completes the provider's webhook changes the plan and the browser returns to `/{org}/settings/billing?checkout=success`. 409 when already on that plan.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckoutInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UrlResult" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/billing/portal:
+    post:
+      operationId: openBillingPortal
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Open the provider's page for the card and invoices (owner)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UrlResult" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/billing/cancel:
+    post:
+      operationId: cancelSubscription
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Go back to Hobby (owner)
+      description: |
+        Takes effect now; nothing is refunded. Limits of Hobby apply at once, so what is over them stops being allowed rather than being deleted.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Billing" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/billing/spend:
+    get:
+      operationId: getSpend
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Spend limit and alert thresholds (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SpendSettings" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setSpend
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Set the spend limit and alerts (owner)
+      description: |
+        402 on a plan with no paid usage (Hobby).
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SpendInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SpendSettings" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/invoices:
+    get:
+      operationId: listInvoices
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Invoices, newest first (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/invoices/{invoice_id}/pdf:
+    get:
+      operationId: getInvoicePdf
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: An invoice as a PDF (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: invoice_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "200": { description: the PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/webhooks:
+    get:
+      operationId: listWebhooks
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Webhooks of the organization (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createWebhook
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Create a webhook (admin)
+      description: |
+        `url` must be https. Returns the signing secret once; each delivery carries `X-Transform-Signature: sha256=<hmac of the body>`. At most 10 per organization (409).
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookInput" }
+      responses:
+        "201":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookCreated" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/webhooks/{webhook_id}:
+    patch:
+      operationId: updateWebhook
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Turn a webhook on or off, or change what it listens to (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: webhook_id
+        in: path
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookPatch" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Webhook" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteWebhook
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Delete a webhook (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: webhook_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/webhooks/{webhook_id}/test:
+    post:
+      operationId: testWebhook
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Send a ping and record the delivery (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: webhook_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "201":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookDelivery" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/webhooks/{webhook_id}/deliveries:
+    get:
+      operationId: listWebhookDeliveries
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: The last 10 deliveries (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: webhook_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookDeliveryList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/protection:
+    get:
+      operationId: getProtection
+      tags: [protection, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Protection of non-production deployments (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Protection" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setProtection
+      tags: [protection, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Protect non-production deployments (owner)
+      description: |
+        `members` asks visitors to sign in as a member; `password` asks for a shared password (8 to 64 characters; send it when switching to `password` and when changing it). 402 on a plan without deployment protection.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProtectionInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Protection" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/protection:
+    get:
+      operationId: getProjectProtection
+      tags: [protection, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: A project's protection, or that it follows the organization (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectProtection" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setProjectProtection
+      tags: [protection, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Override protection for one project (admin)
+      description: |
+        `inherit` follows the organization.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectProtectionInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectProtection" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/delete:
+    post:
+      operationId: deleteProject
+      tags: [projects, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Delete a project and everything in it (admin)
+      description: |
+        Unlike archiving, this removes its services, deployments, builds, environment variables, domains and logs. `confirm` is the repository name after the slash. It cannot be undone.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmInput" }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/delete:
+    post:
+      operationId: deleteOrg
+      tags: [orgs, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Delete the organization and everything in it (owner)
+      description: |
+        `confirm` is the slug. It cannot be undone.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmInput" }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/blob-regions:
     get:
       operationId: listBlobRegions
@@ -3890,6 +4525,10 @@ components:
           items: { $ref: "#/components/schemas/OrgMembership" }
         auth_method: { type: string, enum: [session, jwt, api_key] }
         is_platform_admin: { type: boolean }
+        default_org:
+          type: string
+          nullable: true
+          description: "Planned. Slug of the team the dashboard opens first; null opens the first team in the list."
         csrf_token:
           type: string
           description: Present for cookie sessions. Send it as X-CSRF-Token on unsafe requests.
@@ -4738,6 +5377,7 @@ components:
       - speed_insights
       - always_on
       - sleep_after_max_min
+      - deployment_protection
       properties:
         firewall:
           type: object
@@ -4784,6 +5424,9 @@ components:
         sleep_after_max_min:
           type: integer
           description: The longest `run.sleep.after`, in minutes
+        deployment_protection:
+          type: boolean
+          description: May protect non-production deployments with a password or members-only access
     PlatformLimitsResponse:
       type: object
       required:
@@ -6659,6 +7302,251 @@ components:
         content:
           type: string
           description: The same variables as a ready-to-paste .env file
+    ConfirmInput:
+      type: object
+      required: [confirm]
+      properties:
+        confirm: { type: string, description: "What must be typed to confirm: a slug, a username or a name, as the operation says" }
+    MeInput:
+      type: object
+      properties:
+        default_org: { type: string, nullable: true, description: "Slug of the team to open first" }
+    PersonalToken:
+      type: object
+      required: [id, name, scope, hint, created_at, last_used_at, expires_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        scope: { type: string, description: "full, or one team's slug" }
+        hint: { type: string, description: The last 4 characters of the token }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        expires_at: { type: string, format: date-time, nullable: true }
+    PersonalTokenList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PersonalToken" } }
+    PersonalTokenInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 64 }
+        scope: { type: string, description: "full (the default) or a team slug" }
+        expires_in_days: { type: integer, minimum: 1, maximum: 365, nullable: true, description: Omit or null for a token that does not expire }
+    PersonalTokenCreated:
+      type: object
+      required: [token, value]
+      properties:
+        token: { $ref: "#/components/schemas/PersonalToken" }
+        value: { type: string, description: "trf_pat_ followed by 32 characters. Shown once." }
+    Invite:
+      type: object
+      required: [id, org, role, invited_by, created_at]
+      properties:
+        id: { type: string }
+        org:
+          type: object
+          required: [slug, name]
+          properties:
+            slug: { type: string }
+            name: { type: string }
+        role: { type: string, enum: [viewer, developer, admin, owner] }
+        invited_by: { type: string, description: Display name of the person who invited you }
+        created_at: { type: string, format: date-time }
+    InviteList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Invite" } }
+    Identity:
+      type: object
+      required: [provider, label, linked_at]
+      properties:
+        provider: { type: string, enum: [github, google, email] }
+        label: { type: string, description: "The login or address at that provider" }
+        linked_at: { type: string, format: date-time }
+    IdentityList:
+      type: object
+      required: [items, available]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Identity" } }
+        available: { type: array, items: { type: string, enum: [github, google, email] }, description: Providers that are not linked yet }
+    IdentityLink:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, nullable: true }
+    NotificationChannels:
+      type: object
+      required: [in_app, email]
+      properties:
+        in_app: { type: boolean }
+        email: { type: boolean }
+    NotificationPrefs:
+      type: object
+      required: [prefs]
+      properties:
+        prefs:
+          type: object
+          required: [deploy_failed, alert_fired, usage_80, invite]
+          properties:
+            deploy_failed: { $ref: "#/components/schemas/NotificationChannels" }
+            alert_fired: { $ref: "#/components/schemas/NotificationChannels" }
+            usage_80: { $ref: "#/components/schemas/NotificationChannels" }
+            invite: { $ref: "#/components/schemas/NotificationChannels" }
+    PaymentMethod:
+      type: object
+      required: [brand, last4, exp_month, exp_year]
+      properties:
+        brand: { type: string }
+        last4: { type: string }
+        exp_month: { type: integer }
+        exp_year: { type: integer }
+    CatalogPlan:
+      type: object
+      required: [plan, name, price_cents, annual_price_cents]
+      properties:
+        plan: { type: string, description: The plan id }
+        name: { type: string }
+        price_cents: { type: integer, description: Per team per month }
+        annual_price_cents: { type: integer, description: Per team per month when paid yearly }
+    Billing:
+      type: object
+      required: [plan, plan_name, price_cents, interval, renews_at, billing_email, catalog]
+      properties:
+        plan: { type: string }
+        plan_name: { type: string }
+        price_cents: { type: integer }
+        interval: { type: string, enum: [month, year] }
+        renews_at: { type: string, format: date-time, nullable: true }
+        billing_email: { type: string }
+        payment_method: { $ref: "#/components/schemas/PaymentMethod" }
+        catalog: { type: array, items: { $ref: "#/components/schemas/CatalogPlan" } }
+    BillingPatch:
+      type: object
+      required: [billing_email]
+      properties:
+        billing_email: { type: string, format: email }
+    CheckoutInput:
+      type: object
+      required: [plan, interval]
+      properties:
+        plan: { type: string, description: A paid plan id }
+        interval: { type: string, enum: [month, year] }
+    UrlResult:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string }
+    SpendSettings:
+      type: object
+      required: [limit_cents, alerts, pause_at_limit, spent_cents]
+      properties:
+        limit_cents: { type: integer, nullable: true, description: "Monthly cap on usage beyond the plan; null for no limit" }
+        alerts: { type: array, items: { type: integer, enum: [50, 75, 100] }, description: Percentages of the limit that send a notification }
+        pause_at_limit: { type: boolean, description: Pause projects when the limit is reached }
+        spent_cents: { type: integer, description: Usage beyond the plan so far this month }
+    SpendInput:
+      type: object
+      required: [limit_cents, alerts, pause_at_limit]
+      properties:
+        limit_cents: { type: integer, minimum: 100, nullable: true }
+        alerts: { type: array, items: { type: integer, enum: [50, 75, 100] } }
+        pause_at_limit: { type: boolean }
+    Invoice:
+      type: object
+      required: [id, number, date, amount_cents, status, pdf_url]
+      properties:
+        id: { type: string }
+        number: { type: string }
+        date: { type: string, format: date-time }
+        amount_cents: { type: integer }
+        status: { type: string, enum: [paid, open, void] }
+        pdf_url: { type: string }
+    InvoiceList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Invoice" } }
+    WebhookEventKind:
+      type: string
+      enum: [deploy.started, deploy.succeeded, deploy.failed, instance.restarted, service.sleeping, service.woke, alert.fired, alert.resolved, usage.threshold, member.added, member.removed]
+    WebhookDelivery:
+      type: object
+      required: [id, event, status, ms, at, ok]
+      properties:
+        id: { type: string }
+        event: { type: string, description: "A WebhookEventKind, or ping" }
+        status: { type: integer, nullable: true, description: The HTTP status the endpoint answered; null when it did not answer }
+        ms: { type: integer }
+        at: { type: string, format: date-time }
+        ok: { type: boolean }
+    WebhookDeliveryList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WebhookDelivery" } }
+    Webhook:
+      type: object
+      required: [id, url, events, enabled, created_at, secret_hint]
+      properties:
+        id: { type: string }
+        url: { type: string }
+        events: { type: array, items: { $ref: "#/components/schemas/WebhookEventKind" } }
+        enabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+        secret_hint: { type: string, description: The last 4 characters of the signing secret }
+        last_delivery: { $ref: "#/components/schemas/WebhookDelivery" }
+    WebhookList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Webhook" } }
+    WebhookInput:
+      type: object
+      required: [url, events]
+      properties:
+        url: { type: string, format: uri }
+        events: { type: array, minItems: 1, items: { $ref: "#/components/schemas/WebhookEventKind" } }
+    WebhookPatch:
+      type: object
+      minProperties: 1
+      properties:
+        enabled: { type: boolean }
+        events: { type: array, minItems: 1, items: { $ref: "#/components/schemas/WebhookEventKind" } }
+    WebhookCreated:
+      type: object
+      required: [webhook, secret]
+      properties:
+        webhook: { $ref: "#/components/schemas/Webhook" }
+        secret: { type: string, description: "whsec_ followed by 32 characters. Shown once." }
+    Protection:
+      type: object
+      required: [mode, password_set, shareable_links]
+      properties:
+        mode: { type: string, enum: [off, members, password] }
+        password_set: { type: boolean }
+        shareable_links: { type: boolean, description: Members may create links that let one person in without signing in }
+    ProtectionInput:
+      type: object
+      required: [mode, shareable_links]
+      properties:
+        mode: { type: string, enum: [off, members, password] }
+        password: { type: string, minLength: 8, maxLength: 64 }
+        shareable_links: { type: boolean }
+    ProjectProtection:
+      type: object
+      required: [mode, password_set]
+      properties:
+        mode: { type: string, enum: [inherit, off, members, password] }
+        password_set: { type: boolean }
+    ProjectProtectionInput:
+      type: object
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [inherit, off, members, password] }
+        password: { type: string, minLength: 8, maxLength: 64 }
     BlobObject:
       type: object
       required:

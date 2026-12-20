@@ -61,7 +61,7 @@ describe("mock sleep and wake", () => {
     expect((await mockFetch("POST", `${O}/se-3/wake`, {})).status).toBe(409);
   });
 
-  it("the Team plan can turn sleep off, and that wakes a sleeping service at once, without a deployment", async () => {
+  it("the Pro plan can turn sleep off, and that wakes a sleeping service at once, without a deployment", async () => {
     const before = db.deployments["se-3"]!.length;
     const r = await patch("se-3", { "run.sleep.enabled": "false" });
     expect(r.status).toBe(200);

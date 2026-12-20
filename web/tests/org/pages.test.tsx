@@ -4,13 +4,13 @@ import { openApp } from "../support/app";
 describe("usage", () => {
   it("shows the plan, its instance types and the plan comparison", async () => {
     openApp("/acme/usage");
-    expect(await screen.findByRole("heading", { name: "Team" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Pro" })).toBeInTheDocument();
     expect(screen.getByText("Current plan")).toBeInTheDocument();
     const types = screen.getByRole("heading", { name: "Instance types" }).closest("section")!;
     expect(await within(types).findByText("Small")).toBeInTheDocument();
-    expect(within(types).queryByText("Large")).not.toBeInTheDocument(); // the Team plan doesn't include it
+    expect(within(types).queryByText("Large")).not.toBeInTheDocument(); // the Pro plan doesn't include it
     const compare = screen.getByRole("heading", { name: "Compare plans" }).closest("section")!;
-    expect(await within(compare).findByText("Team (current)")).toBeInTheDocument();
+    expect(await within(compare).findByText("Pro (current)")).toBeInTheDocument();
     expect(within(compare).getByText("Hobby")).toBeInTheDocument();
   });
 });

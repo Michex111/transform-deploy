@@ -1,7 +1,9 @@
 import { useMatches, useParams, useRouterState } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, KeyRound, Settings, ShieldCheck, User } from "lucide-react";
 import { Fragment, useEffect, useState, type ComponentType } from "react";
+import { useMe } from "@/api/hooks";
 import { cn } from "@/lib/cn";
+import { paths } from "@/lib/paths";
 import { NavLink } from "../nav-link";
 import { navFor, scopeOf, type NavItem, type PanelId } from "./nav";
 import { useRole } from "@/lib/roles";
@@ -52,7 +54,7 @@ export function SidebarNav() {
 
   const org = params.org;
   const role = useRole(org);
-  if (!org) return null;
+  if (!org) return pathname.startsWith("/account") ? <AccountNav /> : null;
   const ctx = { org, projectId: params.projectId, se: params.se };
   const items = navFor(scopeOf(ctx), role);
   const Panel = shown ? PANELS[shown] : undefined;
@@ -93,5 +95,30 @@ export function SidebarNav() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The sidebar of the account pages, which belong to no team: its own list, and a way back to a team. */
+function AccountNav() {
+  const me = useMe().data;
+  const back = me?.orgs.find((m) => m.org.slug === me.default_org)?.org ?? me?.orgs[0]?.org;
+  const rows = [
+    { label: "Overview", icon: User, href: paths.account(), exact: true },
+    { label: "Settings", icon: Settings, href: paths.account("settings") },
+    { label: "Authentication", icon: ShieldCheck, href: paths.account("authentication") },
+    { label: "Tokens", icon: KeyRound, href: paths.account("tokens") },
+  ];
+  return (
+    <nav aria-label="Account" className="min-h-0 flex-1 overflow-auto px-3 py-3">
+      {rows.map((r) => (
+        <NavLink key={r.href} href={r.href} exact={r.exact} className={cn(rowCls)}><r.icon strokeWidth={1.5} /><span className="flex-1">{r.label}</span></NavLink>
+      ))}
+      {back && (
+        <>
+          <div role="separator" className="mx-2 my-2 h-px bg-line" />
+          <NavLink href={paths.org(back.slug)} className={cn(rowCls)}><ChevronLeft strokeWidth={1.5} /><span className="flex-1">Back to {back.name}</span></NavLink>
+        </>
+      )}
+    </nav>
   );
 }
