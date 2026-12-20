@@ -5,9 +5,10 @@ type S = components["schemas"];
  * Web Analytics, computed from the edge's own request log: no script on the page. A visitor is a client address plus its
  * browser, a page view is a GET for a page that succeeded, and bots are left out. Clicking a row in a card adds a filter.
  */
-export const DIMENSIONS = ["page", "route", "hostname", "referrer", "country", "device", "browser", "os"] as const;
+export const UTM_DIMENSIONS = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"] as const;
+export const DIMENSIONS = ["page", "route", "hostname", "referrer", ...UTM_DIMENSIONS, "country", "device", "browser", "os"] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
-export const DIM_LABEL: Record<Dimension, string> = { page: "Pages", route: "Routes", hostname: "Hostnames", referrer: "Referrers", country: "Countries", device: "Devices", browser: "Browsers", os: "Operating Systems" };
+export const DIM_LABEL: Record<Dimension, string> = { page: "Pages", route: "Routes", hostname: "Hostnames", referrer: "Referrers", utm_source: "UTM Source", utm_medium: "UTM Medium", utm_campaign: "UTM Campaign", utm_term: "UTM Term", utm_content: "UTM Content", country: "Countries", device: "Devices", browser: "Browsers", os: "Operating Systems" };
 export const KPIS = ["visitors", "page_views", "bounce_rate"] as const;
 export type Kpi = (typeof KPIS)[number];
 export const KPI_LABEL: Record<Kpi, string> = { visitors: "Visitors", page_views: "Page Views", bounce_rate: "Bounce Rate" };
@@ -75,6 +76,11 @@ export function demoAnalytics(): Analytics {
       route: rows(["/", "/pricing", "/docs/:page", "/blog/:slug", "/login"], 900),
       hostname: rows(["www.example.com", "docs.example.com"], 1200),
       referrer: rows(["Direct", "google.com", "github.com", "news.ycombinator.com"], 700),
+      utm_source: rows(["newsletter", "twitter", "producthunt"], 300),
+      utm_medium: rows(["email", "social", "referral"], 300),
+      utm_campaign: rows(["launch", "spring-sale"], 260),
+      utm_term: rows(["deploy-free", "portfolio-hosting"], 90),
+      utm_content: rows(["hero-button", "footer-link"], 120),
       country: rows(["US", "DE", "GB", "IN", "FR"], 800),
       device: rows(["Desktop", "Mobile", "Tablet"], 1000),
       browser: rows(["Chrome", "Safari", "Firefox", "Edge"], 900),

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { NewSandbox, Sandbox, SandboxLogLine, Snapshot } from "@/lib/sandbox";
+import type { NewSandbox, Sandbox, SandboxEnvInput, SandboxLogLine, Snapshot } from "@/lib/sandbox";
 import { timeWindow } from "@/lib/timerange";
-import { del, get, post } from "./client";
+import { del, get, post, put } from "./client";
 import type { ShellTicket } from "./types";
 
 const base = (org: string) => `/api/v1/orgs/${encodeURIComponent(org)}`;
@@ -21,6 +21,8 @@ export function useSandboxMutations(org: string) {
     stop: useMutation({ mutationFn: (id: string) => post<Sandbox>(`${base(org)}/sandboxes/${id}/stop`), onSuccess: done }),
     remove: useMutation({ mutationFn: (id: string) => del(`${base(org)}/sandboxes/${id}`), onSuccess: done }),
     snapshot: useMutation({ mutationFn: (b: { id: string; name?: string }) => post<Snapshot>(`${base(org)}/sandboxes/${b.id}/snapshots`, { name: b.name }), onSuccess: done }),
+    setEnv: useMutation({ mutationFn: (b: { id: string; env: SandboxEnvInput[] }) => put<Sandbox>(`${base(org)}/sandboxes/${b.id}/env`, { env: b.env }), onSuccess: done }),
+    extend: useMutation({ mutationFn: (b: { id: string; minutes: number }) => post<Sandbox>(`${base(org)}/sandboxes/${b.id}/extend`, { minutes: b.minutes }), onSuccess: done }),
     removeSnapshot: useMutation({ mutationFn: (id: string) => del(`${base(org)}/snapshots/${id}`), onSuccess: done }),
   };
 }

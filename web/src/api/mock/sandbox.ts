@@ -2,7 +2,7 @@
  * Sandboxes of the organization: create (from nothing or from a snapshot), stop, snapshot, delete, a log of what ran, and a
  * shell through the same ticket flow as a service's. The mock runs nothing; a sandbox is a record that expires.
  */
-import { MAX_PORTS, MEMORY_GB, RUNTIMES, TIMEOUTS, VCPUS, nameError, repoError, type NewSandbox, type Sandbox, type SandboxLogLine, type Snapshot } from "@/lib/sandbox";
+import { EXTENSIONS, MAX_PORTS, MEMORY_GB, RUNTIMES, TIMEOUTS, VCPUS, envError, nameError, repoError, type NewSandbox, type SandboxEnvInput, type Sandbox, type SandboxLogLine, type Snapshot } from "@/lib/sandbox";
 import { db } from "./data";
 import { audit, needs } from "./org";
 import { limitsNow } from "./platform";
@@ -17,9 +17,15 @@ const hash = (s: string) => Math.abs([...s].reduce((h, c) => (Math.imul(h, 31) +
 
 /** The record as the API shows it: a running sandbox past its timeout is stopped. */
 function view(s: Sandbox): Sandbox {
-  if (s.status === "running" && Date.parse(s.expires_at) <= Date.now()) return { ...s, status: "stopped", stopped_reason: "timeout", stopped_at: s.expires_at };
-  return s;
+  const env = (db.sandbox.env[s.id] ?? []).map((v) => (v.secret ? { key: v.key, secret: true } : { key: v.key, value: v.value, secret: false }));
+  if (s.status === "running" && Date.parse(s.expires_at) <= Date.now()) return { ...s, env, status: "stopped", stopped_reason: "timeout", stopped_at: s.expires_at };
+  return { ...s, env };
 }
+/** Turn what was sent into what is kept: a secret sent without a value keeps the one it has. */
+const keep = (id: string, env: SandboxEnvInput[]) => {
+  const had = new Map((db.sandbox.env[id] ?? []).map((v) => [v.key, v]));
+  return env.map((v) => ({ key: v.key, secret: !!v.secret, value: v.value ?? (v.secret ? (had.get(v.key)?.value ?? "") : "") }));
+};
 const running = () => db.sandbox.items.filter((s) => view(s).status === "running").length;
 const find = (id?: string) => db.sandbox.items.find((s) => s.id === id);
 const limitError = () => (running() >= limitsNow().sandboxes ? problem(409, "Limit reached", `Your plan allows ${limitsNow().sandboxes} running sandbox${limitsNow().sandboxes === 1 ? "" : "es"}. Stop one first.`) : null);
@@ -44,6 +50,8 @@ route("POST", `${O}/sandboxes`, ({ body }) => {
     (!(MEMORY_GB as readonly number[]).includes(memory) ? `Memory can be ${MEMORY_GB.join(", ")} GB.` : undefined) ??
     (memory < vcpu ? "Give each vCPU at least 1 GB of memory." : undefined) ??
     (!TIMEOUTS.some((t) => t.min === timeout) ? "Pick one of the timeouts offered." : undefined) ??
+    (timeout > limitsNow().sandbox_max_min ? `Your plan allows sandboxes of up to ${limitsNow().sandbox_max_min} minutes.` : undefined) ??
+    envError(b.env ?? []) ??
     repoError((b.repo_url ?? "").trim()) ??
     (b.ports && (b.ports.length > MAX_PORTS || b.ports.some((p) => !Number.isInteger(p) || p < 1 || p > 65535 || b.ports!.filter((q) => q === p).length > 1)) ? "Check the ports." : undefined);
   if (bad) return problem(400, "Bad sandbox", bad);
@@ -55,11 +63,12 @@ route("POST", `${O}/sandboxes`, ({ body }) => {
   const sb: Sandbox = {
     id, name, runtime, vcpu, memory_gb: memory, timeout_min: timeout, status: "running", stopped_reason: null, created_at: new Date(now).toISOString(), created_by: actor(),
     expires_at: new Date(now + timeout * MIN).toISOString(), stopped_at: null, repo_url: (b.repo_url ?? "").trim() || null, ref: (b.ref ?? "").trim() || null, snapshot_id: snap?.id ?? null,
-    ports: (b.ports ?? []).map((port) => ({ port, url: urlOf(id, port) })),
+    ports: (b.ports ?? []).map((port) => ({ port, url: urlOf(id, port) })), env: [],
   };
   db.sandbox.items.unshift(sb);
+  if (b.env?.length) db.sandbox.env[id] = keep(id, b.env);
   audit("sandbox.create", "sandbox", id, { name });
-  return json(sb, 201);
+  return json(view(sb), 201);
 });
 route("GET", `${O}/sandboxes/{sbid}`, ({ p }) => {
   const s = find(p[1]);
@@ -85,6 +94,35 @@ route("DELETE", `${O}/sandboxes/{sbid}`, ({ p }) => {
   db.sandbox.items = db.sandbox.items.filter((x) => x.id !== s.id);
   audit("sandbox.delete", "sandbox", s.id, { name: s.name });
   return empty();
+});
+route("PUT", `${O}/sandboxes/{sbid}/env`, ({ p, body }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const s = find(p[1]);
+  if (!s) return problem(404, "Sandbox not found");
+  const env = ((body as { env?: SandboxEnvInput[] } | undefined)?.env ?? null) as SandboxEnvInput[] | null;
+  if (!Array.isArray(env)) return problem(400, "Bad variables", "env must be a list.");
+  const bad = envError(env);
+  if (bad) return problem(400, "Bad variables", bad);
+  db.sandbox.env[s.id] = keep(s.id, env);
+  audit("sandbox.env", "sandbox", s.id, { name: s.name, count: env.length });
+  return json(view(s));
+});
+route("POST", `${O}/sandboxes/{sbid}/extend`, ({ p, body }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const s = find(p[1]);
+  if (!s) return problem(404, "Sandbox not found");
+  const minutes = Number((body as { minutes?: number } | undefined)?.minutes);
+  if (!EXTENSIONS.some((x) => x.min === minutes) && minutes !== 30) return problem(400, "Bad extension", "minutes must be 15, 30 or 60.");
+  if (view(s).status !== "running") return problem(409, "Not running", `${s.name} is stopped; start a new one.`);
+  const left = Math.ceil((Date.parse(s.expires_at) - Date.now()) / MIN);
+  const max = limitsNow().sandbox_max_min;
+  if (left + minutes > max) return problem(409, "Over your plan's limit", `A sandbox may run for at most ${max} minutes on your plan, and ${s.name} has ${left} left.`);
+  s.expires_at = new Date(Date.parse(s.expires_at) + minutes * MIN).toISOString();
+  s.timeout_min += minutes;
+  audit("sandbox.extend", "sandbox", s.id, { name: s.name, minutes });
+  return json(view(s));
 });
 route("POST", `${O}/sandboxes/{sbid}/snapshots`, ({ p, body }) => {
   const deny = needs("developer");

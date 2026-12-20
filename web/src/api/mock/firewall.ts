@@ -177,6 +177,11 @@ route("GET", `${O}/traffic`, ({ p, q }) => {
   const group = q.get("group") ?? "ip";
   if (!DIMS[group]) return problem(400, "Unknown group", `group must be one of ${Object.keys(DIMS).join(", ")}`);
   const only = (q.get("action") ?? "").split(",").filter(Boolean);
+  const filters = (q.get("filter") ?? "").split(",").filter(Boolean).flatMap((f) => {
+    const i = f.indexOf(":");
+    const dim = f.slice(0, i);
+    return i > 0 && DIMS[dim] ? [{ dim, value: decodeURIComponent(f.slice(i + 1)) }] : [];
+  });
   const s = store(p[1]!);
   const att = attackNow(s).enabled;
   const samples = edgeSamples(p[1]!, w.from, w.to);
@@ -188,6 +193,7 @@ route("GET", `${O}/traffic`, ({ p, q }) => {
   const groups = new Map<string, { count: number; series: number[] }>();
   for (const x of samples) {
     const d = decide(s.live, att, x);
+    if (!filters.every((f) => DIMS[f.dim]!(x, d.rule) === f.value)) continue;
     series[Math.min(n - 1, Math.floor((x.t - w.from) / step))]![d.action] += x.w;
     totals[d.action] += x.w;
     if (only.length && !only.includes(d.action)) continue;

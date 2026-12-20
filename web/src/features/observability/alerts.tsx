@@ -71,7 +71,7 @@ export function AlertsPage() {
   const s = useObsScope();
   const q = useAlerts(s.org);
   const m = useAlertMutations(s.org);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(s.search.new === "1" || s.search.new === 1); // the firewall page links here to make one
   const [deleting, setDeleting] = useState<AlertRule>();
   const none = !!s.limits && s.limits.alerts === 0;
   const items = (q.data ?? []).filter((a) => !s.se || a.query.service_env === s.se || !a.query.service_env);

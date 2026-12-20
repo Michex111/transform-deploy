@@ -2594,6 +2594,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org}/sandboxes/{sandbox_id}/env": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a sandbox's environment variables (developer)
+         * @description The list is the new whole set. A secret sent without a `value` keeps the value it has; a secret whose key is not in the list is removed.
+         *     Shells opened after this call see the change; a shell that is already open does not.
+         *     400 for a bad or duplicate key, a `TRANSFORM_` prefix, a value over 4096 characters, or more than 20 variables.
+         */
+        put: operations["setSandboxEnv"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/sandboxes/{sandbox_id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add time to a running sandbox (developer)
+         * @description Moves `expires_at` and `timeout_min` forward by `minutes`. 409 when the sandbox is stopped, or when the time left plus `minutes`
+         *     would pass the plan's `sandbox_max_min` (see `getPlatformLimits`).
+         */
+        post: operations["extendSandbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org}/sandboxes/{sandbox_id}/snapshots": {
         parameters: {
             query?: never;
@@ -3619,6 +3662,8 @@ export interface components {
             sleep_after_max_min: number;
             /** @description May protect non-production deployments with a password or members-only access */
             deployment_protection: boolean;
+            /** @description The longest a sandbox may run, in minutes, counting every extension */
+            sandbox_max_min: number;
         };
         PlatformLimitsResponse: {
             plan: string;
@@ -4165,7 +4210,7 @@ export interface components {
                 /** Format: int64 */
                 t: number;
             } & components["schemas"]["KpiTotals"])[];
-            /** @description Keyed by dimension: page, route, hostname, referrer, country, device, browser, os */
+            /** @description Keyed by dimension: page, route, hostname, referrer, utm_source, utm_medium, utm_campaign, utm_term, utm_content, country, device, browser, os. A UTM dimension lists only visits that carried the parameter. */
             rows: {
                 [key: string]: {
                     key: string;
@@ -4659,6 +4704,8 @@ export interface components {
             }[];
         };
         Sandbox: {
+            /** @description Variables set in every shell. A secret's value is never returned. */
+            env: components["schemas"]["SandboxEnvVar"][];
             id: string;
             name: string;
             /** @description node22, python312 or ubuntu */
@@ -4698,6 +4745,31 @@ export interface components {
             ref?: string;
             ports?: number[];
             snapshot_id?: string;
+            env?: components["schemas"]["SandboxEnvInput"][];
+        };
+        SandboxEnvVar: {
+            key: string;
+            /** @description Omitted when `secret` is true */
+            value?: string;
+            secret: boolean;
+        };
+        SandboxEnvInput: {
+            /** @description Not TRANSFORM_-prefixed; each key once */
+            key: string;
+            /** @description Leave out for a secret that already exists to keep its value */
+            value?: string;
+            /** @default false */
+            secret: boolean;
+        };
+        SandboxEnvPut: {
+            env: components["schemas"]["SandboxEnvInput"][];
+        };
+        SandboxExtendInput: {
+            /**
+             * @description Added to the time left
+             * @enum {integer}
+             */
+            minutes: 15 | 30 | 60;
         };
         SandboxList: {
             items: components["schemas"]["Sandbox"][];
@@ -7186,6 +7258,8 @@ export interface operations {
                 group?: string;
                 /** @description Comma-separated decisions: allowed, denied, challenged, logged, rate_limited */
                 action?: string;
+                /** @description Comma-separated `dimension:value` pairs (ip, ua, path, host, as_name, country, rule); every one must match. The value is URL-encoded. */
+                filter?: string;
             };
             header?: never;
             path: {
@@ -9399,6 +9473,64 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    setSandboxEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                sandbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxEnvPut"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sandbox"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    extendSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                sandbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxExtendInput"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sandbox"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     snapshotSandbox: {
         parameters: {
             query?: never;
@@ -9587,6 +9719,10 @@ export interface operations {
             query?: {
                 /** @description Environment name */
                 environment?: string;
+                /** @description Start of the window `restarts` counts, Unix seconds (default 12 hours before `to`) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
             };
             header?: never;
             path: {

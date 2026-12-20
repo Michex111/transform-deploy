@@ -33,8 +33,8 @@ export function useFwMutations(org: string, se: string) {
 }
 
 /** What the live firewall did with the traffic: a series by decision, and the biggest values of one dimension. */
-export const useFwTraffic = (org: string, se: string, range: Range, group: string, actions: string[] = []) =>
-  useQuery({ queryKey: ["fw", org, se, "traffic", win(range), group, actions.join()], enabled: !!org && !!se, refetchInterval: 30_000, queryFn: () => get<FwTraffic>(`${fw(org, se)}/traffic?${win(range)}&group=${group}${actions.length ? `&action=${actions.join(",")}` : ""}`) });
+export const useFwTraffic = (org: string, se: string, range: Range, group: string, actions: string[] = [], filter = "") =>
+  useQuery({ queryKey: ["fw", org, se, "traffic", win(range), group, actions.join(), filter], enabled: !!org && !!se, refetchInterval: 30_000, queryFn: () => get<FwTraffic>(`${fw(org, se)}/traffic?${win(range)}&group=${group}${actions.length ? `&action=${actions.join(",")}` : ""}${filter ? `&filter=${encodeURIComponent(filter)}` : ""}`) });
 export const useFwBots = (org: string, se: string, range: Range) => useQuery({ queryKey: ["fw", org, se, "bots", win(range)], enabled: !!org && !!se, queryFn: () => get<FwBots>(`${fw(org, se)}/bots?${win(range)}`) });
 export const useFwAudit = (org: string, se: string, range: Range, kind?: string) => useQuery({ queryKey: ["fw", org, se, "audit", win(range), kind ?? ""], enabled: !!org && !!se, queryFn: () => get<{ items: FwAuditEntry[] }>(`${fw(org, se)}/audit?${win(range)}${kind ? `&kind=${kind}` : ""}`).then((r) => r.items) });
 export const usePersistentActions = (org: string, se: string, range: Range) => useQuery({ queryKey: ["fw", org, se, "persistent", win(range)], enabled: !!org && !!se, queryFn: () => get<{ items: PersistentAction[] }>(`${fw(org, se)}/persistent-actions?${win(range)}`).then((r) => r.items) });

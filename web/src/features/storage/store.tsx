@@ -1,4 +1,4 @@
-import { ChevronRight, Database, Eye, File as FileIcon, FileKey, Folder, FolderPlus, MoreHorizontal, Search, Upload } from "lucide-react";
+import { ChevronDown, ChevronRight, Database, Eye, File as FileIcon, FileKey, Folder, FolderPlus, MoreHorizontal, Search, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useBlobMutations, useBlobRegions, useBlobs, useStore, useStoreMutations } from "@/api/blob";
@@ -78,6 +78,7 @@ function ManageBlobs({ s, st }: { s: Storage; st: BlobStore }) {
   const q = useBlobs(s.org, st.id, prefix, text.trim());
   const m = useBlobMutations(s.org, st.id);
   const file = useRef<HTMLInputElement>(null);
+  const dir = useRef<HTMLInputElement>(null);
   const [folder, setFolder] = useState<string>();
   const [del, setDel] = useState<{ path: string; folder: boolean }>();
   const parts = prefix.split("/").filter(Boolean);
@@ -85,7 +86,7 @@ function ManageBlobs({ s, st }: { s: Storage; st: BlobStore }) {
     let n = 0;
     for (const f of files) {
       try {
-        await m.upload.mutateAsync({ pathname: `${prefix}${f.name}`, size: f.size, content_type: f.type });
+        await m.upload.mutateAsync({ pathname: `${prefix}${f.webkitRelativePath || f.name}`, size: f.size, content_type: f.type });
         n++;
       } catch (e) {
         toast.error(`${f.name}: ${e instanceof Error ? e.message : "could not upload"}`);
@@ -101,8 +102,18 @@ function ManageBlobs({ s, st }: { s: Storage; st: BlobStore }) {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Input aria-label="Search blobs" placeholder="Search by prefix or URL" left={<Search strokeWidth={1.5} />} value={text} onChange={(e) => setText(e.target.value)} wrapperClassName="min-w-60 flex-1" />
         <Button variant="secondary" disabled={!s.canEdit} onClick={() => setFolder("")}><FolderPlus strokeWidth={1.5} /> New folder</Button>
-        <Button variant="primary" disabled={!s.canEdit} onClick={() => file.current?.click()}><Upload strokeWidth={1.5} /> Upload</Button>
+        <div className="flex">
+          <Button variant="primary" className="rounded-r-none" disabled={!s.canEdit} onClick={() => file.current?.click()}><Upload strokeWidth={1.5} /> Upload</Button>
+          <Menu>
+            <MenuTrigger asChild><Button variant="primary" size="icon" className="rounded-l-none border-l border-bg/30" aria-label="More upload options" disabled={!s.canEdit}><ChevronDown strokeWidth={1.5} /></Button></MenuTrigger>
+            <MenuContent align="end">
+              <MenuItem onSelect={() => file.current?.click()}>Upload files</MenuItem>
+              <MenuItem onSelect={() => dir.current?.click()}>Upload folder</MenuItem>
+            </MenuContent>
+          </Menu>
+        </div>
         <input ref={file} type="file" multiple aria-label="Upload files" className="hidden" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
+        <input ref={dir} type="file" multiple aria-label="Upload folder" className="hidden" {...{ webkitdirectory: "", directory: "" }} onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
       </div>
       <nav aria-label="Path" className="mb-2 flex flex-wrap items-center gap-1 font-mono text-[13px]">
         <button onClick={() => s.set({ prefix: undefined })} className="rounded px-1 hover:bg-hover">{st.name}</button>

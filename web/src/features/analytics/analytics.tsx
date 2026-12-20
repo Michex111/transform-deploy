@@ -16,7 +16,7 @@ import { ConfirmDialog } from "@/components/ui/confirm";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UnderlineTabs } from "@/components/ui/tabs";
-import { DIM_LABEL, KPIS, KPI_LABEL, change, decodeFilters, demoAnalytics, encodeFilters, kpiText, type Analytics, type Dimension, type Filter, type Kpi } from "@/lib/analytics";
+import { DIM_LABEL, KPIS, UTM_DIMENSIONS, KPI_LABEL, change, decodeFilters, demoAnalytics, encodeFilters, kpiText, type Analytics, type Dimension, type Filter, type Kpi } from "@/lib/analytics";
 import { atLeast, useRole } from "@/lib/roles";
 import { useSetSearch } from "@/lib/search";
 
@@ -28,7 +28,7 @@ function DimCard({ title, dims, data, onFilter }: { title: string; dims: Dimensi
   return (
     <Card role="region" aria-label={title}>
       <CardHeader className="h-auto flex-col items-stretch gap-0 px-4 pb-0 pt-3">
-        {dims.length > 1 ? <UnderlineTabs label={`${title} by`} value={dim} onChange={setDim} tabs={dims.map((d) => ({ value: d, label: DIM_LABEL[d] }))} /> : <CardTitle className="pb-3">{DIM_LABEL[dim]}</CardTitle>}
+        {dims.length > 1 ? <UnderlineTabs label={`${title} by`} value={dim} onChange={setDim} tabs={dims.map((d) => ({ value: d, label: DIM_LABEL[d].replace(/^UTM /, "") }))} /> : <CardTitle className="pb-3">{DIM_LABEL[dim]}</CardTitle>}
       </CardHeader>
       <div className="px-1 pb-3 pt-2">
         <BarList
@@ -72,6 +72,7 @@ function Dashboard({ data, range, onFilter }: { data: Analytics; range: string; 
         <DimCard title="Referrers" dims={["referrer"]} data={data} onFilter={onFilter} />
         <DimCard title="Countries" dims={["country"]} data={data} onFilter={onFilter} />
         <DimCard title="Devices" dims={["device", "browser", "os"]} data={data} onFilter={onFilter} />
+        <DimCard title="UTM Parameters" dims={[...UTM_DIMENSIONS]} data={data} onFilter={onFilter} />
       </div>
     </div>
   );

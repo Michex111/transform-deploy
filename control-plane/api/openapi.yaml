@@ -1968,6 +1968,11 @@ paths:
         schema:
           type: string
         description: 'Comma-separated decisions: allowed, denied, challenged, logged, rate_limited'
+      - name: filter
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated `dimension:value` pairs (ip, ua, path, host, as_name, country, rule); every one must match. The value is URL-encoded.'
       responses:
         '200':
           description: ok
@@ -4118,6 +4123,63 @@ paths:
                 $ref: '#/components/schemas/Sandbox'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/sandboxes/{sandbox_id}/env:
+    put:
+      operationId: setSandboxEnv
+      tags: [sandboxes, planned]
+      x-status: planned
+      x-min-role: developer
+      summary: Replace a sandbox's environment variables (developer)
+      description: |
+        The list is the new whole set. A secret sent without a `value` keeps the value it has; a secret whose key is not in the list is removed.
+        Shells opened after this call see the change; a shell that is already open does not.
+        400 for a bad or duplicate key, a `TRANSFORM_` prefix, a value over 4096 characters, or more than 20 variables.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: sandbox_id
+        in: path
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SandboxEnvPut" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sandbox" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/sandboxes/{sandbox_id}/extend:
+    post:
+      operationId: extendSandbox
+      tags: [sandboxes, planned]
+      x-status: planned
+      x-min-role: developer
+      summary: Add time to a running sandbox (developer)
+      description: |
+        Moves `expires_at` and `timeout_min` forward by `minutes`. 409 when the sandbox is stopped, or when the time left plus `minutes`
+        would pass the plan's `sandbox_max_min` (see `getPlatformLimits`).
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: sandbox_id
+        in: path
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SandboxExtendInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sandbox" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/sandboxes/{sandbox_id}/snapshots:
     post:
       operationId: snapshotSandbox
@@ -4328,6 +4390,18 @@ paths:
         schema:
           type: string
         description: Environment name
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start of the window `restarts` counts, Unix seconds (default 12 hours before `to`)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
       responses:
         '200':
           description: ok
@@ -5378,6 +5452,7 @@ components:
       - always_on
       - sleep_after_max_min
       - deployment_protection
+      - sandbox_max_min
       properties:
         firewall:
           type: object
@@ -5427,6 +5502,9 @@ components:
         deployment_protection:
           type: boolean
           description: May protect non-production deployments with a password or members-only access
+        sandbox_max_min:
+          type: integer
+          description: The longest a sandbox may run, in minutes, counting every extension
     PlatformLimitsResponse:
       type: object
       required:
@@ -6759,7 +6837,7 @@ components:
                 visitors:
                   type: integer
                   format: int64
-          description: 'Keyed by dimension: page, route, hostname, referrer, country, device, browser, os'
+          description: 'Keyed by dimension: page, route, hostname, referrer, utm_source, utm_medium, utm_campaign, utm_term, utm_content, country, device, browser, os. A UTM dimension lists only visits that carried the parameter.'
     InsightsMetric:
       type: object
       required:
@@ -7687,7 +7765,13 @@ components:
       - ref
       - snapshot_id
       - ports
+      - env
       properties:
+        env:
+          type: array
+          description: Variables set in every shell. A secret's value is never returned.
+          items:
+            $ref: '#/components/schemas/SandboxEnvVar'
         id:
           type: string
         name:
@@ -7703,7 +7787,7 @@ components:
           description: 1, 2, 4, 8 or 16; at least 1 per vCPU
         timeout_min:
           type: integer
-          description: 5, 15, 30, 60, 180 or 300
+          description: 5, 15, 30, 60, 180 or 300 when created; grows by what `extendSandbox` adds, up to the plan's `sandbox_max_min`
         status:
           type: string
           enum:
@@ -7774,6 +7858,39 @@ components:
           maxItems: 4
         snapshot_id:
           type: string
+        env:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/SandboxEnvInput'
+    SandboxEnvVar:
+      type: object
+      required: [key, secret]
+      properties:
+        key: { type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]*$', maxLength: 128 }
+        value: { type: string, description: Omitted when `secret` is true }
+        secret: { type: boolean }
+    SandboxEnvInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]*$', maxLength: 128, description: Not TRANSFORM_-prefixed; each key once }
+        value: { type: string, maxLength: 4096, description: 'Leave out for a secret that already exists to keep its value' }
+        secret: { type: boolean, default: false }
+    SandboxEnvPut:
+      type: object
+      required: [env]
+      properties:
+        env:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/SandboxEnvInput'
+    SandboxExtendInput:
+      type: object
+      required: [minutes]
+      properties:
+        minutes: { type: integer, enum: [15, 30, 60], description: Added to the time left }
     SandboxList:
       type: object
       required:

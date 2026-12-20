@@ -23,9 +23,14 @@ route("GET", `${O}/disks`, () => {
   return json({ items, provisioned_bytes: live.reduce((a, d) => a + (d.size_bytes ?? 0), 0), used_bytes: live.reduce((a, d) => a + (d.used_bytes ?? 0), 0), limit_gb: db.plans.find((p) => p.id === db.planId)!.limits.disk_max_gb });
 });
 
+/** When each service last restarted, in minutes ago: what the Restarts column counts inside the chosen window. */
+const RESTARTS: Record<string, number[]> = { "se-1": [95, 60 * 30, 60 * 24 * 5] };
 route("GET", `${O}/projects/{project}/daemons`, ({ p, q }) => {
   const list = db.serviceEnvs[p[1]!];
   if (!list) return problem(404, "Project not found");
+  const to = q.get("to") ? Number(q.get("to")) * 1000 : Date.now();
+  const from = q.get("from") ? Number(q.get("from")) * 1000 : to - 12 * 60 * 60_000;
+  if (!(to > from)) return problem(400, "Bad range", "to must be after from");
   const env = q.get("environment");
   const items: Daemon[] = list
     .filter((e) => e.service_type === "container" && (e.service_status ?? "active") === "active" && (!env || e.environment_name === env))
@@ -42,7 +47,7 @@ route("GET", `${O}/projects/{project}/daemons`, ({ p, q }) => {
         instance_type: String(settingsOf(e).settings.find((x) => x.key === "run.instance_type")?.value ?? "small"),
         running_since: desired === 0 ? null : new Date(Date.now() - (95 + (e.id === "se-1" ? 60 * 24 * 2 : 0)) * 60_000).toISOString(),
         last_deploy_at: live?.finished_at ?? live?.created_at ?? null, last_deploy_sha: e.deployed_sha ?? null,
-        restarts: e.id === "se-1" ? 1 : 0,
+        restarts: (RESTARTS[e.id] ?? []).filter((m) => { const t = Date.now() - m * 60_000; return t >= from && t <= to; }).length,
       } satisfies Daemon;
     });
   return json({ items });

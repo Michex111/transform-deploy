@@ -33,7 +33,7 @@
 - [analytics](#analytics) (3)
 - [insights](#insights) (3)
 - [storage](#storage) (21)
-- [sandboxes](#sandboxes) (11)
+- [sandboxes](#sandboxes) (13)
 - [drives](#drives) (1)
 - [daemons](#daemons) (1)
 - [hosts](#hosts) (5)
@@ -1703,6 +1703,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 | `to` | integer (int64) |  | End, Unix seconds (default now); must be after from, else 400 |
 | `group` | string |  | ip, country, ua, path, host, rule, as_name…; default ip |
 | `action` | string |  | Comma-separated decisions: allowed, denied, challenged, logged, rate_limited |
+| `filter` | string |  | Comma-separated `dimension:value` pairs (ip, ua, path, host, as_name, country, rule); every one must match. The value is URL-encoded. |
 
 **Answer** `200`
 
@@ -2608,7 +2609,7 @@ Schema: [Sandbox](#schema-sandbox)
 curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"name":"string","runtime":"string","vcpu":0,"memory_gb":0,"timeout_min":0,"repo_url":"string","ref":"string","ports":[0],"snapshot_id":"string"}'
+  -d '{"name":"string","runtime":"string","vcpu":0,"memory_gb":0,"timeout_min":0,"repo_url":"string","ref":"string","ports":[0],"snapshot_id":"string","env":[{"key":"string"}]}'
 ```
 
 ### `GET /api/v1/orgs/{org}/sandboxes/{sandbox_id}`
@@ -2646,6 +2647,48 @@ Schema: [Sandbox](#schema-sandbox)
 ```bash
 curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/stop' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `PUT /api/v1/orgs/{org}/sandboxes/{sandbox_id}/env`
+
+**Replace a sandbox's environment variables (developer)** · operationId `setSandboxEnv` · **planned**
+
+The list is the new whole set. A secret sent without a `value` keeps the value it has; a secret whose key is not in the list is removed. Shells opened after this call see the change; a shell that is already open does not. 400 for a bad or duplicate key, a `TRANSFORM_` prefix, a value over 4096 characters, or more than 20 variables.
+
+**Body**
+
+Schema: [SandboxEnvPut](#schema-sandboxenvput)
+
+**Answer** `200`
+
+Schema: [Sandbox](#schema-sandbox)
+
+```bash
+curl -X PUT 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/env' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"env":[{"key":"string"}]}'
+```
+
+### `POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/extend`
+
+**Add time to a running sandbox (developer)** · operationId `extendSandbox` · **planned**
+
+Moves `expires_at` and `timeout_min` forward by `minutes`. 409 when the sandbox is stopped, or when the time left plus `minutes` would pass the plan's `sandbox_max_min` (see `getPlatformLimits`).
+
+**Body**
+
+Schema: [SandboxExtendInput](#schema-sandboxextendinput)
+
+**Answer** `200`
+
+Schema: [Sandbox](#schema-sandbox)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/extend' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"minutes":15}'
 ```
 
 ### `POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/snapshots`
@@ -2777,6 +2820,8 @@ A project's always-on services.
 | Name | Type | Required | Notes |
 |---|---|---|---|
 | `environment` | string |  | Environment name |
+| `from` | integer (int64) |  | Start of the window `restarts` counts, Unix seconds (default 12 hours before `to`) |
+| `to` | integer (int64) |  | End, Unix seconds (default now); must be after from, else 400 |
 
 **Answer** `200`
 
@@ -4141,6 +4186,7 @@ Type: [Condition](#schema-condition)[][]
 | `always_on` | boolean | yes | May turn `run.sleep.enabled` off, so services stay awake |
 | `sleep_after_max_min` | integer | yes | The longest `run.sleep.after`, in minutes |
 | `deployment_protection` | boolean | yes | May protect non-production deployments with a password or members-only access |
+| `sandbox_max_min` | integer | yes | The longest a sandbox may run, in minutes, counting every extension |
 
 <a id="schema-platformlimitsresponse"></a>
 ### PlatformLimitsResponse
@@ -4648,7 +4694,7 @@ Counts per value, for the filter panel
 | `totals` | [KpiTotals](#schema-kpitotals) | yes |  |
 | `previous` | [KpiTotals](#schema-kpitotals) | yes |  |
 | `series` | object + [KpiTotals](#schema-kpitotals)[] | yes |  |
-| `rows` | map of object[] | yes | Keyed by dimension: page, route, hostname, referrer, country, device, browser, os |
+| `rows` | map of object[] | yes | Keyed by dimension: page, route, hostname, referrer, utm_source, utm_medium, utm_campaign, utm_term, utm_content, country, device, browser, os. A UTM dimension lists only visits that carried the parameter. |
 
 <a id="schema-insightsmetric"></a>
 ### InsightsMetric
@@ -5225,12 +5271,13 @@ Type: `deploy.started` \| `deploy.succeeded` \| `deploy.failed` \| `instance.res
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
+| `env` | [SandboxEnvVar](#schema-sandboxenvvar)[] | yes | Variables set in every shell. A secret's value is never returned. |
 | `id` | string | yes |  |
 | `name` | string | yes |  |
 | `runtime` | string | yes | node22, python312 or ubuntu |
 | `vcpu` | integer | yes | 1, 2, 4 or 8 |
 | `memory_gb` | integer | yes | 1, 2, 4, 8 or 16; at least 1 per vCPU |
-| `timeout_min` | integer | yes | 5, 15, 30, 60, 180 or 300 |
+| `timeout_min` | integer | yes | 5, 15, 30, 60, 180 or 300 when created; grows by what `extendSandbox` adds, up to the plan's `sandbox_max_min` |
 | `status` | `running` \| `stopped` | yes |  |
 | `stopped_reason` | `requested` \| `timeout` | yes |  |
 | `created_at` | string (date-time) | yes |  |
@@ -5256,6 +5303,39 @@ Type: `deploy.started` \| `deploy.succeeded` \| `deploy.failed` \| `instance.res
 | `ref` | string |  |  |
 | `ports` | integer[] |  |  |
 | `snapshot_id` | string |  |  |
+| `env` | [SandboxEnvInput](#schema-sandboxenvinput)[] |  |  |
+
+<a id="schema-sandboxenvvar"></a>
+### SandboxEnvVar
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `key` | string | yes |  |
+| `value` | string |  | Omitted when `secret` is true |
+| `secret` | boolean | yes |  |
+
+<a id="schema-sandboxenvinput"></a>
+### SandboxEnvInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `key` | string | yes | Not TRANSFORM_-prefixed; each key once |
+| `value` | string |  | Leave out for a secret that already exists to keep its value |
+| `secret` | boolean |  |  |
+
+<a id="schema-sandboxenvput"></a>
+### SandboxEnvPut
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `env` | [SandboxEnvInput](#schema-sandboxenvinput)[] | yes |  |
+
+<a id="schema-sandboxextendinput"></a>
+### SandboxExtendInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `minutes` | `15` \| `30` \| `60` | yes | Added to the time left |
 
 <a id="schema-sandboxlist"></a>
 ### SandboxList

@@ -632,3 +632,12 @@ Git and My Notifications, plus Delete Team and Leave Team on General. Projects c
 "Team" is now shown as "Pro" (id `team` is unchanged). Prices are drafts: Hobby $0, Pro $12, Scale $49 per team per month, two
 months free when paid yearly; they live in `mock/account-seed.ts` and come back as `catalog` from `GET billing`.
 Not built: the account-level Billing Information and Invoices pages Vercel has; billing belongs to the team here.
+
+Phase 26 closed the remaining gaps from the Vercel comparison. Sandboxes: environment variables (set at creation, edited on a new
+Environment tab; `PUT sandboxes/{id}/env`, secrets keep their value when sent without one and are never returned), Extend
+(`POST sandboxes/{id}/extend`, +15 min or +1 h, up to the plan's new `sandbox_max_min`: 60 on Hobby, 300 on Pro and Scale), and
+"Copy Prompt for Agent" on Get Started and on each sandbox. Firewall: the Overview Alerts card lists this service's alerts and links
+to a pre-opened new-alert sheet, and Traffic has Add Filter (`filter=dim:value,...` on `firewall/traffic`, narrowing the chart and every
+card). Storage: a Type filter on the stores list, and Upload now has a menu with Upload folder (keeps relative paths). Daemons: a time
+range; Restarts counts inside it (`from`/`to` on `daemons`). Analytics: a UTM Parameters card (source, medium, campaign, term,
+content) with click-to-filter. Not built: the OWASP ruleset, drag-reorder of firewall rules, the dotted CDN map, custom analytics events.

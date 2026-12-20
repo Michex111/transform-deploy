@@ -69,6 +69,17 @@ const mulberry = (a: number) => () => {
 const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
 
 // -- analytics -------------------------------------------------------------------------------------------------------------------
+/**
+ * About a quarter of the mock's visits arrive through a campaign link. Which ones, and with what, comes from a hash of the
+ * request itself, so the same visit always has the same parameters and nothing else in the stream changes.
+ */
+const UTM = { source: ["newsletter", "twitter", "producthunt"], medium: ["email", "social", "referral"], campaign: ["launch", "spring-sale"], term: ["deploy-free", "portfolio-hosting"], content: ["hero-button", "footer-link"] };
+function utmOf(s: EdgeSample): Record<"utm_source" | "utm_medium" | "utm_campaign" | "utm_term" | "utm_content", string> | undefined {
+  const h = Math.abs(hash(`${s.t}|${s.ip}|${s.path}`));
+  if (h % 100 >= 26) return undefined;
+  const at = (list: string[], n: number) => list[Math.floor(h / n) % list.length]!;
+  return { utm_source: at(UTM.source, 3), utm_medium: at(UTM.medium, 3), utm_campaign: at(UTM.campaign, 7), utm_term: at(UTM.term, 11), utm_content: at(UTM.content, 13) };
+}
 const dimOf = (s: EdgeSample, d: Dimension): string => {
   switch (d) {
     case "page": return s.path;
@@ -76,6 +87,7 @@ const dimOf = (s: EdgeSample, d: Dimension): string => {
     case "hostname": return s.host;
     case "referrer": return s.referrer ? s.referrer.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") : "Direct";
     case "country": return s.country;
+    case "utm_source": case "utm_medium": case "utm_campaign": case "utm_term": case "utm_content": return utmOf(s)?.[d] ?? "";
     default: return parseUa(s.ua)[d];
   }
 };
@@ -128,6 +140,7 @@ route("GET", `${O}/analytics`, ({ p, q }) => {
       const per = new Map<string, Set<string>>();
       for (const s of cur) {
         const k = dimOf(s, d);
+        if (k === "" && d.startsWith("utm_")) continue; // a visit without the parameter is not a row
         (per.get(k) ?? per.set(k, new Set()).get(k)!).add(visitorOf(s));
       }
       const list: AnalyticsRow[] = [...per.entries()].map(([key, set]) => ({ key, visitors: set.size })).sort((a, b) => b.visitors - a.visitors || a.key.localeCompare(b.key)).slice(0, 10);

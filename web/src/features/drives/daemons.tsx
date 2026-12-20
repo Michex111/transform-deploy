@@ -1,6 +1,8 @@
 import { useParams, useRouter } from "@tanstack/react-router";
 import { Cog } from "lucide-react";
 import { useDaemons } from "@/api/drives";
+import { rangeGates, usePlatformLimits } from "@/api/platform";
+import { TimeRange, useUrlRange } from "@/components/app/time-range";
 import { useServiceEnvs } from "@/api/hooks";
 import { EmptyState } from "@/components/app/empty-state";
 import { EnvSelect } from "@/components/app/env-select";
@@ -21,11 +23,13 @@ export function DaemonsPage() {
   const env = (useSearch({ strict: false }) as { env?: string }).env;
   const set = useSetSearch();
   const router = useRouter();
-  const q = useDaemons(org, projectId, env);
+  const range = useUrlRange("12h");
+  const gates = rangeGates(usePlatformLimits(org).data?.limits);
+  const q = useDaemons(org, projectId, env, range);
   const envs = [...new Set((useServiceEnvs(org, projectId).data ?? []).filter((e) => e.service_type === "container").map((e) => e.environment_name))];
   return (
     <div className="mx-auto max-w-6xl p-6">
-      <PageHeader title="Daemons" description="Services in this project that run all the time." actions={<EnvSelect envs={envs} value={env} onChange={(v) => set({ env: v })} />} />
+      <PageHeader title="Daemons" description="Services in this project that run all the time." actions={<><EnvSelect envs={envs} value={env} onChange={(v) => set({ env: v })} /><TimeRange {...range} gates={gates} /></>} />
       <DataTable<Daemon>
         rows={q.data?.items ?? []}
         getKey={(d) => d.service_env_id}

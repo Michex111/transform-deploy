@@ -16,9 +16,11 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MoreHorizontal } from "lucide-react";
+import { ListFilter, MoreHorizontal, X } from "lucide-react";
 import { when, number } from "@/lib/format";
-import { AUDIT_KINDS, FW_ACTIONS_SERIES, type PersistentAction } from "@/lib/firewall";
+import { AUDIT_KINDS, FW_ACTIONS_SERIES, FW_FILTER_DIMS, decodeFwFilters, encodeFwFilters, fwFilterLabel, type FwFilter, type FwFilterDim, type PersistentAction } from "@/lib/firewall";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { paths } from "@/lib/paths";
 import { FwHeader, FwRange, useFw } from "./shared";
 import { BOT_LABEL } from "./overview";
@@ -69,25 +71,62 @@ const CARDS: { group: string; title: string; attr?: string }[] = [
   { group: "host", title: "Top Hosts", attr: "host" },
 ];
 
-function TrafficCard({ fw, spec, actions }: { fw: ReturnType<typeof useFw>; spec: (typeof CARDS)[number]; actions: string[] }) {
-  const t = useFwTraffic(fw.org, fw.se, fw.range, spec.group, actions);
+function TrafficCard({ fw, spec, actions, filter, onFilter }: { fw: ReturnType<typeof useFw>; spec: (typeof CARDS)[number]; actions: string[]; filter: string; onFilter: (f: FwFilter) => void }) {
+  const t = useFwTraffic(fw.org, fw.se, fw.range, spec.group, actions, filter);
   const rows = (t.data?.groups ?? []).map((g) => ({ key: g.key, label: g.key, count: g.count, series: g.series }));
   const menu = (r: { label: string }): RowAction[] => [
     ...(spec.attr ? [{ label: "Add rule for this value", onSelect: () => fw.go("rules", { rule: "new", attr: spec.attr!, value: r.label }) }] : []),
     ...(spec.group === "ip" ? [{ label: "Block this IP", onSelect: () => fw.go("rules", { ip: "new", value: r.label }) }] : []),
+    ...(FW_FILTER_DIMS.some((d) => d.value === spec.group) ? [{ label: "Filter by this value", onSelect: () => onFilter({ dim: spec.group as FwFilterDim, value: r.label }) }] : []),
     { label: "Copy value", onSelect: () => { void navigator.clipboard?.writeText(r.label); toast.success("Copied"); } },
   ];
   return <TopNCard title={spec.title} rows={rows} actions={menu} empty={t.isLoading ? "Loading…" : "No traffic in this time range"} />;
 }
 
+/** "Add Filter": pick what to narrow by and the value it must have. */
+function AddFilter({ onAdd }: { onAdd: (f: FwFilter) => void }) {
+  const [open, setOpen] = useState(false);
+  const [dim, setDim] = useState<FwFilterDim>("ip");
+  const [value, setValue] = useState("");
+  const add = () => {
+    if (!value.trim()) return;
+    onAdd({ dim, value: value.trim() });
+    setValue("");
+    setOpen(false);
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild><Button variant="secondary" size="sm"><ListFilter strokeWidth={1.5} /> Add Filter</Button></PopoverTrigger>
+      <PopoverContent className="grid w-72 gap-3 p-3">
+        <Select label="Filter by" value={dim} onChange={(v) => setDim(v as FwFilterDim)} options={FW_FILTER_DIMS.map((d) => ({ value: d.value, label: d.label }))} className="w-full justify-between" />
+        <Input aria-label="Value" placeholder={dim === "ip" ? "203.0.113.7" : dim === "country" ? "US" : "Value"} className="font-mono" value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+        <div className="flex justify-end"><Button variant="primary" size="sm" disabled={!value.trim()} onClick={add}>Apply</Button></div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function FirewallTraffic() {
   const fw = useFw();
   const only = typeof fw.search.action === "string" ? fw.search.action.split(",") : [];
-  const all = useFwTraffic(fw.org, fw.se, fw.range, "ip");
+  const filters = decodeFwFilters(typeof fw.search.filter === "string" ? fw.search.filter : undefined);
+  const filter = encodeFwFilters(filters) ?? "";
+  const setFilters = (fs: FwFilter[]) => fw.set({ filter: encodeFwFilters(fs) });
+  const addFilter = (f: FwFilter) => !filters.some((x) => x.dim === f.dim && x.value === f.value) && setFilters([...filters.filter((x) => x.dim !== f.dim), f]);
+  const all = useFwTraffic(fw.org, fw.se, fw.range, "ip", [], filter);
   const toggle = (k: string) => fw.set({ action: (only.includes(k) ? only.filter((x) => x !== k) : [...only, k]).join(",") || undefined });
   return (
     <div className="mx-auto max-w-6xl p-6">
       <FwHeader fw={fw} title="Traffic" extra={<><FwRange fw={fw} /><Button variant="secondary" onClick={() => void fw.router.history.push(paths.logs(fw.org, fw.projectId, fw.se))}>View logs</Button></>} />
+      <div role="group" aria-label="Filters" className="mb-4 flex flex-wrap items-center gap-2">
+        <AddFilter onAdd={addFilter} />
+        {filters.map((f) => (
+          <button key={`${f.dim}:${f.value}`} aria-label={`Remove filter ${fwFilterLabel(f.dim)}: ${f.value}`} onClick={() => setFilters(filters.filter((x) => x !== f))} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-surface px-2.5 text-[13px] shadow-[0_0_0_1px_var(--ds-alpha-400)] hover:bg-hover">
+            <span className="text-muted">{fwFilterLabel(f.dim)}</span> <span className="max-w-48 truncate font-mono">{f.value}</span> <X className="size-3.5 text-muted" strokeWidth={1.5} />
+          </button>
+        ))}
+        {filters.length > 0 && <Button variant="ghost" size="sm" onClick={() => setFilters([])}>Clear all</Button>}
+      </div>
       {all.isLoading ? (
         <Skeleton className="h-60" />
       ) : (
@@ -99,7 +138,7 @@ export function FirewallTraffic() {
           <button key={s.key} aria-pressed={only.includes(s.key)} onClick={() => toggle(s.key)} className={`h-8 rounded-md px-3 text-[13px] shadow-[0_0_0_1px_var(--ds-alpha-400)] ${only.includes(s.key) ? "bg-active font-medium" : "text-muted hover:bg-hover"}`}>{s.label}</button>
         ))}
       </div>
-      <div className="grid gap-4 md:grid-cols-2">{CARDS.map((c) => <TrafficCard key={c.group} fw={fw} spec={c} actions={only} />)}</div>
+      <div className="grid gap-4 md:grid-cols-2">{CARDS.map((c) => <TrafficCard key={c.group} fw={fw} spec={c} actions={only} filter={filter} onFilter={addFilter} />)}</div>
     </div>
   );
 }

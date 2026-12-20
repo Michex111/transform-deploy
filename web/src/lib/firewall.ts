@@ -173,3 +173,28 @@ export interface FwStore {
   audit: FwAuditEntry[];
   persistent: PersistentAction[];
 }
+
+/** What the Traffic page can narrow to. `rule` is the name of the rule that decided. */
+export const FW_FILTER_DIMS = [
+  { value: "ip", label: "IP Address" },
+  { value: "ua", label: "User Agent" },
+  { value: "path", label: "Request Path" },
+  { value: "host", label: "Host" },
+  { value: "as_name", label: "AS Name" },
+  { value: "country", label: "Country" },
+  { value: "rule", label: "Rule" },
+] as const;
+export type FwFilterDim = (typeof FW_FILTER_DIMS)[number]["value"];
+export interface FwFilter { dim: FwFilterDim; value: string }
+export const fwFilterLabel = (d: string) => FW_FILTER_DIMS.find((x) => x.value === d)?.label ?? d;
+/** `ip:1.2.3.4,country:US`, each value URI-encoded: what `?filter=` holds. */
+export const encodeFwFilters = (fs: FwFilter[]): string | undefined => (fs.length ? fs.map((f) => `${f.dim}:${encodeURIComponent(f.value)}`).join(",") : undefined);
+export function decodeFwFilters(s: string | undefined): FwFilter[] {
+  const out: FwFilter[] = [];
+  for (const part of (s ?? "").split(",")) {
+    const i = part.indexOf(":");
+    const dim = part.slice(0, i) as FwFilterDim;
+    if (i > 0 && FW_FILTER_DIMS.some((d) => d.value === dim)) out.push({ dim, value: decodeURIComponent(part.slice(i + 1)) });
+  }
+  return out;
+}

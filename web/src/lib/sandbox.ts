@@ -1,4 +1,5 @@
 import type { components } from "@/api/schema";
+import { isEnvKey } from "@/lib/dotenv";
 
 type S = components["schemas"];
 /**
@@ -22,6 +23,43 @@ export type Sandbox = S["Sandbox"];
 export type Snapshot = S["Snapshot"];
 export type SandboxLogLine = S["SandboxLogLine"];
 export type NewSandbox = S["SandboxInput"];
+export type SandboxEnvVar = S["SandboxEnvVar"];
+export type SandboxEnvInput = S["SandboxEnvInput"];
+
+export const ENV_MAX = 20;
+export const EXTENSIONS: { min: number; label: string }[] = [{ min: 15, label: "15 minutes" }, { min: 60, label: "1 hour" }];
+/** What is wrong with a set of variables, or nothing. Shared by the form and the mock so both say the same thing. */
+export function envError(env: { key: string; value?: string }[]): string | undefined {
+  if (env.length > ENV_MAX) return `At most ${ENV_MAX} variables.`;
+  const seen = new Set<string>();
+  for (const v of env) {
+    if (!isEnvKey(v.key)) return `“${v.key}” is not a valid name. Use letters, digits and _, not starting with a digit.`;
+    if (v.key.length > 128) return `${v.key} is longer than 128 characters.`;
+    if (/^TRANSFORM_/i.test(v.key)) return "Names starting with TRANSFORM_ are reserved.";
+    if (seen.has(v.key)) return `${v.key} is listed twice.`;
+    seen.add(v.key);
+    if ((v.value ?? "").length > 4096) return `The value of ${v.key} is longer than 4096 characters.`;
+  }
+  return undefined;
+}
+/** The longest a sandbox may still run, given the plan's maximum and what is left now. */
+export const canExtendBy = (sb: Pick<Sandbox, "status" | "expires_at">, max: number | undefined, min: number, now = Date.now()) =>
+  sb.status === "running" && (max === undefined || Math.ceil((Date.parse(sb.expires_at) - now) / 60_000) + min <= max);
+
+/** The text "Copy Prompt for Agent" puts on the clipboard: what a coding agent needs to work in this sandbox. */
+export function agentPrompt(sb: Pick<Sandbox, "id" | "name" | "runtime" | "vcpu" | "memory_gb" | "ports" | "repo_url" | "env">): string {
+  const lines = [
+    `You can run commands in a Transform sandbox called ${sb.name} (id ${sb.id}). It is a clean ${runtimeLabel(sb.runtime)} machine with ${sb.vcpu} vCPU and ${sb.memory_gb} GB of memory. It stops by itself when its timeout passes.`,
+    "",
+    `Open a shell:  transform sandbox shell ${sb.id}`,
+    `Run one command:  transform sandbox exec ${sb.id} -- <command>`,
+    `Work in /workspace${sb.repo_url ? `, where ${sb.repo_url} is already cloned` : ""}. Files outside it are lost when the sandbox stops, unless someone takes a snapshot.`,
+  ];
+  if (sb.env.length) lines.push(`Environment variables already set: ${sb.env.map((v) => v.key).join(", ")}.`);
+  if (sb.ports.length) lines.push(`Ports that are reachable from the internet: ${sb.ports.map((p) => `${p.port} at ${p.url}`).join("; ")}.`);
+  lines.push("", "Do not print secrets. Stop the sandbox with `transform sandbox stop " + sb.id + "` when you are done.");
+  return lines.join("\n");
+}
 
 export const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
 export const nameError = (n: string) => (n === "" || NAME.test(n) ? undefined : "Use up to 32 letters, numbers, - and _, starting with a letter or number.");
@@ -53,3 +91,18 @@ export const GOALS: { value: Goal; title: string; description: string }[] = [
 export const AGENTS = ["Claude", "Codex", "OpenCode"] as const;
 export const AGENT_CMD: Record<(typeof AGENTS)[number], string> = { Claude: "claude", Codex: "codex", OpenCode: "opencode" };
 export const createCommand = (g: Goal) => (g === "agent" ? "transform sandbox create --runtime node22 --repo <your repo> --timeout 1h" : g === "code" ? "transform sandbox create --runtime node22 --timeout 15m" : "transform sandbox create --runtime python312 --timeout 5m");
+
+/** For the Get Started card: a prompt that teaches an agent to make and use its own sandbox. */
+export const setupPrompt = (goal: Goal = "agent") =>
+  [
+    "Use a Transform sandbox for anything that runs code you are not sure about.",
+    "",
+    `Create one:  ${createCommand(goal)}`,
+    "It prints an id. Then:",
+    "  transform sandbox exec <id> -- <command>   run one command",
+    "  transform sandbox shell <id>               open a shell",
+    "  transform sandbox snapshot <id>            keep its files for the next sandbox",
+    "  transform sandbox stop <id>                stop it when you are done",
+    "",
+    "Work in /workspace. A sandbox stops by itself when its timeout passes, and its files are lost unless you took a snapshot.",
+  ].join("\n");

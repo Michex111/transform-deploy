@@ -1,7 +1,8 @@
-import { Camera, ExternalLink, MoreHorizontal, Square, Terminal as TerminalIcon } from "lucide-react";
+import { Camera, ChevronDown, Copy, ExternalLink, MoreHorizontal, Square, Terminal as TerminalIcon, Timer } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ApiError } from "@/api/client";
+import { usePlatformLimits } from "@/api/platform";
 import { createSandboxShellTicket, useSandbox, useSandboxLogs } from "@/api/sandbox";
 import { EmptyState } from "@/components/app/empty-state";
 import { NavLink } from "@/components/app/nav-link";
@@ -17,10 +18,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UnderlineTabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/cn";
 import { logTime, when } from "@/lib/format";
-import { runtimeLabel, timeLeft, type Sandbox } from "@/lib/sandbox";
+import { copyText } from "@/features/storage/credentials";
+import { EXTENSIONS, agentPrompt, canExtendBy, envError, runtimeLabel, timeLeft, type Sandbox } from "@/lib/sandbox";
 import { openShell, type ShellHandle } from "@/lib/stream";
 import type { TerminalHandle } from "@/features/shell/terminal";
-import { SbStatus, useSb, type Sb } from "./shared";
+import { EnvEditor, SbStatus, inputOf, rowsOf, useSb, type EnvRow, type Sb } from "./shared";
 import { useSandboxActions } from "./overview";
 
 const ShellTerminal = lazy(() => import("@/features/shell/terminal").then((m) => ({ default: m.ShellTerminal })));
@@ -105,13 +107,36 @@ function SandboxPorts({ s }: { s: Sandbox }) {
   );
 }
 
-const TABS = [{ value: "shell", label: "Shell" }, { value: "logs", label: "Logs" }, { value: "ports", label: "Ports" }] as const;
+/** The variables every shell of this sandbox starts with. Saving applies to shells opened afterwards. */
+function SandboxEnv({ sb, s }: { sb: Sb; s: Sandbox }) {
+  const a = useSandboxActions(sb);
+  const [rows, setRows] = useState<EnvRow[] | undefined>();
+  const shown = rows ?? rowsOf(s.env);
+  const error = envError(inputOf(shown));
+  const dirty = rows !== undefined;
+  const save = () => a.m.setEnv.mutate({ id: s.id, env: inputOf(shown) }, { onSuccess: () => { toast.success("Variables saved"); setRows(undefined); }, onError: (e) => toast.error(e instanceof Error ? e.message : "Could not save") });
+  return (
+    <Card className="p-4">
+      <p className="mb-3 text-muted">Set in every shell of this sandbox. A shell that is already open keeps the values it started with. Secret values are hidden once saved.</p>
+      {shown.length === 0 && <p className="mb-3">No variables yet.</p>}
+      <EnvEditor rows={shown} onChange={setRows} disabled={!sb.canEdit} />
+      {dirty && error && <p role="alert" className="mt-3 text-red">{error}</p>}
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="secondary" disabled={!dirty} onClick={() => setRows(undefined)}>Discard</Button>
+        <Button variant="primary" disabled={!sb.canEdit || !dirty || !!error || a.m.setEnv.isPending} onClick={save}>Save</Button>
+      </div>
+    </Card>
+  );
+}
+
+const TABS = [{ value: "shell", label: "Shell" }, { value: "logs", label: "Logs" }, { value: "ports", label: "Ports" }, { value: "env", label: "Environment" }] as const;
 type Tab = (typeof TABS)[number]["value"];
 
 export function SandboxDetail() {
   const sb = useSb();
   const q = useSandbox(sb.org, sb.sbid);
   const a = useSandboxActions(sb);
+  const maxMin = usePlatformLimits(sb.org).data?.limits.sandbox_max_min;
   const [stop, setStop] = useState(false);
   const [del, setDel] = useState(false);
   const s = q.data;
@@ -128,8 +153,19 @@ export function SandboxDetail() {
             <Button variant="secondary" disabled={!sb.canEdit || s.status !== "running"} onClick={() => setStop(true)}><Square strokeWidth={1.5} /> Stop</Button>
             <Button variant="secondary" disabled={!sb.canEdit || a.m.snapshot.isPending} onClick={() => a.snapshot(s)}><Camera strokeWidth={1.5} /> Snapshot</Button>
             <Menu>
+              <MenuTrigger asChild><Button variant="secondary" disabled={!sb.canEdit || s.status !== "running"}><Timer strokeWidth={1.5} /> Extend <ChevronDown strokeWidth={1.5} /></Button></MenuTrigger>
+              <MenuContent>
+                {EXTENSIONS.map((x) => (
+                  <MenuItem key={x.min} disabled={!canExtendBy(s, maxMin, x.min)} onSelect={() => a.m.extend.mutate({ id: s.id, minutes: x.min }, { onSuccess: () => toast.success(`Added ${x.label}`), onError: (e) => toast.error(e instanceof Error ? e.message : "Could not extend") })}>Add {x.label}</MenuItem>
+                ))}
+              </MenuContent>
+            </Menu>
+            <Menu>
               <MenuTrigger asChild><Button variant="secondary" size="icon" aria-label="More sandbox actions"><MoreHorizontal strokeWidth={1.5} /></Button></MenuTrigger>
-              <MenuContent><MenuItem disabled={!sb.canEdit} className="text-red" onSelect={() => setDel(true)}>Delete</MenuItem></MenuContent>
+              <MenuContent>
+                <MenuItem onSelect={() => copyText(agentPrompt(s), "Prompt copied")}><Copy strokeWidth={1.5} /> Copy Prompt for Agent</MenuItem>
+                <MenuItem disabled={!sb.canEdit} className="text-red" onSelect={() => setDel(true)}>Delete</MenuItem>
+              </MenuContent>
             </Menu>
           </>
         }
@@ -145,7 +181,7 @@ export function SandboxDetail() {
         ]}
       />
       <div className="mt-6"><UnderlineTabs label="Sandbox" value={tab} onChange={(v) => sb.set({ tab: v === "shell" ? undefined : v })} tabs={TABS.map((t) => ({ value: t.value, label: t.label }))} /></div>
-      <div className="mt-4">{tab === "shell" ? <SandboxShell sb={sb} s={s} /> : tab === "logs" ? <SandboxLogs sb={sb} s={s} /> : <SandboxPorts s={s} />}</div>
+      <div className="mt-4">{tab === "shell" ? <SandboxShell sb={sb} s={s} /> : tab === "logs" ? <SandboxLogs sb={sb} s={s} /> : tab === "env" ? <SandboxEnv key={s.id} sb={sb} s={s} /> : <SandboxPorts s={s} />}</div>
       <ConfirmDialog open={stop} onOpenChange={setStop} title="Stop sandbox?" description={`${s.name} stops now. Its files are gone unless you take a snapshot first.`} confirmLabel="Stop" tone="danger" onConfirm={() => a.stop(s)} />
       <ConfirmDialog open={del} onOpenChange={setDel} title="Delete sandbox?" description={`${s.name} is removed. Snapshots of it stay.`} confirmLabel="Delete" tone="danger" onConfirm={() => a.remove(s).then(() => sb.go(sb.base))} />
     </div>

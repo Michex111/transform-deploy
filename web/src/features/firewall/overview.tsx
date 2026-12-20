@@ -1,4 +1,4 @@
-import { Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Bell, ShieldAlert, ShieldCheck } from "lucide-react";
 import { ChartCard } from "@/components/app/chart-card";
 import { EmptyState } from "@/components/app/empty-state";
 import { NavLink } from "@/components/app/nav-link";
@@ -9,6 +9,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { number } from "@/lib/format";
 import { FW_ACTIONS_SERIES, actionLabel, isRateLimit } from "@/lib/firewall";
 import { useFwTraffic } from "@/api/firewall";
+import { useAlerts } from "@/api/observability";
+import { paths } from "@/lib/paths";
+import { when } from "@/lib/format";
 import { FwHeader, FwRange, useFw } from "./shared";
 
 export const BOT_LABEL = { off: "Inactive", log: "Log", challenge: "Challenge" } as const;
@@ -27,6 +30,10 @@ export function FirewallOverview() {
   const t = useFwTraffic(fw.org, fw.se, fw.range, "rule");
   const live = fw.live;
   const attack = fw.state?.attack.enabled;
+  const alerts = useAlerts(fw.org);
+  const mine = (alerts.data ?? []).filter((a) => a.query.service_env === fw.se);
+  const noAlerts = fw.limits?.alerts === 0;
+  const alertsHref = paths.serviceArea(fw.org, fw.projectId, fw.se, "observability", "alerts");
   const hits = new Map((t.data?.groups ?? []).map((g) => [g.key, g.count]));
   const enforced = (live?.rules ?? []).filter((r) => r.enabled);
   const ax = { startLabel: fw.range.value === "custom" ? "Start" : `${fw.range.value} ago` };
@@ -78,8 +85,24 @@ export function FirewallOverview() {
           )}
         </Card>
         <Card role="region" aria-label="Alerts">
-          <CardHeader><CardTitle>Alerts</CardTitle><Button variant="secondary" size="sm" disabled><Lock strokeWidth={1.5} /> Configure alerts</Button></CardHeader>
-          <EmptyState icon={<ShieldCheck strokeWidth={1.5} />} title="No alerts">Alerts for firewall activity are planned; use Observability alerts on request counts for now.</EmptyState>
+          <CardHeader>
+            <CardTitle>Alerts</CardTitle>
+            <Button variant="secondary" size="sm" disabled={noAlerts} title={noAlerts ? "Alerts are part of Observability Plus." : undefined} onClick={() => void fw.router.history.push(`${alertsHref}?new=1`)}><Bell strokeWidth={1.5} /> Configure alerts</Button>
+          </CardHeader>
+          {mine.length === 0 ? (
+            <EmptyState icon={<Bell strokeWidth={1.5} />} title="No alerts">{noAlerts ? "Alerts are part of Observability Plus." : "Get told when requests to this service jump or drop, for example when the firewall starts denying a lot of traffic."}</EmptyState>
+          ) : (
+            <ul>
+              {mine.map((a) => (
+                <li key={a.id} className="flex h-11 items-center gap-3 px-4">
+                  <span className="flex-1 truncate">{a.name}</span>
+                  <span className="text-muted">{a.last_fired_at ? when(a.last_fired_at) : "Never fired"}</span>
+                  <Pill className={a.state === "firing" ? "text-red" : a.state === "ok" ? "text-teal" : "text-muted"}>{a.state === "ok" ? "OK" : a.state === "firing" ? "Firing" : "Disabled"}</Pill>
+                </li>
+              ))}
+              <li className="px-4 py-2"><NavLink href={alertsHref} className="text-muted hover:text-fg">Manage alerts</NavLink></li>
+            </ul>
+          )}
         </Card>
       </div>
     </div>
