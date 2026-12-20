@@ -1,4 +1,4 @@
-import { ChevronRight, Database, Eye, File as FileIcon, Folder, FolderPlus, MoreHorizontal, Search, Upload } from "lucide-react";
+import { ChevronRight, Database, Eye, File as FileIcon, FileKey, Folder, FolderPlus, MoreHorizontal, Search, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useBlobMutations, useBlobRegions, useBlobs, useStore, useStoreMutations } from "@/api/blob";
@@ -18,15 +18,18 @@ import { Input } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DELETE_PHRASE, FRAMEWORKS, folderError, prefixError, quickstart, type BlobConnection, type BlobObject, type BlobStore } from "@/lib/blob";
+import { ACCESS, DELETE_PHRASE, FRAMEWORKS, folderError, prefixError, quickstart, tokenKindLabel, type BlobAccess, type BlobConnection, type BlobObject, type BlobStore } from "@/lib/blob";
+import { RadioCards } from "@/components/ui/radio-card";
 import { bytes, number, when } from "@/lib/format";
 import { paths } from "@/lib/paths";
+import { EnvLocalSheet } from "./credentials";
 import { AccessPill, ConnectDialog, Modal, regionLabel, useStorage, type Storage } from "./shared";
 
 /** The header every store page has, the numbers under it, and then the page. */
-function StoreShell({ s, children, title }: { s: Storage; children: (st: BlobStore) => ReactNode; title: string }) {
+export function StoreShell({ s, children, title }: { s: Storage; children: (st: BlobStore) => ReactNode; title: string }) {
   const q = useStore(s.org, s.sid);
   const regions = useBlobRegions(s.org).data;
+  const [env, setEnv] = useState(false);
   const st = q.data;
   if (q.isLoading) return <div className="mx-auto max-w-6xl p-6"><Skeleton className="h-40" /></div>;
   if (!st) return <div className="mx-auto max-w-6xl p-6"><NavLink href={paths.orgArea(s.org, "stores")} className="text-muted hover:text-fg">← All Databases</NavLink><p className="mt-4">That store does not exist.</p></div>;
@@ -42,8 +45,12 @@ function StoreShell({ s, children, title }: { s: Storage; children: (st: BlobSto
           <h1 className="text-2xl font-semibold leading-8 tracking-[var(--tracking-title)]">{st.name}</h1>
           <AccessPill access={st.access} />
         </div>
-        <Button variant="secondary" onClick={() => s.go(paths.orgArea(s.org, "observability", "blob"))}><Eye strokeWidth={1.5} /> Open in Observability</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" disabled={!s.canEdit} title={s.canEdit ? undefined : "Only developers can generate credentials."} onClick={() => setEnv(true)}><FileKey strokeWidth={1.5} /> .env.local</Button>
+          <Button variant="secondary" onClick={() => s.go(paths.orgArea(s.org, "observability", "blob"))}><Eye strokeWidth={1.5} /> Open in Observability</Button>
+        </div>
       </div>
+      {env && <EnvLocalSheet s={s} st={st} open onOpenChange={(o) => !o && setEnv(false)} />}
       <StatStrip
         stats={[
           { label: "Region", value: <span className="truncate text-[15px]">{regionLabel(regions, st.region)}</span> },
@@ -157,13 +164,14 @@ export function StoreStart() {
     <StoreShell s={s} title="Getting Started">
       {(st) => {
         const prefix = st.connections[0]?.prefix ?? "BLOB";
-        const qs = quickstart(prefix);
+        const qs = quickstart(prefix, st.s3_endpoint, st.id);
         return (
           <div className="max-w-3xl">
             <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold tracking-[var(--tracking-ui)]">Getting Started</h2><Select label="Framework" value={fw} onChange={setFw} options={FRAMEWORKS.map((f) => ({ value: f, label: f }))} className="w-44 justify-between" /></div>
             <Steps
               steps={[
                 { title: "Connect the store to a project", description: st.connections.length ? `Connected to ${st.connections.map((c) => c.project_name).join(", ")}. The variables are in its services.` : "Nothing can read this store until it is connected. That writes the variables below into the project's services.", children: st.connections.length ? undefined : <NavLink href={s.storePath(st.id, "projects")} className="text-blue-text hover:underline">Connect a project</NavLink> },
+                { title: "Get credentials", description: "Code needs the store id and a token. Connecting a project writes them into its services. For your own machine, generate a .env.local; for S3 clients, create an access key.", children: <div className="flex gap-4"><NavLink href={s.storePath(st.id, "keys")} className="text-blue-text hover:underline">Open Keys</NavLink><span className="text-muted">or use the .env.local button above</span></div> },
                 { title: "Install the SDK", children: <CodeTabs label="Install" tabs={[{ label: "npm", code: "npm install @transform/blob" }, { label: "yarn", code: "yarn add @transform/blob" }, { label: "pnpm", code: "pnpm add @transform/blob" }]} /> },
                 { title: "Read and write blobs", description: `Snippets for ${fw}.`, children: <CodeTabs label="Quickstart" tabs={Object.entries(qs).map(([label, code]) => ({ label, code }))} /> },
               ]}
@@ -192,12 +200,19 @@ export function StoreProjects() {
   const [connect, setConnect] = useState(false);
   const [edit, setEdit] = useState<BlobConnection>();
   const [drop, setDrop] = useState<BlobConnection>();
+  const [revokeAll, setRevokeAll] = useState(false);
   return (
     <StoreShell s={s} title="Projects">
       {(st) => (
         <MutationsFor s={s} st={st}>
           {(m) => (
             <div>
+              {st.connections.some((c) => c.token_kind) && (
+                <div role="note" className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-md bg-amber/10 p-4 shadow-[0_0_0_1px_color-mix(in_srgb,var(--ds-amber-700)_40%,transparent)]">
+                  <div><div className="font-medium">Revoke Token</div><p className="mt-0.5 text-muted">Each connected project holds a token for this store. If one leaked, revoke them all at once; the new tokens reach projects when they deploy.</p></div>
+                  <Button variant="secondary" disabled={!s.canAdmin} title={s.canAdmin ? undefined : "Only admins can revoke tokens."} onClick={() => setRevokeAll(true)}>Revoke Token</Button>
+                </div>
+              )}
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div><h2 className="text-lg font-semibold tracking-[var(--tracking-ui)]">Connections</h2><p className="text-muted">These are the projects that are connected to this store.</p></div>
                 <Button variant="primary" disabled={!s.canEdit} onClick={() => setConnect(true)}>Connect to Project</Button>
@@ -210,6 +225,7 @@ export function StoreProjects() {
                   { id: "project", header: "Project", sort: (c) => c.project_name, cell: (c) => <span className="font-medium">{c.project_name}</span> },
                   { id: "prefix", header: "Prefix", cell: (c) => <span className="font-mono">{c.prefix}</span> },
                   { id: "envs", header: "Environments", cell: (c) => <span className="flex flex-wrap gap-1">{c.environments.map((e) => <Pill key={e}>{e}</Pill>)}</span> },
+                  { id: "token", header: "Credentials", cell: (c) => <span className="text-muted">{[c.token_kind ? `${tokenKindLabel(c.token_kind)} token` : null, c.s3 ? "S3 key" : null].filter(Boolean).join(" + ") || "Store ID only"}</span> },
                   { id: "vars", header: "Info", cell: (c) => <span className="font-mono text-[13px] text-muted">{c.vars.join(", ")}</span> },
                   {
                     id: "menu", header: "", className: "w-12",
@@ -226,6 +242,7 @@ export function StoreProjects() {
                 ]}
               />
               {connect && <ConnectDialog s={s} open onOpenChange={(o) => !o && setConnect(false)} store={st} />}
+              <ConfirmDialog open={revokeAll} onOpenChange={setRevokeAll} tone="danger" title="Revoke tokens?" description="The tokens of every connected project stop working now, and new ones are issued for them. Projects pick the new tokens up when they deploy, so redeploy them straight away." confirmLabel="Revoke Token" onConfirm={() => m.rotate.mutateAsync(0).then(() => toast.success("Tokens revoked and reissued"))} />
               {edit && <EditPrefix s={s} st={st} c={edit} onClose={() => setEdit(undefined)} />}
               <ConfirmDialog open={!!drop} onOpenChange={(o) => !o && setDrop(undefined)} tone="danger" title="Disconnect project?" description={drop ? `${drop.vars.join(" and ")} are removed from every service of ${drop.project_name}. Code that reads them will stop working until it is redeployed without them.` : undefined} confirmLabel="Disconnect" onConfirm={() => m.disconnect.mutateAsync(drop!.id).then(() => toast.success("Disconnected"))} />
             </div>
@@ -249,6 +266,8 @@ function SettingsBody({ s, st }: { s: Storage; st: BlobStore }) {
   const [delay, setDelay] = useState("0");
   const [rotate, setRotate] = useState(false);
   const [remove, setRemove] = useState(false);
+  const [access, setAccess] = useState<BlobAccess>(st.access);
+  const [goPublic, setGoPublic] = useState(false);
   const fail = (e: Error) => toast.error(e.message);
   return (
     <div className="grid max-w-3xl gap-6">
@@ -259,9 +278,15 @@ function SettingsBody({ s, st }: { s: Storage; st: BlobStore }) {
         <dl className="grid gap-3">
           <div className="flex items-center gap-2"><dt className="w-40 text-muted">Unique Store ID</dt><dd className="font-mono">{st.id}</dd><CopyButton value={st.id} label="Copy store ID" /></div>
           <div className="flex items-center gap-2"><dt className="w-40 text-muted">Region</dt><dd>{regionLabel(regions, st.region)}</dd></div>
+          <div className="flex items-center gap-2"><dt className="w-40 text-muted">S3 Endpoint</dt><dd className="font-mono text-[13px]">{st.s3_endpoint}</dd><CopyButton value={st.s3_endpoint} label="Copy S3 endpoint" /></div>
+          <div className="flex items-center gap-2"><dt className="w-40 text-muted">Bucket</dt><dd className="font-mono text-[13px]">{st.id}</dd><CopyButton value={st.id} label="Copy bucket" /></div>
           <div className="flex items-center gap-2"><dt className="w-40 text-muted">Access</dt><dd><AccessPill access={st.access} /></dd></div>
         </dl>
       </FormCard>
+      <FormCard title="Store Access" description="Who can read the blobs in this store." help={!s.canAdmin ? "Only admins can change access." : st.access === "public" ? "Anyone with a blob's URL can read it." : "Reads need a token or a signed URL."} action={{ label: "Save", disabled: !s.canAdmin || access === st.access, pending: m.setAccess.isPending, onClick: () => (access === "public" ? setGoPublic(true) : void m.setAccess.mutateAsync(access).then(() => toast.success("Store is now private"), fail)) }}>
+        <RadioCards label="Access" value={access} onChange={setAccess} options={ACCESS} />
+      </FormCard>
+      <ConfirmDialog open={goPublic} onOpenChange={setGoPublic} tone="danger" title="Make this store public?" description="Every blob in it, now and later, can be read by anyone who has its URL. Writing still needs a token." confirmLabel="Make Public" onConfirm={() => m.setAccess.mutateAsync("public").then(() => toast.success("Store is now public"))} />
       <FormCard title="Rotate Credentials" tone="danger" description="Issue new read-write tokens to every connected project. The old token can stay valid for a while, so you can deploy first." help={st.token_rotated_at ? `Last rotated ${when(st.token_rotated_at)}.` : "Never rotated."} action={{ label: "Rotate Credentials", disabled: !s.canAdmin, onClick: () => setRotate(true) }}>
         <Select label="Expire the old token" value={delay} onChange={setDelay} options={DELAYS} className="w-48 justify-between" />
       </FormCard>

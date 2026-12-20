@@ -32,7 +32,7 @@
 - [cdn](#cdn) (14)
 - [analytics](#analytics) (3)
 - [insights](#insights) (3)
-- [storage](#storage) (15)
+- [storage](#storage) (21)
 - [sandboxes](#sandboxes) (11)
 - [drives](#drives) (1)
 - [daemons](#daemons) (1)
@@ -88,6 +88,8 @@ curl -X GET 'https://transform.example/api/v1/orgs' \
 ### `POST /api/v1/orgs`
 
 **Create an organization; you become its owner** · operationId `createOrg` · live
+
+The slug may not be one the dashboard uses for its own top-level pages: `login`, `signup`, `design`, `home`, `pricing`, `changelog`, `help`, `docs`, `account`, `api`, `auth`, `assets`, `healthz`, `status`. Those are 422.
 
 **Body**
 
@@ -1992,13 +1994,13 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/stores/<store_id>' \
 
 ### `PATCH /api/v1/orgs/{org}/stores/{store_id}`
 
-**Rename a store (admin)** · operationId `renameBlobStore` · **planned**
+**Rename a store or change who can read it (admin)** · operationId `updateBlobStore` · **planned**
+
+Send `name`, `access` or both. Switching to `public` makes every blob readable by anyone with its URL; switching to `private` makes reads need a token or a signed URL.
 
 **Body**
 
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `name` | string | yes |  |
+Schema: [BlobStorePatch](#schema-blobstorepatch)
 
 **Answer** `200`
 
@@ -2008,7 +2010,7 @@ Schema: [BlobStore](#schema-blobstore)
 curl -X PATCH 'https://transform.example/api/v1/orgs/acme/stores/<store_id>' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"name":"string"}'
+  -d '{"name":"string","access":"private"}'
 ```
 
 ### `DELETE /api/v1/orgs/{org}/stores/{store_id}`
@@ -2055,7 +2057,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/rotat
 
 **Connect a store to a project (developer)** · operationId `connectBlobStore` · **planned**
 
-Writes `<PREFIX>_STORE_ID` and, unless `token` is false, `<PREFIX>_READ_WRITE_TOKEN` into every service environment of the project, in one change. 409 if any name is already set.
+Writes these variables into every service of the project that is in one of `environments` (all of them when omitted), in one change. 409 if any name is already set. - `<PREFIX>_STORE_ID`, always. - `<PREFIX>_READ_WRITE_TOKEN` or `<PREFIX>_READ_ONLY_TOKEN` (a secret), unless `token` is false. `token_kind` picks which; the default is `read_write`. - `<PREFIX>_S3_ENDPOINT`, `<PREFIX>_ACCESS_KEY_ID` and `<PREFIX>_SECRET_ACCESS_KEY` (a secret) when `s3` is true. That creates an access key for the connection, so it needs the admin role. Disconnecting revokes the token and key it created.
 
 **Body**
 
@@ -2104,6 +2106,110 @@ Removes the variables it wrote.
 ```bash
 curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/connections/<connection_id>' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `GET /api/v1/orgs/{org}/stores/{store_id}/credentials`
+
+**S3 access keys and tokens of a store (viewer)** · operationId `listBlobCredentials` · **planned**
+
+Secrets are never returned here. Each entry has only a `hint` (the last 4 characters) so people can tell them apart.
+
+**Answer** `200`
+
+Schema: [BlobCredentials](#schema-blobcredentials)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/credentials' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/orgs/{org}/stores/{store_id}/access-keys`
+
+**Create an S3 access key (admin)** · operationId `createBlobAccessKey` · **planned**
+
+Returns the secret access key once, in this response. A store may have at most 5 active keys (409).
+
+**Body**
+
+Schema: [BlobAccessKeyInput](#schema-blobaccesskeyinput)
+
+**Answer** `201`
+
+Schema: [BlobAccessKeyCreated](#schema-blobaccesskeycreated)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/access-keys' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"string"}'
+```
+
+### `DELETE /api/v1/orgs/{org}/stores/{store_id}/access-keys/{key_id}`
+
+**Revoke an S3 access key (admin)** · operationId `revokeBlobAccessKey` · **planned**
+
+The key stops working at once and stays in the list as `revoked`. 409 if it is already revoked.
+
+**Answer** `204` done
+
+```bash
+curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/access-keys/<key_id>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/orgs/{org}/stores/{store_id}/tokens`
+
+**Create a store token (developer)** · operationId `createBlobToken` · **planned**
+
+Returns the token once, in this response. `read_write` tokens can put and delete; `read_only` tokens can only list and read.
+
+**Body**
+
+Schema: [BlobTokenInput](#schema-blobtokeninput)
+
+**Answer** `201`
+
+Schema: [BlobTokenCreated](#schema-blobtokencreated)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/tokens' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"kind":"read_write"}'
+```
+
+### `DELETE /api/v1/orgs/{org}/stores/{store_id}/tokens/{token_id}`
+
+**Revoke a store token (developer)** · operationId `revokeBlobToken` · **planned**
+
+Code that uses it gets 401 from then on. It stays in the list as `revoked`. 409 if it is already revoked.
+
+**Answer** `204` done
+
+```bash
+curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/tokens/<token_id>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/orgs/{org}/stores/{store_id}/env-local`
+
+**Issue credentials for a local .env file (developer)** · operationId `issueBlobEnvLocal` · **planned**
+
+Creates a token named `.env.local` (and, when `s3` is true, an access key of the same name, which needs the admin role) and returns the variables ready to paste. The values are shown once; revoke them on the Keys page.
+
+**Body**
+
+Schema: [BlobEnvLocalInput](#schema-blobenvlocalinput)
+
+**Answer** `201`
+
+Schema: [BlobEnvLocal](#schema-blobenvlocal)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/env-local' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"prefix":"string","token_kind":"read_write"}'
 ```
 
 ### `GET /api/v1/orgs/{org}/stores/{store_id}/blobs`
@@ -4019,7 +4125,9 @@ Counts per value, for the filter panel
 | `project_id` | string | yes |  |
 | `project_name` | string | yes |  |
 | `prefix` | string | yes |  |
-| `environments` | string[] | yes |  |
+| `environments` | string[] | yes | The environments of the project whose services received the variables |
+| `token_kind` | `read_write` \| `read_only` | yes | Which token the connection wrote; null when it wrote none |
+| `s3` | boolean | yes | Whether the S3 variables were written too |
 | `vars` | string[] | yes | Names of the variables written to the project's services |
 
 <a id="schema-blobstore"></a>
@@ -4030,6 +4138,7 @@ Counts per value, for the filter panel
 | `id` | string | yes |  |
 | `name` | string | yes |  |
 | `region` | string | yes |  |
+| `s3_endpoint` | string | yes | The S3-compatible endpoint; the bucket is the store's id |
 | `access` | `private` \| `public` | yes |  |
 | `created_at` | string (date-time) | yes |  |
 | `token_rotated_at` | string (date-time), nullable | yes |  |
@@ -4049,7 +4158,7 @@ Counts per value, for the filter panel
 | `name` | string | yes |  |
 | `region` | string | yes |  |
 | `access` | `private` \| `public` | yes |  |
-| `connect` | object |  |  |
+| `connect` | [BlobConnectionInput](#schema-blobconnectioninput) |  |  |
 
 <a id="schema-blobstoredelete"></a>
 ### BlobStoreDelete
@@ -4080,7 +4189,106 @@ Counts per value, for the filter panel
 |---|---|---|---|
 | `project_id` | string | yes |  |
 | `prefix` | string | yes |  |
-| `token` | boolean |  |  |
+| `token` | boolean |  | Write a token variable (default true) |
+| `token_kind` | `read_write` \| `read_only` |  | Default read_write |
+| `s3` | boolean |  | Also write the S3 variables (default false; needs the admin role) |
+| `environments` | string[] |  | Names of the project's environments to write to; all of them when omitted. Must not be empty when given. |
+
+<a id="schema-blobstorepatch"></a>
+### BlobStorePatch
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | string |  |  |
+| `access` | `private` \| `public` |  |  |
+
+<a id="schema-blobaccesskey"></a>
+### BlobAccessKey
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `name` | string | yes |  |
+| `access_key_id` | string | yes | Public, 20 characters, starts with TKIA |
+| `secret_hint` | string | yes | The last 4 characters of the secret access key |
+| `created_at` | string (date-time) | yes |  |
+| `last_used_at` | string (date-time), nullable | yes |  |
+| `status` | `active` \| `revoked` | yes |  |
+| `connection_id` | string, nullable | yes | The connection that created it, if any |
+| `project_name` | string, nullable | yes |  |
+
+<a id="schema-blobaccesskeyinput"></a>
+### BlobAccessKeyInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `name` | string | yes |  |
+
+<a id="schema-blobaccesskeycreated"></a>
+### BlobAccessKeyCreated
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `key` | [BlobAccessKey](#schema-blobaccesskey) | yes |  |
+| `secret_access_key` | string | yes | 40 characters. Shown once. |
+
+<a id="schema-blobtoken"></a>
+### BlobToken
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `name` | string | yes |  |
+| `kind` | `read_write` \| `read_only` | yes |  |
+| `hint` | string | yes | The last 4 characters of the token |
+| `created_at` | string (date-time) | yes |  |
+| `expires_at` | string (date-time), nullable | yes |  |
+| `last_used_at` | string (date-time), nullable | yes |  |
+| `status` | `active` \| `revoked` | yes |  |
+| `connection_id` | string, nullable | yes |  |
+| `project_name` | string, nullable | yes |  |
+
+<a id="schema-blobtokeninput"></a>
+### BlobTokenInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `kind` | `read_write` \| `read_only` | yes |  |
+| `name` | string |  |  |
+| `expires_in_days` | integer, nullable |  | Omit or null for a token that does not expire |
+
+<a id="schema-blobtokencreated"></a>
+### BlobTokenCreated
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `token` | [BlobToken](#schema-blobtoken) | yes |  |
+| `value` | string | yes | The whole token, `trf_blob_rw_...` or `trf_blob_ro_...`. Shown once. |
+
+<a id="schema-blobcredentials"></a>
+### BlobCredentials
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `access_keys` | [BlobAccessKey](#schema-blobaccesskey)[] | yes |  |
+| `tokens` | [BlobToken](#schema-blobtoken)[] | yes |  |
+
+<a id="schema-blobenvlocalinput"></a>
+### BlobEnvLocalInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `prefix` | string | yes |  |
+| `token_kind` | `read_write` \| `read_only` | yes |  |
+| `s3` | boolean |  | Include S3 credentials (admin only) |
+
+<a id="schema-blobenvlocal"></a>
+### BlobEnvLocal
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `vars` | object[] | yes |  |
+| `content` | string | yes | The same variables as a ready-to-paste .env file |
 
 <a id="schema-blobobject"></a>
 ### BlobObject

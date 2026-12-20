@@ -2,8 +2,8 @@
  * Blob stores of the organization: create and delete, connect to projects (which writes environment variables into the
  * project's services), browse and upload objects, rotate credentials, and a usage summary for Observability.
  */
-import { ACCESS, DELETE_PHRASE, folderError, prefixError, storeNameError, varsFor, type BlobConnection, type BlobListing, type BlobObject, type BlobRegion, type BlobStore } from "@/lib/blob";
-import { blobUrl, type BlobRec } from "./blob-seed";
+import { ACCESS, DELETE_PHRASE, MAX_ACTIVE_KEYS, folderError, prefixError, s3Vars, storeNameError, tokenVar, varsFor, type BlobAccessKey, type BlobConnection, type BlobConnectionInput, type BlobListing, type BlobObject, type BlobRegion, type BlobStore, type BlobToken, type TokenKind } from "@/lib/blob";
+import { blobUrl, type BlobRec, type ConnRec, type KeyRec, type TokenRec } from "./blob-seed";
 import { db } from "./data";
 import { audit, needs } from "./org";
 import { limitsNow } from "./platform";
@@ -23,55 +23,99 @@ const servicesOf = (projectId: string) => (db.serviceEnvs[projectId] ?? []).filt
 const envsOf = (projectId: string) => [...new Set(servicesOf(projectId).map((e) => e.environment_name))];
 const nowIso = () => new Date().toISOString();
 
+const s3Endpoint = (region: string) => `https://${region}.s3.blob.transform.example`;
+const ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+const rand = (n: number, set = ALNUM) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
+const newKeyId = () => `TKIA${rand(16, ALNUM.slice(0, 26) + "234567")}`;
+const newTokenValue = (storeId: string, kind: TokenKind) => `trf_blob_${kind === "read_write" ? "rw" : "ro"}_${storeId}_${rand(32)}`;
+const specOf = (c: Pick<ConnRec, "token" | "token_kind" | "s3">) => ({ token: c.token, kind: c.token_kind, s3: c.s3 });
+const conVars = (c: ConnRec, prefix = c.prefix) => varsFor(prefix, specOf(c));
+
+const keyView = (r: BlobRec, k: KeyRec): BlobAccessKey => ({
+  id: k.id, name: k.name, access_key_id: k.access_key_id, secret_hint: k.secret.slice(-4), created_at: k.created_at, last_used_at: k.last_used_at, status: k.status,
+  connection_id: k.connection_id, project_name: k.connection_id ? projectName(r.connections.find((c) => c.id === k.connection_id)?.project_id ?? "") : null,
+});
+const tokenView = (r: BlobRec, t: TokenRec): BlobToken => ({
+  id: t.id, name: t.name, kind: t.kind, hint: t.value.slice(-4), created_at: t.created_at, expires_at: t.expires_at, last_used_at: t.last_used_at, status: t.status,
+  connection_id: t.connection_id, project_name: t.connection_id ? projectName(r.connections.find((c) => c.id === t.connection_id)?.project_id ?? "") : null,
+});
 const view = (r: BlobRec): BlobStore => ({
-  id: r.id, name: r.name, region: r.region, access: r.access, created_at: r.created_at, token_rotated_at: r.token_rotated_at,
+  id: r.id, name: r.name, region: r.region, s3_endpoint: s3Endpoint(r.region), access: r.access, created_at: r.created_at, token_rotated_at: r.token_rotated_at,
   size: r.objects.reduce((a, o) => a + o.size, 0), objects: r.objects.filter((o) => !o.pathname.endsWith("/")).length,
   simple_ops: r.simple_ops, advanced_ops: r.advanced_ops, transfer_bytes: r.transfer_bytes, limits: limits(),
-  connections: r.connections.map((c): BlobConnection => ({ id: c.id, project_id: c.project_id, project_name: projectName(c.project_id), prefix: c.prefix, environments: envsOf(c.project_id), vars: varsFor(c.prefix, c.token) })),
+  connections: r.connections.map((c) => connView(c)),
 });
+const connView = (c: ConnRec): BlobConnection => ({ id: c.id, project_id: c.project_id, project_name: projectName(c.project_id), prefix: c.prefix, environments: c.environments, token_kind: c.token ? c.token_kind : null, s3: c.s3, vars: conVars(c) });
 const find = (sid?: string) => db.blob.stores.find((s) => s.id === sid);
 const touchEnv = (seId: string) => {
   const st = db.env[seId] ?? (db.env[seId] = { version: 0, deployed_version: 0, vars: [] });
   st.version += 1;
   return st;
 };
+/** The services a connection writes to: those of the project in one of its environments. */
+const targets = (projectId: string, environments: string[]) => servicesOf(projectId).filter((e) => environments.includes(e.environment_name));
+const activeKeys = (r: BlobRec) => r.keys.filter((k) => k.status === "active");
 
-/** Write the connection's variables into every service of the project. Nothing is written if any name is taken. */
-function writeVars(r: BlobRec, projectId: string, prefix: string, token: boolean, ignore: string[] = []): Response | null {
-  const keys = varsFor(prefix, token);
-  for (const se of servicesOf(projectId)) {
+/** The first existing variable of `keys` on any target service, as a 409; null when every name is free. */
+function clashOf(projectId: string, environments: string[], keys: string[], ignore: string[] = []): Response | null {
+  for (const se of targets(projectId, environments)) {
     const taken = db.env[se.id]?.vars.find((v) => keys.includes(v.key) && !ignore.includes(v.key));
     if (taken) return problem(409, "Name already used", `${taken.key} is already set on ${se.service_name} (${se.environment_name}). Pick another prefix.`);
   }
-  const at = nowIso();
-  for (const se of servicesOf(projectId)) {
-    const st = touchEnv(se.id);
-    st.vars.push({ key: keys[0]!, secret: false, value: r.id, updated_at: at });
-    if (token) st.vars.push({ key: keys[1]!, secret: true, value: null, updated_at: at });
-  }
   return null;
 }
-function dropVars(projectId: string, prefix: string) {
-  const keys = varsFor(prefix, true);
-  for (const se of servicesOf(projectId)) {
+/** Write the connection's variables, with `prefix` for the names. The secrets are written without a value, as the real API would. */
+function putVars(r: BlobRec, c: ConnRec, prefix: string, keyId: string | undefined) {
+  const at = nowIso();
+  for (const se of targets(c.project_id, c.environments)) {
+    const st = touchEnv(se.id);
+    st.vars.push({ key: `${prefix}_STORE_ID`, secret: false, value: r.id, updated_at: at });
+    if (c.token) st.vars.push({ key: tokenVar(prefix, c.token_kind), secret: true, value: null, updated_at: at });
+    if (c.s3) {
+      const [ep, id, secret] = s3Vars(prefix) as [string, string, string];
+      st.vars.push({ key: ep, secret: false, value: s3Endpoint(r.region), updated_at: at }, { key: id, secret: false, value: keyId ?? "", updated_at: at }, { key: secret, secret: true, value: null, updated_at: at });
+    }
+  }
+}
+function dropVars(c: ConnRec, keys = conVars(c)) {
+  for (const se of targets(c.project_id, c.environments)) {
     const st = touchEnv(se.id);
     st.vars = st.vars.filter((v) => !keys.includes(v.key));
   }
 }
-const dropConnection = (r: BlobRec, c: BlobRec["connections"][number]) => {
-  dropVars(c.project_id, c.prefix);
+/** Disconnecting takes the variables away and revokes the token and key the connection created. */
+const dropConnection = (r: BlobRec, c: ConnRec) => {
+  dropVars(c);
+  for (const t of r.tokens) if (t.connection_id === c.id) t.status = "revoked";
+  for (const k of r.keys) if (k.connection_id === c.id) k.status = "revoked";
   r.connections = r.connections.filter((x) => x.id !== c.id);
 };
-function connect(r: BlobRec, b: { project_id?: string; prefix?: string; token?: boolean }): Response | BlobRec["connections"][number] {
+function connect(r: BlobRec, b: Partial<BlobConnectionInput>): Response | ConnRec {
   if (!b.project_id || !db.projects.some((p) => p.id === b.project_id)) return problem(400, "Pick a project", "That project does not exist.");
   const prefix = b.prefix ?? "BLOB";
   const bad = prefixError(prefix);
   if (bad) return problem(400, "Bad prefix", bad);
+  if (b.token_kind !== undefined && b.token_kind !== "read_write" && b.token_kind !== "read_only") return problem(400, "Bad token kind", "A token is read_write or read_only.");
+  const all = envsOf(b.project_id);
+  const environments = b.environments ?? all;
+  if (b.environments && (b.environments.length === 0 || b.environments.some((e) => !all.includes(e)))) return problem(400, "Pick environments", "Choose at least one environment of the project.");
   if (r.connections.some((c) => c.project_id === b.project_id)) return problem(409, "Already connected", `${r.name} is already connected to ${projectName(b.project_id)}.`);
-  const token = b.token !== false;
-  const clash = writeVars(r, b.project_id, prefix, token);
+  const c: ConnRec = { id: `cn-${db.blob.next++}`, project_id: b.project_id, prefix, token: b.token !== false, token_kind: b.token_kind ?? "read_write", s3: b.s3 === true, environments };
+  if (c.s3) {
+    const deny = needs("admin");
+    if (deny) return deny;
+    if (activeKeys(r).length >= MAX_ACTIVE_KEYS) return problem(409, "Too many keys", `A store may have ${MAX_ACTIVE_KEYS} active access keys. Revoke one first.`);
+  }
+  const clash = clashOf(c.project_id, environments, conVars(c));
   if (clash) return clash;
-  const c = { id: `cn-${db.blob.next++}`, project_id: b.project_id, prefix, token };
+  const at = nowIso();
+  let keyId: string | undefined;
+  if (c.token) r.tokens.push({ id: `tk-${db.blob.next++}`, name: projectName(c.project_id), kind: c.token_kind, value: newTokenValue(r.id, c.token_kind), created_at: at, expires_at: null, last_used_at: null, status: "active", connection_id: c.id });
+  if (c.s3) {
+    keyId = newKeyId();
+    r.keys.push({ id: `ak-${db.blob.next++}`, name: projectName(c.project_id), access_key_id: keyId, secret: rand(40), created_at: at, last_used_at: null, status: "active", connection_id: c.id });
+  }
+  putVars(r, c, prefix, keyId);
   r.connections.push(c);
   return c;
 }
@@ -86,7 +130,7 @@ route("GET", `${O}/stores`, ({ q }) => {
 route("POST", `${O}/stores`, ({ body }) => {
   const deny = needs("developer");
   if (deny) return deny;
-  const b = (body ?? {}) as { name?: string; region?: string; access?: string; connect?: { project_id?: string; prefix?: string; token?: boolean } };
+  const b = (body ?? {}) as { name?: string; region?: string; access?: string; connect?: Partial<BlobConnectionInput> };
   const name = (b.name ?? "").trim();
   const bad = storeNameError(name);
   if (bad) return problem(400, "Bad name", bad);
@@ -94,7 +138,7 @@ route("POST", `${O}/stores`, ({ body }) => {
   if (!ACCESS.some((a) => a.value === b.access)) return problem(400, "Bad access", "Access is private or public.");
   if (db.blob.stores.some((s) => s.name.toLowerCase() === name.toLowerCase())) return problem(409, "Name taken", `A store called ${name} already exists.`);
   if (db.blob.stores.length >= limitsNow().blob_stores) return problem(409, "Limit reached", `Your plan allows ${limitsNow().blob_stores} blob store${limitsNow().blob_stores === 1 ? "" : "s"}.`);
-  const r: BlobRec = { id: `st-${db.blob.next++}`, name, region: b.region!, access: b.access as BlobRec["access"], created_at: nowIso(), token_rotated_at: null, simple_ops: 0, advanced_ops: 0, transfer_bytes: 0, connections: [], objects: [] };
+  const r: BlobRec = { id: `st-${db.blob.next++}`, name, region: b.region!, access: b.access as BlobRec["access"], created_at: nowIso(), token_rotated_at: null, simple_ops: 0, advanced_ops: 0, transfer_bytes: 0, connections: [], objects: [], keys: [], tokens: [] };
   if (b.connect?.project_id) {
     const c = connect(r, b.connect);
     if (c instanceof Response) return c;
@@ -112,11 +156,20 @@ route("PATCH", `${O}/stores/{sid}`, ({ p, body }) => {
   if (deny) return deny;
   const r = find(p[1]);
   if (!r) return problem(404, "Store not found");
-  const name = String((body as { name?: string } | undefined)?.name ?? "").trim();
-  const bad = storeNameError(name);
-  if (bad) return problem(400, "Bad name", bad);
-  if (db.blob.stores.some((s) => s.id !== r.id && s.name.toLowerCase() === name.toLowerCase())) return problem(409, "Name taken", `A store called ${name} already exists.`);
-  r.name = name;
+  const b = (body ?? {}) as { name?: string; access?: string };
+  if (b.name === undefined && b.access === undefined) return problem(400, "Nothing to change", "Send a name, an access, or both.");
+  if (b.access !== undefined && !ACCESS.some((a) => a.value === b.access)) return problem(400, "Bad access", "Access is private or public.");
+  if (b.name !== undefined) {
+    const name = String(b.name).trim();
+    const bad = storeNameError(name);
+    if (bad) return problem(400, "Bad name", bad);
+    if (db.blob.stores.some((s) => s.id !== r.id && s.name.toLowerCase() === name.toLowerCase())) return problem(409, "Name taken", `A store called ${name} already exists.`);
+    r.name = name;
+  }
+  if (b.access !== undefined && b.access !== r.access) {
+    r.access = b.access as BlobRec["access"];
+    audit("blob.access", "store", r.id, { access: r.access });
+  }
   return json(view(r));
 });
 route("DELETE", `${O}/stores/{sid}`, ({ p, body }) => {
@@ -131,7 +184,7 @@ route("DELETE", `${O}/stores/{sid}`, ({ p, body }) => {
   audit("blob.delete", "store", r.id, { name: r.name });
   return empty();
 });
-/** New tokens at once. The old one keeps working for `delay_days` (0 to 30). */
+/** New tokens at once. The old ones keep working for `delay_days` (0 to 30). */
 route("POST", `${O}/stores/{sid}/rotate`, ({ p, body }) => {
   const deny = needs("admin");
   if (deny) return deny;
@@ -140,13 +193,21 @@ route("POST", `${O}/stores/{sid}/rotate`, ({ p, body }) => {
   const days = Number((body as { delay_days?: number } | undefined)?.delay_days ?? 0);
   if (!Number.isInteger(days) || days < 0 || days > 30) return problem(400, "Bad delay", "The old token can stay valid for 0 to 30 days.");
   const at = nowIso();
+  const until = days ? new Date(Date.now() + days * 86_400_000).toISOString() : null;
   r.token_rotated_at = at;
-  for (const c of r.connections.filter((x) => x.token)) for (const se of servicesOf(c.project_id)) {
-    const v = touchEnv(se.id).vars.find((x) => x.key === `${c.prefix}_READ_WRITE_TOKEN`);
-    if (v) v.updated_at = at;
+  for (const c of r.connections.filter((x) => x.token)) {
+    for (const t of r.tokens.filter((x) => x.connection_id === c.id && x.status === "active")) {
+      if (days) t.expires_at = until;
+      else t.status = "revoked";
+    }
+    r.tokens.push({ id: `tk-${db.blob.next++}`, name: projectName(c.project_id), kind: c.token_kind, value: newTokenValue(r.id, c.token_kind), created_at: at, expires_at: null, last_used_at: null, status: "active", connection_id: c.id });
+    for (const se of targets(c.project_id, c.environments)) {
+      const v = touchEnv(se.id).vars.find((x) => x.key === tokenVar(c.prefix, c.token_kind));
+      if (v) v.updated_at = at;
+    }
   }
   audit("blob.rotate", "store", r.id, { delay_days: days });
-  return json({ rotated_at: at, old_token_valid_until: days ? new Date(Date.now() + days * 86_400_000).toISOString() : null });
+  return json({ rotated_at: at, old_token_valid_until: until });
 });
 
 // -- connections ---------------------------------------------------------------------------------------------------------------
@@ -155,10 +216,10 @@ route("POST", `${O}/stores/{sid}/connections`, ({ p, body }) => {
   if (deny) return deny;
   const r = find(p[1]);
   if (!r) return problem(404, "Store not found");
-  const c = connect(r, (body ?? {}) as { project_id?: string });
+  const c = connect(r, (body ?? {}) as Partial<BlobConnectionInput>);
   if (c instanceof Response) return c;
   audit("blob.connect", "store", r.id, { project: c.project_id });
-  return json(view(r).connections.find((x) => x.id === c.id), 201);
+  return json(connView(c), 201);
 });
 route("PATCH", `${O}/stores/{sid}/connections/{cid}`, ({ p, body }) => {
   const deny = needs("developer");
@@ -169,17 +230,15 @@ route("PATCH", `${O}/stores/{sid}/connections/{cid}`, ({ p, body }) => {
   const prefix = String((body as { prefix?: string } | undefined)?.prefix ?? "");
   const bad = prefixError(prefix);
   if (bad) return problem(400, "Bad prefix", bad);
-  if (prefix === c.prefix) return json(view(r).connections.find((x) => x.id === c.id));
-  const old = varsFor(c.prefix, c.token);
-  const clash = writeVars(r, c.project_id, prefix, c.token, old);
+  if (prefix === c.prefix) return json(connView(c));
+  const old = conVars(c);
+  const clash = clashOf(c.project_id, c.environments, conVars(c, prefix), old);
   if (clash) return clash;
-  // The new names are written; take the old ones out.
-  for (const se of servicesOf(c.project_id)) {
-    const st = db.env[se.id]!;
-    st.vars = st.vars.filter((v) => !(old.includes(v.key) && v.key !== `${prefix}_STORE_ID` && v.key !== `${prefix}_READ_WRITE_TOKEN`));
-  }
+  const keyId = r.keys.find((k) => k.connection_id === c.id)?.access_key_id;
+  dropVars(c, old);
+  putVars(r, c, prefix, keyId);
   c.prefix = prefix;
-  return json(view(r).connections.find((x) => x.id === c.id));
+  return json(connView(c));
 });
 route("DELETE", `${O}/stores/{sid}/connections/{cid}`, ({ p }) => {
   const deny = needs("developer");
@@ -190,6 +249,95 @@ route("DELETE", `${O}/stores/{sid}/connections/{cid}`, ({ p }) => {
   dropConnection(r, c);
   audit("blob.disconnect", "store", r.id, { project: c.project_id });
   return empty();
+});
+
+// -- credentials: S3 access keys and tokens -----------------------------------------------------------------------------------------
+/** Secrets are not here: each entry has only the last four characters. */
+route("GET", `${O}/stores/{sid}/credentials`, ({ p }) => {
+  const r = find(p[1]);
+  if (!r) return problem(404, "Store not found");
+  return json({ access_keys: r.keys.map((k) => keyView(r, k)), tokens: r.tokens.map((t) => tokenView(r, t)) });
+});
+route("POST", `${O}/stores/{sid}/access-keys`, ({ p, body }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  const r = find(p[1]);
+  if (!r) return problem(404, "Store not found");
+  const name = String((body as { name?: string } | undefined)?.name ?? "").trim();
+  if (!name || name.length > 64) return problem(400, "Bad name", "Give the key a name of up to 64 characters.");
+  if (activeKeys(r).length >= MAX_ACTIVE_KEYS) return problem(409, "Too many keys", `A store may have ${MAX_ACTIVE_KEYS} active access keys. Revoke one first.`);
+  const k: KeyRec = { id: `ak-${db.blob.next++}`, name, access_key_id: newKeyId(), secret: rand(40), created_at: nowIso(), last_used_at: null, status: "active", connection_id: null };
+  r.keys.push(k);
+  audit("blob.key.create", "store", r.id, { name });
+  return json({ key: keyView(r, k), secret_access_key: k.secret }, 201);
+});
+route("DELETE", `${O}/stores/{sid}/access-keys/{kid}`, ({ p }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  const r = find(p[1]);
+  const k = r?.keys.find((x) => x.id === p[2]);
+  if (!r || !k) return problem(404, "Access key not found");
+  if (k.status === "revoked") return problem(409, "Already revoked", "That key was revoked before.");
+  k.status = "revoked";
+  audit("blob.key.revoke", "store", r.id, { name: k.name });
+  return empty();
+});
+route("POST", `${O}/stores/{sid}/tokens`, ({ p, body }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const r = find(p[1]);
+  if (!r) return problem(404, "Store not found");
+  const b = (body ?? {}) as { kind?: string; name?: string; expires_in_days?: number | null };
+  if (b.kind !== "read_write" && b.kind !== "read_only") return problem(400, "Bad kind", "A token is read_write or read_only.");
+  const days = b.expires_in_days ?? null;
+  if (days !== null && (!Number.isInteger(days) || days < 1 || days > 365)) return problem(400, "Bad expiry", "A token lasts 1 to 365 days, or does not expire.");
+  const name = (b.name ?? "").trim() || (b.kind === "read_write" ? "Read-write token" : "Read-only token");
+  if (name.length > 64) return problem(400, "Bad name", "A name has at most 64 characters.");
+  const t: TokenRec = { id: `tk-${db.blob.next++}`, name, kind: b.kind, value: newTokenValue(r.id, b.kind), created_at: nowIso(), expires_at: days ? new Date(Date.now() + days * 86_400_000).toISOString() : null, last_used_at: null, status: "active", connection_id: null };
+  r.tokens.push(t);
+  audit("blob.token.create", "store", r.id, { name, kind: b.kind });
+  return json({ token: tokenView(r, t), value: t.value }, 201);
+});
+route("DELETE", `${O}/stores/{sid}/tokens/{tid}`, ({ p }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const r = find(p[1]);
+  const t = r?.tokens.find((x) => x.id === p[2]);
+  if (!r || !t) return problem(404, "Token not found");
+  if (t.status === "revoked") return problem(409, "Already revoked", "That token was revoked before.");
+  t.status = "revoked";
+  audit("blob.token.revoke", "store", r.id, { name: t.name });
+  return empty();
+});
+/** Fresh credentials for a developer's machine, as variables and as a ready-to-paste file. */
+route("POST", `${O}/stores/{sid}/env-local`, ({ p, body }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const r = find(p[1]);
+  if (!r) return problem(404, "Store not found");
+  const b = (body ?? {}) as { prefix?: string; token_kind?: string; s3?: boolean };
+  const bad = prefixError(b.prefix ?? "");
+  if (bad) return problem(400, "Bad prefix", bad);
+  if (b.token_kind !== "read_write" && b.token_kind !== "read_only") return problem(400, "Bad kind", "A token is read_write or read_only.");
+  const prefix = b.prefix!;
+  const vars: { key: string; value: string; secret: boolean }[] = [{ key: `${prefix}_STORE_ID`, value: r.id, secret: false }];
+  if (b.s3) {
+    const denyS3 = needs("admin");
+    if (denyS3) return denyS3;
+    if (activeKeys(r).length >= MAX_ACTIVE_KEYS) return problem(409, "Too many keys", `A store may have ${MAX_ACTIVE_KEYS} active access keys. Revoke one first.`);
+  }
+  const at = nowIso();
+  const t: TokenRec = { id: `tk-${db.blob.next++}`, name: ".env.local", kind: b.token_kind, value: newTokenValue(r.id, b.token_kind), created_at: at, expires_at: null, last_used_at: null, status: "active", connection_id: null };
+  r.tokens.push(t);
+  vars.push({ key: tokenVar(prefix, b.token_kind), value: t.value, secret: true });
+  if (b.s3) {
+    const k: KeyRec = { id: `ak-${db.blob.next++}`, name: ".env.local", access_key_id: newKeyId(), secret: rand(40), created_at: at, last_used_at: null, status: "active", connection_id: null };
+    r.keys.push(k);
+    const [ep, id, secret] = s3Vars(prefix) as [string, string, string];
+    vars.push({ key: ep, value: s3Endpoint(r.region), secret: false }, { key: id, value: k.access_key_id, secret: false }, { key: secret, value: k.secret, secret: true });
+  }
+  audit("blob.env_local", "store", r.id, { kind: b.token_kind, s3: !!b.s3 });
+  return json({ vars, content: vars.map((v) => `${v.key}=${v.value}`).join("\n") + "\n" }, 201);
 });
 
 // -- objects ---------------------------------------------------------------------------------------------------------------------

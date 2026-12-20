@@ -2810,13 +2810,14 @@ paths:
         default:
           $ref: '#/components/responses/Problem'
     patch:
-      operationId: renameBlobStore
+      operationId: updateBlobStore
       tags:
       - storage
       - planned
-      summary: Rename a store (admin)
+      summary: Rename a store or change who can read it (admin)
       x-status: planned
       x-min-role: admin
+      description: Send `name`, `access` or both. Switching to `public` makes every blob readable by anyone with its URL; switching to `private` makes reads need a token or a signed URL.
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
       - name: store_id
@@ -2829,12 +2830,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-              - name
-              properties:
-                name:
-                  type: string
+              $ref: '#/components/schemas/BlobStorePatch'
       responses:
         '200':
           description: ok
@@ -2912,7 +2908,12 @@ paths:
       summary: Connect a store to a project (developer)
       x-status: planned
       x-min-role: developer
-      description: Writes `<PREFIX>_STORE_ID` and, unless `token` is false, `<PREFIX>_READ_WRITE_TOKEN` into every service environment of the project, in one change. 409 if any name is already set.
+      description: |
+        Writes these variables into every service of the project that is in one of `environments` (all of them when omitted), in one change. 409 if any name is already set.
+        - `<PREFIX>_STORE_ID`, always.
+        - `<PREFIX>_READ_WRITE_TOKEN` or `<PREFIX>_READ_ONLY_TOKEN` (a secret), unless `token` is false. `token_kind` picks which; the default is `read_write`.
+        - `<PREFIX>_S3_ENDPOINT`, `<PREFIX>_ACCESS_KEY_ID` and `<PREFIX>_SECRET_ACCESS_KEY` (a secret) when `s3` is true. That creates an access key for the connection, so it needs the admin role.
+        Disconnecting revokes the token and key it created.
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
       - name: store_id
@@ -3001,6 +3002,182 @@ paths:
       responses:
         '204':
           description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/credentials:
+    get:
+      operationId: listBlobCredentials
+      tags:
+      - storage
+      - planned
+      summary: S3 access keys and tokens of a store (viewer)
+      x-status: planned
+      x-min-role: viewer
+      description: Secrets are never returned here. Each entry has only a `hint` (the last 4 characters) so people can tell them apart.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobCredentials'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/access-keys:
+    post:
+      operationId: createBlobAccessKey
+      tags:
+      - storage
+      - planned
+      summary: Create an S3 access key (admin)
+      x-status: planned
+      x-min-role: admin
+      description: Returns the secret access key once, in this response. A store may have at most 5 active keys (409).
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobAccessKeyInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobAccessKeyCreated'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/access-keys/{key_id}:
+    delete:
+      operationId: revokeBlobAccessKey
+      tags:
+      - storage
+      - planned
+      summary: Revoke an S3 access key (admin)
+      x-status: planned
+      x-min-role: admin
+      description: The key stops working at once and stays in the list as `revoked`. 409 if it is already revoked.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: key_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/tokens:
+    post:
+      operationId: createBlobToken
+      tags:
+      - storage
+      - planned
+      summary: Create a store token (developer)
+      x-status: planned
+      x-min-role: developer
+      description: Returns the token once, in this response. `read_write` tokens can put and delete; `read_only` tokens can only list and read.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobTokenInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobTokenCreated'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/tokens/{token_id}:
+    delete:
+      operationId: revokeBlobToken
+      tags:
+      - storage
+      - planned
+      summary: Revoke a store token (developer)
+      x-status: planned
+      x-min-role: developer
+      description: Code that uses it gets 401 from then on. It stays in the list as `revoked`. 409 if it is already revoked.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: token_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/env-local:
+    post:
+      operationId: issueBlobEnvLocal
+      tags:
+      - storage
+      - planned
+      summary: Issue credentials for a local .env file (developer)
+      x-status: planned
+      x-min-role: developer
+      description: Creates a token named `.env.local` (and, when `s3` is true, an access key of the same name, which needs the admin role) and returns the variables ready to paste. The values are shown once; revoke them on the Keys page.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobEnvLocalInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobEnvLocal'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/orgs/{org}/stores/{store_id}/blobs:
@@ -6058,6 +6235,8 @@ components:
       - project_name
       - prefix
       - environments
+      - token_kind
+      - s3
       - vars
       properties:
         id:
@@ -6073,6 +6252,17 @@ components:
           type: array
           items:
             type: string
+          description: The environments of the project whose services received the variables
+        token_kind:
+          type: string
+          enum:
+          - read_write
+          - read_only
+          nullable: true
+          description: Which token the connection wrote; null when it wrote none
+        s3:
+          type: boolean
+          description: Whether the S3 variables were written too
         vars:
           type: array
           items:
@@ -6084,6 +6274,7 @@ components:
       - id
       - name
       - region
+      - s3_endpoint
       - access
       - created_at
       - token_rotated_at
@@ -6101,6 +6292,9 @@ components:
           type: string
         region:
           type: string
+        s3_endpoint:
+          type: string
+          description: The S3-compatible endpoint; the bucket is the store's id
         access:
           type: string
           enum:
@@ -6152,17 +6346,7 @@ components:
           - private
           - public
         connect:
-          type: object
-          required:
-          - project_id
-          - prefix
-          properties:
-            project_id:
-              type: string
-            prefix:
-              type: string
-            token:
-              type: boolean
+          $ref: '#/components/schemas/BlobConnectionInput'
     BlobStoreDelete:
       type: object
       required:
@@ -6206,6 +6390,227 @@ components:
           pattern: ^[A-Z][A-Z0-9_]*$
         token:
           type: boolean
+          description: Write a token variable (default true)
+        token_kind:
+          type: string
+          enum:
+          - read_write
+          - read_only
+          description: Default read_write
+        s3:
+          type: boolean
+          description: Also write the S3 variables (default false; needs the admin role)
+        environments:
+          type: array
+          items:
+            type: string
+          description: Names of the project's environments to write to; all of them when omitted. Must not be empty when given.
+    BlobStorePatch:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
+        access:
+          type: string
+          enum:
+          - private
+          - public
+    BlobAccessKey:
+      type: object
+      required:
+      - id
+      - name
+      - access_key_id
+      - secret_hint
+      - created_at
+      - last_used_at
+      - status
+      - connection_id
+      - project_name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        access_key_id:
+          type: string
+          description: Public, 20 characters, starts with TKIA
+        secret_hint:
+          type: string
+          description: The last 4 characters of the secret access key
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          enum:
+          - active
+          - revoked
+        connection_id:
+          type: string
+          nullable: true
+          description: The connection that created it, if any
+        project_name:
+          type: string
+          nullable: true
+    BlobAccessKeyInput:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          maxLength: 64
+    BlobAccessKeyCreated:
+      type: object
+      required:
+      - key
+      - secret_access_key
+      properties:
+        key:
+          $ref: '#/components/schemas/BlobAccessKey'
+        secret_access_key:
+          type: string
+          description: 40 characters. Shown once.
+    BlobToken:
+      type: object
+      required:
+      - id
+      - name
+      - kind
+      - hint
+      - created_at
+      - expires_at
+      - last_used_at
+      - status
+      - connection_id
+      - project_name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - read_write
+          - read_only
+        hint:
+          type: string
+          description: The last 4 characters of the token
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          enum:
+          - active
+          - revoked
+        connection_id:
+          type: string
+          nullable: true
+        project_name:
+          type: string
+          nullable: true
+    BlobTokenInput:
+      type: object
+      required:
+      - kind
+      properties:
+        kind:
+          type: string
+          enum:
+          - read_write
+          - read_only
+        name:
+          type: string
+          maxLength: 64
+        expires_in_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+          nullable: true
+          description: Omit or null for a token that does not expire
+    BlobTokenCreated:
+      type: object
+      required:
+      - token
+      - value
+      properties:
+        token:
+          $ref: '#/components/schemas/BlobToken'
+        value:
+          type: string
+          description: The whole token, `trf_blob_rw_...` or `trf_blob_ro_...`. Shown once.
+    BlobCredentials:
+      type: object
+      required:
+      - access_keys
+      - tokens
+      properties:
+        access_keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlobAccessKey'
+        tokens:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlobToken'
+    BlobEnvLocalInput:
+      type: object
+      required:
+      - prefix
+      - token_kind
+      properties:
+        prefix:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+        token_kind:
+          type: string
+          enum:
+          - read_write
+          - read_only
+        s3:
+          type: boolean
+          description: Include S3 credentials (admin only)
+    BlobEnvLocal:
+      type: object
+      required:
+      - vars
+      - content
+      properties:
+        vars:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            - value
+            - secret
+            properties:
+              key:
+                type: string
+              value:
+                type: string
+              secret:
+                type: boolean
+        content:
+          type: string
+          description: The same variables as a ready-to-paste .env file
     BlobObject:
       type: object
       required:

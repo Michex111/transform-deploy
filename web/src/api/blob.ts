@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BlobAccess, BlobConnection, BlobListing, BlobObject, BlobRegion, BlobStore } from "@/lib/blob";
+import type { BlobAccess, BlobAccessKey, BlobConnection, BlobConnectionInput, BlobCredentials, BlobEnvLocal, BlobListing, BlobObject, BlobRegion, BlobStore, BlobToken, TokenKind } from "@/lib/blob";
 import { timeWindow } from "@/lib/timerange";
 import { del, get, patch, post, put } from "./client";
 
@@ -14,7 +14,7 @@ export interface NewStore {
   name: string;
   region: string;
   access: BlobAccess;
-  connect?: { project_id: string; prefix: string; token: boolean };
+  connect?: BlobConnectionInput;
 }
 /** Anything that changes a store, its connections or the variables of a project refreshes what shows them. */
 export function useStoreMutations(org: string, id?: string) {
@@ -24,12 +24,29 @@ export function useStoreMutations(org: string, id?: string) {
   return {
     create: useMutation({ mutationFn: (b: NewStore) => post<BlobStore>(`${base(org)}/stores`, b), onSuccess: done }),
     rename: useMutation({ mutationFn: (name: string) => patch<BlobStore>(s, { name }), onSuccess: done }),
+    setAccess: useMutation({ mutationFn: (access: BlobAccess) => patch<BlobStore>(s, { access }), onSuccess: done }),
     remove: useMutation({ mutationFn: (confirm: string[]) => del(s, { confirm }), onSuccess: done }),
     rotate: useMutation({ mutationFn: (delay_days: number) => post<{ rotated_at: string; old_token_valid_until: string | null }>(`${s}/rotate`, { delay_days }), onSuccess: done }),
-    connect: useMutation({ mutationFn: (b: { project_id: string; prefix: string; token: boolean }) => post<BlobConnection>(`${s}/connections`, b), onSuccess: done }),
-    connectTo: useMutation({ mutationFn: (b: { store: string; project_id: string; prefix: string; token: boolean }) => post<BlobConnection>(`${base(org)}/stores/${b.store}/connections`, b), onSuccess: done }),
+    connect: useMutation({ mutationFn: (b: BlobConnectionInput) => post<BlobConnection>(`${s}/connections`, b), onSuccess: done }),
+    connectTo: useMutation({ mutationFn: ({ store, ...b }: BlobConnectionInput & { store: string }) => post<BlobConnection>(`${base(org)}/stores/${store}/connections`, b), onSuccess: done }),
     prefix: useMutation({ mutationFn: (b: { cid: string; prefix: string }) => patch<BlobConnection>(`${s}/connections/${b.cid}`, { prefix: b.prefix }), onSuccess: done }),
     disconnect: useMutation({ mutationFn: (cid: string) => del(`${s}/connections/${cid}`), onSuccess: done }),
+  };
+}
+
+/** The S3 access keys and tokens of a store, with only the last four characters of each secret. */
+export const useBlobCredentials = (org: string, id: string) => useQuery({ queryKey: ["blob", org, "credentials", id], enabled: !!org && !!id, queryFn: () => get<BlobCredentials>(`${base(org)}/stores/${id}/credentials`) });
+/** Creating a key or token returns its secret once; revoking marks it revoked. Each refreshes the list. */
+export function useCredentialMutations(org: string, id: string) {
+  const qc = useQueryClient();
+  const done = () => Promise.all([qc.invalidateQueries({ queryKey: ["blob", org, "credentials", id] }), qc.invalidateQueries({ queryKey: ["audit", org] })]);
+  const s = `${base(org)}/stores/${id}`;
+  return {
+    createKey: useMutation({ mutationFn: (name: string) => post<{ key: BlobAccessKey; secret_access_key: string }>(`${s}/access-keys`, { name }), onSuccess: done }),
+    revokeKey: useMutation({ mutationFn: (kid: string) => del(`${s}/access-keys/${kid}`), onSuccess: done }),
+    createToken: useMutation({ mutationFn: (b: { kind: TokenKind; name?: string; expires_in_days: number | null }) => post<{ token: BlobToken; value: string }>(`${s}/tokens`, b), onSuccess: done }),
+    revokeToken: useMutation({ mutationFn: (tid: string) => del(`${s}/tokens/${tid}`), onSuccess: done }),
+    envLocal: useMutation({ mutationFn: (b: { prefix: string; token_kind: TokenKind; s3: boolean }) => post<BlobEnvLocal>(`${s}/env-local`, b), onSuccess: done }),
   };
 }
 

@@ -362,6 +362,12 @@ visible to code: it writes environment variables into the project's services.
 | `PUT stores/{sid}/blobs` | developer | `{pathname, size, content_type}` | 201 the object; replaces one at the same path. The mock takes the metadata only; the real route takes the bytes (a streaming `PUT`, as the SDK sends them). 409 when the plan's storage is full. |
 | `DELETE stores/{sid}/blobs?pathname=` | developer | | 204; a path ending in `/` deletes the folder and what is in it. |
 | `POST stores/{sid}/folders` | developer | `{path}` | 201; stored as a zero-byte object named `path/`. |
+| `GET stores/{sid}/credentials` | viewer | | `{access_keys[], tokens[]}`. Never a secret: each entry has a `hint` (the last 4 characters). |
+| `POST stores/{sid}/access-keys` | admin | `{name}` | 201 `{key, secret_access_key}`: the 40-character secret is returned once. At most 5 active keys (409). |
+| `DELETE stores/{sid}/access-keys/{kid}` | admin | | 204; the key stays listed as `revoked`; 409 if it already was. |
+| `POST stores/{sid}/tokens` | developer | `{kind: read_write\|read_only, name?, expires_in_days?}` | 201 `{token, value}`: `trf_blob_rw_…` or `trf_blob_ro_…`, returned once. |
+| `DELETE stores/{sid}/tokens/{tid}` | developer | | 204; listed as `revoked` afterwards. |
+| `POST stores/{sid}/env-local` | developer | `{prefix, token_kind, s3?}` | 201 `{vars[{key, value, secret}], content}`: issues a token named `.env.local` (and, with `s3`, an access key: admin only) and returns the lines once. |
 | `GET blob-usage` | viewer | `from, to, project?` | `{series[24]{t, simple, advanced, transfer_in, transfer_out}, stores[{id, name, size, simple, advanced, transfer_in, transfer_out, series[12]}]}` for Observability → Blob. |
 
 - **Store:** `{id, name, region, access, created_at, token_rotated_at, size, objects, simple_ops, advanced_ops, transfer_bytes,

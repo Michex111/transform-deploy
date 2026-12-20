@@ -4,14 +4,14 @@ import { Dialog } from "radix-ui";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useBlobRegions, useStoreMutations, useStores } from "@/api/blob";
-import { useProjects } from "@/api/hooks";
+import { useProjects, useServiceEnvs } from "@/api/hooks";
 import { Pill } from "@/components/app/pill";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RadioCards } from "@/components/ui/radio-card";
 import { Select } from "@/components/ui/select";
-import { ACCESS, prefixError, storeNameError, varsFor, type BlobAccess, type BlobStore } from "@/lib/blob";
+import { ACCESS, TOKEN_KINDS, prefixError, storeNameError, varsFor, type BlobAccess, type BlobConnectionInput, type BlobStore, type TokenKind } from "@/lib/blob";
 import { paths } from "@/lib/paths";
 import { atLeast, useRole } from "@/lib/roles";
 import { useSetSearch } from "@/lib/search";
@@ -78,13 +78,62 @@ export function BrowseDialog({ open, onOpenChange, onContinue }: { open: boolean
 
 const projectShort = (full: string) => full.split("/").pop() ?? full;
 
+/** What the user chose for a connection; `environments` stays undefined (all of them) until a box is changed. */
+export interface ConnectForm {
+  prefix: string;
+  token: boolean;
+  kind: TokenKind;
+  s3: boolean;
+  environments?: string[];
+}
+export const newConnectForm = (): ConnectForm => ({ prefix: "BLOB", token: true, kind: "read_write", s3: false });
+
 /** The env var rows a connection will create, shown while typing the prefix. */
-function VarsPreview({ prefix, token }: { prefix: string; token: boolean }) {
+function VarsPreview({ f }: { f: ConnectForm }) {
   return (
     <div className="text-[13px] text-muted">
       Environment variables that will be created:
-      <ul className="mt-1 font-mono text-fg">{varsFor(prefix || "BLOB", token).map((k) => <li key={k}>{k}</li>)}</ul>
+      <ul className="mt-1 font-mono text-fg">{varsFor(f.prefix || "BLOB", { token: f.token, kind: f.kind, s3: f.s3 }).map((k) => <li key={k}>{k}</li>)}</ul>
     </div>
+  );
+}
+
+/** The environments of a project a connection writes to; undefined means all of them. */
+function useEnvChoice(org: string, projectId: string | undefined, f: ConnectForm) {
+  const names = [...new Set((useServiceEnvs(org, projectId ?? "").data ?? []).filter((e) => !e.deleted).map((e) => e.environment_name))];
+  const chosen = f.environments ?? names;
+  return { names, chosen, none: names.length > 0 && chosen.length === 0 };
+}
+export function connectError(f: ConnectForm, none: boolean) {
+  return prefixError(f.prefix) ?? (none ? "Choose at least one environment." : undefined);
+}
+/** The request body for a connection (without the project). */
+export function connectBody(f: ConnectForm): Omit<BlobConnectionInput, "project_id"> {
+  return { prefix: f.prefix, token: f.token, ...(f.token ? { token_kind: f.kind } : {}), ...(f.s3 ? { s3: true } : {}), ...(f.environments ? { environments: f.environments } : {}) };
+}
+
+/** Prefix, environments, token and S3 choices of a connection, with a preview of the variables they create. */
+function ConnectFields({ s, projectId, f, set }: { s: Storage; projectId: string | undefined; f: ConnectForm; set: (f: ConnectForm) => void }) {
+  const envs = useEnvChoice(s.org, projectId, f);
+  return (
+    <>
+      <Field label="Custom Environment Variable Prefix"><Input aria-label="Environment variable prefix" className="font-mono" value={f.prefix} onChange={(e) => set({ ...f, prefix: e.target.value.toUpperCase() })} /></Field>
+      {envs.names.length > 0 && (
+        <fieldset>
+          <legend className="mb-1.5 font-medium">Environments</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {envs.names.map((n) => (
+              <label key={n} className="flex items-center gap-2"><input type="checkbox" checked={envs.chosen.includes(n)} onChange={(e) => set({ ...f, environments: e.target.checked ? envs.names.filter((x) => envs.chosen.includes(x) || x === n) : envs.chosen.filter((x) => x !== n) })} /> {n}</label>
+            ))}
+          </div>
+          <p className="mt-1 text-[13px] text-muted">The variables are written to the services in these environments.</p>
+        </fieldset>
+      )}
+      <label className="flex items-center gap-2"><input type="checkbox" checked={f.token} onChange={(e) => set({ ...f, token: e.target.checked })} /> Add a token env var to this connection</label>
+      {f.token && <RadioCards label="Token kind" value={f.kind} onChange={(kind) => set({ ...f, kind })} options={TOKEN_KINDS} />}
+      <label className="flex items-center gap-2" title={s.canAdmin ? undefined : "Only admins can create S3 keys."}><input type="checkbox" disabled={!s.canAdmin} checked={f.s3} onChange={(e) => set({ ...f, s3: e.target.checked })} /> Also add S3 credentials (access key and secret)</label>
+      <VarsPreview f={f} />
+    </>
   );
 }
 
@@ -95,15 +144,15 @@ export function CreateBlobDialog({ s, open, onOpenChange, onBack, project }: { s
   const [name, setName] = useState(project ? `${projectShort(project.name)}-blob` : "blob-store");
   const [region, setRegion] = useState("fra1");
   const [access, setAccess] = useState<BlobAccess>("private");
-  const [prefix, setPrefix] = useState("BLOB");
-  const [token, setToken] = useState(true);
+  const [conn, setConn] = useState(newConnectForm);
   const [shown, setShown] = useState(false);
-  const error = storeNameError(name) ?? (project ? prefixError(prefix) : undefined);
+  const envs = useEnvChoice(s.org, project?.id, conn);
+  const error = storeNameError(name) ?? (project ? connectError(conn, envs.none) : undefined);
   const create = async () => {
     setShown(true);
     if (error) return;
     try {
-      const made = await m.create.mutateAsync({ name, region, access, connect: project ? { project_id: project.id, prefix, token } : undefined });
+      const made = await m.create.mutateAsync({ name, region, access, connect: project ? { project_id: project.id, ...connectBody(conn) } : undefined });
       toast.success("Blob store created");
       onOpenChange(false);
       s.go(s.storePath(made.id));
@@ -123,13 +172,7 @@ export function CreateBlobDialog({ s, open, onOpenChange, onBack, project }: { s
           <RadioCards label="Access" value={access} onChange={setAccess} options={ACCESS} />
           {access === "public" && <p role="note" className="mt-2 text-amber">Anyone with the URL can access public blobs.</p>}
         </div>
-        {project && (
-          <>
-            <Field label="Custom Environment Variable Prefix"><Input aria-label="Environment variable prefix" className="font-mono" value={prefix} onChange={(e) => setPrefix(e.target.value.toUpperCase())} /></Field>
-            <VarsPreview prefix={prefix} token={token} />
-            <label className="flex items-center gap-2"><input type="checkbox" checked={token} onChange={(e) => setToken(e.target.checked)} /> Add a read-write token env var to this connection</label>
-          </>
-        )}
+        {project && <ConnectFields s={s} projectId={project.id} f={conn} set={setConn} />}
         {shown && error && <p role="alert" className="text-red">{error}</p>}
       </div>
     </Modal>
@@ -142,16 +185,17 @@ export function ConnectDialog({ s, open, onOpenChange, project, store }: { s: St
   const projects = useProjects(s.org).data ?? [];
   const m = useStoreMutations(s.org, store?.id);
   const [pick, setPick] = useState<string>();
-  const [prefix, setPrefix] = useState("BLOB");
-  const [token, setToken] = useState(true);
+  const [conn, setConn] = useState(newConnectForm);
   const [shown, setShown] = useState(false);
+  const projectOf = store ? pick : project?.id;
+  const envs = useEnvChoice(s.org, projectOf, conn);
   const options = store ? projects.filter((p) => !store.connections.some((c) => c.project_id === p.id)).map((p) => ({ value: p.id, label: p.full_name })) : stores.filter((x) => !x.connections.some((c) => c.project_id === project?.id)).map((x) => ({ value: x.id, label: x.name }));
-  const error = pick ? prefixError(prefix) : store ? "Pick a project." : "Pick a store.";
+  const error = pick ? connectError(conn, envs.none) : store ? "Pick a project." : "Pick a store.";
   const run = async () => {
     setShown(true);
     if (error || !pick) return;
     try {
-      await m.connectTo.mutateAsync({ store: store?.id ?? pick, project_id: store ? pick : project!.id, prefix, token });
+      await m.connectTo.mutateAsync({ store: store?.id ?? pick, project_id: store ? pick : project!.id, ...connectBody(conn) });
       toast.success("Connected");
       onOpenChange(false);
     } catch (e) {
@@ -162,11 +206,9 @@ export function ConnectDialog({ s, open, onOpenChange, project, store }: { s: St
     <Modal open={open} onOpenChange={onOpenChange} title={store ? "Connect to Project" : "Connect Database"} description={store ? `Give a project's services access to ${store.name}.` : "Give this project's services access to an existing store."} footer={<><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button><Button variant="primary" disabled={m.connectTo.isPending} onClick={() => void run()}>Connect</Button></>}>
       <div className="grid gap-4">
         <Field label={store ? "Project" : "Store"}>
-          {options.length === 0 ? <p className="text-muted">{store ? "Every project is already connected." : "There is no store to connect. Create one first."}</p> : <Select label={store ? "Project" : "Store"} value={pick} onChange={setPick} options={options} className="w-full justify-between" />}
+          {options.length === 0 ? <p className="text-muted">{store ? "Every project is already connected." : "There is no store to connect. Create one first."}</p> : <Select label={store ? "Project" : "Store"} value={pick} onChange={(v) => { setPick(v); setConn((c) => ({ ...c, environments: undefined })); }} options={options} className="w-full justify-between" />}
         </Field>
-        <Field label="Custom Environment Variable Prefix"><Input aria-label="Environment variable prefix" className="font-mono" value={prefix} onChange={(e) => setPrefix(e.target.value.toUpperCase())} /></Field>
-        <VarsPreview prefix={prefix} token={token} />
-        <label className="flex items-center gap-2"><input type="checkbox" checked={token} onChange={(e) => setToken(e.target.checked)} /> Add a read-write token env var to this connection</label>
+        <ConnectFields s={s} projectId={projectOf} f={conn} set={setConn} />
         {shown && error && <p role="alert" className="text-red">{error}</p>}
       </div>
     </Modal>

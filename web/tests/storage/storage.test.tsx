@@ -274,7 +274,7 @@ describe("storage pages", () => {
     await user.clear(prefix);
     await user.type(prefix, "DOCS");
     expect(dlg.getByText("DOCS_STORE_ID")).toBeInTheDocument();
-    await user.click(dlg.getByRole("checkbox", { name: /read-write token/ }));
+    await user.click(dlg.getByRole("checkbox", { name: /token env var/ }));
     expect(dlg.queryByText("DOCS_READ_WRITE_TOKEN")).not.toBeInTheDocument();
     await user.click(dlg.getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(varsOf("se-1")).toContain("DOCS_STORE_ID"));
@@ -397,7 +397,7 @@ describe("storage pages", () => {
     openApp("/acme/stores/blob/st-1/start");
     await screen.findByRole("main");
     expect(await main().findByRole("heading", { level: 4, name: "Install the SDK" })).toBeInTheDocument();
-    expect(main().getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["Connect the store to a project", "Install the SDK", "Read and write blobs"]);
+    expect(main().getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["Connect the store to a project", "Get credentials", "Install the SDK", "Read and write blobs"]);
     expect(main().getByText(/Connected to acme\/docs-site/)).toBeInTheDocument();
     await user.click(main().getByRole("tab", { name: "pnpm" }));
     expect(main().getByText("pnpm add @transform/blob")).toBeInTheDocument();
@@ -450,7 +450,7 @@ describe("storage pages", () => {
     const router = openApp("/acme/stores/blob/st-1/settings");
     await screen.findByRole("main");
     const name = await main().findByRole("textbox", { name: "Store name" });
-    expect(main().getByText("st-1")).toBeInTheDocument();
+    expect(main().getAllByText("st-1").length).toBeGreaterThan(0);
     expect(main().getByRole("button", { name: "Copy store ID" })).toBeInTheDocument();
     const save = main().getAllByRole("button", { name: "Save" })[0]!;
     expect(save).toBeDisabled();

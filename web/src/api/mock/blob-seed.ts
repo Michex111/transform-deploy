@@ -1,4 +1,4 @@
-import type { BlobAccess, BlobObject } from "@/lib/blob";
+import type { BlobAccess, BlobObject, TokenKind } from "@/lib/blob";
 import type { Sandbox, Snapshot } from "@/lib/sandbox";
 import type { EnvState, ServiceEnv } from "../types";
 
@@ -19,8 +19,40 @@ export interface BlobRec {
   simple_ops: number;
   advanced_ops: number;
   transfer_bytes: number;
-  connections: { id: string; project_id: string; prefix: string; token: boolean }[];
+  connections: ConnRec[];
   objects: BlobObject[];
+  keys: KeyRec[];
+  tokens: TokenRec[];
+}
+export interface ConnRec {
+  id: string;
+  project_id: string;
+  prefix: string;
+  token: boolean;
+  token_kind: TokenKind;
+  s3: boolean;
+  environments: string[];
+}
+export interface KeyRec {
+  id: string;
+  name: string;
+  access_key_id: string;
+  secret: string;
+  created_at: string;
+  last_used_at: string | null;
+  status: "active" | "revoked";
+  connection_id: string | null;
+}
+export interface TokenRec {
+  id: string;
+  name: string;
+  kind: TokenKind;
+  value: string;
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+  status: "active" | "revoked";
+  connection_id: string | null;
 }
 export interface BlobDb {
   stores: BlobRec[];
@@ -43,7 +75,9 @@ export function seedBlob(env: Record<string, EnvState>, serviceEnvs: Record<stri
     simple_ops: 1840,
     advanced_ops: 212,
     transfer_bytes: 38 * 1_000_000,
-    connections: [{ id: "cn-1", project_id: "p-2", prefix: "BLOB", token: true }],
+    connections: [{ id: "cn-1", project_id: "p-2", prefix: "BLOB", token: true, token_kind: "read_write", s3: false, environments: [...new Set((serviceEnvs["p-2"] ?? []).filter((e) => !e.deleted).map((e) => e.environment_name))] }],
+    keys: [{ id: "ak-1", name: "ci-uploads", access_key_id: "TKIAQ7M2XQD4LCPV3H6A", secret: "seedseedseedseedseedseedseedseedseedSEED", created_at: ago(60 * 24 * 12), last_used_at: ago(35), status: "active", connection_id: null }],
+    tokens: [{ id: "tk-1", name: "docs-site", kind: "read_write", value: "trf_blob_rw_st-1_seedseedseedseedseedseedseed7f3a", created_at: ago(60 * 24 * 20), expires_at: null, last_used_at: ago(4), status: "active", connection_id: "cn-1" }],
     objects: [obj("images/hero.png", 412_000, "image/png", 60 * 24 * 5), obj("images/logo.svg", 4_100, "image/svg+xml", 60 * 24 * 19), obj("downloads/handbook.pdf", 1_800_000, "application/pdf", 60 * 24 * 2), obj("readme.txt", 1_024, "text/plain", 60 * 24 * 20)],
   };
   for (const se of serviceEnvs["p-2"] ?? []) {

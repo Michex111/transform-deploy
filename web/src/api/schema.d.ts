@@ -48,7 +48,11 @@ export interface paths {
         /** Organizations you belong to */
         get: operations["listOrgs"];
         put?: never;
-        /** Create an organization; you become its owner */
+        /**
+         * Create an organization; you become its owner
+         * @description The slug may not be one the dashboard uses for its own top-level pages: `login`, `signup`, `design`, `home`,
+         *     `pricing`, `changelog`, `help`, `docs`, `account`, `api`, `auth`, `assets`, `healthz`, `status`. Those are 422.
+         */
         post: operations["createOrg"];
         delete?: never;
         options?: never;
@@ -1811,8 +1815,11 @@ export interface paths {
         delete: operations["deleteBlobStore"];
         options?: never;
         head?: never;
-        /** Rename a store (admin) */
-        patch: operations["renameBlobStore"];
+        /**
+         * Rename a store or change who can read it (admin)
+         * @description Send `name`, `access` or both. Switching to `public` makes every blob readable by anyone with its URL; switching to `private` makes reads need a token or a signed URL.
+         */
+        patch: operations["updateBlobStore"];
         trace?: never;
     };
     "/api/v1/orgs/{org}/stores/{store_id}/rotate": {
@@ -1846,7 +1853,11 @@ export interface paths {
         put?: never;
         /**
          * Connect a store to a project (developer)
-         * @description Writes `<PREFIX>_STORE_ID` and, unless `token` is false, `<PREFIX>_READ_WRITE_TOKEN` into every service environment of the project, in one change. 409 if any name is already set.
+         * @description Writes these variables into every service of the project that is in one of `environments` (all of them when omitted), in one change. 409 if any name is already set.
+         *     - `<PREFIX>_STORE_ID`, always.
+         *     - `<PREFIX>_READ_WRITE_TOKEN` or `<PREFIX>_READ_ONLY_TOKEN` (a secret), unless `token` is false. `token_kind` picks which; the default is `read_write`.
+         *     - `<PREFIX>_S3_ENDPOINT`, `<PREFIX>_ACCESS_KEY_ID` and `<PREFIX>_SECRET_ACCESS_KEY` (a secret) when `s3` is true. That creates an access key for the connection, so it needs the admin role.
+         *     Disconnecting revokes the token and key it created.
          */
         post: operations["connectBlobStore"];
         delete?: never;
@@ -1874,6 +1885,126 @@ export interface paths {
         head?: never;
         /** Change a connection's prefix (developer) */
         patch: operations["renameBlobConnection"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * S3 access keys and tokens of a store (viewer)
+         * @description Secrets are never returned here. Each entry has only a `hint` (the last 4 characters) so people can tell them apart.
+         */
+        get: operations["listBlobCredentials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}/access-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an S3 access key (admin)
+         * @description Returns the secret access key once, in this response. A store may have at most 5 active keys (409).
+         */
+        post: operations["createBlobAccessKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}/access-keys/{key_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an S3 access key (admin)
+         * @description The key stops working at once and stays in the list as `revoked`. 409 if it is already revoked.
+         */
+        delete: operations["revokeBlobAccessKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a store token (developer)
+         * @description Returns the token once, in this response. `read_write` tokens can put and delete; `read_only` tokens can only list and read.
+         */
+        post: operations["createBlobToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}/tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a store token (developer)
+         * @description Code that uses it gets 401 from then on. It stays in the list as `revoked`. 409 if it is already revoked.
+         */
+        delete: operations["revokeBlobToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}/env-local": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue credentials for a local .env file (developer)
+         * @description Creates a token named `.env.local` (and, when `s3` is true, an access key of the same name, which needs the admin role) and returns the variables ready to paste. The values are shown once; revoke them on the Keys page.
+         */
+        post: operations["issueBlobEnvLocal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/orgs/{org}/stores/{store_id}/blobs": {
@@ -3603,7 +3734,15 @@ export interface components {
             project_id: string;
             project_name: string;
             prefix: string;
+            /** @description The environments of the project whose services received the variables */
             environments: string[];
+            /**
+             * @description Which token the connection wrote; null when it wrote none
+             * @enum {string|null}
+             */
+            token_kind: "read_write" | "read_only" | null;
+            /** @description Whether the S3 variables were written too */
+            s3: boolean;
             /** @description Names of the variables written to the project's services */
             vars: string[];
         };
@@ -3611,6 +3750,8 @@ export interface components {
             id: string;
             name: string;
             region: string;
+            /** @description The S3-compatible endpoint; the bucket is the store's id */
+            s3_endpoint: string;
             /** @enum {string} */
             access: "private" | "public";
             /** Format: date-time */
@@ -3635,11 +3776,7 @@ export interface components {
             region: string;
             /** @enum {string} */
             access: "private" | "public";
-            connect?: {
-                project_id: string;
-                prefix: string;
-                token?: boolean;
-            };
+            connect?: components["schemas"]["BlobConnectionInput"];
         };
         BlobStoreDelete: {
             /** @description The store's name, then the phrase "delete my blob" */
@@ -3657,7 +3794,97 @@ export interface components {
         BlobConnectionInput: {
             project_id: string;
             prefix: string;
+            /** @description Write a token variable (default true) */
             token?: boolean;
+            /**
+             * @description Default read_write
+             * @enum {string}
+             */
+            token_kind?: "read_write" | "read_only";
+            /** @description Also write the S3 variables (default false; needs the admin role) */
+            s3?: boolean;
+            /** @description Names of the project's environments to write to; all of them when omitted. Must not be empty when given. */
+            environments?: string[];
+        };
+        BlobStorePatch: {
+            name?: string;
+            /** @enum {string} */
+            access?: "private" | "public";
+        };
+        BlobAccessKey: {
+            id: string;
+            name: string;
+            /** @description Public, 20 characters, starts with TKIA */
+            access_key_id: string;
+            /** @description The last 4 characters of the secret access key */
+            secret_hint: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_used_at: string | null;
+            /** @enum {string} */
+            status: "active" | "revoked";
+            /** @description The connection that created it, if any */
+            connection_id: string | null;
+            project_name: string | null;
+        };
+        BlobAccessKeyInput: {
+            name: string;
+        };
+        BlobAccessKeyCreated: {
+            key: components["schemas"]["BlobAccessKey"];
+            /** @description 40 characters. Shown once. */
+            secret_access_key: string;
+        };
+        BlobToken: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "read_write" | "read_only";
+            /** @description The last 4 characters of the token */
+            hint: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string | null;
+            /** Format: date-time */
+            last_used_at: string | null;
+            /** @enum {string} */
+            status: "active" | "revoked";
+            connection_id: string | null;
+            project_name: string | null;
+        };
+        BlobTokenInput: {
+            /** @enum {string} */
+            kind: "read_write" | "read_only";
+            name?: string;
+            /** @description Omit or null for a token that does not expire */
+            expires_in_days?: number | null;
+        };
+        BlobTokenCreated: {
+            token: components["schemas"]["BlobToken"];
+            /** @description The whole token, `trf_blob_rw_...` or `trf_blob_ro_...`. Shown once. */
+            value: string;
+        };
+        BlobCredentials: {
+            access_keys: components["schemas"]["BlobAccessKey"][];
+            tokens: components["schemas"]["BlobToken"][];
+        };
+        BlobEnvLocalInput: {
+            prefix: string;
+            /** @enum {string} */
+            token_kind: "read_write" | "read_only";
+            /** @description Include S3 credentials (admin only) */
+            s3?: boolean;
+        };
+        BlobEnvLocal: {
+            vars: {
+                key: string;
+                value: string;
+                secret: boolean;
+            }[];
+            /** @description The same variables as a ready-to-paste .env file */
+            content: string;
         };
         BlobObject: {
             pathname: string;
@@ -7017,7 +7244,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    renameBlobStore: {
+    updateBlobStore: {
         parameters: {
             query?: never;
             header?: never;
@@ -7030,9 +7257,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    name: string;
-                };
+                "application/json": components["schemas"]["BlobStorePatch"];
             };
         };
         responses: {
@@ -7157,6 +7382,166 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BlobConnection"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listBlobCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobCredentials"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createBlobAccessKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlobAccessKeyInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobAccessKeyCreated"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    revokeBlobAccessKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+                key_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createBlobToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlobTokenInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobTokenCreated"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    revokeBlobToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    issueBlobEnvLocal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlobEnvLocalInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobEnvLocal"];
                 };
             };
             default: components["responses"]["Problem"];

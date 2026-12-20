@@ -42,6 +42,7 @@ import { SandboxDetail } from "@/features/sandboxes/detail";
 import { SandboxesOverview } from "@/features/sandboxes/overview";
 import { SandboxSnapshots } from "@/features/sandboxes/snapshots";
 import { SpeedInsightsPage } from "@/features/insights/insights";
+import { StoreKeys } from "@/features/storage/keys";
 import { StoreBlobs, StoreProjects, StoreSettings, StoreStart } from "@/features/storage/store";
 import { StoresPage } from "@/features/storage/stores-page";
 import { FIREWALL_PAGES } from "@/features/firewall/pages";
@@ -200,7 +201,7 @@ const placeholders = (parent: AnyRoute, scope: "org" | "service", panels: { id: 
 const platformPanels = (Object.entries(PLATFORM_PANELS) as [PanelId, PanelSpec][]).map(([id, spec]) => ({ id, spec }));
 const storeRoutes = (parent: AnyRoute): AnyRoute[] => [
   createRoute({ getParentRoute: () => parent, path: "stores", staticData: { title: "Storage" }, component: StoresPage }),
-  ...([["", StoreBlobs], ["/start", StoreStart], ["/projects", StoreProjects], ["/settings", StoreSettings]] as const).map(([sub, component]) =>
+  ...([["", StoreBlobs], ["/start", StoreStart], ["/projects", StoreProjects], ["/keys", StoreKeys], ["/settings", StoreSettings]] as const).map(([sub, component]) =>
     createRoute({ getParentRoute: () => parent, path: `stores/blob/$sid${sub}`, staticData: { title: "Storage", panel: "store", crumb: ["Storage", "Blob"] }, component: component as () => ReactElement }),
   ),
 ];
