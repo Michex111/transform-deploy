@@ -1,4 +1,6 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
+import type { LogQuery } from "@/lib/logfilters";
+import { resolveWindow } from "@/lib/logfilters";
 import { ApiError, apiText, get, qs, setCsrf } from "./client";
 import type { Build, DeploymentDetail, Deployment, MetricsResult, Me, Project, ProjectDetail, Push, RuntimeLogLine, ServiceEnv } from "./types";
 import { parseNdjson } from "@/lib/stream";
@@ -77,16 +79,22 @@ export const useMetrics = (org: string, serviceEnvId: string | undefined, series
     },
   });
 
-/** Runtime logs: the last `tail` lines, optionally filtered; re-read every 2 s while `live`. */
-export const useRuntimeLogs = (org: string, serviceEnvId: string | undefined, opts: { q: string; live: boolean; tail?: number; deploymentId?: string }) =>
+/** How many stored lines one read returns. */
+export const LOG_PAGE = 200;
+
+/** Read runtime logs once: the last `tail` matching lines, within the window, as NDJSON lines. */
+export async function fetchRuntimeLogs(org: string, serviceEnvId: string, f: LogQuery, extra: { until?: number; tail?: number } = {}): Promise<RuntimeLogLine[]> {
+  const w = resolveWindow(f);
+  const text = await apiText(`${o(org)}/service-envs/${serviceEnvId}/logs${qs({ tail: extra.tail ?? LOG_PAGE, q: f.q, instance: f.instance, deployment_id: f.deploymentId, since: w.since, until: extra.until ?? w.until })}`);
+  return parseNdjson<RuntimeLogLine>(text).filter((l) => l.data !== undefined);
+}
+
+/** Runtime logs: the newest lines that match the server-side filters. Following live and paging back are the page's job. */
+export const useRuntimeLogs = (org: string, serviceEnvId: string | undefined, f: LogQuery) =>
   useQuery({
-    queryKey: ["runtime-logs", org, serviceEnvId, opts.q, opts.tail ?? 200, opts.deploymentId ?? ""],
+    queryKey: ["runtime-logs", org, serviceEnvId, f],
     enabled: !!serviceEnvId,
-    refetchInterval: opts.live ? 2000 : false,
-    queryFn: async () => {
-      const text = await apiText(`${o(org)}/service-envs/${serviceEnvId}/logs${qs({ tail: opts.tail ?? 200, q: opts.q, deployment_id: opts.deploymentId })}`);
-      return parseNdjson<RuntimeLogLine>(text).filter((l) => l.data !== undefined);
-    },
+    queryFn: () => fetchRuntimeLogs(org, serviceEnvId!, f),
   });
 
 export function invalidateAll(qc: QueryClient) {

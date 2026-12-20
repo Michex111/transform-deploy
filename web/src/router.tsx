@@ -19,6 +19,7 @@ import { DeploymentInstancesPage } from "@/features/deployments/instances-tab";
 import { DeploymentSourcePage } from "@/features/deployments/source-tab";
 import { DeploymentsPage } from "@/features/deployments/deployments";
 import { DesignPage } from "@/features/design/design";
+import type { LogSearch } from "@/lib/logfilters";
 import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
 import { MetricsPage } from "@/features/metrics/metrics";
 import { OverviewPage } from "@/features/project/overview";
@@ -33,11 +34,11 @@ const authSearch = (s: Record<string, unknown>): { return_to?: string } => {
   const r = str(s.return_to);
   return r?.startsWith("/") ? { return_to: r } : {};
 };
-const logsSearch = (s: Record<string, unknown>): { q?: string; level?: string; stream?: string } => ({
-  ...(str(s.q) && { q: str(s.q) }),
-  ...(str(s.level) && { level: str(s.level) }),
-  ...(str(s.stream) && { stream: str(s.stream) }),
-});
+const logsSearch = (s: Record<string, unknown>): LogSearch => {
+  const out: LogSearch = {};
+  for (const k of ["q", "level", "stream", "instance", "deployment", "range", "since", "until"] as const) if (str(s[k])) out[k] = str(s[k]);
+  return out;
+};
 
 const activitySearch = (s: Record<string, unknown>): { group?: string } => (str(s.group) ? { group: str(s.group) } : {});
 const membersSearch = (s: Record<string, unknown>): { invite?: string } => (str(s.invite) ? { invite: str(s.invite) } : {});

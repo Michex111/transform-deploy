@@ -1,4 +1,4 @@
-import { allDeployments, buildOf, targetsOf, db, metrics, mockBuildLines, pushesFor, runtimeLines } from "./data";
+import { allDeployments, buildOf, targetsOf, db, metrics, mockBuildLines, nextRuntimeLine, pushesFor, runtimeLinesBetween, type MockLogFilter } from "./data";
 
 export const MOCK = import.meta.env.VITE_MOCK === "1" || (typeof localStorage !== "undefined" && localStorage.getItem("mock") === "1");
 export const MOCK_SESSION_KEY = "mock_session";
@@ -62,15 +62,22 @@ route("GET", `${O}/builds/{id}`, ({ p }) => {
   const d = allDeployments().find((x) => x.build_id === p[1]);
   return d ? json(buildOf(d)) : problem(404, "Build not found");
 });
+const instancesOf = (seId: string) => (seId === "se-1" ? 2 : 1);
+function mockLogFilter(q: URLSearchParams): MockLogFilter {
+  return { q: q.get("q"), stream: q.get("stream"), instance: q.get("instance") == null ? null : Number(q.get("instance")) };
+}
 route(
   "GET",
   `${O}/service-envs/{id}/logs`,
-  ({ q }) => {
-    const search = (q.get("q") ?? "").toLowerCase();
-    const tail = Number(q.get("tail") ?? 200);
+  ({ p, q }) => {
+    if (Object.values(db.serviceEnvs).flat().find((e) => e.id === p[1])?.service_type === "static") return ndjson([]); // a static site runs no containers
+    const now = Date.now();
+    const since = q.get("since") ? Number(q.get("since")) * 1000 : now - 24 * 3600_000;
+    const until = q.get("until") ? Number(q.get("until")) * 1000 : now + 1;
+    const tail = Math.min(Number(q.get("tail") ?? 100), 5000) || 5000;
     const scoped = q.get("deployment_id"); // lines written while that deployment was the newest: an older one has fewer
-    const lines = runtimeLines(Date.now(), Math.min(tail, 200));
-    return ndjson((scoped && scoped !== db.serviceEnvs["p-1"]?.[0]?.current_deployment_id ? lines.slice(0, 40) : lines).filter((l) => !search || l.data.toLowerCase().includes(search)));
+    const lines = runtimeLinesBetween(since, until, scoped && scoped !== "d-1" ? Math.min(tail, 40) : tail, instancesOf(p[1]!), mockLogFilter(q));
+    return ndjson(lines);
   },
   120,
 );
@@ -113,4 +120,18 @@ export function mockLiveBuild(buildId: string, onLine: (l: { seq: number; at: st
     i++;
   }, 900);
   return () => clearInterval(id);
+}
+
+/** Following a service's logs: each new line the service writes arrives about every couple of seconds. */
+export function mockFollowLogs(seId: string, query: URLSearchParams, onLine: (l: { id: number; ts: string; stream: string; instance: number; data: string }) => void): () => void {
+  let last = Date.now();
+  const t = setInterval(() => {
+    const now = Date.now();
+    for (let l = nextRuntimeLine(last, now, instancesOf(seId), mockLogFilter(query)); l; l = nextRuntimeLine(l.id, now, instancesOf(seId), mockLogFilter(query))) {
+      onLine(l);
+      last = l.id;
+    }
+    last = Math.max(last, now - 1);
+  }, 1000);
+  return () => clearInterval(t);
 }

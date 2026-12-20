@@ -212,17 +212,39 @@ export function mockBuildLines(buildId: string, failed: boolean, upTo = 999): { 
 
 const REQS = ["GET /api/products 200 12ms", "GET /api/products/42 200 8ms", "POST /api/cart 201 31ms", "GET /healthz 200 1ms", "GET /api/orders 200 24ms", "POST /api/checkout 502 1043ms"];
 const WARNS = ["WARN slow query on orders (412ms)", "WARN retrying payment provider (attempt 2)"];
-export function runtimeLines(now: number, n: number) {
-  return Array.from({ length: n }, (_, i) => {
-    const at = now - (n - i) * 2300;
-    const k = Math.floor(at / 2300);
-    const r = REQS[(k * 7) % REQS.length]!;
-    const bad = r.includes(" 502 ");
-    const warn = !bad && k % 11 === 0;
-    const data = bad ? `ERROR upstream payment provider timed out after 1000ms (${r})` : warn ? WARNS[k % WARNS.length]! : r;
-    return { id: at, ts: new Date(at).toISOString(), stream: bad ? "stderr" : "stdout", instance: 0, data: data + "\n" };
-  });
+const GRID = 2300;
+/** The line the service "wrote" at grid slot k: the same slot always gives the same line, so paging and following agree. */
+function logLine(k: number, instances: number) {
+  const at = k * GRID;
+  const r = REQS[(k * 7) % REQS.length]!;
+  const bad = r.includes(" 502 ");
+  const warn = !bad && k % 11 === 0;
+  const data = bad ? `ERROR upstream payment provider timed out after 1000ms (${r})` : warn ? WARNS[k % WARNS.length]! : r;
+  return { id: at, ts: new Date(at).toISOString(), stream: bad ? "stderr" : "stdout", instance: k % Math.max(1, instances), data: data + "\n" };
 }
+
+export interface MockLogFilter { q?: string | null; stream?: string | null; instance?: number | null }
+const keep = (l: ReturnType<typeof logLine>, f: MockLogFilter) =>
+  (!f.q || l.data.toLowerCase().includes(f.q.toLowerCase())) && (!f.stream || l.stream === f.stream) && (f.instance == null || l.instance === f.instance);
+
+/** The newest `max` matching lines in (sinceMs, untilMs), oldest first. */
+export function runtimeLinesBetween(sinceMs: number, untilMs: number, max: number, instances: number, f: MockLogFilter = {}) {
+  const out: ReturnType<typeof logLine>[] = [];
+  for (let k = Math.floor((untilMs - 1) / GRID), n = 0; k * GRID >= sinceMs && out.length < max && n < 40_000; k--, n++) {
+    const l = logLine(k, instances);
+    if (keep(l, f)) out.push(l);
+  }
+  return out.reverse();
+}
+/** The line written at the next grid slot after `afterMs`, if it is due by `nowMs` (what following a live service yields). */
+export function nextRuntimeLine(afterMs: number, nowMs: number, instances: number, f: MockLogFilter = {}) {
+  for (let k = Math.floor(afterMs / GRID) + 1; k * GRID <= nowMs; k++) {
+    const l = logLine(k, instances);
+    if (keep(l, f)) return l;
+  }
+  return undefined;
+}
+export const runtimeLines = (now: number, n: number) => runtimeLinesBetween(0, now + 1, n, 1);
 
 export function metrics(names: string[], from: number, to: number, step: number): MetricsResult {
   const defs: Record<string, [string, (x: number) => number]> = {
