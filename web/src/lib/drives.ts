@@ -1,13 +1,10 @@
 import type { DiskState } from "@/api/types";
+import type { components } from "@/api/schema";
+
+type S = components["schemas"];
 
 /** One service's disk, as the org-wide Drives page lists it. */
-export interface DriveRow extends DiskState {
-  service_env_id: string;
-  project_id: string;
-  project_name: string;
-  service_name: string;
-  environment_name: string;
-}
+export type DriveRow = S["DriveRow"];
 export type DriveStatus = "attached" | "detached" | "removing" | "removed";
 /** Attached: the service uses it. Detached: still there, no service uses it. Removing: waiting for deletion. */
 export function driveStatus(d: Pick<DiskState, "attached" | "status">): DriveStatus {
@@ -19,21 +16,7 @@ export const DRIVE_STATUS_LABEL: Record<DriveStatus, string> = { attached: "Atta
 export const usedPct = (d: Pick<DiskState, "size_bytes" | "used_bytes">) => (d.size_bytes && d.size_bytes > 0 ? Math.min(100, Math.round(((d.used_bytes ?? 0) / d.size_bytes) * 100)) : 0);
 
 /** A container service that runs all the time, as the project's Daemons page lists it. */
-export interface Daemon {
-  service_env_id: string;
-  service_name: string;
-  environment_name: string;
-  /** running: every instance is up; degraded: some are not; stopped: none are wanted; building: a deployment is in progress. */
-  state: "running" | "degraded" | "stopped" | "building";
-  instances_running: number;
-  instances_desired: number;
-  instance_type: string | null;
-  /** When the oldest running instance started. */
-  running_since: string | null;
-  last_deploy_at: string | null;
-  last_deploy_sha: string | null;
-  restarts: number;
-}
+export type Daemon = S["Daemon"];
 export const DAEMON_STATE_LABEL: Record<Daemon["state"], string> = { running: "Running", degraded: "Degraded", stopped: "Stopped", building: "Deploying" };
 /** "3 d 4 h", "5 h 10 min", "42 min". */
 export function uptime(since: string | null, now = Date.now()): string {

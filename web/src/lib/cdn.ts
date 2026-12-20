@@ -2,22 +2,17 @@
  * The CDN of a service environment: cache purges, redirects, and routing rules (rewrites, redirects, header and status changes
  * the edge applies before the service sees the request). Redirects and routing rules take effect at once, with no deploy.
  */
-import { actionError, groupsError, type ActionDef, type ActionValue, type Attr, type Groups } from "./conditions";
+import { actionError, groupsError, type ActionDef, type ActionValue, type Attr } from "./conditions";
+import type { components } from "@/api/schema";
+
+type S = components["schemas"];
 
 // -- redirects -----------------------------------------------------------------------------------------------------------
 export const REDIRECT_STATUSES = [301, 302, 307, 308] as const;
 export type RedirectStatus = (typeof REDIRECT_STATUSES)[number];
 export const STATUS_LABEL: Record<number, string> = { 301: "301 - Moved Permanently", 302: "302 - Found", 307: "307 - Temporary Redirect", 308: "308 - Permanent Redirect" };
 
-export interface Redirect {
-  id: string;
-  /** A path pattern: `/old`, `/blog/:slug`, `/docs/*`. */
-  source: string;
-  /** A path on this site, or a full address. May use the source's `:params`. */
-  destination: string;
-  status: RedirectStatus;
-  case_sensitive: boolean;
-}
+export type Redirect = S["Redirect"];
 export const isTarget = (s: string) => /^(\/|https?:\/\/)\S*$/.test(s);
 export function redirectError(r: Pick<Redirect, "source" | "destination" | "status">): string | undefined {
   if (!/^\/\S*$/.test(r.source.trim())) return "The source must be a path starting with /, like /old-page.";
@@ -70,17 +65,7 @@ export const ROUTE_TYPES: { value: string; label: string; actions: string[] }[] 
 ];
 export const routeActionLabel = (id: string) => ROUTE_ACTIONS.find((a) => a.id === id)?.label ?? id;
 
-export interface RoutingRule {
-  id: string;
-  name: string;
-  description: string;
-  enabled: boolean;
-  conditions: Groups;
-  /** Path conditions compare upper and lower case as different. */
-  case_sensitive: boolean;
-  /** Applied in order. */
-  actions: ActionValue[];
-}
+export type RoutingRule = S["RoutingRule"];
 export const HEADER_NAME = /^[A-Za-z0-9-]+$/;
 export function routeActionError(a: ActionValue): string | undefined {
   const e = actionError(a, ROUTE_ACTIONS);
@@ -126,26 +111,12 @@ export function describeActions(actions: ActionValue[]): string {
     .join(", ");
 }
 
-export interface RoutingHistoryEntry {
-  id: string;
-  at: string;
-  actor: string;
-  text: string;
-}
+export type RoutingHistoryEntry = S["RoutingHistoryEntry"];
 
 // -- cache purges ------------------------------------------------------------------------------------------------------------
 export type PurgeKind = "tag" | "path" | "all";
 export type PurgeLayer = "edge" | "origin";
-export interface Purge {
-  id: string;
-  at: string;
-  actor: string;
-  kind: PurgeKind;
-  /** The tags or path prefixes; empty for "all". */
-  targets: string[];
-  /** Which layer "all" cleared; tags and paths always clear the edge cache. */
-  layer: PurgeLayer;
-}
+export type Purge = S["Purge"];
 export const PURGE_KINDS: { value: PurgeKind; title: string; description: string }[] = [
   { value: "tag", title: "Cache Tag", description: "Purge responses the service tagged with a Cache-Tag header." },
   { value: "path", title: "Path prefix", description: "Purge one path, or everything under a path ending in /." },
@@ -167,20 +138,8 @@ export function purgeError(kind: PurgeKind, text: string): string | undefined {
 export const purgeText = (p: Pick<Purge, "kind" | "targets" | "layer">) => (p.kind === "all" ? `All content (${p.layer === "edge" ? "edge cache" : "static origin"})` : `${p.kind === "tag" ? "Tags" : "Paths"}: ${p.targets.join(", ")}`);
 
 // -- what the pages show --------------------------------------------------------------------------------------------------------
-export interface CdnShare {
-  name: string;
-  requests: number;
-  share: number;
-}
-export interface CdnSummary {
-  from: number;
-  to: number;
-  routers: CdnShare[];
-  hosts: CdnShare[];
-  requests: { total: number; error_rate: number; ttfb_p90: number; series: number[]; errors: number[]; ttfb: number[] };
-  caching: { hit_rate: number; hits: number; misses: number; bypasses: number; hit_series: number[]; miss_series: number[]; bypass_series: number[] };
-  static: { requests: number; bytes: number; series: number[]; top: { path: string; requests: number; bytes: number }[] };
-}
+export type CdnShare = S["CdnShare"];
+export type CdnSummary = S["CdnSummary"];
 
 /** The stages a request passes through, in order (the Routing Order sheet lists these, so it has to be true). */
 export const ROUTING_ORDER = [

@@ -1,3 +1,6 @@
+import type { components } from "@/api/schema";
+
+type S = components["schemas"];
 /**
  * Web Analytics, computed from the edge's own request log: no script on the page. A visitor is a client address plus its
  * browser, a page view is a GET for a page that succeeded, and bots are left out. Clicking a row in a card adds a filter.
@@ -9,30 +12,14 @@ export const KPIS = ["visitors", "page_views", "bounce_rate"] as const;
 export type Kpi = (typeof KPIS)[number];
 export const KPI_LABEL: Record<Kpi, string> = { visitors: "Visitors", page_views: "Page Views", bounce_rate: "Bounce Rate" };
 
-export interface AnalyticsConfig {
-  enabled: boolean;
-  /** ISO time it was turned on; nothing is counted before it. */
-  since: string | null;
-}
-export interface KpiTotals {
-  visitors: number;
-  page_views: number;
-  /** 0 to 1: the share of visitors who looked at one page. */
-  bounce_rate: number;
-}
+export type AnalyticsConfig = S["WebStatsConfig"];
+export type KpiTotals = S["KpiTotals"];
 export interface AnalyticsRow {
   key: string;
   visitors: number;
 }
-export interface Analytics {
-  from: number;
-  to: number;
-  totals: KpiTotals;
-  /** The same totals for the period just before, for the change pills. */
-  previous: KpiTotals;
-  series: ({ t: number } & KpiTotals)[];
-  rows: Record<Dimension, AnalyticsRow[]>;
-}
+/** `rows` is keyed by every dimension. */
+export type Analytics = Omit<S["Analytics"], "rows"> & { rows: Record<Dimension, AnalyticsRow[]> };
 
 export interface Filter {
   dim: Dimension;

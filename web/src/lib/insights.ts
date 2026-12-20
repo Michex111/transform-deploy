@@ -1,3 +1,6 @@
+import type { components } from "@/api/schema";
+
+type S = components["schemas"];
 /**
  * Speed Insights: how fast the pages feel to real visitors. A page reports five timings (the Core Web Vitals and two more);
  * each is judged good, needs improvement or poor against fixed thresholds, and the Real Experience Score (RES, 0 to 100)
@@ -49,38 +52,10 @@ export function valueText(m: MetricId, v: number): string {
   return v >= 1000 ? `${(v / 1000).toFixed(2)}s` : `${Math.round(v)}ms`;
 }
 
-export interface MetricSummary {
-  id: MetricId;
-  /** The value at the chosen percentile (for RES, the score). */
-  value: number;
-  score: number;
-  /** Share of samples that are good, need improvement, poor: they add up to 1. */
-  dist: { good: number; ni: number; poor: number };
-}
-export interface InsightsRow {
-  key: string;
-  /** The metric at the chosen percentile for this route, path or country. */
-  value: number;
-  score: number;
-  samples: number;
-}
-export interface Insights {
-  from: number;
-  to: number;
-  device: Device;
-  metric: MetricId;
-  pct: Pct;
-  samples: number;
-  metrics: MetricSummary[];
-  series: { t: number; value: number | null }[];
-  routes: InsightsRow[];
-  paths: InsightsRow[];
-  countries: InsightsRow[];
-}
-export interface InsightsConfig {
-  enabled: boolean;
-  since: string | null;
-}
+export type MetricSummary = S["InsightsMetric"];
+export type InsightsRow = S["InsightsRow"];
+export type Insights = S["Insights"];
+export type InsightsConfig = S["WebStatsConfig"];
 
 export const FRAMEWORKS = ["Next.js", "SvelteKit", "Remix", "Astro", "Nuxt", "Vue.js", "React", "Other"] as const;
 /** The script is served by the edge router itself, so there is nothing to install. */

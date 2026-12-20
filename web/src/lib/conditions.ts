@@ -1,3 +1,6 @@
+import type { components } from "@/api/schema";
+
+type S = components["schemas"];
 /**
  * Rules of the form "if <conditions> then <action>", shared by the firewall rules and the CDN routing rules. The editor is
  * driven by a schema (the attributes a rule can test and the actions it can take) so the two use one component.
@@ -39,13 +42,7 @@ export interface Attr {
   /** The value is one of these (a method, an environment). */
   options?: string[];
 }
-export interface Condition {
-  id: string;
-  attr: string;
-  op: string;
-  value: string;
-  key?: string;
-}
+export type Condition = S["Condition"];
 export type Groups = Condition[][];
 
 let n = 0;
@@ -97,10 +94,7 @@ export interface ActionDef {
   hint: string;
   fields: ActionField[];
 }
-export interface ActionValue {
-  action: string;
-  params: Record<string, string>;
-}
+export type ActionValue = S["ActionValue"];
 export const defaultAction = (def: ActionDef): ActionValue => ({ action: def.id, params: Object.fromEntries(def.fields.map((f) => [f.id, f.default ?? f.options?.[0]?.value ?? ""])) });
 export function actionError(v: ActionValue, defs: ActionDef[]): string | undefined {
   const d = defs.find((x) => x.id === v.action);

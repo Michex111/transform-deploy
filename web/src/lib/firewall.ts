@@ -2,48 +2,17 @@
  * The firewall of a service environment: custom rules, IP blocks, system bypasses and bot settings. Changes are *staged* in a
  * draft and go live together when published; `diffConfig` turns the difference into the sentences the review dialog lists.
  */
-import { actionError, groupsError, type ActionDef, type ActionValue, type Attr, type Groups } from "./conditions";
+import { actionError, groupsError, type ActionDef, type Attr } from "./conditions";
+import type { components } from "@/api/schema";
 
-export interface FwRule {
-  id: string;
-  name: string;
-  description: string;
-  conditions: Groups;
-  action: ActionValue;
-  enabled: boolean;
-}
-export interface IpEntry {
-  id: string;
-  /** An address or a CIDR range. */
-  ip: string;
-  /** `*`, a hostname, or `*.example.com`. */
-  host: string;
-  note: string;
-}
-export interface BotSettings {
-  protection: "off" | "log" | "challenge";
-  ai: "allow" | "log" | "deny";
-}
-export interface FwConfig {
-  rules: FwRule[];
-  ip_blocks: IpEntry[];
-  bypasses: IpEntry[];
-  bots: BotSettings;
-  /** The one managed ruleset: a list of known bad bots. */
-  known_bad_bots: "off" | "log" | "deny";
-}
-export interface FwChange {
-  id: string;
-  text: string;
-  /** ISO time the change was staged. */
-  at: string;
-}
-export interface FwState {
-  live: FwConfig;
-  draft: FwConfig;
-  changes: FwChange[];
-  attack: { enabled: boolean; until: string | null };
-}
+type S = components["schemas"];
+
+export type FwRule = S["FwRule"];
+export type IpEntry = S["IpEntry"];
+export type BotSettings = S["BotSettings"];
+export type FwConfig = S["FwConfig"];
+export type FwChange = S["FwChange"];
+export type FwState = S["FwState"];
 export const emptyConfig = (): FwConfig => ({ rules: [], ip_blocks: [], bypasses: [], bots: { protection: "off", ai: "allow" }, known_bad_bots: "off" });
 
 // -- what a rule can test and do ----------------------------------------------------------------------------------------
@@ -182,39 +151,10 @@ export const FW_ACTIONS_SERIES = [
 ] as const;
 export type FwDecision = (typeof FW_ACTIONS_SERIES)[number]["key"];
 
-export interface FwTraffic {
-  from: number;
-  to: number;
-  step: number;
-  series: ({ t: number } & Record<FwDecision, number>)[];
-  totals: Record<FwDecision, number>;
-  group: string;
-  groups: { key: string; count: number; series: number[] }[];
-}
-export interface FwBots {
-  total: number;
-  bot_requests: number;
-  series: { t: number; requests: number; bots: number }[];
-  verified: { name: string; category: string; count: number; series: number[] }[];
-  unknown: { name: string; category: string; count: number; series: number[] }[];
-}
-export interface FwAuditEntry {
-  id: string;
-  at: string;
-  actor: string;
-  kind: "rule" | "ip_block" | "bypass" | "bots" | "attack_mode" | "publish";
-  text: string;
-}
-export interface PersistentAction {
-  id: string;
-  type: "rate_limit" | "rule";
-  action: "deny" | "challenge";
-  host: string;
-  ip: string;
-  start: string;
-  end: string;
-  requests: number;
-}
+export type FwTraffic = S["FwTraffic"];
+export type FwBots = S["FwBots"];
+export type FwAuditEntry = S["FwAuditEntry"];
+export type PersistentAction = S["PersistentAction"];
 export const AUDIT_KINDS: { value: FwAuditEntry["kind"]; label: string }[] = [
   { value: "rule", label: "Rule" },
   { value: "ip_block", label: "IP Block" },

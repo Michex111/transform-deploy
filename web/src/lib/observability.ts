@@ -1,4 +1,7 @@
 import { OPERATORS, newCondition, type Attr, type Condition, type Groups } from "./conditions";
+import type { components } from "@/api/schema";
+
+type S = components["schemas"];
 
 /** What the query page can chart, and how each metric may be combined over a bucket. */
 export interface QueryMetric {
@@ -37,28 +40,8 @@ export const DIMENSIONS: Attr[] = [
 ];
 export const dimensionOf = (id: string) => DIMENSIONS.find((d) => d.id === id);
 
-export interface QuerySpec {
-  metric: string;
-  agg: string;
-  by: string[];
-  /** ORed groups of ANDed conditions. */
-  filter: Groups;
-  /** Narrow to one service environment (an org-wide query leaves it out). */
-  service_env?: string;
-  /** Narrow to the environments with this name. */
-  env?: string;
-}
-export interface QueryResult {
-  metric: string;
-  agg: string;
-  by: string[];
-  from: number;
-  to: number;
-  step: number;
-  /** Bucket start times, epoch seconds. */
-  ts: number[];
-  rows: { key: Record<string, string>; total: number; values: number[] }[];
-}
+export type QuerySpec = Omit<S["QuerySpec"], "filter"> & { filter: Groups };
+export type QueryResult = S["QueryResult"];
 export const DEFAULT_QUERY: QuerySpec = { metric: "requests", agg: "sum", by: ["service"], filter: [] };
 
 // -- the filter as text ---------------------------------------------------------------------------------------------
@@ -137,27 +120,6 @@ export function resultCsv(r: QueryResult): string {
   return [head, ...r.rows.map((row) => [...r.by.map((d) => row.key[d] ?? ""), row.total])].map((cells) => cells.map(csvCell).join(",")).join("\n") + "\n";
 }
 
-export interface Notebook {
-  id: string;
-  name: string;
-  created_by: string;
-  created_at: string;
-  updated_at: string;
-  cells: { id: string; title: string; query: QuerySpec }[];
-}
-export interface AlertRule {
-  id: string;
-  name: string;
-  query: QuerySpec;
-  /** The window the value is computed over, minutes. */
-  window_min: number;
-  op: "gt" | "lt";
-  threshold: number;
-  enabled: boolean;
-  state: "ok" | "firing" | "disabled";
-  /** The value over the window when last checked. */
-  value?: number;
-  last_fired_at?: string;
-  created_at: string;
-}
+export type Notebook = S["Notebook"];
+export type AlertRule = S["AlertRule"];
 export const describeQuery = (q: QuerySpec) => `${AGG_LABELS[q.agg] ?? q.agg} of ${metricOf(q.metric).label}${q.by.length ? ` by ${q.by.map((d) => dimensionOf(d)?.label ?? d).join(", ")}` : ""}${filterToText(q.filter) ? ` where ${filterToText(q.filter)}` : ""}`;

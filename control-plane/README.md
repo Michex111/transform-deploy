@@ -65,7 +65,7 @@ transform-identity is down: health and existing sessions keep working, sign-in a
 - **Scripts and the CLI:** `Authorization: Bearer <identity access token>` (must have audience
   `CP_IDENTITY_AUDIENCES` and the `api:full` scope) or an identity API key (`Authorization: Bearer
   tr_...` or `X-API-Key`). An access token for this audience is requested with `resource=<audience>`.
-- The API is described by [api/openapi.yaml](api/openapi.yaml); errors are RFC 9457 problem+json.
+- The API is described by [api/openapi.yaml](api/openapi.yaml) (readable: [api/API_REFERENCE.md](api/API_REFERENCE.md)); errors are RFC 9457 problem+json. Operations tagged `planned` are called by the dashboard (which runs against a mock) but not served yet: they are excluded from code generation (`api/oapi-codegen.yaml`), so build one to its contract and remove the tag.
   Run `make gen` after editing it, the SQL queries or the migrations.
 
 ### GitHub

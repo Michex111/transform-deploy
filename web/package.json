@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "gen:api": "openapi-typescript ../control-plane/api/openapi.yaml -o src/api/schema.d.ts",
-    "dev:mock": "VITE_MOCK=1 vite --host 127.0.0.1"
+    "dev:mock": "VITE_MOCK=1 vite --host 127.0.0.1",
+    "docs:api": "node scripts/api-reference.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
@@ -40,6 +41,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "js-yaml": "^4.3.3",
     "jsdom": "^31.3.0",
     "openapi-typescript": "^7.13.0",
     "tailwindcss": "^4.3.5",

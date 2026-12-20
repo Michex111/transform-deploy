@@ -1,58 +1,18 @@
+import type { components } from "@/api/schema";
+
+type S = components["schemas"];
 /**
  * Blob stores: object storage owned by the organization. A store is *connected* to projects; connecting writes two
  * environment variables (`<PREFIX>_STORE_ID` and, unless left out, a secret `<PREFIX>_READ_WRITE_TOKEN`) into every service of
  * the project, which is how code finds the store.
  */
 export type BlobAccess = "private" | "public";
-export interface BlobRegion {
-  id: string;
-  label: string;
-}
-export interface BlobLimits {
-  storage_bytes: number;
-  simple_ops: number;
-  advanced_ops: number;
-  transfer_bytes: number;
-}
-export interface BlobConnection {
-  id: string;
-  project_id: string;
-  project_name: string;
-  prefix: string;
-  /** The environments of the project's services the variables went into. */
-  environments: string[];
-  /** The variable names written. */
-  vars: string[];
-}
-export interface BlobStore {
-  id: string;
-  name: string;
-  region: string;
-  access: BlobAccess;
-  created_at: string;
-  token_rotated_at: string | null;
-  size: number;
-  objects: number;
-  /** Calls this month: list and head are simple; put, copy and delete are advanced. */
-  simple_ops: number;
-  advanced_ops: number;
-  transfer_bytes: number;
-  limits: BlobLimits;
-  connections: BlobConnection[];
-}
-export interface BlobObject {
-  pathname: string;
-  size: number;
-  content_type: string;
-  uploaded_at: string;
-  url: string;
-}
-export interface BlobListing {
-  prefix: string;
-  /** Sub-folders one level down, each ending in `/`. */
-  folders: string[];
-  items: BlobObject[];
-}
+export type BlobRegion = S["BlobRegion"];
+export type BlobLimits = S["BlobLimits"];
+export type BlobConnection = S["BlobConnection"];
+export type BlobStore = S["BlobStore"];
+export type BlobObject = S["BlobObject"];
+export type BlobListing = S["BlobListing"];
 
 export const STORE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
 export const PREFIX = /^[A-Z][A-Z0-9_]{0,31}$/;

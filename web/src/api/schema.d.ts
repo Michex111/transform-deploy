@@ -1091,6 +1091,1042 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the organization uses now, to compare with its plan's limits (viewer)
+         * @description Read by the Usage page's meters. Counts match what the plan limits cap.
+         */
+        get: operations["getOrgUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/platform-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the plan includes of the platform areas (viewer)
+         * @description Counts of firewall rules, redirects, routing rules, notebooks, alerts, blob stores and running sandboxes, plus which time ranges and products the plan opens. These could become keys of `plan.limits`.
+         */
+        get: operations["getPlatformLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/edge/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the edge routers saw for one service environment (viewer)
+         * @description Per-request records aggregated per minute and by dimension. Feeds Observability, Firewall traffic, CDN and Analytics. A bad group or `to <= from` is 400.
+         */
+        get: operations["getEdgeSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/observability/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The edge summary across the services in scope (viewer)
+         * @description With group=service each group has `ref` (the service environment id) and `project_id`, so a row can open that service.
+         */
+        get: operations["getObservabilitySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/observability/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a metric query (viewer)
+         * @description At most 50 rows, largest first. Ranges past 12 hours and custom queries need `observability_plus`; else 402 `plan_required`. A metric or aggregation that does not fit is 400.
+         */
+        post: operations["runObservabilityQuery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/observability/notebooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved queries (viewer) */
+        get: operations["listNotebooks"];
+        put?: never;
+        /**
+         * Create a notebook (developer)
+         * @description 403 when the plan has none, 409 at the plan's count.
+         */
+        post: operations["createNotebook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/observability/notebooks/{notebook_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One notebook (viewer) */
+        get: operations["getNotebook"];
+        /** Replace a notebook's name and cells (developer) */
+        put: operations["updateNotebook"];
+        post?: never;
+        /** Delete a notebook (developer) */
+        delete: operations["deleteNotebook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/observability/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alert rules, evaluated at read time in the mock and every minute for real (viewer) */
+        get: operations["listAlerts"];
+        put?: never;
+        /**
+         * Create an alert rule (developer)
+         * @description When a rule goes from not firing to firing the control plane writes an `alert.fired` event (add it to EventKind and the notification kinds).
+         */
+        post: operations["createAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/observability/alerts/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an alert rule (developer) */
+        delete: operations["deleteAlert"];
+        options?: never;
+        head?: never;
+        /** Turn a rule on or off (developer) */
+        patch: operations["updateAlert"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spans or traces of a service environment (viewer)
+         * @description Facet counts for the filter panel come with every answer.
+         */
+        get: operations["listTraces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/traces/{trace_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All spans of one trace (viewer) */
+        get: operations["getTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/tracing/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where an app sends OTLP traces, and the token to use (developer)
+         * @description Needs developer because the answer carries the exporter token.
+         */
+        get: operations["getTracingConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live and draft configuration, and what differs (viewer) */
+        get: operations["getFirewallConfig"];
+        /**
+         * Replace the draft configuration (staged, not live) (developer)
+         * @description Counts beyond the plan's rules, rate limits, IP blocks or bypasses are 409.
+         */
+        put: operations["putFirewallDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the draft live (admin)
+         * @description Writes a `publish` audit entry and one entry per change.
+         */
+        post: operations["publishFirewall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Throw the draft away (developer) */
+        post: operations["discardFirewallDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/attack-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn Attack Mode on or off (admin)
+         * @description `hours` must be 0, 1, 6 or 24 when enabling.
+         */
+        put: operations["setAttackMode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Requests by firewall decision, grouped by a dimension (viewer) */
+        get: operations["getFirewallTraffic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/bots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bot traffic, verified and unknown (viewer) */
+        get: operations["getFirewallBots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Firewall changes (viewer) */
+        get: operations["listFirewallAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** IPs persistently denied or challenged (viewer) */
+        get: operations["listPersistentActions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions/{action_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop a persistent action (admin) */
+        delete: operations["removePersistentAction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Edge routers, hosts, requests, caching and static assets (viewer) */
+        get: operations["getCdnSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Purge history (viewer) */
+        get: operations["listPurges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Purge cached content (developer)
+         * @description kind=all needs `layer` (edge or origin). Tags are case-sensitive, comma-free strings; paths start with /.
+         */
+        post: operations["purgeCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Redirects (viewer) */
+        get: operations["listRedirects"];
+        put?: never;
+        /**
+         * Add a redirect (developer)
+         * @description 409 for a duplicate source or at the plan's limit.
+         */
+        post: operations["createRedirect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add many redirects (CSV import) (developer)
+         * @description All or nothing: one bad row is 400 and nothing is added.
+         */
+        post: operations["importRedirects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a redirect (developer) */
+        put: operations["updateRedirect"];
+        post?: never;
+        /** Delete a redirect (developer) */
+        delete: operations["deleteRedirect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Routing rules, in the order they run (viewer) */
+        get: operations["listRoutingRules"];
+        put?: never;
+        /** Add a routing rule (developer) */
+        post: operations["createRoutingRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the order rules run in (developer)
+         * @description `ids` must be every rule id exactly once.
+         */
+        put: operations["reorderRoutingRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a rule (also enables or disables it) (developer) */
+        put: operations["updateRoutingRule"];
+        post?: never;
+        /** Delete a rule (developer) */
+        delete: operations["deleteRoutingRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who changed routing rules and when (viewer) */
+        get: operations["listRoutingHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether Analytics is switched on (viewer) */
+        get: operations["getAnalyticsConfig"];
+        /**
+         * Switch Analytics on or off (admin)
+         * @description 402 `plan_required` when the plan does not include it.
+         */
+        put: operations["putAnalyticsConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether Insights is switched on (viewer) */
+        get: operations["getInsightsConfig"];
+        /**
+         * Switch Insights on or off (admin)
+         * @description 402 `plan_required` when the plan does not include it.
+         */
+        put: operations["putInsightsConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visitors, page views, bounce rate and the cards under them (viewer)
+         * @description Computed from the edge request log: no script on the page. Bots are left out.
+         */
+        get: operations["getAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/service-envs/{service_env_id}/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Real-user web vitals (viewer) */
+        get: operations["getInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/blob-regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Regions a blob store can live in (viewer) */
+        get: operations["listBlobRegions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blob stores (of a project, when asked) (viewer) */
+        get: operations["listBlobStores"];
+        put?: never;
+        /**
+         * Create a blob store (developer)
+         * @description 400 bad name, region or access; 409 the name is taken (any case) or the plan's count is reached. With `connect`, the store is also connected to the project in one step, and nothing is created if that fails.
+         */
+        post: operations["createBlobStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One store with its connections and usage (viewer) */
+        get: operations["getBlobStore"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a store and its blobs (admin)
+         * @description 400 unless both phrases match. Removes the variables from every connected project.
+         */
+        delete: operations["deleteBlobStore"];
+        options?: never;
+        head?: never;
+        /** Rename a store (admin) */
+        patch: operations["renameBlobStore"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue new tokens to every connection (admin)
+         * @description The old token works until `old_token_valid_until` (0 to 30 days).
+         */
+        post: operations["rotateBlobCredentials"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect a store to a project (developer)
+         * @description Writes `<PREFIX>_STORE_ID` and, unless `token` is false, `<PREFIX>_READ_WRITE_TOKEN` into every service environment of the project, in one change. 409 if any name is already set.
+         */
+        post: operations["connectBlobStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect a store from a project (developer)
+         * @description Removes the variables it wrote.
+         */
+        delete: operations["disconnectBlobStore"];
+        options?: never;
+        head?: never;
+        /** Change a connection's prefix (developer) */
+        patch: operations["renameBlobConnection"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}/blobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blobs one level down (viewer) */
+        get: operations["listBlobs"];
+        /**
+         * Add or replace a blob (developer)
+         * @description The mock takes metadata only; the real route takes the bytes as a streaming PUT. 409 when the plan's storage is full.
+         */
+        put: operations["putBlob"];
+        post?: never;
+        /** Delete a blob, or a folder when the path ends in / (developer) */
+        delete: operations["deleteBlob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/stores/{store_id}/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a folder (developer) */
+        post: operations["createBlobFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/blob-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operations and transfer over time, per store (viewer) */
+        get: operations["getBlobUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/sandboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sandboxes and how many may run at once (viewer) */
+        get: operations["listSandboxes"];
+        put?: never;
+        /**
+         * Start a sandbox (developer)
+         * @description Defaults: Node.js 22, 2 vCPU, 4 GB, 30 minutes (or the snapshot's size). 409 when a running sandbox has the name or the plan's running limit is reached.
+         */
+        post: operations["createSandbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/sandboxes/{sandbox_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One sandbox; a running one past its timeout reads as stopped (viewer) */
+        get: operations["getSandbox"];
+        put?: never;
+        post?: never;
+        /** Delete a sandbox, running or not (developer) */
+        delete: operations["deleteSandbox"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/sandboxes/{sandbox_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a running sandbox (developer) */
+        post: operations["stopSandbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/sandboxes/{sandbox_id}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep the sandbox's filesystem (developer) */
+        post: operations["snapshotSandbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/sandboxes/{sandbox_id}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What happened in a sandbox (viewer) */
+        get: operations["getSandboxLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/sandboxes/{sandbox_id}/shell-tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A one-use ticket (30 seconds) for a shell in a running sandbox (developer)
+         * @description `path` is `…/sandboxes/{id}/shell`, a WebSocket speaking `transform.shell.v1`. 409 when stopped.
+         */
+        post: operations["createSandboxShellTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Snapshots (viewer) */
+        get: operations["listSnapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/snapshots/{snapshot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a snapshot (developer) */
+        delete: operations["deleteSnapshot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/sandbox-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Creations, running count and use per sandbox (viewer) */
+        get: operations["getSandboxUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/disks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every service's disk in the organization (viewer) */
+        get: operations["listDisks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/projects/{project_id}/daemons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A project's container services that run all the time (viewer) */
+        get: operations["listDaemons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1895,6 +2931,913 @@ export interface components {
         AuditList: {
             items: components["schemas"]["AuditEntry"][];
             next_cursor?: string | null;
+        };
+        Condition: {
+            id: string;
+            /** @description Attribute id, e.g. path, method, ip, country, header */
+            attr: string;
+            /** @description eq, neq, in, nin, contains, ncontains, starts, ends, regex, exists */
+            op: string;
+            value: string;
+            /** @description Header, query or cookie name, for attributes that take one */
+            key?: string;
+        };
+        /** @description Groups are ORed; the conditions inside a group are ANDed */
+        ConditionGroups: components["schemas"]["Condition"][][];
+        ActionValue: {
+            /** @description log, deny, challenge, bypass, rate_limit, redirect, rewrite, status, response_headers, request_headers, request_query */
+            action: string;
+            params: {
+                [key: string]: string;
+            };
+        };
+        OrgUsage: {
+            services: number;
+            instances: number;
+            domains: number;
+            builds_today: number;
+            concurrent_builds: number;
+            /** Format: int64 */
+            largest_disk_bytes: number;
+            /** Format: date-time */
+            as_of: string;
+        };
+        PlatformLimits: {
+            firewall: {
+                rules: number;
+                rate_limits: number;
+                ip_blocks: number;
+                bypasses: number;
+            };
+            routing_rules: number;
+            redirects: number;
+            notebooks: number;
+            alerts: number;
+            blob_stores: number;
+            /** @description Sandboxes that may run at once */
+            sandboxes: number;
+            /** @description Time ranges up to 24 hours */
+            pro_ranges: boolean;
+            /** @description Ranges up to 30 days and custom queries */
+            observability_plus: boolean;
+            analytics: boolean;
+            speed_insights: boolean;
+        };
+        PlatformLimitsResponse: {
+            plan: string;
+            limits: components["schemas"]["PlatformLimits"];
+        };
+        EdgeBucket: {
+            /** Format: int64 */
+            t: number;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            s2xx: number;
+            /** Format: int64 */
+            s3xx: number;
+            /** Format: int64 */
+            s4xx: number;
+            /** Format: int64 */
+            s5xx: number;
+            /** Format: int64 */
+            hit: number;
+            /** Format: int64 */
+            miss: number;
+            /** Format: int64 */
+            bypass: number;
+            /** Format: int64 */
+            bytes_out: number;
+            /** Format: int64 */
+            bytes_in: number;
+        };
+        EdgeGroupRow: {
+            key: string;
+            /** @description For group=service: the service environment id */
+            ref?: string;
+            project_id?: string;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            errors: number;
+            /** Format: int64 */
+            cached: number;
+            /** Format: int64 */
+            miss: number;
+            /** Format: int64 */
+            bypass: number;
+            /** Format: int64 */
+            bytes_out: number;
+            /** Format: int64 */
+            bytes_in: number;
+            p75_ms: number;
+            /** @description Twelve counts across the range */
+            series: number[];
+        };
+        EdgeSummary: {
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            from: number;
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            to: number;
+            /** @description Seconds per bucket */
+            step: number;
+            /** Format: int64 */
+            total: number;
+            series: components["schemas"]["EdgeBucket"][];
+            group: string;
+            groups: components["schemas"]["EdgeGroupRow"][];
+            /** @description Observability summary only: environment names in scope */
+            environments?: string[];
+        };
+        QuerySpec: {
+            /** @description requests, errors (5xx), latency (ms), bytes_out, bytes_in, cache_hits */
+            metric: string;
+            /** @description sum for counts and bytes; avg, min, max, p75, p95, p99 for latency */
+            agg: string;
+            /** @description service, route, path, host, method, status, cache, country, as_name, ua, bot, referrer, router, ip */
+            by: string[];
+            filter: components["schemas"]["ConditionGroups"];
+            service_env?: string;
+            env?: string;
+        };
+        QueryRequest: components["schemas"]["QuerySpec"] & {
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            from: number;
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            to: number;
+        };
+        QueryResult: {
+            metric: string;
+            agg: string;
+            by: string[];
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            from: number;
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            to: number;
+            step: number;
+            ts: number[];
+            rows: {
+                key: {
+                    [key: string]: string;
+                };
+                total: number;
+                values: number[];
+            }[];
+        };
+        NotebookCell: {
+            id: string;
+            title: string;
+            query: components["schemas"]["QuerySpec"];
+        };
+        Notebook: {
+            id: string;
+            name: string;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            cells: components["schemas"]["NotebookCell"][];
+        };
+        NotebookInput: {
+            name: string;
+            cells: components["schemas"]["NotebookCell"][];
+        };
+        AlertRule: {
+            id: string;
+            name: string;
+            query: components["schemas"]["QuerySpec"];
+            window_min: number;
+            /** @enum {string} */
+            op: "gt" | "lt";
+            threshold: number;
+            enabled: boolean;
+            /** @enum {string} */
+            state: "ok" | "firing" | "disabled";
+            /** @description The number over the window when last checked */
+            value?: number;
+            /** Format: date-time */
+            last_fired_at?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AlertInput: {
+            name: string;
+            query: components["schemas"]["QuerySpec"];
+            window_min: number;
+            /** @enum {string} */
+            op: "gt" | "lt";
+            threshold: number;
+        };
+        Span: {
+            trace_id: string;
+            span_id: string;
+            parent_id: string | null;
+            name: string;
+            service: string;
+            /** @enum {string} */
+            kind: "server" | "client" | "internal" | "producer" | "consumer";
+            /** @enum {string} */
+            status: "ok" | "error";
+            /**
+             * Format: int64
+             * @description Unix time, milliseconds
+             */
+            start: number;
+            duration_ms: number;
+            attributes: {
+                [key: string]: string;
+            };
+        };
+        TraceRow: {
+            trace_id: string;
+            /** Format: int64 */
+            start: number;
+            method: string;
+            route: string;
+            path: string;
+            status_code: number;
+            duration_ms: number;
+            span_count: number;
+            error: boolean;
+        };
+        /** @description Counts per value, for the filter panel */
+        TraceFacets: {
+            status: {
+                [key: string]: number;
+            };
+            kind: {
+                [key: string]: number;
+            };
+            service: {
+                [key: string]: number;
+            };
+            span: {
+                [key: string]: number;
+            };
+            method: {
+                [key: string]: number;
+            };
+            route: {
+                [key: string]: number;
+            };
+            path: {
+                [key: string]: number;
+            };
+        };
+        TraceList: {
+            /** @enum {string} */
+            list: "spans" | "traces";
+            total: number;
+            items: (components["schemas"]["Span"] | components["schemas"]["TraceRow"])[];
+            facets: components["schemas"]["TraceFacets"];
+        };
+        Trace: {
+            trace_id: string;
+            spans: components["schemas"]["Span"][];
+        };
+        TracingConfig: {
+            /** @description OTLP/HTTP endpoint */
+            endpoint: string;
+            protocol: string;
+            /** @description Bearer token for the exporter */
+            token: string;
+        };
+        IpEntry: {
+            id: string;
+            /** @description Address or CIDR */
+            ip: string;
+            /** @description * or a host pattern */
+            host: string;
+            note: string;
+        };
+        BotSettings: {
+            /** @enum {string} */
+            protection: "off" | "log" | "challenge";
+            /** @enum {string} */
+            ai: "allow" | "log" | "deny";
+        };
+        FwRule: {
+            id: string;
+            name: string;
+            description: string;
+            conditions: components["schemas"]["ConditionGroups"];
+            action: components["schemas"]["ActionValue"];
+            enabled: boolean;
+        };
+        FwConfig: {
+            rules: components["schemas"]["FwRule"][];
+            ip_blocks: components["schemas"]["IpEntry"][];
+            bypasses: components["schemas"]["IpEntry"][];
+            bots: components["schemas"]["BotSettings"];
+            /** @enum {string} */
+            known_bad_bots: "off" | "log" | "deny";
+        };
+        FwChange: {
+            id: string;
+            text: string;
+            /** Format: date-time */
+            at: string;
+        };
+        FwState: {
+            live: components["schemas"]["FwConfig"];
+            draft: components["schemas"]["FwConfig"];
+            /** @description What differs between draft and live, newest first */
+            changes: components["schemas"]["FwChange"][];
+            attack: {
+                enabled: boolean;
+                /** Format: date-time */
+                until: string | null;
+            };
+        };
+        FwConfigInput: {
+            config: components["schemas"]["FwConfig"];
+        };
+        AttackModeInput: {
+            enabled: boolean;
+            /** @description Duration; 0 or absent means until turned off */
+            hours?: number;
+        };
+        FwTraffic: {
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            from: number;
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            to: number;
+            step: number;
+            series: {
+                /** Format: int64 */
+                t: number;
+                /** Format: int64 */
+                allowed: number;
+                /** Format: int64 */
+                denied: number;
+                /** Format: int64 */
+                challenged: number;
+                /** Format: int64 */
+                logged: number;
+                /** Format: int64 */
+                rate_limited: number;
+            }[];
+            /** @description Keyed by decision: allowed, denied, challenged, logged, rate_limited */
+            totals: {
+                [key: string]: number;
+            };
+            group: string;
+            groups: {
+                key: string;
+                /** Format: int64 */
+                count: number;
+                series: number[];
+            }[];
+        };
+        FwBots: {
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            bot_requests: number;
+            series: {
+                /** Format: int64 */
+                t: number;
+                /** Format: int64 */
+                requests: number;
+                /** Format: int64 */
+                bots: number;
+            }[];
+            verified: {
+                name: string;
+                category: string;
+                /** Format: int64 */
+                count: number;
+                series: number[];
+            }[];
+            unknown: {
+                name: string;
+                category: string;
+                /** Format: int64 */
+                count: number;
+                series: number[];
+            }[];
+        };
+        FwAuditEntry: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            actor: string;
+            /** @enum {string} */
+            kind: "rule" | "ip_block" | "bypass" | "bots" | "attack_mode" | "publish";
+            text: string;
+        };
+        PersistentAction: {
+            id: string;
+            /** @enum {string} */
+            type: "rate_limit" | "rule";
+            /** @enum {string} */
+            action: "deny" | "challenge";
+            host: string;
+            ip: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            /** Format: int64 */
+            requests: number;
+        };
+        Redirect: {
+            id: string;
+            source: string;
+            destination: string;
+            /** @enum {integer} */
+            status: 301 | 302 | 307 | 308;
+            case_sensitive: boolean;
+        };
+        RedirectInput: {
+            source: string;
+            destination: string;
+            /** @enum {integer} */
+            status?: 301 | 302 | 307 | 308;
+            case_sensitive?: boolean;
+        };
+        RoutingRule: {
+            id: string;
+            name: string;
+            description: string;
+            enabled: boolean;
+            conditions: components["schemas"]["ConditionGroups"];
+            case_sensitive: boolean;
+            actions: components["schemas"]["ActionValue"][];
+        };
+        RoutingRuleInput: {
+            name: string;
+            description?: string;
+            enabled?: boolean;
+            conditions: components["schemas"]["ConditionGroups"];
+            case_sensitive?: boolean;
+            actions: components["schemas"]["ActionValue"][];
+        };
+        RoutingHistoryEntry: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            actor: string;
+            text: string;
+        };
+        Purge: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            actor: string;
+            /** @enum {string} */
+            kind: "tag" | "path" | "all";
+            targets: string[];
+            /** @enum {string} */
+            layer: "edge" | "origin";
+        };
+        PurgeInput: {
+            /** @enum {string} */
+            kind: "tag" | "path" | "all";
+            /** @description For kind=tag */
+            tags?: string[];
+            /** @description For kind=path: path prefixes */
+            paths?: string[];
+            /**
+             * @description Required for kind=all: the edge cache or the static origin
+             * @enum {string}
+             */
+            layer?: "edge" | "origin";
+        };
+        RedirectImport: {
+            items: components["schemas"]["RedirectInput"][];
+        };
+        RouteOrder: {
+            /** @description Every rule id, in the new order */
+            ids: string[];
+        };
+        AlertPatch: {
+            enabled: boolean;
+        };
+        CdnShare: {
+            name: string;
+            /** Format: int64 */
+            requests: number;
+            /** @description 0 to 1 */
+            share: number;
+        };
+        CdnSummary: {
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            from: number;
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            to: number;
+            routers: components["schemas"]["CdnShare"][];
+            hosts: components["schemas"]["CdnShare"][];
+            requests: {
+                /** Format: int64 */
+                total: number;
+                error_rate: number;
+                ttfb_p90: number;
+                series: number[];
+                errors: number[];
+                ttfb: number[];
+            };
+            caching: {
+                hit_rate: number;
+                /** Format: int64 */
+                hits: number;
+                /** Format: int64 */
+                misses: number;
+                /** Format: int64 */
+                bypasses: number;
+                hit_series: number[];
+                miss_series: number[];
+                bypass_series: number[];
+            };
+            static: {
+                /** Format: int64 */
+                requests: number;
+                /** Format: int64 */
+                bytes: number;
+                series: number[];
+                top: {
+                    path: string;
+                    /** Format: int64 */
+                    requests: number;
+                    /** Format: int64 */
+                    bytes: number;
+                }[];
+            };
+        };
+        WebStatsConfig: {
+            enabled: boolean;
+            /** Format: date-time */
+            since: string | null;
+        };
+        WebStatsConfigInput: {
+            enabled: boolean;
+        };
+        KpiTotals: {
+            /** Format: int64 */
+            visitors: number;
+            /** Format: int64 */
+            page_views: number;
+            /** @description 0 to 1 */
+            bounce_rate: number;
+        };
+        Analytics: {
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            from: number;
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            to: number;
+            totals: components["schemas"]["KpiTotals"];
+            previous: components["schemas"]["KpiTotals"];
+            series: ({
+                /** Format: int64 */
+                t: number;
+            } & components["schemas"]["KpiTotals"])[];
+            /** @description Keyed by dimension: page, route, hostname, referrer, country, device, browser, os */
+            rows: {
+                [key: string]: {
+                    key: string;
+                    /** Format: int64 */
+                    visitors: number;
+                }[];
+            };
+        };
+        InsightsMetric: {
+            /** @enum {string} */
+            id: "res" | "fcp" | "lcp" | "inp" | "cls" | "ttfb";
+            value: number;
+            score: number;
+            dist: {
+                good: number;
+                ni: number;
+                poor: number;
+            };
+        };
+        InsightsRow: {
+            key: string;
+            value: number;
+            score: number;
+            /** Format: int64 */
+            samples: number;
+        };
+        Insights: {
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            from: number;
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            to: number;
+            /** @enum {string} */
+            device: "desktop" | "mobile";
+            /** @enum {string} */
+            metric: "res" | "fcp" | "lcp" | "inp" | "cls" | "ttfb";
+            /** @enum {integer} */
+            pct: 75 | 90 | 95 | 99;
+            /** Format: int64 */
+            samples: number;
+            metrics: components["schemas"]["InsightsMetric"][];
+            series: {
+                /** Format: int64 */
+                t: number;
+                value: number | null;
+            }[];
+            routes: components["schemas"]["InsightsRow"][];
+            paths: components["schemas"]["InsightsRow"][];
+            countries: components["schemas"]["InsightsRow"][];
+        };
+        BlobRegion: {
+            id: string;
+            label: string;
+        };
+        BlobLimits: {
+            /** Format: int64 */
+            storage_bytes: number;
+            /** Format: int64 */
+            simple_ops: number;
+            /** Format: int64 */
+            advanced_ops: number;
+            /** Format: int64 */
+            transfer_bytes: number;
+        };
+        BlobConnection: {
+            id: string;
+            project_id: string;
+            project_name: string;
+            prefix: string;
+            environments: string[];
+            /** @description Names of the variables written to the project's services */
+            vars: string[];
+        };
+        BlobStore: {
+            id: string;
+            name: string;
+            region: string;
+            /** @enum {string} */
+            access: "private" | "public";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            token_rotated_at: string | null;
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            objects: number;
+            /** Format: int64 */
+            simple_ops: number;
+            /** Format: int64 */
+            advanced_ops: number;
+            /** Format: int64 */
+            transfer_bytes: number;
+            limits: components["schemas"]["BlobLimits"];
+            connections: components["schemas"]["BlobConnection"][];
+        };
+        BlobStoreInput: {
+            name: string;
+            region: string;
+            /** @enum {string} */
+            access: "private" | "public";
+            connect?: {
+                project_id: string;
+                prefix: string;
+                token?: boolean;
+            };
+        };
+        BlobStoreDelete: {
+            /** @description The store's name, then the phrase "delete my blob" */
+            confirm: string[];
+        };
+        BlobRotateInput: {
+            delay_days?: number;
+        };
+        BlobRotateResult: {
+            /** Format: date-time */
+            rotated_at: string;
+            /** Format: date-time */
+            old_token_valid_until: string | null;
+        };
+        BlobConnectionInput: {
+            project_id: string;
+            prefix: string;
+            token?: boolean;
+        };
+        BlobObject: {
+            pathname: string;
+            /** Format: int64 */
+            size: number;
+            content_type: string;
+            /** Format: date-time */
+            uploaded_at: string;
+            url: string;
+        };
+        BlobListing: {
+            prefix: string;
+            /** @description One level down, each ending in / */
+            folders: string[];
+            items: components["schemas"]["BlobObject"][];
+        };
+        BlobPutInput: {
+            pathname: string;
+            /** Format: int64 */
+            size: number;
+            content_type?: string;
+        };
+        BlobUsage: {
+            series: {
+                /** Format: int64 */
+                t: number;
+                /** Format: int64 */
+                simple: number;
+                /** Format: int64 */
+                advanced: number;
+                /** Format: int64 */
+                transfer_in: number;
+                /** Format: int64 */
+                transfer_out: number;
+            }[];
+            stores: {
+                id: string;
+                name: string;
+                /** Format: int64 */
+                size: number;
+                /** Format: int64 */
+                simple: number;
+                /** Format: int64 */
+                advanced: number;
+                /** Format: int64 */
+                transfer_in: number;
+                /** Format: int64 */
+                transfer_out: number;
+                series?: number[];
+            }[];
+        };
+        Sandbox: {
+            id: string;
+            name: string;
+            /** @description node22, python312 or ubuntu */
+            runtime: string;
+            /** @description 1, 2, 4 or 8 */
+            vcpu: number;
+            /** @description 1, 2, 4, 8 or 16; at least 1 per vCPU */
+            memory_gb: number;
+            /** @description 5, 15, 30, 60, 180 or 300 */
+            timeout_min: number;
+            /** @enum {string} */
+            status: "running" | "stopped";
+            /** @enum {string|null} */
+            stopped_reason: "requested" | "timeout" | null;
+            /** Format: date-time */
+            created_at: string;
+            created_by: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            stopped_at: string | null;
+            repo_url: string | null;
+            ref: string | null;
+            snapshot_id: string | null;
+            ports: {
+                port: number;
+                url: string;
+            }[];
+        };
+        SandboxInput: {
+            name?: string;
+            runtime?: string;
+            vcpu?: number;
+            memory_gb?: number;
+            timeout_min?: number;
+            repo_url?: string;
+            ref?: string;
+            ports?: number[];
+            snapshot_id?: string;
+        };
+        SandboxList: {
+            items: components["schemas"]["Sandbox"][];
+            /** @description Running at once, from the plan */
+            limit: number;
+            running: number;
+        };
+        Snapshot: {
+            id: string;
+            name: string;
+            sandbox_id: string;
+            sandbox_name: string;
+            /** Format: int64 */
+            size_bytes: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        SnapshotInput: {
+            name?: string;
+        };
+        SandboxLogLine: {
+            /** Format: date-time */
+            t: string;
+            /** @enum {string} */
+            stream: "stdout" | "stderr";
+            text: string;
+        };
+        SandboxUsage: {
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            from: number;
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            to: number;
+            series: {
+                /** Format: int64 */
+                t: number;
+                created: number;
+                running: number;
+            }[];
+            sandboxes: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                status: "running" | "stopped";
+                /** Format: int64 */
+                cpu_seconds: number;
+                memory_gb: number;
+                /** Format: int64 */
+                transfer_in: number;
+                /** Format: int64 */
+                transfer_out: number;
+            }[];
+        };
+        DriveRow: components["schemas"]["DiskState"] & {
+            service_env_id: string;
+            project_id: string;
+            project_name: string;
+            service_name: string;
+            environment_name: string;
+        };
+        DriveList: {
+            items: components["schemas"]["DriveRow"][];
+            /** Format: int64 */
+            provisioned_bytes: number;
+            /** Format: int64 */
+            used_bytes: number;
+            /** @description The plan's cap for one disk */
+            limit_gb: number;
+        };
+        Daemon: {
+            service_env_id: string;
+            service_name: string;
+            environment_name: string;
+            /** @enum {string} */
+            state: "running" | "degraded" | "stopped" | "building";
+            instances_running: number;
+            instances_desired: number;
+            instance_type: string | null;
+            /** Format: date-time */
+            running_since: string | null;
+            /** Format: date-time */
+            last_deploy_at: string | null;
+            last_deploy_sha: string | null;
+            restarts: number;
         };
     };
     responses: {
@@ -3602,6 +5545,2100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EventList"];
                     "text/event-stream": string;
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getOrgUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgUsage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPlatformLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformLimitsResponse"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getEdgeSummary: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+                /** @description Dimension to group by */
+                group?: "route" | "path" | "host" | "method" | "status" | "ip" | "country" | "as_name" | "ua" | "bot" | "referrer" | "router" | "cache";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeSummary"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getObservabilitySummary: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+                group?: "service" | "route" | "path" | "host" | "method" | "status" | "ip" | "country" | "as_name" | "ua" | "bot" | "referrer" | "router" | "cache";
+                limit?: number;
+                /** @description One service environment */
+                service_env?: string;
+                /** @description Every environment with this name */
+                env?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeSummary"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    runObservabilityQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueryRequest"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueryResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listNotebooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Notebook"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createNotebook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotebookInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notebook"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getNotebook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notebook"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateNotebook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotebookInput"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notebook"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteNotebook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AlertRule"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertPatch"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTraces: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+                /** @description Default spans */
+                list?: "spans" | "traces";
+                /** @description Filter text, `key:value` terms and free words */
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTrace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+                trace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trace"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTracingConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TracingConfig"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFirewallConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FwState"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    putFirewallDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FwConfigInput"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FwState"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    publishFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FwState"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    discardFirewallDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FwState"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setAttackMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttackModeInput"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FwState"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFirewallTraffic: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+                /** @description ip, country, ua, path, host, rule, as_name…; default ip */
+                group?: string;
+                /** @description Comma-separated decisions: allowed, denied, challenged, logged, rate_limited */
+                action?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FwTraffic"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getFirewallBots: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FwBots"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listFirewallAudit: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+                kind?: "rule" | "ip_block" | "bypass" | "bots" | "attack_mode" | "publish";
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FwAuditEntry"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPersistentActions: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+                type?: "rate_limit" | "rule";
+                action?: "deny" | "challenge";
+                /** @description IP or host contains */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PersistentAction"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    removePersistentAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+                action_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getCdnSummary: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdnSummary"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPurges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Purge"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    purgeCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Purge"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRedirects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Redirect"][];
+                        /** @description Plan's redirect count */
+                        limit?: number;
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRedirect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedirectInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Redirect"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    importRedirects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedirectImport"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Redirect"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateRedirect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+                redirect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedirectInput"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Redirect"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteRedirect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+                redirect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRoutingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RoutingRule"][];
+                        /** @description Plan's routing rule count */
+                        limit?: number;
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRoutingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutingRuleInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingRule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reorderRoutingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteOrder"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RoutingRule"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateRoutingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutingRuleInput"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutingRule"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteRoutingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listRoutingHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RoutingHistoryEntry"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAnalyticsConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebStatsConfig"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    putAnalyticsConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebStatsConfigInput"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebStatsConfig"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getInsightsConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebStatsConfig"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    putInsightsConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebStatsConfigInput"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebStatsConfig"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAnalytics: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+                /** @description Comma-separated `dimension:value` pairs; every one must match */
+                filter?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Analytics"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getInsights: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+                device?: "desktop" | "mobile";
+                metric?: "res" | "fcp" | "lcp" | "inp" | "cls" | "ttfb";
+                pct?: 75 | 90 | 95 | 99;
+                nav?: "all" | "hard" | "soft";
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                service_env_id: components["parameters"]["ServiceEnvId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insights"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listBlobRegions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["BlobRegion"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listBlobStores: {
+        parameters: {
+            query?: {
+                /** @description Only stores connected to this project */
+                project?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["BlobStore"][];
+                        /** @description Plan's store count */
+                        limit?: number;
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createBlobStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlobStoreInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobStore"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getBlobStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobStore"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteBlobStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlobStoreDelete"];
+            };
+        };
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    renameBlobStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobStore"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    rotateBlobCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlobRotateInput"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobRotateResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    connectBlobStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlobConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobConnection"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    disconnectBlobStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    renameBlobConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    prefix: string;
+                };
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobConnection"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listBlobs: {
+        parameters: {
+            query?: {
+                prefix?: string;
+                /** @description Name or URL contains */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobListing"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    putBlob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlobPutInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobObject"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteBlob: {
+        parameters: {
+            query: {
+                pathname: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createBlobFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    path: string;
+                };
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobObject"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getBlobUsage: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+                project?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlobUsage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listSandboxes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sandbox"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                sandbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sandbox"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                sandbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    stopSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                sandbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sandbox"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    snapshotSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                sandbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnapshotInput"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snapshot"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSandboxLogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                sandbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SandboxLogLine"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createSandboxShellTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                sandbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellTicket"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listSnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Snapshot"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSandboxUsage: {
+        parameters: {
+            query?: {
+                /** @description Start, Unix seconds (default depends on the page) */
+                from?: number;
+                /** @description End, Unix seconds (default now); must be after from, else 400 */
+                to?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxUsage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDisks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDaemons: {
+        parameters: {
+            query?: {
+                /** @description Environment name */
+                environment?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Daemon"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];

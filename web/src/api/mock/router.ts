@@ -18,6 +18,8 @@ export interface Ctx {
 type Handler = (c: Ctx) => Response | Promise<Response>;
 interface Route {
   method: string;
+  /** The pattern as registered, e.g. `/api/v1/orgs/{org}/projects/{id}`. */
+  pattern: string;
   re: RegExp;
   fn: Handler;
   delay: number;
@@ -27,8 +29,10 @@ interface Route {
 const routes: Route[] = [];
 export function route(method: string, pattern: string, fn: Handler, delay = 220) {
   const re = new RegExp("^" + pattern.replace(/\{[^}]+\}/g, "([^/]+)") + "$");
-  routes.push({ method, re, fn, delay });
+  routes.push({ method, pattern, re, fn, delay });
 }
+/** Every registered method and path template (the contract test compares them with openapi.yaml). */
+export const mockRoutes = () => routes.map((r) => ({ method: r.method, pattern: r.pattern }));
 const O = "/api/v1/orgs/{org}";
 
 route("GET", "/api/v1/me", () => json(db.me), 80);

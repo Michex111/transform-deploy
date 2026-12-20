@@ -1,58 +1,19 @@
+import type { components } from "@/api/schema";
+
+type S = components["schemas"];
 /** Distributed traces: a trace is a tree of spans; the list shows spans, or one row per trace (its root). */
 export type SpanKind = "server" | "client" | "internal" | "producer" | "consumer";
 export const SPAN_KINDS: SpanKind[] = ["server", "client", "internal", "producer", "consumer"];
 
-export interface Span {
-  trace_id: string;
-  span_id: string;
-  parent_id: string | null;
-  name: string;
-  service: string;
-  kind: SpanKind;
-  status: "ok" | "error";
-  /** Epoch milliseconds. */
-  start: number;
-  duration_ms: number;
-  attributes: Record<string, string>;
-}
-export interface Trace {
-  trace_id: string;
-  spans: Span[];
-}
+export type Span = S["Span"];
+export type Trace = S["Trace"];
 /** One row of the Traces list: the root span and what is under it. */
-export interface TraceRow {
-  trace_id: string;
-  start: number;
-  method: string;
-  route: string;
-  path: string;
-  status_code: number;
-  duration_ms: number;
-  span_count: number;
-  error: boolean;
-}
+export type TraceRow = S["TraceRow"];
 export type Facet = Record<string, number>;
-export interface TraceFacets {
-  status: Facet;
-  kind: Facet;
-  service: Facet;
-  span: Facet;
-  method: Facet;
-  route: Facet;
-  path: Facet;
-}
+export type TraceFacets = S["TraceFacets"];
 export type ListMode = "spans" | "traces";
-export interface TraceList {
-  list: ListMode;
-  total: number;
-  items: (Span | TraceRow)[];
-  facets: TraceFacets;
-}
-export interface TracingConfig {
-  endpoint: string;
-  protocol: string;
-  token: string;
-}
+export type TraceList = S["TraceList"];
+export type TracingConfig = S["TracingConfig"];
 
 /** What narrows the list. Each is a list of accepted values (empty = any). */
 export interface TraceFilters {

@@ -1,5 +1,11 @@
 # What the dashboard needs from the control plane
 
+> **The contract lives in [`control-plane/api/openapi.yaml`](../control-plane/api/openapi.yaml)**, and a readable version of
+> it, one section per area with every field, role, plan gate and a `curl` example, in
+> [`control-plane/api/API_REFERENCE.md`](../control-plane/api/API_REFERENCE.md). Every request the dashboard makes is in the
+> spec; operations tagged `planned` are the ones this server does not answer yet. This file keeps the **reasoning behind**
+> them (what each number means, what the mock invents, what the edge routers must record). Where the two differ, the spec wins.
+
 A handoff for whoever works on `control-plane/` next. The dashboard (`web/`) is built against an in-browser mock
 (`web/src/api/mock/`, run with `npm run dev:mock`). Everything the mock serves that the real API does not yet is listed
 here with the exact contract the dashboard already calls, so the work is: implement it, regenerate the types, and delete

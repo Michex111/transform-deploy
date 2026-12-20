@@ -1,3 +1,6 @@
+import type { components } from "@/api/schema";
+
+type S = components["schemas"];
 /**
  * Sandboxes: short-lived micro-VMs for running code you do not trust yet (a coding agent, AI-generated code, a script).
  * Each has a size, a runtime and a timeout; when the timeout passes it stops. A snapshot keeps a sandbox's filesystem so a later
@@ -15,52 +18,10 @@ export const MAX_PORTS = 4;
 export const runtimeLabel = (id: string) => RUNTIMES.find((r) => r.id === id)?.label ?? id;
 
 export type SandboxStatus = "running" | "stopped";
-export interface Sandbox {
-  id: string;
-  name: string;
-  runtime: string;
-  vcpu: number;
-  memory_gb: number;
-  timeout_min: number;
-  status: SandboxStatus;
-  /** Why it stopped. */
-  stopped_reason: "requested" | "timeout" | null;
-  created_at: string;
-  created_by: string;
-  expires_at: string;
-  stopped_at: string | null;
-  repo_url: string | null;
-  ref: string | null;
-  /** The snapshot it started from. */
-  snapshot_id: string | null;
-  ports: { port: number; url: string }[];
-}
-export interface Snapshot {
-  id: string;
-  name: string;
-  sandbox_id: string;
-  sandbox_name: string;
-  size_bytes: number;
-  created_at: string;
-}
-export interface SandboxLogLine {
-  t: string;
-  stream: "stdout" | "stderr";
-  text: string;
-}
-export interface NewSandbox {
-  name?: string;
-  /** Left out, these default to the snapshot's, or to Node.js 22, 2 vCPU, 4 GB and 30 minutes. */
-  runtime?: string;
-  vcpu?: number;
-  memory_gb?: number;
-  timeout_min?: number;
-  repo_url?: string;
-  ref?: string;
-  ports?: number[];
-  /** Start from a snapshot: its runtime and size are the defaults. */
-  snapshot_id?: string;
-}
+export type Sandbox = S["Sandbox"];
+export type Snapshot = S["Snapshot"];
+export type SandboxLogLine = S["SandboxLogLine"];
+export type NewSandbox = S["SandboxInput"];
 
 export const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
 export const nameError = (n: string) => (n === "" || NAME.test(n) ? undefined : "Use up to 32 letters, numbers, - and _, starting with a letter or number.");
