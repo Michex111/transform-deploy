@@ -84,6 +84,9 @@ const PROFILES: Record<string, Profile> = {
 };
 const GENERIC: Profile = { host: "svc.acme.example", rate: [1, 4], routes: [{ route: "/", sample: ["/"], weight: 1, ms: 25, cacheable: true }] };
 
+// A small pool of clients, a few much busier than the rest, so "top IPs" has something to rank.
+const IPS = Array.from({ length: 24 }, (_, i) => `${[54, 18, 34, 82, 151, 91][i % 6]}.${(i * 37 + 11) % 255}.${(i * 91 + 5) % 255}.${1 + ((i * 53) % 250)}`);
+const IP_W = IPS.map((_, i) => 100 / (i + 1));
 const COUNTRIES = ["US", "DE", "GB", "IN", "FR", "BR", "JP", "CA"] as const;
 const COUNTRY_W = [40, 18, 13, 12, 8, 4, 3, 2];
 const ASNS = [
@@ -135,7 +138,7 @@ export function edgeSamples(seId: string, from: number, to: number, now = Date.n
         bytes_in: 300 + Math.floor(r() * 900),
         bytes_out: Math.floor((rt.cacheable ? 18_000 : 2_400) * (0.3 + r() * 1.4)),
         cache,
-        ip: `${pick(r, [54, 18, 34, 203, 82, 151])}.${Math.floor(r() * 255)}.${Math.floor(r() * 255)}.${1 + Math.floor(r() * 250)}`,
+        ip: bot ? (bot.name === "Googlebot" ? "66.249.66.1" : bot.name === "ai_scraper" ? "203.0.113.7" : "198.51.100.23") : pick(r, IPS, IP_W),
         country: pick(r, COUNTRIES, COUNTRY_W),
         asn,
         as_name,

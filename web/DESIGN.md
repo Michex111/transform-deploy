@@ -257,3 +257,19 @@ Planned in `PLATFORM_PLAN.md`; the pages arrive in phases 13 to 20. Phase 12 add
   for an error); picking a span shows its attributes.
 - **Mock:** time is cut into 10-second slots and a trace is a pure function of (service environment, slot), so ids are stable
   across ranges and a trace id is enough to rebuild it (`api/mock/traces.ts`).
+
+## Firewall (phase 15)
+
+- **Staged, not saved.** Every edit saves to a draft (`useFw().stage(edit)`) and the header shows "Review Changes (n)" with the
+  floating reminder and review dialog from `StagedChanges`; Publish is admin-only. `stage` runs one change after another, each
+  from the latest draft, so two quick clicks both land (a fast second click used to overwrite the first).
+- **One header on every firewall page** (`FwHeader`): Review Changes, Add New (with `used / limit` per kind and the locked
+  System Bypass under "Upgrade to Pro" on a plan without it) and a `···` menu (Configure Rules, Audit Log, Enable Attack Mode).
+- **Dialogs live in the URL**, on the Rules page: `?rule=new|<id>` (with `kind=ratelimit`, `attr=`, `value=` to prefill),
+  `?ip=new|<id>`, `?bypass=new|<id>`. Traffic and bot rows open them with the value filled, so "add a rule for this IP" is one
+  click.
+- **Rule editor** reuses `ConditionBuilder` and `ActionBuilder` with the schema in `lib/firewall.ts` (`FW_ATTRS`,
+  `FW_ACTIONS`); `ruleError` is the same check the mock server runs, so a rule the editor accepts is one the server takes.
+- **Attack Mode** is the one thing that is *not* staged: it asks for a duration (or until turned off), applies at once and
+  shows a banner on the Overview.
+- Pages: `features/firewall/` (`overview`, `rules`, `activity` for audit, traffic, bots and persistent actions, `shared`).

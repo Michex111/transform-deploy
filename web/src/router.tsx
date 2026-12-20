@@ -34,6 +34,7 @@ import type { MetricsSearch } from "@/lib/metrics";
 import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
 import { MetricsChartPage } from "@/features/metrics/chart-page";
 import { NotebookPage } from "@/features/observability/notebooks";
+import { FIREWALL_PAGES } from "@/features/firewall/pages";
 import { OBSERVABILITY_PAGES } from "@/features/observability/pages";
 import { TracesPage } from "@/features/traces/traces";
 import { RouteDetailPage } from "@/features/observability/resources";
@@ -176,7 +177,7 @@ const placeholders = (parent: AnyRoute, scope: "org" | "service", panels: { id: 
     if (!here) continue;
     for (const l of spec.links) {
       if (!("to" in l) || (l.scopes && !l.scopes.includes(scope))) continue;
-      out.push(createRoute({ getParentRoute: () => parent, path: l.to ? `${spec.area}/${l.to}` : spec.area, staticData: { title: l.to ? l.label : spec.title, panel: id, ...(l.to ? { crumb: [spec.title, l.label] } : {}) }, component: ((id === "observability" ? OBSERVABILITY_PAGES[l.to] : undefined) ?? PlaceholderPage) as () => ReactElement, ...(id === "observability" && l.to === "instances" ? { validateSearch: instanceSearch } : {}) }));
+      out.push(createRoute({ getParentRoute: () => parent, path: l.to ? `${spec.area}/${l.to}` : spec.area, staticData: { title: l.to ? l.label : spec.title, panel: id, ...(l.to ? { crumb: [spec.title, l.label] } : {}) }, component: ((id === "observability" ? OBSERVABILITY_PAGES[l.to] : id === "firewall" ? FIREWALL_PAGES[l.to] : undefined) ?? PlaceholderPage) as () => ReactElement, ...(id === "observability" && l.to === "instances" ? { validateSearch: instanceSearch } : {}) }));
     }
   }
   for (const [path, title] of plain) out.push(createRoute({ getParentRoute: () => parent, path, staticData: { title }, component: PlaceholderPage }));

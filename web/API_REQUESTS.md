@@ -243,7 +243,42 @@ phases that make those resources.
 - The "View logs for this trace" button opens Logs with `since`/`until` set to the trace's window (a second either side);
   linking spans to log lines by trace id would be better and needs the log lines to carry it.
 
-### 6.6 Not planned yet, listed so nobody is surprised
+### 6.6 Firewall (phase 15): `/api/v1/orgs/{org}/service-envs/{id}/firewall/...`
+
+Changes are **staged**: the dashboard edits a draft and nothing is enforced until it is published.
+
+| Endpoint | Role | Body / query | Answer |
+|---|---|---|---|
+| `GET config` | viewer | | `{live, draft, changes[{id, text, at}], attack{enabled, until}}`. `changes` is the difference between live and draft, as sentences; the server writes them, so the review dialog and the audit log agree. |
+| `PUT config` | developer | `{config}` | Replaces the draft; answers like `GET config`. Validates rules, addresses and plan limits (below): 400 for a bad rule or address, 409 over a limit. |
+| `POST publish` | admin | | Draft becomes live; each change goes in the firewall audit log, plus one "published N changes" entry; also an org audit entry `firewall.publish`. 409 if there is nothing to publish. |
+| `POST discard` | developer | | Draft is reset to live. |
+| `PUT attack-mode` | admin | `{enabled, hours}` (`hours` 1, 6, 24, or 0 = until turned off) | **Not staged**: applies at once. Every visitor is challenged until it ends. |
+| `GET traffic` | viewer | `from, to, group=ip\|ua\|path\|host\|as_name\|country\|rule, action=denied,…` | `{series[{t, allowed, denied, challenged, logged, rate_limited}], totals, groups[{key, count, series[12]}]}`. |
+| `GET bots` | viewer | `from, to` | `{total, bot_requests, series, verified[], unknown[]}` (each bot: name, category, count, series[12]). |
+| `GET audit` | viewer | `from, to, kind?` | `{items[{id, at, actor, kind, text}]}`; kinds `rule, ip_block, bypass, bots, attack_mode, publish`. |
+| `GET persistent-actions`, `DELETE persistent-actions/{id}` | viewer, developer | `from, to, type?, action?, q?` | Clients kept denied or challenged after a rate limit or rule: `{id, type, action, host, ip, start, end, requests}`. |
+
+- **Configuration** (`FwConfig`, `web/src/lib/firewall.ts`): `rules[]` (`{id, name, description, conditions, action{action,
+  params}, enabled}`, evaluated top to bottom), `ip_blocks[]` and `bypasses[]` (`{id, ip, host, note}`; `ip` is IPv4 or CIDR
+  from /8, `host` is `*`, a hostname or `*.domain`), `bots{protection: off|log|challenge, ai: allow|log|deny}`,
+  `known_bad_bots: off|log|deny`.
+- **Conditions** are ORed groups of ANDed `{attr, op, value, key?}` over `path, raw_path, method, ua, header, query, cookie,
+  host, env, ip, protocol, scheme, country, bot_name, bot_category`, with the operators of 6.4.
+- **Actions** and their `params`: `log`, `deny`, `challenge`, `bypass`; `ratelimit` (`requests`, `window` seconds 1 to 86400,
+  `key` ip|ip_path|header, `then` deny|log, optional `persist` minutes: creates a persistent action); `redirect`
+  (`location` starting with http://, https:// or /, `status` 301|302|307|308).
+- **Order the routers apply things in:** system mitigations and bypasses, Attack Mode, IP blocks, custom rules (first
+  terminal action wins; `log` does not end it), bot management, managed rulesets. The dashboard's Execution Order sheet shows
+  this, so it has to be true.
+- **Plan limits** (6.2 `limits.firewall`): custom rules (every rule except rate limits), `rate_limits`, `ip_blocks`,
+  `bypasses` (0 on Hobby: the control shows "Upgrade to Pro"). The `PUT` is refused over them.
+- **Each request needs a recorded decision** (action and the rule that made it) for traffic, rule hit counts and bot views;
+  the mock decides after the fact with `decide()` in `web/src/api/mock/firewall.ts`, which is a readable spec of the order above.
+- **Not built:** alerts (the Overview card is disabled), the OWASP ruleset (shown as "Coming soon"), AI rule generation
+  (disabled), drag-to-reorder (rules have up/down buttons instead), IPv6 addresses, the Traffic page's "Add filter".
+
+### 6.7 Not planned yet, listed so nobody is surprised
 
 Staged firewall configuration with publish and discard, cache purge, redirects and routing rules, a vitals beacon, OTLP
 ingest for traces, blob stores, and sandbox machines (on top of `internal/microvm`). Each is described in the phase that

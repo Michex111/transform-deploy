@@ -484,6 +484,7 @@ Every phase follows the same pattern:
   - Opening a trace shows its spans in order.
 
 ### Phase 15: Firewall
+- **Built** as planned except: no alerts card content, no OWASP ruleset (listed as "Coming soon"), up/down buttons instead of drag to reorder, no "Add filter" on Traffic, and the extra time-range gating follows the plan limits.
 - **Panel:** `firewall`.
 - **Pages:** Overview, Rules (all five sections), the rule editor dialog, Audit Log, Bot Management (with the configure sheet), Traffic, Persistent Actions, and the Execution Order sheet.
 - **Behaviour:**
