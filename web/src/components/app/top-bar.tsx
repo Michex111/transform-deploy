@@ -91,6 +91,18 @@ export function TopBar({ collapsed, onToggle, onOpenMobile }: { collapsed: boole
             )}
           </nav>
         </>
+      ) : Array.isArray(staticData?.crumb) ? (
+        <>
+          {projectId && <span aria-hidden className="hidden text-faint md:inline">/</span>}
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 md:flex">
+            {staticData.crumb.map((c, i, all) => (
+              <span key={c} className="flex items-center gap-2">
+                {i > 0 && <span aria-hidden className="text-faint">/</span>}
+                <span aria-current={i === all.length - 1 ? "page" : undefined} className={i === all.length - 1 ? "font-medium tracking-[var(--tracking-ui)]" : "text-muted"}>{c}</span>
+              </span>
+            ))}
+          </nav>
+        </>
       ) : (
         <div className="pointer-events-none absolute inset-x-0 hidden justify-center md:flex">
           <h2 className="font-medium tracking-[var(--tracking-ui)]">{staticData?.title}</h2>

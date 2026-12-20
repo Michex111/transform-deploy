@@ -7,6 +7,8 @@
  * `localStorage.mock_no_usage = "1"` makes the usage endpoint answer 404, like a control plane that doesn't serve it yet.
  */
 import "./org";
+import "./edge";
+import "./platform";
 export { MOCK, MOCK_SESSION_KEY, mockFetch, mockFollowLogs, mockLiveBuild, route } from "./router";
 export { resetMock, mockBuildLines, setMockRole, getMockRole } from "./data";
 export { mockFollowEvents } from "./org";

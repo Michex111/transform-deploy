@@ -25,5 +25,9 @@ export const paths = {
   domains: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/domains`,
   connect: (o: string, p: string, s: string) => `/${o}/p/${p}/s/${s}/connect`,
   serviceSettings: (o: string, p: string, s: string, page: "" | "runtime" | "environment" | "advanced" = "") => `/${o}/p/${p}/s/${s}/settings${page ? `/${page}` : ""}`,
+  /** Pages of the platform areas (observability, stores, sandboxes, drives, daemons, firewall, cdn…) at each scope. */
+  orgArea: (o: string, area: string, sub = "") => `/${o}/${area}${sub ? `/${sub}` : ""}`,
+  projectArea: (o: string, p: string, area: string, sub = "") => `/${o}/p/${p}/${area}${sub ? `/${sub}` : ""}`,
+  serviceArea: (o: string, p: string, s: string, area: string, sub = "") => `/${o}/p/${p}/s/${s}/${area}${sub ? `/${sub}` : ""}`,
   metricsChart: (o: string, p: string, s: string, chart: string) => `/${o}/p/${p}/s/${s}/metrics/${chart}`,
 } as const;

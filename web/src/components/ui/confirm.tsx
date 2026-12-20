@@ -5,19 +5,21 @@ import { Input } from "./input";
 
 /**
  * A confirmation dialog. With `requireText` the confirm button stays disabled until that exact text is typed
- * (used for destructive actions such as deleting a service). `onConfirm` may return a promise.
+ * (used for destructive actions such as deleting a service). Give a list to ask for several phrases, each in its own field
+ * (deleting a store asks for its name and "delete my blob"). `onConfirm` may return a promise.
  */
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = "Confirm", tone = "default", requireText, onConfirm }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: ReactNode; confirmLabel?: string; tone?: "default" | "danger"; requireText?: string; onConfirm: () => void | Promise<unknown> }) {
-  const [typed, setTyped] = useState("");
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = "Confirm", tone = "default", requireText, onConfirm }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: ReactNode; confirmLabel?: string; tone?: "default" | "danger"; requireText?: string | string[]; onConfirm: () => void | Promise<unknown> }) {
+  const phrases = requireText === undefined ? [] : Array.isArray(requireText) ? requireText : [requireText];
+  const [typed, setTyped] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
     if (open) {
-      setTyped("");
+      setTyped([]);
       setError(undefined);
     }
   }, [open]);
-  const ok = !requireText || typed === requireText;
+  const ok = phrases.every((p, i) => typed[i] === p);
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -26,14 +28,14 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
         <Dialog.Content className="fixed left-1/2 top-[22vh] z-50 w-[min(440px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-6 shadow-popover outline-none">
           <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">{title}</Dialog.Title>
           {description && <Dialog.Description className="mt-2 text-muted">{description}</Dialog.Description>}
-          {requireText && (
-            <div className="mt-4">
+          {phrases.map((p, i) => (
+            <div key={p} className="mt-4">
               <label className="mb-1.5 block text-muted">
-                Type <span className="font-mono text-fg">{requireText}</span> to continue
+                Type <span className="font-mono text-fg">{p}</span> to continue
               </label>
-              <Input aria-label={`Type ${requireText} to confirm`} value={typed} onChange={(e) => setTyped(e.target.value)} className="font-mono" />
+              <Input aria-label={`Type ${p} to confirm`} value={typed[i] ?? ""} onChange={(e) => setTyped(phrases.map((_, j) => (j === i ? e.target.value : (typed[j] ?? ""))))} className="font-mono" />
             </div>
-          )}
+          ))}
           {error && <div role="alert" className="mt-4 rounded-md bg-red/10 p-3 text-red">{error}</div>}
           <div className="mt-6 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>

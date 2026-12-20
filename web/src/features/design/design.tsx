@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/app/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PlatformShowcase } from "./platform-showcase";
 
 const LINES: LogLine[] = [
   { time: "15:03:42.094", text: "Running build in builder-1" },
@@ -46,6 +47,7 @@ export function DesignPage() {
         <div className="flex gap-2">
           <Button variant="primary">Deploy</Button><Button>Logs</Button><Button variant="ghost">Cancel</Button><Button variant="danger">Delete</Button>
         </div>
+        <PlatformShowcase />
       </main>
     </div>
   );

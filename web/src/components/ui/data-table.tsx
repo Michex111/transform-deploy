@@ -13,7 +13,7 @@ export interface Column<T> {
 }
 
 /** A table card: sortable headers (up/down chevrons), 48px rows, skeleton rows while loading, an empty slot. */
-export function DataTable<T>({ columns, rows, getKey, loading, empty, onRowClick }: { columns: Column<T>[]; rows: T[]; getKey: (r: T) => string; loading?: boolean; empty?: ReactNode; onRowClick?: (r: T) => void }) {
+export function DataTable<T>({ columns, rows, getKey, loading, empty, onRowClick, bare }: { columns: Column<T>[]; rows: T[]; getKey: (r: T) => string; loading?: boolean; empty?: ReactNode; onRowClick?: (r: T) => void; /** No card around it (it sits inside another card). */ bare?: boolean }) {
   const [sort, setSort] = useState<{ id: string; dir: 1 | -1 } | null>(null);
   const sorted = useMemo(() => {
     const col = columns.find((c) => c.id === sort?.id);
@@ -23,7 +23,7 @@ export function DataTable<T>({ columns, rows, getKey, loading, empty, onRowClick
   }, [rows, sort, columns]);
 
   return (
-    <div className="overflow-x-auto rounded-md bg-surface shadow-card">
+    <div className={cn("overflow-x-auto", !bare && "rounded-md bg-surface shadow-card")}>
       <table className="w-full min-w-max border-collapse text-left">
         <thead>
           <tr className="border-b border-line text-muted">

@@ -28,7 +28,7 @@ describe("sidebar", () => {
   it("lists the pages of the scope in the URL", async () => {
     open("/acme");
     await screen.findByRole("heading", { level: 1, name: "Projects" });
-    expect(within(mainNav()).getAllByRole("link").map((a) => a.textContent)).toEqual(["Projects", "Activity", "Members", "Usage", "Audit log", "Settings"]);
+    expect(within(mainNav()).getAllByRole("link").map((a) => a.textContent)).toEqual(["Projects", "Activity", "Observability", "Storage", "Sandboxes", "Drives", "Members", "Usage", "Audit log", "Settings"]);
   });
 
   it("drills into the Logs panel on the logs page, and Back returns to the list without changing the URL", async () => {

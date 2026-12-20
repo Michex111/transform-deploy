@@ -145,7 +145,52 @@ dashboard at the place named.
 | Domains | `DELETE /domains/{id}` returns `204` and refuses the platform name with a `409` problem | `api/org.ts`, `features/domains/domains.tsx` |
 | Settings | Keys starting `run.` are shown on Runtime, the rest on General; `file` holds what transform.yaml says when an override replaces it; a save on a deployed service returns a `push_id` | `features/service-settings/` |
 | Service lifecycle | `suspend` and `resume` need developer, `DELETE` and `restore` admin; `GET .../service-envs?include_deleted=true` lists deleted ones | `api/service.ts`, `api/hooks.ts` |
+| Platform pages (phase 12) | The mock serves two endpoints that do not exist yet; both are described in section 6 | `api/platform.ts`, `api/mock/edge.ts`, `api/mock/platform.ts` |
 | Settings change in the mock | adds a deployment with trigger `env_change`; the real one starts a push | `api/mock/service.ts` only |
 
 Things only the mock does: the canned shell (`api/mock/shell.ts`), a custom domain that verifies on the second check, the disk
 and domain seeds, and a log line grid that makes paging and following agree.
+
+## 6. Platform areas (phase 12 onward): what the mock invents
+
+The platform pages (observability, traces, firewall, CDN, analytics, speed insights, storage, sandboxes) are planned in
+`web/PLATFORM_PLAN.md`. Phase 12 added the shared pieces and two mock endpoints. Neither is in `openapi.yaml`; the dashboard
+asks for them as below. Each later phase appends its own endpoints to this section.
+
+### 6.1 Edge request summary: `GET /api/v1/orgs/{org}/service-envs/{id}/edge/summary`
+
+What the edge routers saw for one service environment, for the charts and tables of observability, firewall traffic, CDN
+and analytics. The routers already count requests per minute for `metricstore`; this needs the per-request fields below to
+be kept (sampled is fine) and aggregated.
+
+Query: `from`, `to` (epoch seconds), `group` (one of `route`, `path`, `host`, `method`, `status`, `ip`, `country`, `as_name`,
+`ua`, `bot`, `referrer`, `router`, `cache`), `limit` (default 50, at most 200). A bad `group` or `to <= from` is a `400`.
+
+Reply:
+
+```json
+{
+  "from": 0, "to": 0, "step": 60, "total": 0,
+  "series": [{ "t": 0, "requests": 0, "s2xx": 0, "s3xx": 0, "s4xx": 0, "s5xx": 0, "hit": 0, "miss": 0, "bypass": 0, "bytes_out": 0 }],
+  "group": "route",
+  "groups": [{ "key": "/v1/orders", "requests": 0, "errors": 0, "cached": 0, "p75_ms": 0, "series": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }]
+}
+```
+
+Per request the router would record: time, host, path, the route pattern that matched, method, status, latency, bytes in and
+out, cache result (`HIT`, `MISS`, `BYPASS`), client IP, country, AS number and name, user agent, bot name and category, referrer
+and which router answered. A client IP should be stored hashed or truncated unless the firewall needs it; say which.
+
+### 6.2 What a plan includes: `GET /api/v1/orgs/{org}/platform-limits`
+
+`{ "plan": "team", "limits": { ... } }`. The dashboard shows `used / limit` and locks what a plan lacks (time ranges past
+12 hours, notebooks, alerts, redirects, analytics, speed insights). The fields it reads are in `PlatformLimits`
+(`web/src/api/platform.ts`): firewall rule, rate-limit, IP-block and bypass counts; routing rules; redirects; notebooks; alerts;
+blob stores; sandboxes; `pro_ranges`; `observability_plus`; `analytics`; `speed_insights`. These could instead be new keys of
+the existing plan `limits`; the mock keeps them apart so the generated types do not change.
+
+### 6.3 Not planned yet, listed so nobody is surprised
+
+Staged firewall configuration with publish and discard, cache purge, redirects and routing rules, a vitals beacon, OTLP
+ingest for traces, blob stores, and sandbox machines (on top of `internal/microvm`). Each is described in the phase that
+builds its page.

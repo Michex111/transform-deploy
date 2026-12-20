@@ -1,11 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, createRoute, createRouter, Link, Outlet, redirect, type RouterHistory } from "@tanstack/react-router";
+import { createRootRouteWithContext, createRoute, createRouter, Link, Outlet, redirect, type AnyRoute, type RouterHistory } from "@tanstack/react-router";
 import { FileQuestion } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { meQuery } from "@/api/hooks";
 import { AppShell } from "@/components/app/app-shell";
 import { EmptyState } from "@/components/app/empty-state";
 import type { PanelId } from "@/components/app/sidebar/nav";
+import { PLATFORM_PANELS, type PanelSpec } from "@/components/app/sidebar/platform";
+import { PlaceholderPage } from "@/features/platform/placeholder";
 import { Button } from "@/components/ui/button";
 import { LoginPage, SignupPage } from "@/features/auth/auth";
 import { ActivityPage } from "@/features/activity/activity";
@@ -154,11 +156,33 @@ const svcSettingsRuntime = createRoute({ getParentRoute: () => svcSettings, path
 const svcSettingsEnvironment = createRoute({ getParentRoute: () => svcSettings, path: "environment", staticData: svcPanel, component: ServiceEnvironmentPage });
 const svcSettingsAdvanced = createRoute({ getParentRoute: () => svcSettings, path: "advanced", staticData: svcPanel, component: ServiceAdvancedPage });
 
+/**
+ * Routes for a platform area whose pages are not built yet: one per row of its panel (and any plain pages), so the sidebar,
+ * the URLs and the top-bar crumbs work from the start. Later phases swap each `PlaceholderPage` for the real component.
+ */
+const placeholders = (parent: AnyRoute, scope: "org" | "service", panels: { id: PanelId; spec: PanelSpec }[], plain: [path: string, title: string][] = []): AnyRoute[] => {
+  const out: AnyRoute[] = [];
+  for (const { id, spec } of panels) {
+    const here = spec.base === "org" ? scope === "org" : spec.base === "service" ? scope === "service" : true;
+    if (!here) continue;
+    for (const l of spec.links) {
+      if (!("to" in l) || (l.scopes && !l.scopes.includes(scope))) continue;
+      out.push(createRoute({ getParentRoute: () => parent, path: l.to ? `${spec.area}/${l.to}` : spec.area, staticData: { title: l.to ? l.label : spec.title, panel: id, ...(l.to ? { crumb: [spec.title, l.label] } : {}) }, component: PlaceholderPage }));
+    }
+  }
+  for (const [path, title] of plain) out.push(createRoute({ getParentRoute: () => parent, path, staticData: { title }, component: PlaceholderPage }));
+  return out;
+};
+const platformPanels = (Object.entries(PLATFORM_PANELS) as [PanelId, PanelSpec][]).map(([id, spec]) => ({ id, spec }));
+const orgPlatform = placeholders(org, "org", platformPanels, [["stores", "Storage"], ["drives", "Drives"]]);
+const projectPlatform = placeholders(project, "org", [], [["stores", "Storage"], ["daemons", "Daemons"]]);
+const servicePlatform = placeholders(service, "service", platformPanels, [["traces", "Traces"], ["analytics", "Analytics"], ["speed-insights", "Speed Insights"]]);
+
 const tree = root.addChildren([
   login,
   signup,
   design,
-  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, projectActivity, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced])])])])]),
+  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, ...orgPlatform, project.addChildren([overview, projectActivity, ...projectPlatform, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced]), ...servicePlatform])])])]),
 ]);
 
 export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", history });
@@ -171,6 +195,7 @@ declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
     title?: string;
     panel?: PanelId;
-    crumb?: "deployment";
+    /** `"deployment"` for the deployment pages; a list of names (`["Firewall","Rules"]`) shows `Firewall / Rules` in the top bar. */
+    crumb?: "deployment" | string[];
   }
 }

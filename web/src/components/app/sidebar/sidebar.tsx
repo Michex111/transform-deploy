@@ -8,8 +8,25 @@ import { useRole } from "@/lib/roles";
 import { LogsPanel } from "./panels/logs-panel";
 import { MetricsPanel } from "./panels/metrics-panel";
 import { OrgSettingsPanel, ProjectSettingsPanel, ServiceSettingsPanel } from "./panels/links-panel";
+import { PlatformPanel } from "./panels/platform-panel";
 
-const PANELS: Record<PanelId, ComponentType<{ onBack: () => void }>> = { logs: LogsPanel, metrics: MetricsPanel, "org-settings": OrgSettingsPanel, "project-settings": ProjectSettingsPanel, "service-settings": ServiceSettingsPanel };
+interface PanelProps {
+  onBack: () => void;
+  /** Push a nested panel (a row with a chevron inside a panel). */
+  onOpen: (p: PanelId) => void;
+}
+const platform = (id: PanelId) => (p: PanelProps) => <PlatformPanel id={id} {...p} />;
+const PANELS: Record<PanelId, ComponentType<PanelProps>> = {
+  logs: LogsPanel,
+  metrics: MetricsPanel,
+  "org-settings": OrgSettingsPanel,
+  "project-settings": ProjectSettingsPanel,
+  "service-settings": ServiceSettingsPanel,
+  observability: platform("observability"),
+  firewall: platform("firewall"),
+  cdn: platform("cdn"),
+  sandboxes: platform("sandboxes"),
+};
 
 const rowCls = "flex h-9 items-center gap-3 rounded-md px-2 tracking-[var(--tracking-ui)] hover:bg-hover data-[active]:bg-active data-[active]:font-medium [&_svg]:size-4 [&_svg]:text-muted";
 
@@ -17,16 +34,18 @@ const rowCls = "flex h-9 items-center gap-3 rounded-md px-2 tracking-[var(--trac
  * The navigation stack. The root list shows the pages of the current scope (org, project or service); a row with a chevron
  * owns a panel. On a page that has a panel the sidebar slides to it; Back slides to the root list without touching the URL
  * (the page stays highlighted, with its chevron); clicking the row slides back in; any navigation re-syncs to the new page.
+ * A panel can open a nested panel; Back then pops one level instead of going to the root list.
  */
 export function SidebarNav() {
   const params = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string };
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const pagePanel = useMatches({ select: (ms) => ms[ms.length - 1]?.staticData?.panel }) as PanelId | undefined;
-  const [view, setView] = useState<"root" | PanelId>(pagePanel ?? "root");
+  const [trail, setTrail] = useState<PanelId[]>(pagePanel ? [pagePanel] : []); // the open panels, outermost first; empty = the root list
   const [shown, setShown] = useState<PanelId | undefined>(pagePanel); // keeps the panel rendered while it slides out
+  const view = trail.length ? "panel" : "root";
 
   useEffect(() => {
-    setView(pagePanel ?? "root");
+    setTrail(pagePanel ? [pagePanel] : []);
     if (pagePanel) setShown(pagePanel);
   }, [pagePanel, pathname]);
 
@@ -40,8 +59,17 @@ export function SidebarNav() {
   const open = (it: NavItem) => {
     if (it.panel) {
       setShown(it.panel);
-      setView(it.panel);
+      setTrail([it.panel]);
     }
+  };
+  const back = () => {
+    const next = trail.slice(0, -1);
+    setTrail(next);
+    if (next.length) setShown(next[next.length - 1]);
+  };
+  const push = (p: PanelId) => {
+    setShown(p);
+    setTrail([...trail, p]);
   };
 
   return (
@@ -60,7 +88,7 @@ export function SidebarNav() {
           ))}
         </nav>
         <div aria-label="Panel" inert={view === "root"} className="h-full w-1/2 overflow-auto px-3 py-3">
-          {Panel && <Panel onBack={() => setView("root")} />}
+          {Panel && <Panel onBack={back} onOpen={push} />}
         </div>
       </div>
     </div>

@@ -205,3 +205,23 @@ The pass-3 notes above are what we studied; this is what `web/` implements, so t
 - A page that can be reached by a role that cannot act shows the controls disabled or hidden, never an error after the click.
 - Both themes are tokens in `src/styles/tokens.css`; a terminal and charts use the tokens, a terminal is always dark.
 - Test every page with the mock (`tests/<area>/`); `openApp(path, role?, setup?)` renders the whole app signed in.
+
+## Platform areas (phase 12): shared pieces
+
+Planned in `PLATFORM_PLAN.md`; the pages arrive in phases 13 to 20. Phase 12 added what they share:
+
+- **Sidebar.** `sidebar/platform.ts` holds one table of panel rows (`PLATFORM_PANELS`): pages, muted section headings, outside
+  links (↗) and nested panels. `panels/platform-panel.tsx` draws any of them, and `router.tsx` makes a route per row from the
+  same table, so a row cannot exist without a page. `SidebarNav` keeps a trail of open panels: a nested panel pushes, Back pops.
+  Until a phase builds a page it shows `features/platform/placeholder.tsx`.
+- **Top-bar crumb.** A route's `staticData.crumb` can be a list (`["Firewall", "Rules"]`); the bar shows `Firewall / Rules`.
+  A panel's own overview has no crumb and shows its name.
+- **Controls.** `time-range.tsx` (range in the URL as `?range=`, plan-locked options under their heading, custom range),
+  `env-select.tsx`, `staged-changes.tsx` (Review Changes, reminder card, review dialog), `upsell-banner.tsx`.
+- **Cards.** `chart-card.tsx` gained legend toggles, Explore query and ⤢; `stat-strip.tsx`, `bar-list.tsx`, `top-n-card.tsx`,
+  `resource-table.tsx` (search, group-by, paging, drill-down rows; `PillCell` for number-and-trend cells).
+- **Code.** `code-tabs.tsx` and `steps.tsx` for the numbered "get started" columns.
+- **Rules.** `lib/conditions.ts` (attributes, operators, actions, validation) and `condition-builder.tsx` serve the firewall
+  and CDN rule editors. `ConfirmDialog` accepts a list for `requireText` (delete a store: its name, then "delete my blob").
+- **Mock.** `api/mock/edge.ts` makes repeatable edge traffic and serves `edge/summary`; `api/mock/platform.ts` serves what each
+  plan includes. See `API_REQUESTS.md` section 6.
