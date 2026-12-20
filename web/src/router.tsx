@@ -36,6 +36,8 @@ import { MetricsChartPage } from "@/features/metrics/chart-page";
 import { NotebookPage } from "@/features/observability/notebooks";
 import { AnalyticsPage } from "@/features/analytics/analytics";
 import { CDN_PAGES, CDN_SUBPAGES } from "@/features/cdn/pages";
+import { DaemonsPage } from "@/features/drives/daemons";
+import { DrivesPage } from "@/features/drives/drives";
 import { SandboxDetail } from "@/features/sandboxes/detail";
 import { SandboxesOverview } from "@/features/sandboxes/overview";
 import { SandboxSnapshots } from "@/features/sandboxes/snapshots";
@@ -200,8 +202,8 @@ const storeRoutes = (parent: AnyRoute): AnyRoute[] => [
     createRoute({ getParentRoute: () => parent, path: `stores/blob/$sid${sub}`, staticData: { title: "Storage", panel: "store", crumb: ["Storage", "Blob"] }, component: component as () => ReactElement }),
   ),
 ];
-const orgPlatform = [...placeholders(org, "org", platformPanels, [["drives", "Drives"]]), sandboxDetail(org), ...storeRoutes(org), notebookDetail(org)];
-const projectPlatform = [...placeholders(project, "org", [], [["daemons", "Daemons"]]), createRoute({ getParentRoute: () => project, path: "stores", staticData: { title: "Storage" }, component: StoresPage })];
+const orgPlatform = [...placeholders(org, "org", platformPanels), createRoute({ getParentRoute: () => org, path: "drives", staticData: { title: "Drives" }, component: DrivesPage }), sandboxDetail(org), ...storeRoutes(org), notebookDetail(org)];
+const projectPlatform = [createRoute({ getParentRoute: () => project, path: "daemons", staticData: { title: "Daemons" }, component: DaemonsPage }), createRoute({ getParentRoute: () => project, path: "stores", staticData: { title: "Storage" }, component: StoresPage })];
 const cdnSubpages: AnyRoute[] = CDN_SUBPAGES.map((c) => createRoute({ getParentRoute: () => service, path: `cdn/${c.path}`, staticData: { title: c.crumb[c.crumb.length - 1]!, panel: "cdn", crumb: c.crumb }, component: c.component as () => ReactElement }));
 const analyticsRoute = createRoute({ getParentRoute: () => service, path: "analytics", staticData: { title: "Analytics" }, component: AnalyticsPage });
 const insightsRoute = createRoute({ getParentRoute: () => service, path: "speed-insights", staticData: { title: "Speed Insights" }, component: SpeedInsightsPage });

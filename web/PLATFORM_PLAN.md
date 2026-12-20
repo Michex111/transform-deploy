@@ -566,6 +566,7 @@ Every phase follows the same pattern:
   - Stop changes the status.
 
 ### Phase 20: Drives, Daemons, docs
+- **Built** as planned except: Daemons has no time range (restarts are lifetime counts), and Drives rows link to the Disk page instead of editing there. `API_REQUESTS.md` section 6.11 to 6.13 and `DESIGN.md` hold the docs. All twenty phases are done.
 - **Pages:** Drives (org) and Daemons (project) as described in §3.9.
 - **Mock:** `GET /orgs/$org/disks`. Daemons is derived from service-envs and instances.
 - **Docs:**

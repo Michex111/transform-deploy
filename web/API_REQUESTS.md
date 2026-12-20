@@ -400,8 +400,42 @@ passes. The control plane's `internal/microvm` (Firecracker) already runs builds
 - **Not built:** Drives for sandboxes, the CLI (`transform sandbox …`; the page shows its commands), per-sandbox environment
   variables, extending a timeout, and a "Copy Prompt for Agent" button.
 
-### 6.11 Not planned yet, listed so nobody is surprised
+### 6.11 Drives and Daemons (phase 20): `/api/v1/orgs/{org}/...`
 
-Staged firewall configuration with publish and discard, cache purge, redirects and routing rules, a vitals beacon, OTLP
-ingest for traces, blob stores, and sandbox machines (on top of `internal/microvm`). Each is described in the phase that
-builds its page.
+Neither has a resource of its own. Both are views over what the control plane already knows about services.
+
+| Endpoint | Role | Query | Answer |
+|---|---|---|---|
+| `GET disks` | viewer | | `{items[DriveRow], provisioned_bytes, used_bytes, limit_gb}`: the disk of every service env in the organization that ever had one. `DriveRow` is the existing `DiskState` plus `service_env_id, project_id, project_name, service_name, environment_name`. Deleted disks are listed but not counted in the totals. `limit_gb` is the plan's `disk_max_gb` for one disk. |
+| `GET projects/{project}/daemons` | viewer | `environment?` | `{items[Daemon]}`: the project's active container services (static sites are left out). 404 for an unknown project. |
+
+- **Daemon:** `{service_env_id, service_name, environment_name, state: running|degraded|stopped|building, instances_running,
+  instances_desired, instance_type, running_since, last_deploy_at, last_deploy_sha, restarts}`. `state` is `stopped` when no
+  instance is wanted, `building` while a deployment is pending or in progress, `degraded` when fewer instances run than are
+  wanted, else `running`. `running_since` is when the oldest running instance started; `restarts` is the sum over instances
+  since they started. Both come from the data behind `GET …/instances`.
+- **A disk page row** links to the service's own Disk page, so nothing new is needed to change a disk.
+- **Not built:** a time range on Daemons (restarts are lifetime counts), and Daemons that are not services (cron-like jobs).
+
+### 6.12 Control-plane work, by area
+
+What each area asks of the edge routers and the control plane, in one place. Each endpoint list is in the section named.
+
+| Area | Work | Section |
+|---|---|---|
+| Observability, Analytics, Speed Insights, CDN overview | A request log from the edge routers, one row per request: time, host, path, route, method, status, duration, bytes in and out, cache result (HIT, MISS, BYPASS), client IP, country, ASN, user agent, bot name and category, referrer, router. Aggregations by service, route, path and status, kept as long as the plan says. | 6.1, 6.4, 6.7, 6.8 |
+| Observability notebooks and alerts | Saved queries, alert rules evaluated every minute, and an `alert.fired` event that the notification bell shows. | 6.4 |
+| Traces | An OTLP/HTTP ingest per service (token per service env), span storage and search, and a way to read a whole trace. | 6.5 |
+| Firewall | Rule evaluation in the edge routers in the order the dashboard shows (system, attack mode, IP blocks, custom rules, bots, rulesets), staged versions of the configuration with publish and discard, rate-limit counters, persistent actions, and an audit log. | 6.6 |
+| CDN | A cache with purge by tag, path prefix or everything, redirects and routing rules evaluated after the firewall, and a history of both. | 6.7 |
+| Speed Insights | A vitals beacon script served by the edge, and p75 to p99 storage per route, device and country. | 6.8 |
+| Storage | Blob backends and regions, tokens that can be rotated with an overlap, request counters, and variables written into a project's services. | 6.9 |
+| Sandboxes | Micro-VM images, a clone step, public addresses per port, expiry, snapshots and a shell bridge on top of `internal/microvm`. | 6.10 |
+| Drives, Daemons | Nothing new: two read-only views. | 6.11 |
+
+### 6.13 Not planned yet, listed so nobody is surprised
+
+Anything in the planning notes marked "Not built" in the sections above, and Flags, AI Gateway and the AI rule and query
+assistants (their boxes are drawn disabled with "Not available yet").
+
+

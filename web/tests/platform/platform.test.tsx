@@ -1,6 +1,6 @@
 import { RouterProvider, Outlet, createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { mockFetch } from "@/api/mock";
@@ -16,6 +16,7 @@ import { Steps } from "@/components/app/steps";
 import { TimeRange, useUrlRange } from "@/components/app/time-range";
 import { TopNCard } from "@/components/app/top-n-card";
 import { UpsellBanner } from "@/components/app/upsell-banner";
+import { PlaceholderPage } from "@/features/platform/placeholder";
 import { PLATFORM_PANELS } from "@/components/app/sidebar/platform";
 import { ConfirmDialog } from "@/components/ui/confirm";
 import { actionError, defaultAction, groupsError, newCondition, type ActionDef, type Attr, type Groups } from "@/lib/conditions";
@@ -88,13 +89,22 @@ describe("platform navigation", () => {
     }
   });
 
-  it("has a page behind every row of every platform panel", async () => {
-    const user = userEvent.setup();
-    openApp("/acme");
-    await screen.findByRole("main");
-    await user.click(within(mainNav()).getByRole("link", { name: "Drives" }));
-    await screen.findByRole("heading", { level: 1, name: "Drives" });
-    expect(screen.getByText("Coming soon")).toBeInTheDocument();
+  it("every area has a built page: none of them still says Coming soon", async () => {
+    for (const path of ["/acme/drives", "/acme/sandboxes/snapshots", "/acme/observability/notebooks", "/acme/p/p-1/daemons", "/acme/p/p-1/stores"]) {
+      const { unmount } = render(<></>);
+      unmount();
+      const router = openApp(path);
+      await screen.findByRole("main");
+      await waitFor(() => expect(router.state.status).toBe("idle"));
+      expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it("a row without a page of its own says Coming soon", async () => {
+    harness(() => <PlaceholderPage />);
+    expect((await screen.findAllByText("Coming soon")).length).toBeGreaterThan(0);
+    expect(screen.getByText(/planned in PLATFORM_PLAN/)).toBeInTheDocument();
   });
 });
 

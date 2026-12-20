@@ -208,7 +208,7 @@ The pass-3 notes above are what we studied; this is what `web/` implements, so t
 
 ## Platform areas (phase 12): shared pieces
 
-Planned in `PLATFORM_PLAN.md`; the pages arrive in phases 13 to 20. Phase 12 added what they share:
+Planned in `PLATFORM_PLAN.md`; the pages arrived in phases 13 to 20. Phase 12 added what they share:
 
 - **Sidebar.** `sidebar/platform.ts` holds one table of panel rows (`PLATFORM_PANELS`): pages, muted section headings, outside
   links (↗) and nested panels. `panels/platform-panel.tsx` draws any of them, and `router.tsx` makes a route per row from the
@@ -335,3 +335,32 @@ Planned in `PLATFORM_PLAN.md`; the pages arrive in phases 13 to 20. Phase 12 add
   stopped sandbox says so instead of offering Connect. Tabs (Shell, Logs, Ports) are in the URL.
 - **Time is the point:** the list shows time remaining, the page shows why it stopped (timeout or on request), and a running
   sandbox past its timeout reads as stopped without waiting for a refetch.
+
+## Drives and Daemons (phase 20)
+
+- **Drives (org)** is the table of every service's disk: service and environment (project beneath), a usage meter, mount, host
+  and a status pill (Attached, Detached, Waiting for deletion with its date). A strip counts drives, provisioned, used and
+  nearly full. Search and the status filter (`?status=`) narrow it; a row opens that service's Disk page, where a disk is
+  changed. It reads like Storage's list so the two feel alike.
+- **Daemons (project)** is the project's container services with a status dot (Running, Degraded, Stopped, Deploying),
+  instances running of wanted, instance type, uptime, last deploy and restarts, and an environment select (`?env=`). A row
+  opens the service.
+- **Both are views.** Nothing is created or changed here, so a viewer sees the same as an owner.
+
+## Platform areas, in one list (phases 12 to 20)
+
+| Area | Where | Panel |
+|---|---|---|
+| Observability | org and service | `observability` (replaces Metrics) |
+| Traces | service | `traces` |
+| Firewall | service | `firewall` |
+| CDN | service | `cdn` |
+| Analytics, Speed Insights | service | none (rows in the main list) |
+| Storage | org, project; store pages | `store` on a store |
+| Sandboxes | org | `sandboxes` |
+| Drives | org | none |
+| Daemons | project | none |
+
+Shared by all of them: `time-range`, `env-select`, `chart-card`, `stat-strip`, `bar-list`, `top-n-card`, `resource-table`,
+`code-tabs`, `steps`, `upsell-banner`, `staged-changes`, `condition-builder` (all in `components/app`), and the panel table in
+`sidebar/platform.ts`. A new area adds a row to that table and a page for it; a row without a page shows "Coming soon".
