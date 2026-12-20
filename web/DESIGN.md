@@ -303,3 +303,21 @@ Planned in `PLATFORM_PLAN.md`; the pages arrive in phases 13 to 20. Phase 12 add
   three Routes/Paths columns use the same colors (`RATING_COLOR`).
 - **Data stays on screen while it changes** (`placeholderData: keepPreviousData`), so switching device or metric does not flash
   a skeleton.
+
+## Storage: Blob (phase 18)
+
+- **One list page, two scopes.** `StoresPage` is the org's Storage page and the project's: the project's shows only connected
+  stores and adds "Connect Database". Create Database always goes Browse Storage → the form for the kind; only Blob is built, and
+  the others are listed disabled with "Coming soon".
+- **Store pages have their own panel** (`store`, "Storage": Manage Blobs, Getting Started, Projects, Settings, Documentation ↗,
+  SDK ↗) at `/{org}/stores/blob/{sid}/…`, and the top bar says "Storage / Blob". The panel's links need the store id, so `NavCtx`
+  gained `sid` and the panel spec a `base: "store"`.
+- **Every store page has the same head:** icon, name, an access pill, "← All Databases › Blob Store", "Open in Observability",
+  and a strip of numbers (region, created, storage, simple and advanced operations, data transfer, each used / plan limit).
+- **Connecting is visible.** The dialog shows the variable names it will write while you type the prefix; Disconnect says which
+  variables go and from where. Deleting a store lists the projects (with environments) that lose them and asks for the name
+  *and* "delete my blob" (the multi-phrase `ConfirmDialog`).
+- **Blob browsing is one folder at a time.** The prefix is in the URL (`?prefix=images/`), the path above the table is a row of
+  buttons, folders sort first. Upload takes files into the folder you are in.
+- **Menus inside dialogs are picked with the keyboard in tests** (jsdom does not deliver the click through the dialog's pointer
+  lock); a mouse works in the browser.

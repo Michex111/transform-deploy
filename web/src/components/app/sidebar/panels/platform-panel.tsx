@@ -13,10 +13,10 @@ const rowCls = "flex h-9 items-center rounded-md pl-2.5 pr-2 tracking-[var(--tra
  * open a nested panel (`onOpen`). The rows come from PLATFORM_PANELS.
  */
 export function PlatformPanel({ id, onBack, onOpen }: { id: PanelId; onBack: () => void; onOpen?: (p: PanelId) => void }) {
-  const { org = "", projectId, se } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string };
+  const { org = "", projectId, se, sid } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string; sid?: string };
   const spec = PLATFORM_PANELS[id];
   if (!spec) return null;
-  const rows = panelRows(spec, { org, projectId, se });
+  const rows = panelRows(spec, { org, projectId, se, sid });
   return (
     <div>
       <PanelHeader title={spec.title} onBack={onBack} />

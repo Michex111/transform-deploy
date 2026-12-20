@@ -14,6 +14,7 @@ import "./traces";
 import "./firewall";
 import "./cdn";
 import "./web-stats";
+import "./blob";
 export { MOCK, MOCK_SESSION_KEY, mockFetch, mockFollowLogs, mockLiveBuild, route } from "./router";
 export { resetMock, mockBuildLines, setMockRole, getMockRole } from "./data";
 export { mockFollowEvents } from "./org";

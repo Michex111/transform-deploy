@@ -16,7 +16,7 @@ export interface PanelSpec {
   /** The path segment the panel's pages live under. */
   area: string;
   /** `auto`: the service scope when a service is in the URL, otherwise the org. */
-  base: "org" | "service" | "auto";
+  base: "org" | "service" | "auto" | "store";
   links: PanelLink[];
 }
 
@@ -63,6 +63,12 @@ export const PLATFORM_PANELS: Partial<Record<PanelId, PanelSpec>> = {
     base: "service",
     links: [page("Overview", ""), page("Caches", "caches"), page("Redirects", "redirects"), page("Routing Rules", "routing")],
   },
+  store: {
+    title: "Storage",
+    area: "stores/blob",
+    base: "store",
+    links: [page("Manage Blobs", ""), { heading: "Database" }, page("Getting Started", "start"), page("Projects", "projects"), page("Settings", "settings"), { heading: "Resources" }, { label: "Documentation", external: "https://docs.example.com/blob" }, { label: "SDK", external: "https://docs.example.com/blob/sdk" }],
+  },
   sandboxes: {
     title: "Sandboxes",
     area: "sandboxes",
@@ -75,6 +81,7 @@ export const scopeOfCtx = (c: NavCtx): Scope => (c.se ? "service" : c.projectId 
 
 /** Where a panel's pages live for the scope in the URL (undefined when the panel does not exist there). */
 export function panelBase(spec: PanelSpec, c: NavCtx): string | undefined {
+  if (spec.base === "store") return c.sid ? paths.orgArea(c.org, `${spec.area}/${c.sid}`) : undefined;
   if (spec.base === "service" || (spec.base === "auto" && c.se)) return c.se && c.projectId ? paths.serviceArea(c.org, c.projectId, c.se, spec.area) : undefined;
   return paths.orgArea(c.org, spec.area);
 }

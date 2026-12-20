@@ -88,7 +88,7 @@ describe("environment variables", () => {
   });
 
   it("says so when there are none", async () => {
-    openApp("/acme/p/p-2/s/se-4/env");
+    openApp("/acme/p/p-2/s/se-4/env", undefined, (d) => { d.env["se-4"]!.vars = []; }); // the docs project starts with a blob store connected
     expect(await screen.findByText("No environment variables")).toBeInTheDocument();
   });
 });

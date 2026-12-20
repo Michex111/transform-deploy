@@ -337,7 +337,42 @@ Both are per service environment, off until an admin turns them on, and need a p
 - **Not built:** analytics custom events, UTM and flags, a world map in Speed Insights, per-environment selection (a service
   environment is one environment), a data-retention setting.
 
-### 6.9 Not planned yet, listed so nobody is surprised
+### 6.9 Storage: Blob stores (phase 18): `/api/v1/orgs/{org}/...`
+
+A store belongs to the organization and is connected to any number of projects. Connecting is the only thing that makes a store
+visible to code: it writes environment variables into the project's services.
+
+| Endpoint | Role | Body / query | Answer |
+|---|---|---|---|
+| `GET blob-regions` | viewer | | `{items[{id, label}]}`: the regions the control plane's blob backends offer. |
+| `GET stores` | viewer | `project?` | `{items[Store], limit}`; with `project` only stores connected to it. `limit` is the plan's `blob_stores`. |
+| `POST stores` | developer | `{name, region, access: private\|public, connect?{project_id, prefix, token}}` | 201 Store. 400 bad name (up to 32 of `A-Za-z0-9_-`), region or access; 409 name taken (compared case-insensitively) or over the plan's store limit. With `connect` the store is connected in the same call, and nothing is created if the connection fails. |
+| `GET stores/{sid}`, `PATCH stores/{sid}` | viewer / admin | `{name}` | Store. |
+| `DELETE stores/{sid}` | admin | `{confirm: [name, "delete my blob"]}` | 204; 400 unless both phrases match. Removes the variables from every connected project. |
+| `POST stores/{sid}/rotate` | admin | `{delay_days: 0..30}` | `{rotated_at, old_token_valid_until}`: new tokens for every connection; the old one works until then. |
+| `POST stores/{sid}/connections` | developer | `{project_id, prefix, token}` | 201 Connection. |
+| `PATCH stores/{sid}/connections/{cid}`, `DELETE …` | developer | `{prefix}` | Renames the variables / removes them. |
+| `GET stores/{sid}/blobs` | viewer | `prefix?, q?` | `{prefix, folders[], items[{pathname, size, content_type, uploaded_at, url}]}`: one level at a time (folders end in `/`). `q` matches a name or URL. |
+| `PUT stores/{sid}/blobs` | developer | `{pathname, size, content_type}` | 201 the object; replaces one at the same path. The mock takes the metadata only; the real route takes the bytes (a streaming `PUT`, as the SDK sends them). 409 when the plan's storage is full. |
+| `DELETE stores/{sid}/blobs?pathname=` | developer | | 204; a path ending in `/` deletes the folder and what is in it. |
+| `POST stores/{sid}/folders` | developer | `{path}` | 201; stored as a zero-byte object named `path/`. |
+| `GET blob-usage` | viewer | `from, to, project?` | `{series[24]{t, simple, advanced, transfer_in, transfer_out}, stores[{id, name, size, simple, advanced, transfer_in, transfer_out, series[12]}]}` for Observability → Blob. |
+
+- **Store:** `{id, name, region, access, created_at, token_rotated_at, size, objects, simple_ops, advanced_ops, transfer_bytes,
+  limits{storage_bytes, simple_ops, advanced_ops, transfer_bytes}, connections[{id, project_id, project_name, prefix,
+  environments[], vars[]}]}`. The operation and transfer counters are this month's. Simple operations are list and head;
+  advanced are put, copy and delete.
+- **A connection writes** `<PREFIX>_STORE_ID` (readable) and, unless `token` is false, `<PREFIX>_READ_WRITE_TOKEN` (secret) into the
+  env of **every service environment of the project**, in one change (the env version goes up once). The prefix is capitals,
+  digits and `_`, starting with a letter. It is refused (409) when any of the names is already set on any of those services, so
+  nothing is overwritten; a store is connected to a project once.
+- **Plan** (`platform-limits`): `blob_stores` (Hobby 1, Pro 5, Scale 25); the per-store limits are the `limits` object above.
+- **Services of the control plane this needs:** blob storage backends and their regions in its config, per-store tokens that can be
+  rotated with an overlap, request counters per store, and (for private stores) token checks at the blob routers.
+- **Not built:** other store types (Global Config and marketplace databases are listed as "Coming soon"), the type filter, upload of folders, a
+  store firewall, transferring a store to another team, revoking a single token.
+
+### 6.10 Not planned yet, listed so nobody is surprised
 
 Staged firewall configuration with publish and discard, cache purge, redirects and routing rules, a vitals beacon, OTLP
 ingest for traces, blob stores, and sandbox machines (on top of `internal/microvm`). Each is described in the phase that

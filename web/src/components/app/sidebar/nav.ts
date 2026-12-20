@@ -4,13 +4,15 @@ import { atLeast } from "@/lib/roles";
 import { paths } from "@/lib/paths";
 
 /** A sidebar panel a page can drill into (a `‹` back button, a title, page-specific controls). */
-export type PanelId = "logs" | "traces" | "org-settings" | "service-settings" | "project-settings" | "observability" | "firewall" | "cdn" | "sandboxes";
+export type PanelId = "logs" | "traces" | "org-settings" | "service-settings" | "project-settings" | "observability" | "firewall" | "cdn" | "sandboxes" | "store";
 
 export type Scope = "org" | "project" | "service";
 export interface NavCtx {
   org: string;
   projectId?: string;
   se?: string;
+  /** The blob store being looked at (store pages only). */
+  sid?: string;
 }
 export interface NavItem {
   id: string;

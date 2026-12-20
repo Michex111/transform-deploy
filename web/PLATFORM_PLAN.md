@@ -534,6 +534,7 @@ Every phase follows the same pattern:
   - Switching to Mobile, or to P95, changes the numbers.
 
 ### Phase 18: Storage (Blob)
+- **Built** as planned except: only Blob can be created (others listed as "Coming soon"), no type filter, no "Revoke Token" notice, no store firewall or transfer, upload is files only (no folder upload), and Getting Started has no per-framework text beyond the framework choice. Also built: Observability → Blob (org and service).
 - **Pages:** the org Storage page, the project Storage page, the Browse Storage and Create Blob dialogs, and the store pages (Manage Blobs with upload, folders, search and row menu; Getting Started; Projects; Settings).
 - **Behaviour:**
   - Connecting a store writes the `<PREFIX>_*` env vars into each service of the project, so they show on the Env page with the prefix.

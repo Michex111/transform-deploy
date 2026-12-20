@@ -26,6 +26,7 @@ const PANELS: Record<PanelId, ComponentType<PanelProps>> = {
   firewall: platform("firewall"),
   cdn: platform("cdn"),
   sandboxes: platform("sandboxes"),
+  store: platform("store"),
 };
 
 const rowCls = "flex h-9 items-center gap-3 rounded-md px-2 tracking-[var(--tracking-ui)] hover:bg-hover data-[active]:bg-active data-[active]:font-medium [&_svg]:size-4 [&_svg]:text-muted";

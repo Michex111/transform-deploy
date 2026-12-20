@@ -37,6 +37,8 @@ import { NotebookPage } from "@/features/observability/notebooks";
 import { AnalyticsPage } from "@/features/analytics/analytics";
 import { CDN_PAGES, CDN_SUBPAGES } from "@/features/cdn/pages";
 import { SpeedInsightsPage } from "@/features/insights/insights";
+import { StoreBlobs, StoreProjects, StoreSettings, StoreStart } from "@/features/storage/store";
+import { StoresPage } from "@/features/storage/stores-page";
 import { FIREWALL_PAGES } from "@/features/firewall/pages";
 import { OBSERVABILITY_PAGES } from "@/features/observability/pages";
 import { TracesPage } from "@/features/traces/traces";
@@ -176,7 +178,7 @@ const svcSettingsAdvanced = createRoute({ getParentRoute: () => svcSettings, pat
 const placeholders = (parent: AnyRoute, scope: "org" | "service", panels: { id: PanelId; spec: PanelSpec }[], plain: [path: string, title: string][] = []): AnyRoute[] => {
   const out: AnyRoute[] = [];
   for (const { id, spec } of panels) {
-    const here = spec.base === "org" ? scope === "org" : spec.base === "service" ? scope === "service" : true;
+    const here = spec.base === "store" ? false : spec.base === "org" ? scope === "org" : spec.base === "service" ? scope === "service" : true;
     if (!here) continue;
     for (const l of spec.links) {
       if (!("to" in l) || (l.scopes && !l.scopes.includes(scope))) continue;
@@ -187,8 +189,14 @@ const placeholders = (parent: AnyRoute, scope: "org" | "service", panels: { id: 
   return out;
 };
 const platformPanels = (Object.entries(PLATFORM_PANELS) as [PanelId, PanelSpec][]).map(([id, spec]) => ({ id, spec }));
-const orgPlatform = [...placeholders(org, "org", platformPanels, [["stores", "Storage"], ["drives", "Drives"]]), notebookDetail(org)];
-const projectPlatform = placeholders(project, "org", [], [["stores", "Storage"], ["daemons", "Daemons"]]);
+const storeRoutes = (parent: AnyRoute): AnyRoute[] => [
+  createRoute({ getParentRoute: () => parent, path: "stores", staticData: { title: "Storage" }, component: StoresPage }),
+  ...([["", StoreBlobs], ["/start", StoreStart], ["/projects", StoreProjects], ["/settings", StoreSettings]] as const).map(([sub, component]) =>
+    createRoute({ getParentRoute: () => parent, path: `stores/blob/$sid${sub}`, staticData: { title: "Storage", panel: "store", crumb: ["Storage", "Blob"] }, component: component as () => ReactElement }),
+  ),
+];
+const orgPlatform = [...placeholders(org, "org", platformPanels, [["drives", "Drives"]]), ...storeRoutes(org), notebookDetail(org)];
+const projectPlatform = [...placeholders(project, "org", [], [["daemons", "Daemons"]]), createRoute({ getParentRoute: () => project, path: "stores", staticData: { title: "Storage" }, component: StoresPage })];
 const cdnSubpages: AnyRoute[] = CDN_SUBPAGES.map((c) => createRoute({ getParentRoute: () => service, path: `cdn/${c.path}`, staticData: { title: c.crumb[c.crumb.length - 1]!, panel: "cdn", crumb: c.crumb }, component: c.component as () => ReactElement }));
 const analyticsRoute = createRoute({ getParentRoute: () => service, path: "analytics", staticData: { title: "Analytics" }, component: AnalyticsPage });
 const insightsRoute = createRoute({ getParentRoute: () => service, path: "speed-insights", staticData: { title: "Speed Insights" }, component: SpeedInsightsPage });

@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { BlobObservabilityPage } from "@/features/storage/blob-observability";
 import { AlertsPage } from "./alerts";
 import { NotebooksPage } from "./notebooks";
 import { QueryPage } from "./query";
@@ -16,4 +17,5 @@ export const OBSERVABILITY_PAGES: Record<string, ComponentType> = {
   caching: CachingPage,
   "data-transfer": DataTransferPage,
   builds: BuildsPage,
+  blob: BlobObservabilityPage,
 };

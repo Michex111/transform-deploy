@@ -194,7 +194,7 @@ describe("observability pages", () => {
   });
 
   it("rows that wait for their phase still have a page", async () => {
-    openApp("/acme/p/p-1/s/se-1/observability/blob");
+    openApp("/acme/p/p-1/s/se-1/observability/disks");
     await screen.findByRole("main");
     expect(await screen.findByText("Coming soon")).toBeInTheDocument();
   });
