@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { del, get, patch, post } from "./client";
-import type { ApiEvent, AuditEntry, DeployProjectRequest, DeployProjectResponse, Domain, EnvState, GitHubInstallationList, GitHubRepo, ImportedProject, Member, PlanState, Plan, Role } from "./types";
+import type { ApiEvent, ConnectInfo, AuditEntry, DeployProjectRequest, DeployProjectResponse, Domain, EnvState, GitHubInstallationList, GitHubRepo, ImportedProject, Member, PlanState, Plan, Role } from "./types";
 
 const o = (org: string) => `/api/v1/orgs/${encodeURIComponent(org)}`;
 const q = (pairs: [string, string | number | undefined][]) => {
@@ -113,15 +113,20 @@ export function useSetEnv(org: string, serviceEnvId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (b: { set?: { key: string; value: string; secret: boolean }[]; unset?: string[] }) => patch<EnvState>(`${o(org)}/service-envs/${serviceEnvId}/env`, b),
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["env", org, serviceEnvId] }), qc.invalidateQueries({ queryKey: ["deployments"] })]),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["env", org, serviceEnvId] }), qc.invalidateQueries({ queryKey: ["deployments"] }), qc.invalidateQueries({ queryKey: ["events", org] })]),
   });
 }
 
+/** How to reach a service and work with it: its address, port, domains with pending DNS records, deploy hooks and commands. */
+export const useConnect = (org: string, serviceEnvId: string | undefined) =>
+  useQuery({ queryKey: ["connect", org, serviceEnvId], enabled: !!serviceEnvId, queryFn: () => get<ConnectInfo>(`${o(org)}/service-envs/${serviceEnvId}/connect`) });
+
 export function useDomainMutations(org: string, serviceEnvId: string | undefined) {
   const qc = useQueryClient();
-  const done = () => qc.invalidateQueries({ queryKey: ["domains", org] });
+  const done = () => Promise.all([qc.invalidateQueries({ queryKey: ["domains", org] }), qc.invalidateQueries({ queryKey: ["connect", org] })]);
   return {
     create: useMutation({ mutationFn: (hostname: string) => post<Domain>(`${o(org)}/service-envs/${serviceEnvId}/domains`, { hostname }), onSuccess: done }),
     verify: useMutation({ mutationFn: (id: string) => post<Domain>(`${o(org)}/domains/${id}/verify`), onSuccess: done }),
+    remove: useMutation({ mutationFn: (id: string) => del(`${o(org)}/domains/${id}`), onSuccess: done }),
   };
 }

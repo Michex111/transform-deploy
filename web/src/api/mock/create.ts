@@ -2,7 +2,7 @@
 import type { Domain, EnvVar } from "../types";
 import { allDeployments, db, dep } from "./data";
 import { audit, needs } from "./org";
-import { json, problem, route } from "./router";
+import { empty, json, problem, route } from "./router";
 
 const O = "/api/v1/orgs/{org}";
 
@@ -72,6 +72,40 @@ route("POST", `${O}/domains/{id}/verify`, ({ p }) => {
   d.verified_at = new Date().toISOString();
   d.url = `https://${d.hostname}`;
   return json(d);
+});
+
+route("DELETE", `${O}/domains/{id}`, ({ p }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  const entry = Object.entries(db.domains).find(([, list]) => list.some((x) => x.id === p[1]));
+  const d = entry?.[1].find((x) => x.id === p[1]);
+  if (!entry || !d) return problem(404, "Domain not found");
+  if (d.kind === "platform") return problem(409, "Can't remove this name", "The platform's own name for the service cannot be removed.");
+  db.domains[entry[0]] = entry[1].filter((x) => x.id !== d.id);
+  audit("domain.delete", "domain", d.id, { hostname: d.hostname });
+  return empty();
+});
+
+// -- connect ---------------------------------------------------------------------------------------------------------------
+route("GET", `${O}/service-envs/{id}/connect`, ({ p }) => {
+  const owner = Object.entries(db.serviceEnvs).find(([, list]) => list.some((e) => e.id === p[1]));
+  const se = owner?.[1].find((e) => e.id === p[1]);
+  if (!owner || !se) return problem(404, "Service not found");
+  const domains = db.domains[se.id] ?? [];
+  const platform = domains.find((d) => d.verified && d.kind === "platform");
+  const url = (platform ?? domains.find((d) => d.verified))?.url ?? null;
+  const container = se.service_type === "container" && !!se.current_deployment_id;
+  const hooks = needs("developer") ? null : (db.hooks[owner[0]] ?? []).filter((h) => h.environment === se.environment_name);
+  const snippets: { title: string; command: string }[] = [];
+  if (url) snippets.push({ title: "Check that it answers", command: `curl -i ${url}/` });
+  snippets.push({ title: "Follow what it prints", command: `transform logs ${se.service_name} --env ${se.environment_name} -f` });
+  snippets.push({ title: "Deploy it again", command: `transform deploy ${se.service_name} --env ${se.environment_name}` });
+  if (hooks?.length) snippets.push({ title: "Deploy from a script or CI (the token is shown only when a hook is created)", command: "curl -X POST https://cp.example.com/hooks/deploy/<token>" });
+  for (const d of domains.filter((x) => !x.verified).sort((a, b) => a.hostname.localeCompare(b.hostname))) snippets.push({ title: `Check the DNS records for ${d.hostname}`, command: `transform domains verify ${se.service_name} ${d.hostname} --env ${se.environment_name}` });
+  return json({
+    service: se.service_name, environment: se.environment_name, type: se.service_type, deployed: !!se.current_deployment_id, url,
+    port: container ? 8000 : null, protocol: container ? "http" : null, domains, deploy_hooks: hooks, deploy_hook_url: hooks ? "https://cp.example.com/hooks/deploy/<token>" : null, snippets,
+  });
 });
 
 // -- environment variables -----------------------------------------------------------------------------------------------

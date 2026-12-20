@@ -13,6 +13,9 @@ import { AuditPage } from "@/features/org/audit";
 import { MembersPage } from "@/features/org/members";
 import { OrgSettingsPage } from "@/features/org/settings";
 import { UsagePage } from "@/features/org/usage";
+import { ConnectPage } from "@/features/connect/connect";
+import { DomainsPage } from "@/features/domains/domains";
+import { EnvPage } from "@/features/env/env";
 import { ComputePage } from "@/features/compute/compute";
 import { DiskPage } from "@/features/disk/disk";
 import { ShellPage } from "@/features/shell/shell";
@@ -139,11 +142,15 @@ const shell = createRoute({
   component: ShellPage,
 });
 
+const connect = createRoute({ getParentRoute: () => service, path: "connect", staticData: { title: "Connect" }, component: ConnectPage });
+const envPage = createRoute({ getParentRoute: () => service, path: "env", staticData: { title: "Environment Variables" }, component: EnvPage });
+const domainsPage = createRoute({ getParentRoute: () => service, path: "domains", staticData: { title: "Domains" }, component: DomainsPage });
+
 const tree = root.addChildren([
   login,
   signup,
   design,
-  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, projectActivity, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell])])])]),
+  authed.addChildren([home, org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, project.addChildren([overview, projectActivity, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage])])])]),
 ]);
 
 export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", history });

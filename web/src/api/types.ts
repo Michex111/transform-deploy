@@ -51,6 +51,7 @@ export type CreatedDeployHook = S["CreatedDeployHook"];
 export type InstancesState = S["InstancesState"];
 export type ServiceInstance = S["ServiceInstance"];
 export type DiskState = S["DiskState"];
+export type ConnectInfo = S["ConnectInfo"];
 export type ShellTicket = S["ShellTicket"];
 export type ServiceSettings = S["ServiceSettings"];
 export type SettingValue = S["SettingValue"];

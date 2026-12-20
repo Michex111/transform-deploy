@@ -21,7 +21,7 @@ describe("usage meters", () => {
     const services = await screen.findByRole("meter", { name: "Services" });
     expect(services).toHaveAttribute("aria-valuenow", "3");
     expect(services).toHaveAttribute("aria-valuemax", "25");
-    expect(screen.getByRole("meter", { name: "Custom domains" })).toHaveAttribute("aria-valuenow", "2");
+    expect(screen.getByRole("meter", { name: "Custom domains" })).toHaveAttribute("aria-valuenow", "3");
     expect(screen.getByRole("meter", { name: "Running builds" })).toHaveAttribute("aria-valuenow", "1");
     expect(screen.getByRole("meter", { name: "Largest disk" })).toHaveAttribute("aria-valuemax", String(20 * 2 ** 30));
     expect(screen.queryByText(/isn't available/)).not.toBeInTheDocument();

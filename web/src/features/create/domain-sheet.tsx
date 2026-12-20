@@ -24,11 +24,11 @@ function DnsRow({ type, name, value }: { type: string; name: string; value: stri
 }
 
 /** Claim a hostname for a service, then show the DNS records to add and check them. */
-export function DomainSheet({ org, initial, onClose }: { org: string; initial: { projectId?: string; se?: string }; onClose: () => void }) {
+export function DomainSheet({ org, initial, onClose, existing, scoped }: { org: string; initial: { projectId?: string; se?: string }; onClose: () => void; /** A claimed hostname to verify: opens on its DNS records. */ existing?: Domain; scoped?: boolean }) {
   const scope = useScope(org, initial);
   const { create, verify } = useDomainMutations(org, scope.seId);
   const [hostname, setHostname] = useState("");
-  const [domain, setDomain] = useState<Domain>();
+  const [domain, setDomain] = useState<Domain | undefined>(existing);
   const [error, setError] = useState<string>();
   const host = hostname.trim().toLowerCase();
   const valid = HOST.test(host);
@@ -76,8 +76,8 @@ export function DomainSheet({ org, initial, onClose }: { org: string; initial: {
           </>
         ) : (
           <>
-            <ProjectField scope={scope} />
-            <ServiceField scope={scope} />
+            {!scoped && <ProjectField scope={scope} />}
+            {!scoped && <ServiceField scope={scope} />}
             <Field label="Domain" hint={hostname && !valid ? "Enter a full domain name such as app.example.com." : "A name you control, e.g. app.example.com."}>
               <Input aria-label="Domain" className="font-mono" placeholder="app.example.com" value={hostname} onChange={(e) => setHostname(e.target.value)} autoFocus />
             </Field>

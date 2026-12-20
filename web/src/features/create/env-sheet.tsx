@@ -13,19 +13,20 @@ import { ProjectField, ServiceField, useScope } from "./scope";
 type Kind = "secret" | "config";
 
 /** Add environment variables to a service: one by hand, or several by pasting or importing `.env` text. */
-export function EnvSheet({ org, initial, onClose }: { org: string; initial: { projectId?: string; se?: string }; onClose: () => void }) {
+export function EnvSheet({ org, initial, onClose, edit, scoped }: { org: string; initial: { projectId?: string; se?: string }; onClose: () => void; edit?: { key: string; secret: boolean; value: string | null }; scoped?: boolean }) {
   const scope = useScope(org, initial);
   const save = useSetEnv(org, scope.seId);
-  const [kind, setKind] = useState<Kind>("secret");
-  const [key, setKey] = useState("");
-  const [value, setValue] = useState("");
+  const [kind, setKind] = useState<Kind>(edit ? (edit.secret ? "secret" : "config") : "secret");
+  const [key, setKey] = useState(edit?.key ?? "");
+  const [value, setValue] = useState(edit?.value ?? "");
   const [batch, setBatch] = useState<EnvPair[]>([]);
   const [error, setError] = useState<string>();
   const file = useRef<HTMLInputElement>(null);
 
   const pairs: EnvPair[] = batch.length ? batch : key ? [{ key: key.trim(), value }] : [];
   const keyBad = !!key && !isEnvKey(key.trim());
-  const ready = pairs.length > 0 && pairs.every((p) => isEnvKey(p.key)) && !!scope.seId && !save.isPending;
+  // A secret's value is never sent back, so editing one means typing the new value.
+  const ready = pairs.length > 0 && pairs.every((p) => isEnvKey(p.key)) && !!scope.seId && !save.isPending && (!edit || value !== "");
 
   /** Text with several `KEY=value` lines (or one) replaces the fields; plain text is left to type normally. */
   function takeEnvText(text: string): boolean {
@@ -55,7 +56,7 @@ export function EnvSheet({ org, initial, onClose }: { org: string; initial: { pr
   }
 
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title="Add Environment Variable" description="Variables are passed to the service as it starts."
+    <Sheet open onOpenChange={(o) => !o && onClose()} title={edit ? `Edit ${edit.key}` : "Add Environment Variable"} description={edit ? (edit.secret ? "A secret's value can't be read back. Enter a new value to replace it." : "Change the value or its type.") : "Variables are passed to the service as it starts."}
       footer={
         <>
           <div className="flex items-center gap-3">
@@ -67,8 +68,8 @@ export function EnvSheet({ org, initial, onClose }: { org: string; initial: { pr
         </>
       }>
       <div className="space-y-5 pb-4">
-        <ProjectField scope={scope} />
-        <ServiceField scope={scope} />
+        {!scoped && !edit && <ProjectField scope={scope} />}
+        {!scoped && !edit && <ServiceField scope={scope} />}
         <Field label="Type">
           <RadioCards label="Type" value={kind} onChange={setKind} options={[
             { value: "secret", title: "Secret", description: "You can't reveal this value after saving. Use for passwords, API keys, and tokens." },
@@ -85,7 +86,7 @@ export function EnvSheet({ org, initial, onClose }: { org: string; initial: { pr
         ) : (
           <>
             <Field label="Key" hint={keyBad ? "Use letters, digits and underscores; don't start with a digit." : undefined}>
-              <Input aria-label="Key" className="font-mono" placeholder="CLIENT_KEY…" value={key} onChange={(e) => setKey(e.target.value)}
+              <Input aria-label="Key" className="font-mono" placeholder="CLIENT_KEY…" value={key} readOnly={!!edit} onChange={(e) => setKey(e.target.value)}
                 onPaste={(e) => { const t = e.clipboardData.getData("text"); if ((t.includes("\n") || t.includes("=")) && takeEnvText(t)) e.preventDefault(); }} />
             </Field>
             <Field label="Value">

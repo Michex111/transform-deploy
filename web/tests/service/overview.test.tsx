@@ -153,7 +153,7 @@ describe("service navigation", () => {
     openApp("/acme/p/p-1/s/se-1");
     await card();
     const nav = within(screen.getByRole("navigation", { name: "Main", hidden: true }));
-    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Deployments", "Logs", "Metrics", "Compute", "Disk", "Shell"]);
+    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Deployments", "Logs", "Metrics", "Compute", "Disk", "Shell", "Connect", "Environment Variables", "Domains"]);
     expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     expect(nav.getByRole("link", { name: "Deployments" })).not.toHaveAttribute("aria-current");
   });

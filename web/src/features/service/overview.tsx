@@ -116,12 +116,15 @@ function InstancesCard({ org, se, isStatic, href }: { org: string; se: string; i
   );
 }
 
-function DomainsCard({ domains, canAdd, onAdd }: { domains: { id: string; hostname: string; verified: boolean; url?: string; kind: string }[]; canAdd: boolean; onAdd: () => void }) {
+function DomainsCard({ domains, canAdd, onAdd, href }: { href: string; domains: { id: string; hostname: string; verified: boolean; url?: string; kind: string }[]; canAdd: boolean; onAdd: () => void }) {
   return (
     <Card aria-label="Domains" role="region">
       <CardHeader>
         <CardTitle>Domains</CardTitle>
-        {canAdd && <Tooltip content="Add domain"><Button variant="ghost" size="icon" aria-label="Add domain" onClick={onAdd}><Plus strokeWidth={1.5} /></Button></Tooltip>}
+        <div className="flex items-center gap-1">
+          {canAdd && <Tooltip content="Add domain"><Button variant="ghost" size="icon" aria-label="Add domain" onClick={onAdd}><Plus strokeWidth={1.5} /></Button></Tooltip>}
+          <NavLink href={href} aria-label="Manage domains" className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg"><ChevronRight className="size-4" strokeWidth={1.5} /></NavLink>
+        </div>
       </CardHeader>
       <ul className="divide-y divide-line px-4 pb-2">
         {domains.map((d) => (
@@ -274,7 +277,7 @@ export function ServiceOverviewPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <MetricsCard org={org} projectId={projectId} se={selected.id} />
           <InstancesCard org={org} se={selected.id} isStatic={selected.service_type === "static"} href={paths.compute(org, projectId, se)} />
-          <DomainsCard domains={domains} canAdd={atLeast(role, "admin")} onAdd={() => setAddingDomain(true)} />
+          <DomainsCard domains={domains} canAdd={atLeast(role, "admin")} onAdd={() => setAddingDomain(true)} href={paths.domains(org, projectId, se)} />
           <ActivityCard org={org} projectId={projectId} se={selected.id} />
         </div>
       )}

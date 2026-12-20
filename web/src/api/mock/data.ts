@@ -80,7 +80,10 @@ function seed() {
     { repo_id: 106, full_name: "acme/legacy-monolith", default_branch: "master", private: true, archived: true },
   ];
   const domains: Record<string, Domain[]> = {
-    "se-1": [{ id: "dom-1", hostname: "api.storefront.acme.app", kind: "platform", verified: true, url: "https://api.storefront.acme.app", created_at: ago(60 * 24 * 40) }],
+    "se-1": [
+      { id: "dom-1", hostname: "api.storefront.acme.app", kind: "platform", verified: true, url: "https://api.storefront.acme.app", created_at: ago(60 * 24 * 40) },
+      { id: "dom-6", hostname: "api.acme.example", kind: "custom", verified: false, created_at: ago(60 * 3), dns: { txt_name: "_transform-challenge.api.acme.example", txt_value: "transform-verify=YXBpLmFjbWUuZXhh", cname_target: "edge.transform.example" } },
+    ],
     "se-2": [
       { id: "dom-2", hostname: "storefront.acme.app", kind: "platform", verified: true, url: "https://storefront.acme.app", created_at: ago(60 * 24 * 40) },
       { id: "dom-3", hostname: "shop.acme.example", kind: "custom", verified: true, url: "https://shop.acme.example", created_at: ago(60 * 24 * 20) },

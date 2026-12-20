@@ -1,4 +1,4 @@
-import { BarChart3, Cpu, Gauge, HardDrive, History, LayoutDashboard, LayoutGrid, Rocket, ScrollText, Settings, ShieldCheck, Terminal, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, Braces, Cpu, Gauge, Globe, HardDrive, History, LayoutDashboard, LayoutGrid, Plug, Rocket, ScrollText, Settings, ShieldCheck, Terminal, Users, type LucideIcon } from "lucide-react";
 import type { Role } from "@/api/types";
 import { atLeast } from "@/lib/roles";
 import { paths } from "@/lib/paths";
@@ -50,6 +50,9 @@ export const NAV: NavItem[] = [
   { id: "compute", label: "Compute", icon: Cpu, scope: "service", group: 2, href: (c) => paths.compute(c.org, c.projectId!, c.se!) },
   { id: "disk", label: "Disk", icon: HardDrive, scope: "service", group: 2, href: (c) => paths.disk(c.org, c.projectId!, c.se!) },
   { id: "shell", label: "Shell", icon: Terminal, scope: "service", group: 2, minRole: "developer", href: (c) => paths.shell(c.org, c.projectId!, c.se!) },
+  { id: "connect", label: "Connect", icon: Plug, scope: "service", group: 2, href: (c) => paths.connect(c.org, c.projectId!, c.se!) },
+  { id: "env", label: "Environment Variables", icon: Braces, scope: "service", group: 3, href: (c) => paths.env(c.org, c.projectId!, c.se!) },
+  { id: "domains", label: "Domains", icon: Globe, scope: "service", group: 3, href: (c) => paths.domains(c.org, c.projectId!, c.se!) },
 ];
 
 export const scopeOf = (c: NavCtx): Scope => (c.se ? "service" : c.projectId ? "project" : "org");
