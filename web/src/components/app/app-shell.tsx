@@ -1,5 +1,6 @@
-import { Outlet, useParams, useRouter } from "@tanstack/react-router";
+import { Outlet, useParams, useRouter, useRouterState } from "@tanstack/react-router";
 import { Box, FolderGit2, LayoutGrid, Search } from "lucide-react";
+import { Dialog } from "radix-ui";
 import { useEffect, useMemo, useState } from "react";
 import { useProjects, useServiceEnvs } from "@/api/hooks";
 import { CommandMenu, type CommandEntry } from "@/components/ui/command";
@@ -14,6 +15,41 @@ import { navFor, scopeOf } from "./sidebar/nav";
 import { SidebarNav } from "./sidebar/sidebar";
 import { TopBar } from "./top-bar";
 
+/** Org switcher, Find, the navigation stack and the user row: the sidebar's contents, on the page and in the mobile drawer. */
+function SidebarBody({ onFind }: { onFind: () => void }) {
+  return (
+    <>
+      <div className="flex h-14 shrink-0 items-center px-3"><OrgSwitcher /></div>
+      <div className="px-3 pb-1">
+        <button onClick={onFind} className="flex h-9 w-full items-center gap-2 rounded-md bg-surface px-3 text-faint shadow-[0_0_0_1px_var(--ds-alpha-400)] hover:text-muted">
+          <Search className="size-4" strokeWidth={1.5} />
+          <span>Find</span>
+          <Kbd className="ml-auto hidden md:inline-flex">F</Kbd>
+        </button>
+      </div>
+      <SidebarNav />
+      <UserRow />
+    </>
+  );
+}
+
+/** Below 768px the sidebar is a drawer from the left, opened from the top bar and closed by choosing a page. */
+function MobileNav({ open, onOpenChange, onFind }: { open: boolean; onOpenChange: (o: boolean) => void; onFind: () => void }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => onOpenChange(false), [pathname, onOpenChange]);
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 md:hidden" />
+        <Dialog.Content aria-label="Navigation" aria-describedby={undefined} className="fixed inset-y-0 left-0 z-50 flex w-[min(300px,85vw)] flex-col border-r border-line bg-bg outline-none md:hidden">
+          <Dialog.Title className="sr-only">Navigation</Dialog.Title>
+          <SidebarBody onFind={onFind} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 export function AppShell() {
   const { org, projectId, se } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string };
   const router = useRouter();
@@ -22,6 +58,7 @@ export function AppShell() {
   const role = useRole(org);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sidebar") === "collapsed");
   const [finding, setFinding] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => localStorage.setItem("sidebar", collapsed ? "collapsed" : "open"), [collapsed]);
   useEffect(() => {
@@ -54,21 +91,14 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen overflow-hidden">
+      <a href="#main" className="sr-only z-[60] rounded-md bg-surface px-3 py-2 shadow-popover focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
       <aside aria-label="Sidebar" className={cn("hidden w-[255px] shrink-0 flex-col border-r border-line bg-bg md:flex", collapsed && "md:hidden")}>
-        <div className="flex h-14 shrink-0 items-center px-3"><OrgSwitcher /></div>
-        <div className="px-3 pb-1">
-          <button onClick={() => setFinding(true)} className="flex h-9 w-full items-center gap-2 rounded-md bg-surface px-3 text-faint shadow-[0_0_0_1px_var(--ds-alpha-400)] hover:text-muted">
-            <Search className="size-4" strokeWidth={1.5} />
-            <span>Find</span>
-            <Kbd className="ml-auto">F</Kbd>
-          </button>
-        </div>
-        <SidebarNav />
-        <UserRow />
+        <SidebarBody onFind={() => setFinding(true)} />
       </aside>
+      <MobileNav open={mobileOpen} onOpenChange={setMobileOpen} onFind={() => { setMobileOpen(false); setFinding(true); }} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} />
-        <main className="min-h-0 flex-1 overflow-auto">
+        <TopBar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} onOpenMobile={() => setMobileOpen(true)} />
+        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto outline-none">
           <Outlet />
         </main>
       </div>

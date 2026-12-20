@@ -23,8 +23,8 @@ export function DataTable<T>({ columns, rows, getKey, loading, empty, onRowClick
   }, [rows, sort, columns]);
 
   return (
-    <div className="overflow-hidden rounded-md bg-surface shadow-card">
-      <table className="w-full border-collapse text-left">
+    <div className="overflow-x-auto rounded-md bg-surface shadow-card">
+      <table className="w-full min-w-max border-collapse text-left">
         <thead>
           <tr className="border-b border-line text-muted">
             {columns.map((c) => (

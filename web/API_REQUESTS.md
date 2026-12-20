@@ -12,6 +12,8 @@ Status of each item:
 | 1 | Org usage (`GET /api/v1/orgs/{org}/usage`) | **Yes** |
 | 2 | Create New: Deployment, Domain, Environment Variable | No. Uses existing endpoints (documented below so they are not broken) |
 | 3 | "Mock role" switcher | No. Development-only, mock mode only |
+| 4 | Per-person notification inbox (read and archive marks) | **Optional.** The bell keeps them in the browser |
+| 5 | Places where the mock invents behaviour the spec leaves open (list in section 5) | **Check** against the real control plane |
 
 ---
 
@@ -112,3 +114,38 @@ control plane, and no API change is needed.
 The real API's equivalent already exists: `GET /api/v1/me` returns `orgs[].role`, and the dashboard hides actions the
 role can't use (`web/src/lib/roles.ts`). The API still enforces roles itself and answers `403`; the dashboard shows that
 problem's `detail`.
+
+---
+
+## 4. Notifications: read and archive marks  (optional API work)
+
+The bell (`web/src/components/app/notifications.tsx`) is built from `GET /orgs/{org}/events` (kinds `deploy.failed`,
+`instance.crashed`, `instance.oom`, `instance.unhealthy`, `disk.nearly_full`, `disk.full`, `disk.host_unavailable`,
+`org.suspended`) plus the same events over the stream. Which of them a person has read or archived is kept in
+`localStorage` under `notifications:<org>` (up to 500 ids each), so it does not follow them to another browser.
+
+If that matters, a per-person mark would need: `PUT /orgs/{org}/events/{id}/mark` `{read?: boolean, archived?: boolean}` and a
+`state` on each event for the caller. Nothing else in the dashboard depends on it.
+
+---
+
+## 5. Behaviour the dashboard assumes (phases 3 to 11), to check against the real API
+
+Each of these works against the mock. Where the spec is silent the mock picked something; if the real API differs, adjust the
+dashboard at the place named.
+
+| Area | Assumed | Where |
+|------|---------|-------|
+| Cancel | `POST /deployments/{id}/cancel` and `POST /builds/{build_id}/cancel` exist as in the spec; a finished one answers `409` | `api/service.ts`, `features/deployments/actions.tsx` |
+| Runtime logs | `deployment_id` narrows stored logs only; `cursor` pages forward, so "Load older" uses `until` set to the oldest line's time; `level` is not a parameter (filtered in the browser) | `api/hooks.ts`, `features/logs/runtime-logs.tsx` |
+| Log follow | `follow=true&since=now` keeps the response open; the dashboard reopens from the last line after a drop | `lib/stream.ts` |
+| Metrics | `restarts`, `status_3xx` and the `instance` parameter exist; the browser computes p95 from the returned points | `lib/metrics.ts`, `features/metrics/` |
+| Disk | `DELETE .../disk` answers `409` while a disk is attached; admin only | `api/service.ts`, `features/disk/disk.tsx` |
+| Shell | ticket from `POST .../shell-tickets`; the WebSocket path is the ticket's `path` plus `?ticket=`; first frame is `start` | `lib/stream.ts` (`openShell`) |
+| Domains | `DELETE /domains/{id}` returns `204` and refuses the platform name with a `409` problem | `api/org.ts`, `features/domains/domains.tsx` |
+| Settings | Keys starting `run.` are shown on Runtime, the rest on General; `file` holds what transform.yaml says when an override replaces it; a save on a deployed service returns a `push_id` | `features/service-settings/` |
+| Service lifecycle | `suspend` and `resume` need developer, `DELETE` and `restore` admin; `GET .../service-envs?include_deleted=true` lists deleted ones | `api/service.ts`, `api/hooks.ts` |
+| Settings change in the mock | adds a deployment with trigger `env_change`; the real one starts a push | `api/mock/service.ts` only |
+
+Things only the mock does: the canned shell (`api/mock/shell.ts`), a custom domain that verifies on the second check, the disk
+and domain seeds, and a log line grid that makes paging and following agree.

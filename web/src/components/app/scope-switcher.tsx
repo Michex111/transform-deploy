@@ -24,7 +24,7 @@ export function ScopeSwitcher({ icon, label, items, currentId, onSelect, onClear
         <PopoverTrigger asChild>
           <button aria-label={`Switch ${placeholder.toLowerCase()}`} className="flex h-8 items-center gap-2 rounded-md px-2 hover:bg-hover [&_svg]:size-4 [&_svg]:text-muted">
             {icon}
-            <span className="max-w-48 truncate font-medium tracking-[var(--tracking-ui)]">{label}</span>
+            <span className="max-w-32 truncate md:max-w-48 font-medium tracking-[var(--tracking-ui)]">{label}</span>
             <ChevronsUpDown strokeWidth={1.5} />
           </button>
         </PopoverTrigger>

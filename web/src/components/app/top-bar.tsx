@@ -1,9 +1,9 @@
 import { useMatches, useParams, useRouter, useRouterState } from "@tanstack/react-router";
-import { Box, FolderGit2, Globe, KeyRound, PanelLeft, Plus, Rocket, UserPlus } from "lucide-react";
+import { Box, FolderGit2, Globe, KeyRound, Menu, PanelLeft, Plus, Rocket, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useProjects, useServiceEnvs } from "@/api/hooks";
 import { Button } from "@/components/ui/button";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu as DropMenu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Tooltip } from "@/components/ui/tooltip";
 import { paths } from "@/lib/paths";
 import { atLeast, useRole } from "@/lib/roles";
@@ -17,7 +17,7 @@ import { ScopeSwitcher } from "./scope-switcher";
  * The 56px bar: sidebar toggle, then the scope breadcrumb (project / service switchers, each with a clear button that goes
  * one level up), and the page title in the middle. Deep pages show a breadcrumb in place of the title.
  */
-export function TopBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+export function TopBar({ collapsed, onToggle, onOpenMobile }: { collapsed: boolean; onToggle: () => void; onOpenMobile: () => void }) {
   const { org, projectId, se, deploymentId } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string; deploymentId?: string };
   const router = useRouter();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -44,10 +44,12 @@ export function TopBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
           <PanelLeft strokeWidth={1.5} />
         </Button>
       </Tooltip>
-      <span className="md:hidden"><Wordmark /></span>
+      <Button variant="ghost" size="icon" aria-label="Open navigation" onClick={onOpenMobile} className="md:hidden"><Menu strokeWidth={1.5} /></Button>
+      <span className="hidden sm:inline md:hidden"><Wordmark /></span>
       {org && projectId && (
         <>
           <span className="hidden h-5 w-px bg-line md:block" />
+          <div className={se ? "hidden md:block" : undefined}>
           <ScopeSwitcher
             icon={<FolderGit2 strokeWidth={1.5} />}
             label={project?.full_name ?? "Project"}
@@ -57,11 +59,12 @@ export function TopBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
             onSelect={(id) => go(paths.project(org, id))}
             onClear={() => go(paths.org(org))}
           />
+          </div>
         </>
       )}
       {org && projectId && se && (
         <>
-          <span aria-hidden className="text-faint">/</span>
+          <span aria-hidden className="hidden text-faint md:inline">/</span>
           <ScopeSwitcher
             icon={<Box strokeWidth={1.5} />}
             label={env ? serviceEnvLabel(env) : "Service"}
@@ -75,8 +78,8 @@ export function TopBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
       )}
       {staticData?.crumb === "deployment" && org && projectId && se ? (
         <>
-          <span aria-hidden className="text-faint">/</span>
-          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-muted">
+          <span aria-hidden className="hidden text-faint md:inline">/</span>
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-muted md:flex">
             <NavLink href={paths.deployments(org, projectId, se)} className="hover:text-fg">Deployments</NavLink>
             <span aria-hidden>/</span>
             {title === "Deployment" ? <span className="font-mono text-fg">{deploymentId}</span> : (
@@ -89,15 +92,15 @@ export function TopBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
           </nav>
         </>
       ) : (
-        <div className="pointer-events-none absolute inset-x-0 flex justify-center">
+        <div className="pointer-events-none absolute inset-x-0 hidden justify-center md:flex">
           <h2 className="font-medium tracking-[var(--tracking-ui)]">{staticData?.title}</h2>
         </div>
       )}
       {org && atLeast(role, "developer") && (
         <div className="relative ml-auto">
-          <Menu>
+          <DropMenu>
             <MenuTrigger asChild>
-              <Button variant="secondary"><Plus strokeWidth={1.5} /> Create New</Button>
+              <Button variant="secondary"><Plus strokeWidth={1.5} /><span className="max-sm:sr-only">Create New</span></Button>
             </MenuTrigger>
             <MenuContent className="grid w-[400px] grid-cols-2 gap-x-1">
               {atLeast(role, "admin") && <MenuItem onSelect={() => go(paths.importProject(org))}><span className="flex items-center gap-2"><FolderGit2 strokeWidth={1.5} /> Project</span></MenuItem>}
@@ -106,7 +109,7 @@ export function TopBar({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
               <MenuItem onSelect={() => setCreating("env")}><span className="flex items-center gap-2"><KeyRound strokeWidth={1.5} /> Environment Variable</span></MenuItem>
               {atLeast(role, "admin") && <MenuItem onSelect={() => go(`${paths.members(org)}?invite=1`)}><span className="flex items-center gap-2"><UserPlus strokeWidth={1.5} /> Team Member</span></MenuItem>}
             </MenuContent>
-          </Menu>
+          </DropMenu>
           {org && <CreateSheets kind={creating} org={org} initial={{ projectId, se }} onClose={() => setCreating(undefined)} />}
         </div>
       )}

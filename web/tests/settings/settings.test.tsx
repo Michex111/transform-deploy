@@ -54,7 +54,7 @@ describe("runtime", () => {
     await user.click(save);
     await waitFor(() => expect(c.getByText("Override")).toBeInTheDocument());
     expect(c.getByText("2", { selector: "code" })).toBeInTheDocument(); // what transform.yaml still says
-    expect(c.getByRole("button", { name: "Save" })).toBeDisabled();
+    await waitFor(() => expect(c.getByRole("button", { name: "Save" })).toBeDisabled()); // while the request finishes it says "Working…"
     await user.click(c.getByRole("button", { name: "Reset to transform.yaml" }));
     await waitFor(() => expect(c.queryByText("Override")).not.toBeInTheDocument());
     expect(c.getByLabelText("run.instances")).toHaveValue("2");

@@ -10,6 +10,7 @@ import { ROLES } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Avatar } from "./avatar";
+import { NotificationsBell } from "./notifications";
 import { ThemeSegmented } from "./theme-toggle";
 
 /** Control-plane health for the menu's status line. */
@@ -42,6 +43,7 @@ export function UserRow() {
     <div className="flex h-14 shrink-0 items-center gap-2 px-3">
       <Avatar name={me?.user.display_name ?? "?"} size={24} />
       <span className="min-w-0 flex-1 truncate tracking-[var(--tracking-ui)]">{me?.user.username}</span>
+      <NotificationsBell />
       <Menu>
         <MenuTrigger asChild>
           <Button variant="ghost" size="icon" aria-label="Account menu"><Ellipsis strokeWidth={1.5} /></Button>

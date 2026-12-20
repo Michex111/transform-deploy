@@ -163,3 +163,45 @@ URL-addressable (`?create=true`). A selected option is a **radio card** tinted b
   Add sheet: Type radio cards (Secret: cannot be revealed after saving; Config: readable), Key (mono), Value (mono, eye), Note,
   environments; footer: `Import .env` + "or paste .env contents in Key input", Save.
 - **Domains.** Filter icon button, search field, `Add Existing`, `Buy`. Rows: verified check, hostname, environment, refresh, `···`.
+
+---
+
+# What the dashboard does now (phases 0 to 11)
+
+The pass-3 notes above are what we studied; this is what `web/` implements, so the next person can find things.
+
+## Where things live
+| Area | Files |
+|------|-------|
+| Routes (code-based, `staticData: { title, panel?, crumb? }`) | `src/router.tsx` |
+| Sidebar registry, panels, slide | `src/components/app/sidebar/{nav.ts,sidebar.tsx,panels/*}` |
+| Shell: top bar, account menu, bell, mobile drawer, Find | `src/components/app/{top-bar,account-menu,notifications,app-shell}.tsx`, `src/lib/notifications.ts` |
+| Pages | `src/features/<area>/` (activity, compute, connect, create, deployments, disk, domains, env, logs, metrics, org, project, projects, service, service-settings, shell) |
+| API hooks | `src/api/{hooks,org,project,service}.ts`; mock in `src/api/mock/` |
+
+## Sidebar
+- **Scopes:** the root list shows the deepest scope in the URL: org (Projects, Activity | Members, Usage, Audit log | Settings), project
+  (Overview, Activity | Settings), service (Overview, Deployments | Logs, Metrics | Compute, Disk, Shell, Connect | Environment
+  Variables, Domains | Settings). A row with a chevron owns a **panel**; panels slide in, Back slides out without touching the URL.
+- **Panels:** `logs` (data source, time range, level, source, instance, deployment, Reset; all in URL search params), `metrics`
+  (Overview, then charts grouped Compute / Traffic / Latency / Network; range and instance carry over), `service-settings`,
+  `project-settings`, `org-settings` (text-only rows).
+- **Mobile (below 768px):** the same sidebar is a drawer from the left, opened by the top bar's menu button and closed when a page
+  is chosen. The top bar then shows only the service switcher and an icon-only Create New.
+
+## Pages added since pass 3
+- **Service:** overview (production card, rollback sheet, instances, domains, activity, metrics), deployments (filters in the URL,
+  row menu, confirm dialogs), deployment detail (Deployment, Logs, Instances, Source tabs), logs (live NDJSON follow, histogram
+  drag, row sheet, settings sheet, load older), metrics (hover card, deploy markers, per-chart page with min/avg/p95/max),
+  Compute, Disk (type-to-confirm delete), Shell (xterm, ticket + WebSocket), Connect, Environment Variables, Domains, Settings
+  (General, Runtime, Environment, Advanced).
+- **Bell:** failed deploys, crashes, OOM, unhealthy, full disks and suspensions, live over the events stream. Inbox and Archive tabs,
+  an unread dot, Mark all as read, archive per item. Read and archive marks live in `localStorage` (`notifications:<org>`).
+- **Find:** `F` or Cmd/Ctrl-K; lists the current scope's pages from the nav registry, then projects and services.
+
+## Conventions worth keeping
+- Forms are **form cards** (Save disabled until the value changes). Destructive actions are a red card plus a type-to-confirm
+  dialog (`requireText`). Secrets are never shown after saving; editing one means typing a new value.
+- A page that can be reached by a role that cannot act shows the controls disabled or hidden, never an error after the click.
+- Both themes are tokens in `src/styles/tokens.css`; a terminal and charts use the tokens, a terminal is always dark.
+- Test every page with the mock (`tests/<area>/`); `openApp(path, role?, setup?)` renders the whole app signed in.
