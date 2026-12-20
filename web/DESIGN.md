@@ -321,3 +321,17 @@ Planned in `PLATFORM_PLAN.md`; the pages arrive in phases 13 to 20. Phase 12 add
   buttons, folders sort first. Upload takes files into the folder you are in.
 - **Menus inside dialogs are picked with the keyboard in tests** (jsdom does not deliver the click through the dialog's pointer
   lock); a mouse works in the browser.
+
+## Sandboxes (phase 19)
+
+- **Org resource, own panel** (`sandboxes`: Overview, Snapshots). A sandbox page is `/{org}/sandboxes/{id}`; the panel stays
+  and the top bar says "Sandboxes / Sandbox".
+- **Empty is a guide, not a blank:** "Get Started with Sandbox", three radio cards (what to run) that change the command shown,
+  numbered steps, and a Create Sandbox button because there is no CLI yet. Once there are sandboxes, the table takes over and
+  the button moves to the header.
+- **Create is a sheet:** name, runtime, vCPUs, memory, timeout, optional repository (and branch once one is typed) and ports.
+  It checks as you submit and opens the new sandbox.
+- **The detail page reuses the service shell:** the same dark terminal, ticket and status bar, opening in `/workspace`. A
+  stopped sandbox says so instead of offering Connect. Tabs (Shell, Logs, Ports) are in the URL.
+- **Time is the point:** the list shows time remaining, the page shows why it stopped (timeout or on request), and a running
+  sandbox past its timeout reads as stopped without waiting for a refetch.

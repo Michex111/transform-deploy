@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { SandboxObservabilityPage } from "@/features/sandboxes/observability";
 import { BlobObservabilityPage } from "@/features/storage/blob-observability";
 import { AlertsPage } from "./alerts";
 import { NotebooksPage } from "./notebooks";
@@ -18,4 +19,5 @@ export const OBSERVABILITY_PAGES: Record<string, ComponentType> = {
   "data-transfer": DataTransferPage,
   builds: BuildsPage,
   blob: BlobObservabilityPage,
+  sandboxes: SandboxObservabilityPage,
 };

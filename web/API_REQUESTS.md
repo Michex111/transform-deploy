@@ -372,7 +372,35 @@ visible to code: it writes environment variables into the project's services.
 - **Not built:** other store types (Global Config and marketplace databases are listed as "Coming soon"), the type filter, upload of folders, a
   store firewall, transferring a store to another team, revoking a single token.
 
-### 6.10 Not planned yet, listed so nobody is surprised
+### 6.10 Sandboxes (phase 19): `/api/v1/orgs/{org}/...`
+
+A sandbox is a short-lived micro-VM that belongs to the organization (not to a project). It stops by itself when its timeout
+passes. The control plane's `internal/microvm` (Firecracker) already runs builds; sandboxes are a new resource on top of it.
+
+| Endpoint | Role | Body / query | Answer |
+|---|---|---|---|
+| `GET sandboxes` | viewer | | `{items[Sandbox], limit, running}`: `limit` is the plan's `sandboxes` (running at once). |
+| `POST sandboxes` | developer | `{name?, runtime?, vcpu?, memory_gb?, timeout_min?, repo_url?, ref?, ports?[], snapshot_id?}` | 201 Sandbox. Defaults: Node.js 22, 2 vCPU, 4 GB, 30 minutes (or the snapshot's own size and runtime). A name is made up when left out. 400 bad name (up to 32 of `A-Za-z0-9_-`), runtime, size, timeout, https repository or ports (up to 4, 1 to 65535, each once); memory must be at least 1 GB per vCPU; 404 snapshot; 409 a running sandbox already has the name, or the plan's running limit is reached. |
+| `GET sandboxes/{id}` | viewer | | Sandbox. A running one past its timeout is answered as stopped (`stopped_reason: "timeout"`). |
+| `POST sandboxes/{id}/stop` | developer | | Sandbox, `stopped_reason: "requested"`. 409 when it is not running. |
+| `DELETE sandboxes/{id}` | developer | | 204, running or not. Its snapshots stay. |
+| `POST sandboxes/{id}/snapshots` | developer | `{name?}` | 201 Snapshot of the filesystem. |
+| `GET snapshots`, `DELETE snapshots/{id}` | viewer / developer | | `{items[{id, name, sandbox_id, sandbox_name, size_bytes, created_at}]}` / 204. |
+| `GET sandboxes/{id}/logs` | viewer | | `{items[{t, stream: stdout\|stderr, text}]}`: creation, clone, ports, ready, and why it stopped. A real one also carries what the shell ran. |
+| `POST sandboxes/{id}/shell-tickets` | developer | | The same ticket as a service's (`ShellTicket`, valid 30 seconds); `path` is `…/sandboxes/{id}/shell`, a WebSocket speaking `transform.shell.v1`. 409 when stopped. |
+| `GET sandbox-usage` | viewer | `from, to` | `{series[24]{t, created, running}, sandboxes[{id, name, status, cpu_seconds, memory_gb, transfer_in, transfer_out}]}` for Observability → Sandboxes. |
+
+- **Sandbox:** `{id, name, runtime, vcpu, memory_gb, timeout_min, status: running|stopped, stopped_reason: requested|timeout|null,
+  created_at, created_by, expires_at, stopped_at, repo_url, ref, snapshot_id, ports[{port, url}]}`. Runtimes: `node22`,
+  `python312`, `ubuntu`. vCPUs 1/2/4/8; memory 1/2/4/8/16 GB; timeouts 5, 15, 30, 60, 180, 300 minutes.
+- **Plan** (`platform-limits`): `sandboxes` is the number running at once (Hobby 1, Pro 10, Scale 50).
+- **Control-plane work:** VM images per runtime, a clone step (repository and ref into `/workspace`), a public address per
+  exposed port through the edge routers, a timer that stops expired sandboxes, filesystem snapshots, the shell bridge from the
+  existing instance shell, and CPU, memory and transfer counters per sandbox.
+- **Not built:** Drives for sandboxes, the CLI (`transform sandbox …`; the page shows its commands), per-sandbox environment
+  variables, extending a timeout, and a "Copy Prompt for Agent" button.
+
+### 6.11 Not planned yet, listed so nobody is surprised
 
 Staged firewall configuration with publish and discard, cache purge, redirects and routing rules, a vitals beacon, OTLP
 ingest for traces, blob stores, and sandbox machines (on top of `internal/microvm`). Each is described in the phase that

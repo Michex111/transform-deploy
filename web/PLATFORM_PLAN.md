@@ -552,6 +552,7 @@ Every phase follows the same pattern:
   - Delete needs both phrases.
 
 ### Phase 19: Sandboxes
+- **Built** as planned except: no "Copy Prompt for Agent" button, and Create Sandbox is always offered (there is no CLI). Also built: Observability → Sandboxes (org).
 - **Panel:** `sandboxes`.
 - **Pages:** Overview (the empty getting-started page plus the Create Sandbox sheet, or the table), Sandbox detail (Shell / Logs / Ports), Snapshots.
 - **Mock:**

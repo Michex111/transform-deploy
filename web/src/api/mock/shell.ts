@@ -23,8 +23,11 @@ const enc = new TextEncoder();
 export function mockShell(ticket: ShellTicket, _size: { cols: number; rows: number }, ev: ShellEvents): ShellHandle {
   let line = "";
   let closed = false;
-  const app = `s-se-1${ticket.instance ? `-${ticket.instance}` : ""}`;
-  const prompt = `\x1b[32m${app}\x1b[0m:\x1b[34m/app\x1b[0m$ `;
+  // A sandbox's shell opens in /workspace; a service's in /app.
+  const sandbox = /\/sandboxes\/([^/]+)\/shell/.exec(ticket.path)?.[1];
+  const app = sandbox ? `sbx-${sandbox}` : `s-se-1${ticket.instance ? `-${ticket.instance}` : ""}`;
+  const dir = sandbox ? "/workspace" : "/app";
+  const prompt = `\x1b[32m${app}\x1b[0m:\x1b[34m${dir}\x1b[0m$ `;
   const out = (text: string) => !closed && ev.onOutput(enc.encode(text));
   const finish = (code: number) => {
     if (closed) return;
@@ -43,7 +46,7 @@ export function mockShell(ticket: ShellTicket, _size: { cols: number; rows: numb
       case "ls":
         return "Dockerfile  node_modules  package.json  server.js  transform.yaml\r\n";
       case "pwd":
-        return "/app\r\n";
+        return `${dir}\r\n`;
       case "whoami":
         return "app\r\n";
       case "hostname":

@@ -1,5 +1,12 @@
 import type { BlobAccess, BlobObject } from "@/lib/blob";
+import type { Sandbox, Snapshot } from "@/lib/sandbox";
 import type { EnvState, ServiceEnv } from "../types";
+
+export interface SandboxDb {
+  items: Sandbox[];
+  snapshots: Snapshot[];
+  next: number;
+}
 
 /** What the mock keeps of a store (the API shows a richer view of it: size, connections with names, limits). */
 export interface BlobRec {
@@ -46,4 +53,17 @@ export function seedBlob(env: Record<string, EnvState>, serviceEnvs: Record<stri
     state.deployed_version = state.version;
   }
   return { stores: [rec], next: 2 };
+}
+
+/** One running sandbox and a snapshot of an older one, so the pages have something to show. */
+export function seedSandboxes(ago: (min: number) => string, ahead: (min: number) => string): SandboxDb {
+  const sb = (id: string, name: string, minAgo: number, timeout: number, extra: Partial<Sandbox> = {}): Sandbox => ({
+    id, name, runtime: "node22", vcpu: 2, memory_gb: 4, timeout_min: timeout, status: "running", stopped_reason: null, created_at: ago(minAgo), created_by: "Ada Lovelace", expires_at: ahead(timeout - minAgo),
+    stopped_at: null, repo_url: "https://github.com/acme/storefront", ref: "main", snapshot_id: null, ports: [{ port: 3000, url: `https://${id}-3000.sandbox.transform.example` }], ...extra,
+  });
+  return {
+    items: [sb("sb-1", "build-check", 12, 60), sb("sb-2", "agent-run", 60 * 5, 60, { status: "stopped", stopped_reason: "timeout", stopped_at: ago(60 * 4), expires_at: ago(60 * 4), ports: [] })],
+    snapshots: [{ id: "sn-1", name: "node-ready", sandbox_id: "sb-2", sandbox_name: "agent-run", size_bytes: 312_000_000, created_at: ago(60 * 4) }],
+    next: 3,
+  };
 }

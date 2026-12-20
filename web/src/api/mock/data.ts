@@ -1,6 +1,6 @@
 import type { CdnStore } from "@/lib/cdn";
 import type { WebStore } from "./web-stats";
-import { seedBlob } from "./blob-seed";
+import { seedBlob, seedSandboxes } from "./blob-seed";
 import type { FwStore } from "@/lib/firewall";
 import type { AlertRule, Notebook } from "@/lib/observability";
 import type { ApiEvent, AuditEntry, Build, DeployHook, Deployment, DeploymentTarget, DiskState, Domain, EnvState, Environment, GitHubInstallation, GitHubRepo, Member, MetricsResult, Me, Plan, Project, Role, ServiceEnv } from "../types";
@@ -181,7 +181,8 @@ function seed() {
     { id: "al-1", name: "High 5xx count", query: { metric: "errors", agg: "sum", by: [], filter: [], service_env: "se-1" }, window_min: 15, op: "gt", threshold: 100000, enabled: true, state: "ok", value: 0, created_at: ago(60 * 24 * 9) },
   ];
   const blob = seedBlob(env, serviceEnvs, ago);
-  return { blob, firewall: {} as Record<string, FwStore>, cdn: {} as Record<string, CdnStore>, web: {} as Record<string, WebStore>, notebooks, alerts, nextObsId: 100, org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
+  const sandbox = seedSandboxes(ago, (m) => new Date(Date.now() + m * 60_000).toISOString());
+  return { blob, sandbox, firewall: {} as Record<string, FwStore>, cdn: {} as Record<string, CdnStore>, web: {} as Record<string, WebStore>, notebooks, alerts, nextObsId: 100, org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
 }
 
 export type Db = ReturnType<typeof seed>;

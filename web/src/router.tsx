@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { ReactElement } from "react";
+import type { ComponentType, ReactElement } from "react";
 import { createRootRouteWithContext, createRoute, createRouter, Link, Outlet, redirect, type AnyRoute, type RouterHistory } from "@tanstack/react-router";
 import { FileQuestion } from "lucide-react";
 import { ApiError } from "@/api/client";
@@ -36,6 +36,9 @@ import { MetricsChartPage } from "@/features/metrics/chart-page";
 import { NotebookPage } from "@/features/observability/notebooks";
 import { AnalyticsPage } from "@/features/analytics/analytics";
 import { CDN_PAGES, CDN_SUBPAGES } from "@/features/cdn/pages";
+import { SandboxDetail } from "@/features/sandboxes/detail";
+import { SandboxesOverview } from "@/features/sandboxes/overview";
+import { SandboxSnapshots } from "@/features/sandboxes/snapshots";
 import { SpeedInsightsPage } from "@/features/insights/insights";
 import { StoreBlobs, StoreProjects, StoreSettings, StoreStart } from "@/features/storage/store";
 import { StoresPage } from "@/features/storage/stores-page";
@@ -175,6 +178,8 @@ const svcSettingsAdvanced = createRoute({ getParentRoute: () => svcSettings, pat
  * Routes for a platform area whose pages are not built yet: one per row of its panel (and any plain pages), so the sidebar,
  * the URLs and the top-bar crumbs work from the start. Later phases swap each `PlaceholderPage` for the real component.
  */
+const SANDBOX_PAGES: Record<string, ComponentType> = { "": SandboxesOverview, snapshots: SandboxSnapshots };
+const sandboxDetail = (parent: AnyRoute): AnyRoute => createRoute({ getParentRoute: () => parent, path: "sandboxes/$sbid", staticData: { title: "Sandboxes", panel: "sandboxes", crumb: ["Sandboxes", "Sandbox"] }, component: SandboxDetail as () => ReactElement });
 const placeholders = (parent: AnyRoute, scope: "org" | "service", panels: { id: PanelId; spec: PanelSpec }[], plain: [path: string, title: string][] = []): AnyRoute[] => {
   const out: AnyRoute[] = [];
   for (const { id, spec } of panels) {
@@ -182,7 +187,7 @@ const placeholders = (parent: AnyRoute, scope: "org" | "service", panels: { id: 
     if (!here) continue;
     for (const l of spec.links) {
       if (!("to" in l) || (l.scopes && !l.scopes.includes(scope))) continue;
-      out.push(createRoute({ getParentRoute: () => parent, path: l.to ? `${spec.area}/${l.to}` : spec.area, staticData: { title: l.to ? l.label : spec.title, panel: id, ...(l.to ? { crumb: [spec.title, l.label] } : {}) }, component: ((id === "observability" ? OBSERVABILITY_PAGES[l.to] : id === "firewall" ? FIREWALL_PAGES[l.to] : id === "cdn" ? CDN_PAGES[l.to] : undefined) ?? PlaceholderPage) as () => ReactElement, ...(id === "observability" && l.to === "instances" ? { validateSearch: instanceSearch } : {}) }));
+      out.push(createRoute({ getParentRoute: () => parent, path: l.to ? `${spec.area}/${l.to}` : spec.area, staticData: { title: l.to ? l.label : spec.title, panel: id, ...(l.to ? { crumb: [spec.title, l.label] } : {}) }, component: ((id === "sandboxes" ? SANDBOX_PAGES[l.to] : id === "observability" ? OBSERVABILITY_PAGES[l.to] : id === "firewall" ? FIREWALL_PAGES[l.to] : id === "cdn" ? CDN_PAGES[l.to] : undefined) ?? PlaceholderPage) as () => ReactElement, ...(id === "observability" && l.to === "instances" ? { validateSearch: instanceSearch } : {}) }));
     }
   }
   for (const [path, title] of plain) out.push(createRoute({ getParentRoute: () => parent, path, staticData: { title }, component: PlaceholderPage }));
@@ -195,7 +200,7 @@ const storeRoutes = (parent: AnyRoute): AnyRoute[] => [
     createRoute({ getParentRoute: () => parent, path: `stores/blob/$sid${sub}`, staticData: { title: "Storage", panel: "store", crumb: ["Storage", "Blob"] }, component: component as () => ReactElement }),
   ),
 ];
-const orgPlatform = [...placeholders(org, "org", platformPanels, [["drives", "Drives"]]), ...storeRoutes(org), notebookDetail(org)];
+const orgPlatform = [...placeholders(org, "org", platformPanels, [["drives", "Drives"]]), sandboxDetail(org), ...storeRoutes(org), notebookDetail(org)];
 const projectPlatform = [...placeholders(project, "org", [], [["daemons", "Daemons"]]), createRoute({ getParentRoute: () => project, path: "stores", staticData: { title: "Storage" }, component: StoresPage })];
 const cdnSubpages: AnyRoute[] = CDN_SUBPAGES.map((c) => createRoute({ getParentRoute: () => service, path: `cdn/${c.path}`, staticData: { title: c.crumb[c.crumb.length - 1]!, panel: "cdn", crumb: c.crumb }, component: c.component as () => ReactElement }));
 const analyticsRoute = createRoute({ getParentRoute: () => service, path: "analytics", staticData: { title: "Analytics" }, component: AnalyticsPage });
