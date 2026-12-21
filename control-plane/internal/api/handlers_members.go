@@ -3,14 +3,17 @@ package api
 import (
 	"context"
 	"errors"
+	"net/mail"
 	"strings"
 
 	"github.com/google/uuid"
 
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/notify"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
+	"transform-deploy/control-plane/internal/webhooks"
 )
 
 func toMember(r db.GetMemberDetailRow, showEmail bool) apigen.Member {
@@ -58,7 +61,12 @@ func (s *Server) AddMember(ctx context.Context, req apigen.AddMemberRequestObjec
 	target, err := s.Store.GetUserByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(store.NotFound(err), store.ErrNotFound) {
-			return nil, errNotFound("user_not_found", "no user with that email; they need to sign in once before they can be added")
+			// Nobody has signed in with that address yet. The person is not a member (so this is still 404), but an
+			// invitation now waits for them: they see it after they sign in, and accept or decline it.
+			if err := s.invite(ctx, a, email, string(role)); err != nil {
+				return nil, err
+			}
+			return nil, errNotFound("user_not_found", "Nobody has signed in with "+email+" yet. An invitation is waiting for them: once they sign in, they can accept it.")
 		}
 		return nil, err
 	}
@@ -73,6 +81,10 @@ func (s *Server) AddMember(ctx context.Context, req apigen.AddMemberRequestObjec
 			return err
 		}
 		if out, err = q.GetMemberDetail(ctx, db.GetMemberDetailParams{OrgID: a.Org.ID, UserID: added.UserID}); err != nil {
+			return err
+		}
+		if err := webhooks.Emit(ctx, q, webhooks.Event{OrgID: a.Org.ID, Kind: webhooks.MemberAdded,
+			Payload: map[string]any{"user_id": target.ID.String(), "role": string(role)}}); err != nil {
 			return err
 		}
 		return s.audit(ctx, q, a.Org.ID, a.P, "member.added", "user", target.ID.String(), map[string]any{"role": string(role)})
@@ -173,6 +185,10 @@ func (s *Server) RemoveMember(ctx context.Context, req apigen.RemoveMemberReques
 		if leaving {
 			action = "member.left"
 		}
+		if err := webhooks.Emit(ctx, q, webhooks.Event{OrgID: a.Org.ID, Kind: webhooks.MemberRemoved,
+			Payload: map[string]any{"user_id": req.UserId.String(), "role": cur}}); err != nil {
+			return err
+		}
 		return s.audit(ctx, q, a.Org.ID, a.P, action, "user", req.UserId.String(), map[string]any{"role": cur})
 	})
 	if err != nil {
@@ -192,4 +208,26 @@ func ensureAnotherOwner(ctx context.Context, q *db.Queries, org uuid.UUID) error
 		return errConflict("last_owner", "an organization must keep at least one owner; make someone else an owner first")
 	}
 	return nil
+}
+
+// invite records an invitation to the team for an address nobody has signed in with, and mails it. Inviting the same
+// address again replaces the earlier invitation's role.
+func (s *Server) invite(ctx context.Context, a *orgAccess, email, role string) error {
+	if _, err := mail.ParseAddress(email); err != nil {
+		return errBadRequest("invalid_request", "that is not an e-mail address")
+	}
+	return s.Store.WithTx(ctx, func(q *db.Queries) error {
+		iv, err := q.InsertInvite(ctx, db.InsertInviteParams{OrgID: a.Org.ID, Email: email, Role: role,
+			InvitedBy: uuid.NullUUID{UUID: a.P.UserID, Valid: true}})
+		if err != nil {
+			return err
+		}
+		if err := s.audit(ctx, q, a.Org.ID, a.P, "member.invited", "invite", iv.ID.String(), map[string]any{"role": role}); err != nil {
+			return err
+		}
+		return notify.Queue(ctx, q, s.Log, notify.Message{OrgID: a.Org.ID, Kind: notify.KindInvite, To: email,
+			Subject: "You are invited to " + a.Org.Name + " on Transform",
+			Body: "You have been invited to join the team " + a.Org.Name + " (" + a.Org.Slug + ") as " + role + ".\n\n" +
+				"Sign in at " + s.Cfg.Origin() + " with this address to accept or decline the invitation.\n"})
+	})
 }

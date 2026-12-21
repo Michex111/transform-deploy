@@ -19,6 +19,7 @@ type Querier interface {
 	AdvanceServiceEnv(ctx context.Context, arg AdvanceServiceEnvParams) error
 	// The lowest free port of the range on the host, or no row when the range is full.
 	AllocatePort(ctx context.Context, arg AllocatePortParams) (PortAllocation, error)
+	AnswerInvite(ctx context.Context, arg AnswerInviteParams) error
 	// What the agent says about its machine. A fact the agent does not know (null) and a field an
 	// administrator set by hand both stay as they are.
 	ApplyHostReport(ctx context.Context, arg ApplyHostReportParams) error
@@ -71,6 +72,8 @@ type Querier interface {
 	DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentParams) (int64, error)
 	DeleteExpiredSessions(ctx context.Context) (int64, error)
 	DeleteOldShellTickets(ctx context.Context) error
+	DeletePersonalToken(ctx context.Context, arg DeletePersonalTokenParams) (int64, error)
+	DeletePersonalTokensOfUser(ctx context.Context, userID uuid.UUID) error
 	DeletePortAllocation(ctx context.Context, arg DeletePortAllocationParams) error
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
@@ -78,6 +81,9 @@ type Querier interface {
 	DeleteVolumeNow(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
 	// Takes pending commands for sending. skip locked keeps two deliverers from sending one twice.
 	DeliverPending(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
+	// What deleting an account can do here (the login itself belongs to transform-identity): it can no longer sign in, and
+	// its sessions, tokens, GitHub link and memberships of shared teams are gone.
+	DisableUser(ctx context.Context, id uuid.UUID) error
 	// Creates a bare account for a subject that has not signed in yet; never touches an existing one.
 	EnsureUserBySub(ctx context.Context, identitySub string) (User, error)
 	// What the control plane believes runs on the host (a port allocation is made at deploy time): one app
@@ -100,6 +106,8 @@ type Querier interface {
 	GetCachedBuild(ctx context.Context, arg GetCachedBuildParams) (Build, error)
 	GetCommand(ctx context.Context, requestID string) (AgentCommand, error)
 	GetDecision(ctx context.Context, id uuid.UUID) (Decision, error)
+	// The default team, only while the person still belongs to it.
+	GetDefaultOrgSlug(ctx context.Context, id uuid.UUID) (string, error)
 	GetDeployHookByToken(ctx context.Context, tokenHash []byte) (GetDeployHookByTokenRow, error)
 	GetDeployment(ctx context.Context, id uuid.UUID) (Deployment, error)
 	GetDeploymentForOrg(ctx context.Context, arg GetDeploymentForOrgParams) (Deployment, error)
@@ -122,11 +130,14 @@ type Querier interface {
 	GetLiveVolume(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
 	GetMemberDetail(ctx context.Context, arg GetMemberDetailParams) (GetMemberDetailRow, error)
 	GetMemberRole(ctx context.Context, arg GetMemberRoleParams) (string, error)
+	GetNotificationPrefs(ctx context.Context, userID uuid.UUID) ([]byte, error)
+	GetOpenInviteForUser(ctx context.Context, arg GetOpenInviteForUserParams) (Invite, error)
 	GetOrg(ctx context.Context, id uuid.UUID) (Org, error)
 	GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error)
 	GetOrgBySlug(ctx context.Context, slug string) (Org, error)
 	GetOrgKey(ctx context.Context, orgID uuid.UUID) (OrgKey, error)
 	GetOrgPlan(ctx context.Context, id uuid.UUID) (Plan, error)
+	GetPersonalTokenByHash(ctx context.Context, tokenHash []byte) (GetPersonalTokenByHashRow, error)
 	GetPlan(ctx context.Context, id string) (Plan, error)
 	GetPlatformDomain(ctx context.Context, serviceEnvID uuid.UUID) (Domain, error)
 	// What a platform hostname is made of.
@@ -175,10 +186,12 @@ type Querier interface {
 	InsertHostApps(ctx context.Context, arg InsertHostAppsParams) error
 	InsertHostEvent(ctx context.Context, arg InsertHostEventParams) error
 	InsertHostMetrics(ctx context.Context, arg InsertHostMetricsParams) error
+	InsertInvite(ctx context.Context, arg InsertInviteParams) (Invite, error)
 	// An instance a deployment leaves running as it is. It is already succeeded, since nothing is sent to it.
 	InsertKeptDeploymentTarget(ctx context.Context, arg InsertKeptDeploymentTargetParams) (DeploymentTarget, error)
 	InsertMail(ctx context.Context, arg InsertMailParams) (int64, error)
 	InsertOrgKey(ctx context.Context, arg InsertOrgKeyParams) (OrgKey, error)
+	InsertPersonalToken(ctx context.Context, arg InsertPersonalTokenParams) (PersonalToken, error)
 	// Takes the name unless somebody else already holds it (then it returns no row).
 	InsertPlatformDomain(ctx context.Context, arg InsertPlatformDomainParams) (Domain, error)
 	InsertPush(ctx context.Context, arg InsertPushParams) (Push, error)
@@ -199,7 +212,9 @@ type Querier interface {
 	// The newest reading of each instance in the last few minutes.
 	LatestInstanceMetrics(ctx context.Context, serviceEnvID uuid.UUID) ([]LatestInstanceMetricsRow, error)
 	LatestServiceEventID(ctx context.Context, orgID uuid.UUID) (int64, error)
+	LeaveSharedOrgs(ctx context.Context, userID uuid.UUID) error
 	LinkGitHubAccount(ctx context.Context, arg LinkGitHubAccountParams) (int64, error)
+	LinkedGitHub(ctx context.Context, id uuid.UUID) (LinkedGitHubRow, error)
 	// The objects that hold a scope's rows of one table whose timestamps may fall in [from, to).
 	ListArchiveBatches(ctx context.Context, arg ListArchiveBatchesParams) ([]ArchiveBatch, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
@@ -225,11 +240,14 @@ type Querier interface {
 	// For the janitor: of the given builds, the ones a live worker is running.
 	ListLiveBuilds(ctx context.Context, arg ListLiveBuildsParams) ([]uuid.UUID, error)
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
+	// Invitations to the person's e-mail address, to teams they are not in yet.
+	ListOpenInvitesForUser(ctx context.Context, id uuid.UUID) ([]ListOpenInvitesForUserRow, error)
 	ListOrgIDs(ctx context.Context) ([]uuid.UUID, error)
 	ListOrgKeys(ctx context.Context) ([]OrgKey, error)
 	// The organization's live service environments with the names a request-log summary shows ("api · production").
 	ListOrgServiceEnvLabels(ctx context.Context, orgID uuid.UUID) ([]ListOrgServiceEnvLabelsRow, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
+	ListPersonalTokens(ctx context.Context, userID uuid.UUID) ([]ListPersonalTokensRow, error)
 	ListPlans(ctx context.Context) ([]Plan, error)
 	ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]ListProjectRepoIDsRow, error)
 	ListProjects(ctx context.Context, arg ListProjectsParams) ([]Project, error)
@@ -254,6 +272,8 @@ type Querier interface {
 	// Oldest first, for following a stream: everything newer than the cursor.
 	ListServiceEventsAfter(ctx context.Context, arg ListServiceEventsAfterParams) ([]ServiceEvent, error)
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
+	// Teams where this person is the only owner and somebody else is a member: they cannot leave those behind ownerless.
+	ListSoleOwnedOrgsWithOthers(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// Deployments a job should be handling but may not be (a crashed replica, a lost job).
 	ListStuckDeployments(ctx context.Context, dollar_1 float64) ([]uuid.UUID, error)
 	ListTargetsOfDeployment(ctx context.Context, deploymentID uuid.UUID) ([]DeploymentTarget, error)
@@ -306,6 +326,7 @@ type Querier interface {
 	RevokeEdge(ctx context.Context, name string) (int64, error)
 	SetBuildLogKey(ctx context.Context, arg SetBuildLogKeyParams) error
 	SetCommandProgress(ctx context.Context, arg SetCommandProgressParams) (AgentCommand, error)
+	SetDefaultOrg(ctx context.Context, arg SetDefaultOrgParams) error
 	SetDeploymentProviderID(ctx context.Context, arg SetDeploymentProviderIDParams) error
 	SetDeploymentTargetStatus(ctx context.Context, arg SetDeploymentTargetStatusParams) error
 	// Issuing a new certificate revokes the old one: only the pinned fingerprint is accepted.
@@ -315,6 +336,7 @@ type Querier interface {
 	SetHostResources(ctx context.Context, arg SetHostResourcesParams) error
 	SetInstallationState(ctx context.Context, arg SetInstallationStateParams) error
 	SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (int64, error)
+	SetNotificationPrefs(ctx context.Context, arg SetNotificationPrefsParams) error
 	SetOrgKey(ctx context.Context, arg SetOrgKeyParams) error
 	SetOrgPlan(ctx context.Context, arg SetOrgPlanParams) (Org, error)
 	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
@@ -344,7 +366,10 @@ type Querier interface {
 	// At most once every 20 seconds: a report arrives every few seconds and this is the only write on that path.
 	TouchEdge(ctx context.Context, id uuid.UUID) error
 	TouchHostSeen(ctx context.Context, id uuid.UUID) error
+	// Written at most once a minute per token.
+	TouchPersonalToken(ctx context.Context, id uuid.UUID) error
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
+	UnlinkGitHub(ctx context.Context, id uuid.UUID) (int64, error)
 	UpdateEnvironment(ctx context.Context, arg UpdateEnvironmentParams) (Environment, error)
 	UpdateHostSettings(ctx context.Context, arg UpdateHostSettingsParams) (Host, error)
 	UpdateProjectRepo(ctx context.Context, arg UpdateProjectRepoParams) error

@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"encoding/base64"
 	"net/url"
 	"strings"
@@ -87,3 +88,13 @@ func containsAny(s string, subs ...string) bool {
 func apiKeyFor(sub, keyID string) fakeoidc.APIKey { return fakeoidc.APIKey{Sub: sub, KeyID: keyID} }
 
 func b64(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
+
+// count runs a counting query.
+func (w *world) count(sql string, args ...any) int {
+	w.app.T.Helper()
+	var n int
+	if err := w.app.Store.Pool.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		w.app.T.Fatalf("%s: %v", sql, err)
+	}
+	return n
+}

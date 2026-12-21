@@ -65,6 +65,15 @@ transform-identity is down: health and existing sessions keep working, sign-in a
 - **Scripts and the CLI:** `Authorization: Bearer <identity access token>` (must have audience
   `CP_IDENTITY_AUDIENCES` and the `api:full` scope) or an identity API key (`Authorization: Bearer
   tr_...` or `X-API-Key`). An access token for this audience is requested with `resource=<audience>`.
+- **Personal access tokens** (`/api/v1/me/tokens`, the dashboard's Account › Tokens): `Authorization: Bearer trf_pat_...`, made
+  with a sign-in (a token cannot mint another or delete the account), shown once and stored as a SHA-256 hash. A token stands for
+  its owner like an API key, everywhere or in one team only (other teams answer 404), until it expires or is revoked.
+  `transform login --token` reads one from standard input.
+- **Invitations:** adding a member by an e-mail nobody has signed in with still answers 404, and records an invitation (and
+  mails it). After that person signs in with the address they see it under `/api/v1/me/invites` and accept or decline it.
+- **Deleting an account** (`DELETE /api/v1/me`) disables it here for good, since the login itself belongs to transform-identity:
+  sessions, tokens and the GitHub link go, it leaves every shared team, and a team it alone owns with other members must be
+  handed over first.
 - The API is described by [api/openapi.yaml](api/openapi.yaml) (readable: [api/API_REFERENCE.md](api/API_REFERENCE.md)); errors are RFC 9457 problem+json. Every operation is generated; those still tagged `planned` (with `x-status: planned`) are called by the dashboard but answer `501 not_implemented` from `internal/api/stubs_*.go` until their phase (PLAN.md, Round 5) replaces the stub with a handler and removes both marks.
   Run `make gen` after editing it, the SQL queries or the migrations.
 

@@ -343,3 +343,23 @@ func TestATokenInTheEnvironmentNeedsNoLogin(t *testing.T) {
 		t.Fatal("a token from the environment was written to disk")
 	}
 }
+
+// The dashboard tells people to run `transform login --token`: it reads a personal access token like --with-token, and
+// --token=VALUE takes it from the command line.
+func TestLoginWithAPersonalAccessTokenTheWayTheDashboardSays(t *testing.T) {
+	cp := support.NewControlPlane(t, nil)
+	meHandler(cp)
+	r := support.NewRig(t)
+	pat := "trf_pat_" + strings.Repeat("A", 32)
+	r.Stdin(pat + "\n")
+	if code, out, e := r.Run("login", "--server", cp.URL, "--token"); code != 0 || !strings.Contains(out, "as alice") {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+	if code, _, e := r.Run("login", "--server", cp.URL, "--token="+pat); code != 0 {
+		t.Fatalf("%d %s", code, e)
+	}
+	got := cp.Requests("GET", "/api/v1/me")
+	if len(got) != 2 || got[0].Auth != "Bearer "+pat || got[1].Auth != "Bearer "+pat {
+		t.Fatalf("%v", got)
+	}
+}

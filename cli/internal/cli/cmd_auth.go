@@ -20,12 +20,14 @@ func (e *Env) login(args []string) int {
 	server := fs.String("server", "", "the control plane's address")
 	noBrowser := fs.Bool("no-browser", false, "print the sign-in address instead of opening a browser")
 	withToken := fs.Bool("with-token", false, "read an API key or access token from standard input (for scripts and machines without a browser)")
+	var token tokenFlag
+	fs.Var(&token, "token", "like --with-token (the dashboard's name for it); --token=VALUE takes the token itself")
 	pos, code, done := parseFlags(fs, args)
 	if done {
 		return code
 	}
 	if len(pos) > 0 {
-		_, _ = fmt.Fprintln(e.Stderr, "usage: transform login [--server URL] [--no-browser | --with-token]")
+		_, _ = fmt.Fprintln(e.Stderr, "usage: transform login [--server URL] [--no-browser | --with-token | --token[=VALUE]]")
 		return ExitUsage
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -57,13 +59,16 @@ func (e *Env) login(args []string) int {
 	oc := &oauth.Client{HTTP: e.HTTP, Now: e.now}
 
 	var ent *creds.Entry
-	if *withToken {
+	switch {
+	case token.value != "":
+		ent = &creds.Entry{Kind: creds.KindAPIKey, AccessToken: token.value}
+	case *withToken || token.set:
 		tok, err := e.readSecretLine("Paste the API key or token, then press Enter: ")
 		if err != nil {
 			return e.fail(err)
 		}
 		ent = &creds.Entry{Kind: creds.KindAPIKey, AccessToken: tok}
-	} else {
+	default:
 		if ent, err = e.browserLogin(ctx, oc, st, f, srv, *noBrowser); err != nil {
 			return e.fail(err)
 		}
@@ -454,4 +459,20 @@ func redactRemote(u string) string {
 		}
 	}
 	return u
+}
+
+// tokenFlag is --token: alone it reads the token from standard input, like --with-token; --token=VALUE takes it.
+type tokenFlag struct {
+	set   bool
+	value string
+}
+
+func (f *tokenFlag) String() string   { return "" }
+func (f *tokenFlag) IsBoolFlag() bool { return true }
+func (f *tokenFlag) Set(v string) error {
+	f.set = true
+	if v != "true" {
+		f.value = strings.TrimSpace(v)
+	}
+	return nil
 }

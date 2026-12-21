@@ -66,6 +66,12 @@ The boundaries that matter, and who is trusted on each side:
 - **Cookie CSRF.** An `Authorization` header never falls back to a cookie. Cookie requests that change state must carry the per-session CSRF header and a matching `Origin`.
 - **Guessing credentials.** Requests that arrive with bad credentials are counted per client address; past the limit the address is refused *before* its credentials are looked at (`auth_fail`, 30 a minute, burst 10). All token failures return the same body.
 - **Account takeover by sign-in replay.** Login state is a sealed, short-lived cookie bound to the browser.
+- **Personal access tokens.** 190 random bits after `trf_pat_`, shown once, stored as a SHA-256 hash and looked up by it; an
+  expired, revoked or malformed token, or one whose account is disabled, is refused like any bad credential (so the `auth_fail`
+  limit applies). A token scoped to one team gets 404 for every other, exactly as a non-member does; it cannot create a team,
+  mint tokens, link or unlink sign-in methods or delete the account (those need a sign-in). Its value never reaches a log or
+  the audit log. *Residual:* a token is a bearer credential; whoever holds it acts as its owner within its scope until it
+  expires or is revoked.
 
 *Held by:* `tests/integration/api` (auth, login, rate limit), `tests/unit/auth`.
 

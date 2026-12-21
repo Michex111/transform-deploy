@@ -62,7 +62,7 @@ curl -X GET 'https://transform.example/api/v1/me' \
 
 ### `PATCH /api/v1/me`
 
-**Choose your default team (any signed-in user)** · operationId `updateMe` · **planned**
+**Choose your default team (any signed-in user)** · operationId `updateMe` · live
 
 Name, username and avatar belong to transform-identity; change them there.
 
@@ -83,7 +83,7 @@ curl -X PATCH 'https://transform.example/api/v1/me' \
 
 ### `DELETE /api/v1/me`
 
-**Delete your account (any signed-in user)** · operationId `deleteMe` · **planned**
+**Delete your account (any signed-in user)** · operationId `deleteMe` · live
 
 `confirm` is your username. 409 while you are the only owner of a team that has other members: hand it over or delete it first.
 
@@ -113,7 +113,7 @@ curl -X DELETE 'https://transform.example/api/v1/session' \
 
 ### `GET /api/v1/me/tokens`
 
-**Your personal access tokens (any signed-in user)** · operationId `listPersonalTokens` · **planned**
+**Your personal access tokens (any signed-in user)** · operationId `listPersonalTokens` · live
 
 Never includes a token's value, only the last four characters.
 
@@ -128,7 +128,7 @@ curl -X GET 'https://transform.example/api/v1/me/tokens' \
 
 ### `POST /api/v1/me/tokens`
 
-**Create a personal access token (any signed-in user)** · operationId `createPersonalToken` · **planned**
+**Create a personal access token (any signed-in user)** · operationId `createPersonalToken` · live
 
 Returns the token once, in this response. Send it as `Authorization: Bearer <token>` or give it to `transform login --token`. `scope` is `full` (every team you belong to) or one team's slug.
 
@@ -149,7 +149,7 @@ curl -X POST 'https://transform.example/api/v1/me/tokens' \
 
 ### `DELETE /api/v1/me/tokens/{token_id}`
 
-**Revoke a personal access token (any signed-in user)** · operationId `deletePersonalToken` · **planned**
+**Revoke a personal access token (any signed-in user)** · operationId `deletePersonalToken` · live
 
 It stops working at once and leaves the list.
 
@@ -162,7 +162,7 @@ curl -X DELETE 'https://transform.example/api/v1/me/tokens/<token_id>' \
 
 ### `GET /api/v1/me/invites`
 
-**Invitations to join teams (any signed-in user)** · operationId `listMyInvites` · **planned**
+**Invitations to join teams (any signed-in user)** · operationId `listMyInvites` · live
 
 **Answer** `200`
 
@@ -175,7 +175,7 @@ curl -X GET 'https://transform.example/api/v1/me/invites' \
 
 ### `POST /api/v1/invites/{invite_id}/accept`
 
-**Accept an invitation (any signed-in user)** · operationId `acceptInvite` · **planned**
+**Accept an invitation (any signed-in user)** · operationId `acceptInvite` · live
 
 You become a member with the role in the invitation. Answers the updated `Me`.
 
@@ -190,7 +190,7 @@ curl -X POST 'https://transform.example/api/v1/invites/<invite_id>/accept' \
 
 ### `POST /api/v1/invites/{invite_id}/decline`
 
-**Decline an invitation (any signed-in user)** · operationId `declineInvite` · **planned**
+**Decline an invitation (any signed-in user)** · operationId `declineInvite` · live
 
 **Answer** `204` done
 
@@ -201,7 +201,7 @@ curl -X POST 'https://transform.example/api/v1/invites/<invite_id>/decline' \
 
 ### `GET /api/v1/me/identities`
 
-**Sign-in methods linked to your account (any signed-in user)** · operationId `listIdentities` · **planned**
+**Sign-in methods linked to your account (any signed-in user)** · operationId `listIdentities` · live
 
 **Answer** `200`
 
@@ -214,7 +214,7 @@ curl -X GET 'https://transform.example/api/v1/me/identities' \
 
 ### `POST /api/v1/me/identities/{provider}`
 
-**Link a sign-in method (any signed-in user)** · operationId `linkIdentity` · **planned**
+**Link a sign-in method (any signed-in user)** · operationId `linkIdentity` · live
 
 Answers `url` to send the browser to when the provider needs a consent screen; the identity appears after it returns. `url` is null when it was linked at once.
 
@@ -229,7 +229,7 @@ curl -X POST 'https://transform.example/api/v1/me/identities/<provider>' \
 
 ### `DELETE /api/v1/me/identities/{provider}`
 
-**Unlink a sign-in method (any signed-in user)** · operationId `unlinkIdentity` · **planned**
+**Unlink a sign-in method (any signed-in user)** · operationId `unlinkIdentity` · live
 
 409 when it is the last one: you would not be able to sign in.
 
@@ -242,7 +242,7 @@ curl -X DELETE 'https://transform.example/api/v1/me/identities/<provider>' \
 
 ### `GET /api/v1/me/notification-prefs`
 
-**Which events notify you, and where (any signed-in user)** · operationId `getNotificationPrefs` · **planned**
+**Which events notify you, and where (any signed-in user)** · operationId `getNotificationPrefs` · live
 
 **Answer** `200`
 
@@ -255,7 +255,7 @@ curl -X GET 'https://transform.example/api/v1/me/notification-prefs' \
 
 ### `PUT /api/v1/me/notification-prefs`
 
-**Replace your notification preferences (any signed-in user)** · operationId `setNotificationPrefs` · **planned**
+**Replace your notification preferences (any signed-in user)** · operationId `setNotificationPrefs` · live
 
 **Body**
 

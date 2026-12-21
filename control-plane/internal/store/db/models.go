@@ -325,6 +325,17 @@ type HostMetric struct {
 	Payload     []byte
 }
 
+type Invite struct {
+	ID         uuid.UUID
+	OrgID      uuid.UUID
+	Email      string
+	Role       string
+	InvitedBy  uuid.NullUUID
+	CreatedAt  time.Time
+	AnsweredAt *time.Time
+	Accepted   pgtype.Bool
+}
+
 type MailOutbox struct {
 	ID        int64
 	OrgID     uuid.NullUUID
@@ -345,6 +356,12 @@ type Member struct {
 	CreatedAt time.Time
 }
 
+type NotificationPref struct {
+	UserID    uuid.UUID
+	Prefs     []byte
+	UpdatedAt time.Time
+}
+
 type Org struct {
 	ID              uuid.UUID
 	Slug            string
@@ -362,6 +379,18 @@ type OrgKey struct {
 	KeyID     string
 	Wrapped   []byte
 	CreatedAt time.Time
+}
+
+type PersonalToken struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	OrgID      uuid.NullUUID
+	Name       string
+	TokenHash  []byte
+	TokenHint  string
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
+	ExpiresAt  *time.Time
 }
 
 type Plan struct {
@@ -537,16 +566,18 @@ type ShellTicket struct {
 }
 
 type User struct {
-	ID           uuid.UUID
-	IdentitySub  string
-	Username     string
-	Email        *string
-	DisplayName  string
-	GithubUserID *int64
-	CreatedAt    time.Time
-	LastLoginAt  *time.Time
-	DisabledAt   *time.Time
-	GithubLogin  *string
+	ID             uuid.UUID
+	IdentitySub    string
+	Username       string
+	Email          *string
+	DisplayName    string
+	GithubUserID   *int64
+	CreatedAt      time.Time
+	LastLoginAt    *time.Time
+	DisabledAt     *time.Time
+	GithubLogin    *string
+	DefaultOrgID   uuid.NullUUID
+	GithubLinkedAt *time.Time
 }
 
 type Volume struct {

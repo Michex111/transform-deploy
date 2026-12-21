@@ -204,7 +204,7 @@ func (q *Queries) DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) e
 const ensureUserBySub = `-- name: EnsureUserBySub :one
 insert into users (identity_sub) values ($1)
 on conflict (identity_sub) do update set identity_sub = excluded.identity_sub
-returning id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login
+returning id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login, default_org_id, github_linked_at
 `
 
 // Creates a bare account for a subject that has not signed in yet; never touches an existing one.
@@ -222,6 +222,8 @@ func (q *Queries) EnsureUserBySub(ctx context.Context, identitySub string) (User
 		&i.LastLoginAt,
 		&i.DisabledAt,
 		&i.GithubLogin,
+		&i.DefaultOrgID,
+		&i.GithubLinkedAt,
 	)
 	return i, err
 }
@@ -351,7 +353,7 @@ func (q *Queries) GetSessionByHash(ctx context.Context, tokenHash []byte) (GetSe
 }
 
 const getUser = `-- name: GetUser :one
-select id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login from users where id = $1
+select id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login, default_org_id, github_linked_at from users where id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -368,12 +370,14 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.LastLoginAt,
 		&i.DisabledAt,
 		&i.GithubLogin,
+		&i.DefaultOrgID,
+		&i.GithubLinkedAt,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-select id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login from users
+select id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login, default_org_id, github_linked_at from users
 where lower(email) = lower($1) and disabled_at is null
 order by created_at
 limit 1
@@ -393,12 +397,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, lower string) (User, error
 		&i.LastLoginAt,
 		&i.DisabledAt,
 		&i.GithubLogin,
+		&i.DefaultOrgID,
+		&i.GithubLinkedAt,
 	)
 	return i, err
 }
 
 const getUserBySub = `-- name: GetUserBySub :one
-select id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login from users where identity_sub = $1
+select id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login, default_org_id, github_linked_at from users where identity_sub = $1
 `
 
 func (q *Queries) GetUserBySub(ctx context.Context, identitySub string) (User, error) {
@@ -415,6 +421,8 @@ func (q *Queries) GetUserBySub(ctx context.Context, identitySub string) (User, e
 		&i.LastLoginAt,
 		&i.DisabledAt,
 		&i.GithubLogin,
+		&i.DefaultOrgID,
+		&i.GithubLinkedAt,
 	)
 	return i, err
 }
@@ -751,7 +759,7 @@ on conflict (identity_sub) do update
         email = coalesce(excluded.email, users.email),
         display_name = case when excluded.display_name <> '' then excluded.display_name else users.display_name end,
         last_login_at = now()
-returning id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login
+returning id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login, default_org_id, github_linked_at
 `
 
 type UpsertUserBySubParams struct {
@@ -780,6 +788,8 @@ func (q *Queries) UpsertUserBySub(ctx context.Context, arg UpsertUserBySubParams
 		&i.LastLoginAt,
 		&i.DisabledAt,
 		&i.GithubLogin,
+		&i.DefaultOrgID,
+		&i.GithubLinkedAt,
 	)
 	return i, err
 }

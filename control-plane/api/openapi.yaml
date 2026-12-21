@@ -75,8 +75,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     patch:
       operationId: updateMe
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Choose your default team (any signed-in user)
       description: |
@@ -95,8 +94,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     delete:
       operationId: deleteMe
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Delete your account (any signed-in user)
       description: |
@@ -2798,8 +2796,7 @@ paths:
   /api/v1/me/tokens:
     get:
       operationId: listPersonalTokens
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Your personal access tokens (any signed-in user)
       description: |
@@ -2813,8 +2810,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     post:
       operationId: createPersonalToken
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Create a personal access token (any signed-in user)
       description: |
@@ -2834,8 +2830,7 @@ paths:
   /api/v1/me/tokens/{token_id}:
     delete:
       operationId: deletePersonalToken
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Revoke a personal access token (any signed-in user)
       description: |
@@ -2851,8 +2846,7 @@ paths:
   /api/v1/me/invites:
     get:
       operationId: listMyInvites
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Invitations to join teams (any signed-in user)
       responses:
@@ -2865,8 +2859,7 @@ paths:
   /api/v1/invites/{invite_id}/accept:
     post:
       operationId: acceptInvite
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Accept an invitation (any signed-in user)
       description: |
@@ -2886,8 +2879,7 @@ paths:
   /api/v1/invites/{invite_id}/decline:
     post:
       operationId: declineInvite
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Decline an invitation (any signed-in user)
       parameters:
@@ -2901,8 +2893,7 @@ paths:
   /api/v1/me/identities:
     get:
       operationId: listIdentities
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Sign-in methods linked to your account (any signed-in user)
       responses:
@@ -2915,8 +2906,7 @@ paths:
   /api/v1/me/identities/{provider}:
     post:
       operationId: linkIdentity
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Link a sign-in method (any signed-in user)
       description: |
@@ -2935,8 +2925,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     delete:
       operationId: unlinkIdentity
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Unlink a sign-in method (any signed-in user)
       description: |
@@ -2952,8 +2941,7 @@ paths:
   /api/v1/me/notification-prefs:
     get:
       operationId: getNotificationPrefs
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Which events notify you, and where (any signed-in user)
       responses:
@@ -2965,8 +2953,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     put:
       operationId: setNotificationPrefs
-      tags: [account, planned]
-      x-status: planned
+      tags: [account]
       x-min-role: viewer
       summary: Replace your notification preferences (any signed-in user)
       requestBody:

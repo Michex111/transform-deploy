@@ -1090,6 +1090,12 @@ Contention after the foundation: `internal/server/server.go` (one line from 30, 
 `queries/edge.sql` and the loader list (each phase adds its own query; only 30, 38 and 40 change `ListRoutes`, in that
 order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
 
+### Feature status
+- **Phase 29: DONE.** `internal/api/handlers_me.go` (13 operations), `internal/auth/pat.go` (`trf_pat_` bearer, `Principal.OrgScope`
+  enforced in `requireOrg`, `GetMe`, `ListOrgs`, `CreateOrg`), invitations recorded by `addMember` (D15) and mailed,
+  `member.added`/`member.removed` emitted to the webhook outbox, CLI `login --token`. E-mail and Google sign-in methods are
+  transform-identity's: listed from the account's e-mail and linked at the identity site.
+
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
   `../cli` when touched; `cargo clippy --all-targets -- -D warnings && cargo test` in `../host-agent` when touched;

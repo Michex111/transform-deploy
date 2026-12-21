@@ -599,7 +599,7 @@ func (q *Queries) GetServiceEnvForDecision(ctx context.Context, arg GetServiceEn
 }
 
 const getUserByGitHubID = `-- name: GetUserByGitHubID :one
-select id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login from users where github_user_id = $1
+select id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login, default_org_id, github_linked_at from users where github_user_id = $1
 `
 
 func (q *Queries) GetUserByGitHubID(ctx context.Context, githubUserID *int64) (User, error) {
@@ -616,6 +616,8 @@ func (q *Queries) GetUserByGitHubID(ctx context.Context, githubUserID *int64) (U
 		&i.LastLoginAt,
 		&i.DisabledAt,
 		&i.GithubLogin,
+		&i.DefaultOrgID,
+		&i.GithubLinkedAt,
 	)
 	return i, err
 }
@@ -755,7 +757,7 @@ func (q *Queries) InsertPush(ctx context.Context, arg InsertPushParams) (Push, e
 }
 
 const linkGitHubAccount = `-- name: LinkGitHubAccount :execrows
-update users set github_user_id = $2, github_login = $3
+update users set github_user_id = $2, github_login = $3, github_linked_at = coalesce(github_linked_at, now())
 where id = $1 and (github_user_id is null or github_user_id = $2)
 `
 

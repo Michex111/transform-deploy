@@ -69,6 +69,9 @@ func (a *Authenticator) Authenticate(r *http.Request) (*Principal, error) {
 }
 
 func (a *Authenticator) bearer(ctx context.Context, cred string) (*Principal, error) {
+	if strings.HasPrefix(cred, PATPrefix) {
+		return a.personalToken(ctx, cred)
+	}
 	if strings.HasPrefix(cred, "tr_") {
 		return a.apiKey(ctx, cred)
 	}

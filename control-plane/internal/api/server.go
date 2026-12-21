@@ -218,6 +218,10 @@ func (s *Server) requireOrg(ctx context.Context, slug string, min auth.Role) (*o
 		}
 		return nil, err
 	}
+	// A personal access token scoped to one organization sees no other, as if it did not exist.
+	if !p.InScope(org.ID) {
+		return nil, notFound
+	}
 	role, err := s.Store.GetMemberRole(ctx, db.GetMemberRoleParams{OrgID: org.ID, UserID: p.UserID})
 	if err != nil {
 		if errors.Is(store.NotFound(err), store.ErrNotFound) {

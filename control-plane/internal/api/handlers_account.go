@@ -2,13 +2,17 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
 )
 
@@ -47,6 +51,9 @@ func (s *Server) GetMe(ctx context.Context, _ apigen.GetMeRequestObject) (apigen
 		IsPlatformAdmin: admin,
 	}
 	for _, o := range orgs {
+		if !p.InScope(o.ID) {
+			continue
+		}
 		out.Orgs = append(out.Orgs, apigen.OrgMembership{
 			Org:  apigen.Org{Id: o.ID, Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt, SuspendedAt: o.SuspendedAt, SuspendedReason: o.SuspendedReason},
 			Role: apigen.Role(o.Role),
@@ -54,6 +61,11 @@ func (s *Server) GetMe(ctx context.Context, _ apigen.GetMeRequestObject) (apigen
 	}
 	if p.Method == auth.MethodSession {
 		out.CsrfToken = &p.CSRF
+	}
+	if slug, err := s.Store.GetDefaultOrgSlug(ctx, p.UserID); err == nil && p.OrgScope == uuid.Nil {
+		out.DefaultOrg = &slug
+	} else if err != nil && !errors.Is(store.NotFound(err), store.ErrNotFound) {
+		return nil, err
 	}
 	return apigen.GetMe200JSONResponse(out), nil
 }
@@ -91,6 +103,9 @@ func (s *Server) ListOrgs(ctx context.Context, _ apigen.ListOrgsRequestObject) (
 	}
 	items := make([]apigen.OrgMembership, 0, len(rows))
 	for _, o := range rows {
+		if !p.InScope(o.ID) {
+			continue
+		}
 		items = append(items, apigen.OrgMembership{
 			Org:  apigen.Org{Id: o.ID, Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt, SuspendedAt: o.SuspendedAt, SuspendedReason: o.SuspendedReason},
 			Role: apigen.Role(o.Role),
@@ -103,6 +118,9 @@ func (s *Server) CreateOrg(ctx context.Context, req apigen.CreateOrgRequestObjec
 	p, err := principal(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if p.OrgScope != uuid.Nil {
+		return nil, errForbidden("token_scope", "this token is limited to one team and cannot create another")
 	}
 	name := strings.TrimSpace(req.Body.Name)
 	if name == "" {

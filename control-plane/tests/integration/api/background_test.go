@@ -97,7 +97,7 @@ func TestSharedTimelineEventsReachTheWebhookOutbox(t *testing.T) {
 	var kind string
 	var project, env uuid.UUID
 	var payload map[string]any
-	if err := w.app.Store.Pool.QueryRow(ctx, `select kind, project_id, service_env_id, payload from webhook_outbox where org_id = $1`, org).
+	if err := w.app.Store.Pool.QueryRow(ctx, `select kind, project_id, service_env_id, payload from webhook_outbox where org_id = $1 and kind like 'deploy.%'`, org).
 		Scan(&kind, &project, &env, &payload); err != nil {
 		t.Fatalf("one outbox row expected: %v", err)
 	}
@@ -113,7 +113,7 @@ func TestSharedTimelineEventsReachTheWebhookOutbox(t *testing.T) {
 		return rolled
 	})
 	var n int
-	_ = w.app.Store.Pool.QueryRow(ctx, `select count(*) from webhook_outbox`).Scan(&n)
+	_ = w.app.Store.Pool.QueryRow(ctx, `select count(*) from webhook_outbox where kind like 'deploy.%'`).Scan(&n)
 	if n != 1 {
 		t.Fatalf("%d outbox rows after a rolled-back change", n)
 	}
