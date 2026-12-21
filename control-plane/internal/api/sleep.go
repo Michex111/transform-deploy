@@ -87,15 +87,15 @@ func (s *Server) SleepIdle(ctx context.Context) error {
 		if !enabled || now.Sub(r.BusyAt) < time.Duration(after)*time.Minute {
 			continue
 		}
-		if err := s.sleepServiceEnv(ctx, r.ID); err != nil {
+		if err := s.Sleep(ctx, r.ID); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", r.ID, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// sleepServiceEnv marks a service asleep (the routers start holding its requests) and tells its hosts to pause it.
-func (s *Server) sleepServiceEnv(ctx context.Context, id uuid.UUID) error {
+// Sleep marks a service asleep (the routers start holding its requests) and tells its hosts to pause it.
+func (s *Server) Sleep(ctx context.Context, id uuid.UUID) error {
 	var se db.ServiceEnv
 	err := s.Store.WithTx(ctx, func(q *db.Queries) error {
 		var err error
@@ -191,23 +191,18 @@ func (s *Server) wake(ctx context.Context, id uuid.UUID, trigger string) (int, e
 		}
 		ids = append(ids, rid)
 	}
-	deadline := time.Now().Add(wakeTimeout)
+	wctx, cancel := context.WithTimeout(ctx, wakeTimeout)
+	defer cancel()
 	for _, rid := range ids {
-		for {
-			c, err := s.Gateway.Command(ctx, rid)
-			if err != nil {
-				return 0, err
-			}
-			if c.Status == "succeeded" {
-				break
-			}
-			if c.Status == "failed" || c.Status == "canceled" || c.Status == "expired" || c.Status == "interrupted" {
-				return 0, fmt.Errorf("a host could not resume the service (%s)", c.Status)
-			}
-			if time.Now().After(deadline) {
+		c, err := s.Gateway.Await(wctx, rid)
+		if err != nil {
+			if wctx.Err() != nil {
 				return 0, errors.New("the hosts did not resume the service in time")
 			}
-			time.Sleep(50 * time.Millisecond)
+			return 0, err
+		}
+		if c.Status != "succeeded" {
+			return 0, fmt.Errorf("a host could not resume the service (%s)", c.Status)
 		}
 	}
 	ms := int(time.Since(start).Milliseconds())
@@ -231,26 +226,52 @@ func (s *Server) wake(ctx context.Context, id uuid.UUID, trigger string) (int, e
 	return ms, nil
 }
 
-// EdgeWake is POST /internal/edge/wake: a router holds requests for a sleeping service and asks for it to wake.
+// EdgeWake is POST /internal/edge/wake: a router holds requests for a sleeping service and asks for it to wake. With
+// "wait": true it answers when the hosts have resumed the service, {"awake": true, "woke_in_ms": n}, and the router
+// sends the requests on at once; without, it answers 202 and the router waits for its route table to say so.
 func (s *Server) EdgeWake(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.authenticateEdge(w, r, "wake"); !ok {
 		return
 	}
 	var body struct {
 		ServiceEnvID uuid.UUID `json:"service_env_id"`
+		Wait         bool      `json:"wait"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&body); err != nil || body.ServiceEnvID == uuid.Nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), wakeTimeout+5*time.Second)
-		defer cancel()
-		if _, err := s.Wake(ctx, body.ServiceEnvID, "request"); err != nil && !errors.Is(err, errNotAsleep) && !errors.Is(store.NotFound(err), store.ErrNotFound) {
+	wake := func(ctx context.Context) (int, error) {
+		ms, err := s.Wake(ctx, body.ServiceEnvID, "request")
+		if err != nil && !errors.Is(err, errNotAsleep) && !errors.Is(store.NotFound(err), store.ErrNotFound) {
 			s.Log.WarnContext(ctx, "wake for a request", "service_env_id", body.ServiceEnvID, "err", err)
 		}
-	}()
-	w.WriteHeader(http.StatusAccepted)
+		return ms, err
+	}
+	if !body.Wait {
+		bg := context.WithoutCancel(r.Context())
+		go func() {
+			ctx, cancel := context.WithTimeout(bg, wakeTimeout+5*time.Second)
+			defer cancel()
+			_, _ = wake(ctx)
+		}()
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), wakeTimeout+5*time.Second)
+	defer cancel()
+	ms, err := wake(ctx)
+	switch {
+	case err == nil, errors.Is(err, errNotAsleep): // awake, by this wake or another
+	case errors.Is(store.NotFound(err), store.ErrNotFound):
+		http.Error(w, "no such service", http.StatusNotFound)
+		return
+	default:
+		http.Error(w, "the service could not be woken", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"awake": true, "woke_in_ms": ms})
 }
 
 func (s *Server) WakeServiceEnv(ctx context.Context, req apigen.WakeServiceEnvRequestObject) (apigen.WakeServiceEnvResponseObject, error) {

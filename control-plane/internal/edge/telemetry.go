@@ -41,6 +41,8 @@ type Telemetry struct {
 	Every time.Duration
 	// Client posts the reports; nil means one with a short timeout.
 	Client *http.Client
+	// WakeClient asks for wakes, which take as long as the hosts do; nil means one that keeps its connections open.
+	WakeClient *http.Client
 
 	mu  sync.Mutex
 	cur map[uuid.UUID]*metricstore.IngestItem
@@ -217,27 +219,9 @@ func (t *Telemetry) flushRecords(ctx context.Context) error {
 func (t *Telemetry) post(ctx context.Context, path string, body []byte, gzipped bool) error {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.URL+path, bytes.NewReader(body))
+	answer, err := t.call(ctx, path, body, gzipped, t.Client)
 	if err != nil {
 		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if gzipped {
-		req.Header.Set("Content-Encoding", "gzip")
-	}
-	req.Header.Set("Authorization", "Bearer "+t.Token)
-	c := t.Client
-	if c == nil {
-		c = &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	}
-	resp, err := c.Do(req)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
-	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("the control plane answered %d", resp.StatusCode)
 	}
 	var reply struct {
 		Live int64 `json:"edges_live"`
@@ -246,6 +230,32 @@ func (t *Telemetry) post(ctx context.Context, path string, body []byte, gzipped 
 		t.live.Store(reply.Live)
 	}
 	return nil
+}
+
+// call posts to the control plane and returns its answer (a non-2xx answer is an error). ctx bounds it.
+func (t *Telemetry) call(ctx context.Context, path string, body []byte, gzipped bool, c *http.Client) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.URL+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if gzipped {
+		req.Header.Set("Content-Encoding", "gzip")
+	}
+	req.Header.Set("Authorization", "Bearer "+t.Token)
+	if c == nil {
+		c = &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+	if resp.StatusCode/100 != 2 {
+		return nil, fmt.Errorf("the control plane answered %d", resp.StatusCode)
+	}
+	return answer, nil
 }
 
 // Run reports every interval until ctx ends, and once more on the way out.

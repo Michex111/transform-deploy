@@ -27,11 +27,17 @@ pub async fn wake_container(ctx: &Ctx, req: WakeContainer) -> Result<CommandResu
     validate_app(&req.app)?;
     let _guard = ctx.agent.lock_app(&req.app).await;
     let name = container_name(&req.app);
-    if find_ours(ctx, &name).await?.is_none() {
-        return Err(AgentError::NotFound(name));
-    }
+    // One inspect (that it is ours, and paused), then the unpause: nothing else stands between the request and the
+    // service.
     let start = Instant::now();
-    let woke = ctx.agent.docker.unpause(&name).await?;
+    let woke = match find_ours(ctx, &name).await? {
+        None => return Err(AgentError::NotFound(name)),
+        Some(c) if c.state == "paused" => {
+            ctx.agent.docker.resume(&name).await?;
+            true
+        }
+        Some(_) => false,
+    };
     let wake_ms = if woke { u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX).max(1) } else { 0 };
     Ok(CommandResult {
         summary: if woke { "awake" } else { "was not asleep" }.into(),

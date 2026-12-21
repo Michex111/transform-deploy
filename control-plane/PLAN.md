@@ -1178,6 +1178,42 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   pages from the organization, a project, a service and the account, with no request the server does not know, refuses
   as malformed or fails on, and no page error.
 
+### Phase 44: wake in milliseconds
+
+The site says a sleeping service wakes in milliseconds (Business_strategy.md §1, §9: **MEASURE** before printing a number).
+What a visitor pays is the time from the router receiving the request to the request reaching the woken container. The
+benchmark (`tests/integration/deploy/wake_bench_realagent_test.go`: real router, control plane, gateway, release agent
+and Docker; cold request minus the warm one after it) measured it before this phase: **p50 301.6 ms** over 8 cycles,
+while the control plane recorded 53 ms. Docker's own unpause is about 9 ms on the same machine. Where the time went:
+
+| Step | Before | After |
+|---|---|---|
+| Router asks the control plane | POST, answered 202 at once | POST that answers when the hosts have resumed it |
+| Control plane waits for the agent's result | polls the command row every 50 ms | woken by the result itself (in-process); polls every 10 ms only for a session on another replica |
+| Agent | inspect (ownership), inspect (state), unpause | one inspect, unpause |
+| Router learns it is awake | `MarkAwake` NOTIFY, 200 ms debounce, full route reload, 50 ms poll | the answer to its POST |
+
+Also a bug found by the benchmark: the router asked once per service per 10 s, so a service that fell asleep again within
+10 s of a wake was never asked to wake and its next visitor waited 30 s for a 503. The ask is now single-flight per sleep
+episode: one call in flight, shared by every request that arrives meanwhile; the next request after it ends may ask again.
+
+The router keeps a woken service's held route (a paused container keeps its address and port) and trusts the answer
+over a table loaded before it; a table loaded after the wake is believed (it may say asleep again). Old control planes
+answer 202: the router then waits for the table as before. The control plane records what it measured
+(`service_wakes.ms`, from the ask to the hosts' confirmation); the benchmark records what the visitor waited.
+Target: p50 at or under 38 ms.
+
+- **Phase 44: DONE.** All four changes above, the rate limit (wake asks were counted against the router's report bucket,
+  120 a minute with a burst of 10, so the 41st wake in a burst was refused: they have their own, 1,200 a minute with a
+  burst of 100, and skip the "last seen" write), and router unit tests for the shared ask, the immediate second wake, the
+  202 fallback and a failed wake. Benchmark, 200 wakes on a 4-CPU development container: wake cost **p50 20.8 ms, p95
+  27.1 ms, max 35.4 ms** (cold time to first byte p50 22.2 ms against 1.3 ms warm); the control plane recorded p50 16 ms.
+  Every one of the 200 was under 38 ms. Not measured: production hosts under load, more than one replica (an answer
+  from another replica's session is read every 10 ms), more than one instance per service.
+
+Not in this phase: waking on the TLS ClientHello (SNI) so the wake overlaps the handshake,
+and thawing the cgroup directly instead of through Docker.
+
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
   `../cli` when touched; `cargo clippy --all-targets -- -D warnings && cargo test` in `../host-agent` when touched;

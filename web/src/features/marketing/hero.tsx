@@ -8,7 +8,11 @@ import { Container, useSignedIn } from "./layout";
 import { mkBtnPrimary, mkBtnSecondary } from "./plan-cards";
 import { useCanAnimate, useInView, usePhaseLoop, useReducedMotion } from "./motion";
 
-/** The headline number. Seeded: it is NOT a measurement. Replace it with the live median before launch (Business_strategy.md §9). */
+/**
+ * The headline number. Benchmarked, not yet measured in production: control-plane/tests/integration/deploy/
+ * wake_bench_realagent_test.go timed 200 wakes on one development host at p50 20.8 ms, p95 27.1 ms, max 35.4 ms, so 38 ms
+ * is a conservative figure. Replace it with the production median before launch (Business_strategy.md §9).
+ */
 export const WAKE_MS = 38;
 
 /* -- the wake core ------------------------------------------------------------------------------------------------------ */

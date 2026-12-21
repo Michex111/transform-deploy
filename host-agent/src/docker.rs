@@ -438,8 +438,18 @@ impl Engine {
         if c.state != "paused" {
             return Ok(false);
         }
-        self.docker.unpause_container(name).await?;
+        self.resume(name).await?;
         Ok(true)
+    }
+
+    /// Resumes a container the caller has just seen paused: one call to Docker, no inspect first (a wake is on a
+    /// visitor's clock).
+    pub async fn resume(&self, name: &str) -> Result<(), DockerError> {
+        match self.docker.unpause_container(name).await {
+            Ok(()) => Ok(()),
+            Err(bollard::errors::Error::DockerResponseServerError { status_code: 404, .. }) => Err(DockerError::NotFound(name.to_string())),
+            Err(e) => Err(e.into()),
+        }
     }
 
     pub async fn stop(&self, name: &str, remove: bool) -> Result<(), DockerError> {

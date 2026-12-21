@@ -23,7 +23,10 @@ func TestAnIdleServiceSleepsAndItsNextRequestWakesIt(t *testing.T) {
 	_, name := w.deployAPI(h, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(rw, "up") }))
 	ctx := context.Background()
 	e := w.startEdge(func(_ *config.EdgeRole, srv *edge.Server) {
-		srv.Handler.Sleep.(*edge.SleepStage).Wake = func(se uuid.UUID) { _, _ = w.app.App.API.Wake(ctx, se, "request") }
+		srv.Handler.Sleep.(*edge.SleepStage).Wake = func(c context.Context, se uuid.UUID) (bool, error) {
+			_, err := w.app.App.API.Wake(c, se, "request")
+			return err == nil, err
+		}
 	})
 	e.waitServes(name, 200)
 	var se uuid.UUID

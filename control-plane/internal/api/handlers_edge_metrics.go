@@ -159,10 +159,17 @@ func (s *Server) authenticateEdge(w http.ResponseWriter, r *http.Request, stream
 	if stream != "" {
 		key += ":" + stream
 	}
-	if ok, retry := take(r.Context(), s.Rates.edgeIngest, key); !ok {
-		s.Rates.count("edge_ingest")
+	bucket, class := s.Rates.edgeIngest, "edge_ingest"
+	if stream == "wake" {
+		bucket, class = s.Rates.edgeWake, "edge_wake"
+	}
+	if ok, retry := take(r.Context(), bucket, key); !ok {
+		s.Rates.count(class)
 		writeProblem(w, r, tooMany(retry))
 		return edgeCaller{}, false
+	}
+	if stream == "wake" {
+		return edgeCaller{ID: edge.ID, Name: edge.Name}, true // a visitor is waiting; the router's reports say it is alive
 	}
 	if err := s.Store.TouchEdge(r.Context(), edge.ID); err != nil {
 		s.Log.ErrorContext(r.Context(), "edge ingest: record the report", "err", err)

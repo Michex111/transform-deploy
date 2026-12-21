@@ -472,9 +472,14 @@ two equal.
   running container service idle past its `run.sleep.after` (busy means a request the routers counted, its deployment,
   or its last wake), unless `run.sleep.enabled` is off, which needs a plan with always-on; the plan caps the wait. Its
   hosts pause the containers (memory kept, port kept) and the routers keep its names. The next request is held at the
-  router (30 s at most), which asks the control plane once (`POST /internal/edge/wake`); `Wake` resumes every instance,
-  waits for the hosts to answer, records the wake (`service_wakes`: the wake series and the 24-hour numbers) and lets
-  the held requests through. `wakeServiceEnv` does the same on demand. `service.sleeping` and `service.woke` reach
+  router (30 s at most), which asks the control plane (`POST /internal/edge/wake` with `"wait": true`; one ask in
+  flight per service, shared by the requests that arrive meanwhile); `Wake` resumes every instance, waits for the hosts'
+  answers (`Gateway.Await`, woken by the answer itself), records the wake (`service_wakes`: the wake series and the
+  24-hour numbers) and answers the router, which sends the held requests on at once without waiting for its next route
+  reload. Wake asks have their own rate limit per router (1,200 a minute, burst 100). `wakeServiceEnv` does the same on
+  demand. `TestWakeBenchmark` (`DOCKER_TESTS=1`, `WAKE_BENCH_N`, `WAKE_BENCH_OUT`) times what a sleeping service costs its
+  next request through the real router, control plane, agent and Docker: p50 20.8 ms, p95 27.1 ms over 200 wakes on a
+  4-CPU development container (it was 302 ms before Phase 44). `service.sleeping` and `service.woke` reach
   webhooks. Long-lived connections that the routers do not see as requests do not keep a service awake.
 - **Blob stores** (`handlers_blobstores.go`, `blob_dataplane.go`): an organization's object storage. The bytes are in the
   platform's object storage (`CP_BLOB_*`) under `blob-stores/<store id>/`; the database keeps the index, credentials and

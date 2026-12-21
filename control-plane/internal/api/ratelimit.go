@@ -44,9 +44,12 @@ type Rates struct {
 	anon, api, heavy, authFail ratelimit.Store
 	// edgeIngest limits each router's reports; a router reports every few seconds.
 	edgeIngest ratelimit.Store
-	trusted    []netip.Prefix
-	limited    *prometheus.CounterVec
-	client     *redis.Client
+	// edgeWake limits each router's asks to wake services: one per sleeping service it has a visitor for (the router
+	// shares an ask between the requests that arrive together), so many more than its reports.
+	edgeWake ratelimit.Store
+	trusted  []netip.Prefix
+	limited  *prometheus.CounterVec
+	client   *redis.Client
 }
 
 // NewRates builds the limiter from the configuration and registers its counters on m. With
@@ -55,6 +58,7 @@ type Rates struct {
 func NewRates(l config.Limits, m *Metrics, log *slog.Logger) (*Rates, error) {
 	r := &Rates{trusted: l.TrustedProxies}
 	r.edgeIngest = ratelimit.Local(ratelimit.New(ratelimit.Rule{PerMinute: 120, Burst: 10}))
+	r.edgeWake = ratelimit.Local(ratelimit.New(ratelimit.Rule{PerMinute: 1200, Burst: 100}))
 	if m != nil {
 		r.limited = m.rateLimited
 	}

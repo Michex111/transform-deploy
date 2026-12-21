@@ -651,7 +651,7 @@ The sidebar's Storage "Documentation" and "SDK" links now open `/docs/storage`. 
 marquee, wake timeline, typing terminal, spotlight cards, scroll reveal, price tween) and all stop under `prefers-reduced-motion`, where
 the page shows its finished state. `plans.ts` holds the public plan sheet; `tests/marketing/plans.test.ts` fails if it drifts from the mock
 plan catalog or from `docs/limits.md`.
-Seeded, not measured: the "38 ms" median wake (`WAKE_MS` in `hero.tsx`) must come from real data before launch (Business_strategy.md §9).
+The "38 ms" median wake (`WAKE_MS` in `hero.tsx`) was seeded; since control-plane Phase 44 it is benchmarked (p50 20.8 ms, p95 27.1 ms, max 35.4 ms over 200 wakes on a development host) but still must come from production data before launch (Business_strategy.md §9).
 Deviations from the plan: framework names are plain wordmarks, not logos; the docs REST API page is a short guide that points at
 `control-plane/api/API_REFERENCE.md` (173 KB) instead of embedding it; the OG image is an SVG (`public/og.svg`), because there is no PNG
 tooling here; the closing CTA copies `transform deploy` (the CLI is a Go binary, not an npm package).
@@ -668,7 +668,7 @@ is the comparison table with the Hobby column lit. New: "Recently shipped", a be
 (`shipped.tsx`), each card with a small visual for its tag and a link to `/changelog#<id>`. "Everything you need" is a hairline grid, and
 the closing call to action sits under a horizon that lights up. Scripted animation uses `motion` (added to the home chunk only: word
 reveal, the status and log swaps, the number ticker); the rest is CSS in `marketing/home.css`, loaded with the home route. All of it stops
-under `prefers-reduced-motion` and in jsdom, where every visual shows its finished frame. The "38 ms" is still the seeded `WAKE_MS`.
+under `prefers-reduced-motion` and in jsdom, where every visual shows its finished frame. The "38 ms" is `WAKE_MS` (see above).
 
 Phase 29 was the audit. `tests/sweep/routes.test.tsx` opens every route the router knows (about 100, taken from the router itself, so new pages
 are covered the day they are added) and fails on a page with no `<h1>`, on "undefined", "NaN", "[object Object]", and on the error or not-found

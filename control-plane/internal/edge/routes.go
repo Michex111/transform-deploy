@@ -189,11 +189,13 @@ func (l *Loader) OnLoad(f func(*Table)) { l.onLoad = f }
 
 // Reload reads every route and swaps the table in. On failure the old table stays.
 func (l *Loader) Reload(ctx context.Context) error {
+	// The table is as old as the moment its read began: a wake the sleep stage was told of after that is newer.
+	at := time.Now()
 	rows, err := l.Store.ListRoutes(ctx)
 	if err != nil {
 		return fmt.Errorf("load routes: %w", err)
 	}
-	t := &Table{routes: make(map[string]*Route, len(rows)), At: time.Now()}
+	t := &Table{routes: make(map[string]*Route, len(rows)), At: at}
 	for _, r := range rows {
 		// A service with several instances has a row for each; they follow one another.
 		if prev, ok := t.routes[r.Hostname]; ok && !prev.Static && !prev.Suspended {

@@ -78,7 +78,9 @@ type Gateway struct {
 	mu        sync.Mutex
 	sessions  map[uuid.UUID]*session
 	observers []Observer
-	peerHTTP  *http.Client
+	// waiters are Await calls by request id, woken when the command changes on this replica.
+	waiters  map[string][]chan struct{}
+	peerHTTP *http.Client
 	// peerExecs are sessions this replica opened for another one, by the id it was told.
 	peerExecs map[string]*ExecSession
 
@@ -121,6 +123,12 @@ func (g *Gateway) Observe(o Observer) {
 func (g *Gateway) notifyCommand(ctx context.Context, c db.AgentCommand) {
 	g.mu.Lock()
 	obs := append([]Observer(nil), g.observers...)
+	for _, ch := range g.waiters[c.RequestID] {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
 	g.mu.Unlock()
 	for _, o := range obs {
 		o.CommandChanged(ctx, c)
@@ -311,6 +319,62 @@ func (g *Gateway) SubmitAs(ctx context.Context, hostID uuid.UUID, id string, cmd
 	g.metrics.submitted.WithLabelValues(kind).Inc()
 	g.Wake(ctx, hostID)
 	return id, nil
+}
+
+// Finished says whether a command's status is final.
+func Finished(status string) bool {
+	switch status {
+	case "succeeded", "failed", "canceled", "expired", "interrupted":
+		return true
+	}
+	return false
+}
+
+// Await returns a command once it has finished, or ctx's error. The agent's answer wakes it at once when the host is
+// connected to this replica; for a host on another replica it reads the command every 10 ms.
+func (g *Gateway) Await(ctx context.Context, requestID string) (db.AgentCommand, error) {
+	ch := make(chan struct{}, 1)
+	g.mu.Lock()
+	if g.waiters == nil {
+		g.waiters = map[string][]chan struct{}{}
+	}
+	g.waiters[requestID] = append(g.waiters[requestID], ch)
+	g.mu.Unlock()
+	defer func() {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		w := g.waiters[requestID]
+		for i, c := range w {
+			if c == ch {
+				w = append(w[:i], w[i+1:]...)
+				break
+			}
+		}
+		if len(w) == 0 {
+			delete(g.waiters, requestID)
+		} else {
+			g.waiters[requestID] = w
+		}
+	}()
+	for {
+		c, err := g.Command(ctx, requestID)
+		if err != nil || Finished(c.Status) {
+			return c, err
+		}
+		every := 10 * time.Millisecond
+		if g.local(c.HostID) != nil {
+			every = 250 * time.Millisecond // the answer arrives here and wakes us; this only guards against a lost one
+		}
+		t := time.NewTimer(every)
+		select {
+		case <-ch:
+		case <-t.C:
+		case <-ctx.Done():
+			t.Stop()
+			return c, ctx.Err()
+		}
+		t.Stop()
+	}
 }
 
 // Command returns a command's current state.
