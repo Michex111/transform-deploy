@@ -804,7 +804,7 @@ async fn a_service_sleeps_frozen_and_wakes_where_it_was() {
     // What is not ours, or not there, is refused.
     let missing = run(&mut env.cp, "w3", In::WakeContainer(WakeContainer { app: "agent-it-nobody".into() })).await;
     assert!(matches!(missing.payload, Some(Out::Error(ref e)) if code(e) == ErrorCode::NotFound), "{missing:?}");
-    // A snapshot is not built yet: answered as such, not as a bad request.
-    let snap = run(&mut env.cp, "x1", In::SnapshotContainer(SnapshotContainer { app, ..Default::default() })).await;
-    assert!(matches!(snap.payload, Some(Out::Error(ref e)) if code(e) == ErrorCode::Unimplemented), "{snap:?}");
+    // Only sandboxes are snapshotted (tests/sandbox.rs): a service is refused, and says why.
+    let snap = run(&mut env.cp, "x1", In::SnapshotContainer(SnapshotContainer { app, image: "reg.example/o/s:t".into(), ..Default::default() })).await;
+    assert!(matches!(snap.payload, Some(Out::Error(ref e)) if code(e) == ErrorCode::InvalidArgument && e.message.contains("not a sandbox")), "{snap:?}");
 }
