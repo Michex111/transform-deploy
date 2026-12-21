@@ -73,6 +73,8 @@ type Querier interface {
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CountRedirects(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
+	// How often a service environment's containers were started again, or exited on their own, in a window.
+	CountRestarts(ctx context.Context, arg CountRestartsParams) (int32, error)
 	// Builds of the organization that a live worker is on, other than this one.
 	CountRunningOrgBuilds(ctx context.Context, arg CountRunningOrgBuildsParams) (int64, error)
 	// Running and not yet past their time: what the plan's limit counts.
@@ -358,6 +360,8 @@ type Querier interface {
 	ListOpenInvitesForUser(ctx context.Context, id uuid.UUID) ([]ListOpenInvitesForUserRow, error)
 	ListOrgAdminsEmails(ctx context.Context, orgID uuid.UUID) ([]ListOrgAdminsEmailsRow, error)
 	ListOrgBlobConnections(ctx context.Context, orgID uuid.UUID) ([]ListOrgBlobConnectionsRow, error)
+	// The organization's service environments that have a disk with data (attached or kept after a detach).
+	ListOrgDiskServiceEnvs(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
 	ListOrgIDs(ctx context.Context) ([]uuid.UUID, error)
 	ListOrgKeys(ctx context.Context) ([]OrgKey, error)
 	ListOrgMemberEmails(ctx context.Context, orgID uuid.UUID) ([]ListOrgMemberEmailsRow, error)

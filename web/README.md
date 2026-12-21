@@ -5,7 +5,7 @@ React 19, Vite, TypeScript, Tailwind v4, TanStack Router and Query. Design spec 
 ```bash
 npm install
 npm run dev:mock   # no backend needed: an in-browser mock control plane (src/api/mock.ts); any sign-in button signs in
-npm run dev        # talks to a real control plane (CP_DEV_TARGET, default http://127.0.0.1:8080) for /api and /auth
+npm run dev        # talks to a real control plane (CP_DEV_TARGET, default http://127.0.0.1:8080) for /api (WebSockets too), /auth, /blob and /protection
 npm run gen:api    # regenerate src/api/schema.d.ts from ../control-plane/api/openapi.yaml
 npm run docs:api   # regenerate ../control-plane/api/API_REFERENCE.md from the same file
 npm run typecheck && npm test && npm run build

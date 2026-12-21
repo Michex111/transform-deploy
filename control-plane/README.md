@@ -57,6 +57,12 @@ make build && bin/transform-cp api         # migrates (in development), then ser
 `api` role does not migrate unless `CP_AUTO_MIGRATE=true`). The process starts even when
 transform-identity is down: health and existing sessions keep working, sign-in answers 503.
 
+The dashboard is served by the same process when `CP_WEB_DIR` names its build (`cd ../web && npm run build`, then
+`CP_WEB_DIR=../web/dist`): one origin for the pages, the API, the shell WebSockets and the sign-in cookies. Files under
+`assets/` are cached for good (their names change with their content), any other path that is not a file is a page of
+the application and gets `index.html`, and the control plane's own paths (`/api/`, `/auth/`, `/blob/`, ...) never do.
+In development, `npm run dev` in `web/` proxies the same paths, WebSockets included, to `CP_DEV_TARGET`.
+
 ### Signing in and the API
 
 - **Browser:** `GET /auth/login` runs an authorization-code + PKCE login with transform-identity
@@ -521,6 +527,7 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_ALLOW_INSECURE_HTTP` | `false` | development only; refused in production |
 | `CP_GITHUB_*` | unset | the GitHub App, see above; `CP_GITHUB_API_URL` / `_WEB_URL` default to github.com (override for GitHub Enterprise) |
 | `CP_MIRROR_DIR` | `data/mirrors` | git mirror cache; required in production when GitHub is enabled |
+| `CP_WEB_DIR` | unset | the built dashboard (`web/dist`) to serve at every path the API does not use; unset serves none |
 | `CP_AGENT_ADDR` | unset | the gateway's gRPC listen address; unset turns the gateway off |
 | `CP_AGENT_CA_DIR` | required with the above | made by `transform-cp ca init`; the CA key must be mode 0600 |
 | `CP_AGENT_HEARTBEAT_TIMEOUT` / `_HELLO_TIMEOUT` | `45s` / `10s` | silence that ends a session / time allowed to say Hello |

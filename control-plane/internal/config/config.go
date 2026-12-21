@@ -53,6 +53,7 @@ type Config struct {
 	CSRFHeaderName      string
 	GitHub              GitHub
 	MirrorDir           string // blobless git mirrors live here
+	WebDir              string // the built dashboard (web/dist) to serve at /; empty serves none
 	Gateway             Gateway
 	Registry            Registry
 	Deploy              Deploy
@@ -142,6 +143,7 @@ func Load(get Getenv) (*Config, error) {
 		AutoMigrate:         r.boolean("CP_AUTO_MIGRATE", r.str("CP_ENV", "development") == "development"),
 	}
 	c.MirrorDir = r.str("CP_MIRROR_DIR", "")
+	c.WebDir = r.str("CP_WEB_DIR", "")
 	c.GitHub = GitHub{
 		AppID:         int64(r.integer("CP_GITHUB_APP_ID", 0)),
 		AppSlug:       r.str("CP_GITHUB_APP_SLUG", ""),

@@ -4242,9 +4242,7 @@ paths:
       operationId: listDisks
       tags:
       - drives
-      - planned
       summary: Every service's disk in the organization (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -4262,9 +4260,7 @@ paths:
       operationId: listDaemons
       tags:
       - daemons
-      - planned
       summary: A project's container services that run all the time (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'

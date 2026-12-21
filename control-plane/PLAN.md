@@ -1155,6 +1155,11 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   hardening profile, `AGENT_SANDBOX_RUNTIME`, exec variables and directory (`exec_env`), `snapshot_container` (commit,
   push, remove). CLI `transform sandbox`. Tested against a scripted host, and end to end with the real agent, a real
   registry and the router.
+- **Phase 41: DONE.** `listDisks` (every disk with data, as the service's disk page shows it, with totals and the plan's
+  cap) and `listDaemons` (a project's active container services from their instances page: running and desired,
+  state, the live release, restarts, crashes and OOM kills in the window; sorted). `internal/web` serves `CP_WEB_DIR`
+  with an SPA fallback that never shadows the control plane's paths; `web/vite.config.ts` proxies `/api` with
+  WebSockets, `/auth`, `/blob` and `/protection`.
 
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and

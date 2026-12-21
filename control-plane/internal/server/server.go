@@ -38,6 +38,7 @@ import (
 	"transform-deploy/control-plane/internal/sandbox"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
+	"transform-deploy/control-plane/internal/web"
 	"transform-deploy/core/gitmirror"
 )
 
@@ -240,6 +241,14 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	mux.Handle("GET /api/v1/orgs/{org}/service-envs/{service_env_id}/shell", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(http.HandlerFunc(apiServer.ShellSocket))))
 	mux.Handle("GET /api/v1/orgs/{org}/sandboxes/{sandbox_id}/shell", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(http.HandlerFunc(apiServer.SandboxShellSocket))))
 	mux.Handle("/api/", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(apiHandler)))
+	if cfg.WebDir != "" {
+		// The dashboard, at every path no other handler takes.
+		dash, err := web.Handler(cfg.WebDir)
+		if err != nil {
+			return nil, err
+		}
+		mux.Handle("/", dash)
+	}
 
 	if app.Gateway != nil {
 		app.Gateway.Register(app.Metrics.Registry)

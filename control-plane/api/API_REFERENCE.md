@@ -2809,7 +2809,7 @@ Every service disk in an organization.
 
 ### `GET /api/v1/orgs/{org}/disks`
 
-**Every service's disk in the organization (viewer)** · operationId `listDisks` · **planned**
+**Every service's disk in the organization (viewer)** · operationId `listDisks` · live
 
 **Answer** `200`
 
@@ -2828,7 +2828,7 @@ A project's always-on services.
 
 ### `GET /api/v1/orgs/{org}/projects/{project_id}/daemons`
 
-**A project's container services that run all the time (viewer)** · operationId `listDaemons` · **planned**
+**A project's container services that run all the time (viewer)** · operationId `listDaemons` · live
 
 **Query**
 

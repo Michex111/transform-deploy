@@ -12,9 +12,13 @@ export default defineConfig({
   resolve: { alias: { "@": new URL("./src", import.meta.url).pathname } },
   server: {
     port: 5173,
+    // The api role's paths, WebSockets included (the shell of a service or a sandbox), so the dashboard in development
+    // works against a real control plane as it does when the api role serves the build (CP_WEB_DIR).
     proxy: {
-      "/api": { target, changeOrigin: false },
+      "/api": { target, changeOrigin: false, ws: true },
       "/auth": { target, changeOrigin: false },
+      "/blob": { target, changeOrigin: false },
+      "/protection": { target, changeOrigin: false },
     },
   },
   build: { outDir: "dist", sourcemap: false },
