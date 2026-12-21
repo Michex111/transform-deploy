@@ -55,6 +55,13 @@ type Edge struct {
 	// ClientPerSec is the most requests a second one client address may send to one hostname (CP_EDGE_CLIENT_PER_SEC,
 	// default 100); 0 turns the limit off.
 	ClientPerSec int
+	// RequestLog reports every request served for a tenant to the control plane's request log (CP_EDGE_REQUEST_LOG,
+	// default true), besides the counters. It needs the ingest URL and token.
+	RequestLog bool
+	// GeoCountryHeader, GeoASNHeader and GeoASNameHeader name the request headers in which a trusted fronting proxy
+	// writes the client's country, autonomous system number and its name (CP_EDGE_GEO_COUNTRY_HEADER, ...). They are read
+	// only with CP_EDGE_TRUST_FORWARDED; without them every country is unknown.
+	GeoCountryHeader, GeoASNHeader, GeoASNameHeader string
 }
 
 // Enabled reports whether platform names are on.
@@ -62,29 +69,33 @@ func (e Edge) Enabled() bool { return e.Domain != "" }
 
 func (r *reader) loadEdge() Edge {
 	e := Edge{
-		Domain:         strings.ToLower(strings.TrimSuffix(r.str("CP_EDGE_DOMAIN", ""), ".")),
-		CNAMETarget:    strings.ToLower(strings.TrimSuffix(r.str("CP_EDGE_CNAME_TARGET", ""), ".")),
-		HTTPAddr:       r.str("CP_EDGE_HTTP_ADDR", "127.0.0.1:8080"),
-		HTTPSAddr:      r.str("CP_EDGE_HTTPS_ADDR", ""),
-		TLS:            r.str("CP_EDGE_TLS", "off"),
-		CertFile:       r.str("CP_EDGE_TLS_CERT_FILE", ""),
-		KeyFile:        r.str("CP_EDGE_TLS_KEY_FILE", ""),
-		ACMEEmail:      r.str("CP_EDGE_ACME_EMAIL", ""),
-		ACMEAgree:      r.boolean("CP_EDGE_ACME_AGREE", false),
-		ACMECA:         r.str("CP_EDGE_ACME_CA", "https://acme-v02.api.letsencrypt.org/directory"),
-		ACMEDir:        r.str("CP_EDGE_ACME_DIR", "data/acme"),
-		DNSProvider:    r.str("CP_EDGE_DNS_PROVIDER", ""),
-		DNSToken:       r.secret("CP_EDGE_DNS_TOKEN"),
-		TrustForwarded: r.boolean("CP_EDGE_TRUST_FORWARDED", false),
-		MetricsAddr:    r.str("CP_EDGE_METRICS_ADDR", "127.0.0.1:9466"),
-		ResponseWait:   r.dur("CP_EDGE_RESPONSE_TIMEOUT", 60*time.Second),
-		ReloadEvery:    r.dur("CP_EDGE_RELOAD_INTERVAL", time.Minute),
-		MaxHeaderSize:  r.integer("CP_EDGE_MAX_HEADER_BYTES", 64<<10),
-		IngestToken:    r.secret("CP_EDGE_INGEST_TOKEN"),
-		IngestLegacy:   r.boolean("CP_EDGE_INGEST_LEGACY", true),
-		IngestURL:      strings.TrimRight(r.str("CP_EDGE_INGEST_URL", ""), "/"),
-		MetricsFlush:   r.dur("CP_EDGE_METRICS_FLUSH", 10*time.Second),
-		ClientPerSec:   r.nonNegative("CP_EDGE_CLIENT_PER_SEC", 100),
+		Domain:           strings.ToLower(strings.TrimSuffix(r.str("CP_EDGE_DOMAIN", ""), ".")),
+		CNAMETarget:      strings.ToLower(strings.TrimSuffix(r.str("CP_EDGE_CNAME_TARGET", ""), ".")),
+		HTTPAddr:         r.str("CP_EDGE_HTTP_ADDR", "127.0.0.1:8080"),
+		HTTPSAddr:        r.str("CP_EDGE_HTTPS_ADDR", ""),
+		TLS:              r.str("CP_EDGE_TLS", "off"),
+		CertFile:         r.str("CP_EDGE_TLS_CERT_FILE", ""),
+		KeyFile:          r.str("CP_EDGE_TLS_KEY_FILE", ""),
+		ACMEEmail:        r.str("CP_EDGE_ACME_EMAIL", ""),
+		ACMEAgree:        r.boolean("CP_EDGE_ACME_AGREE", false),
+		ACMECA:           r.str("CP_EDGE_ACME_CA", "https://acme-v02.api.letsencrypt.org/directory"),
+		ACMEDir:          r.str("CP_EDGE_ACME_DIR", "data/acme"),
+		DNSProvider:      r.str("CP_EDGE_DNS_PROVIDER", ""),
+		DNSToken:         r.secret("CP_EDGE_DNS_TOKEN"),
+		TrustForwarded:   r.boolean("CP_EDGE_TRUST_FORWARDED", false),
+		MetricsAddr:      r.str("CP_EDGE_METRICS_ADDR", "127.0.0.1:9466"),
+		ResponseWait:     r.dur("CP_EDGE_RESPONSE_TIMEOUT", 60*time.Second),
+		ReloadEvery:      r.dur("CP_EDGE_RELOAD_INTERVAL", time.Minute),
+		MaxHeaderSize:    r.integer("CP_EDGE_MAX_HEADER_BYTES", 64<<10),
+		IngestToken:      r.secret("CP_EDGE_INGEST_TOKEN"),
+		IngestLegacy:     r.boolean("CP_EDGE_INGEST_LEGACY", true),
+		IngestURL:        strings.TrimRight(r.str("CP_EDGE_INGEST_URL", ""), "/"),
+		MetricsFlush:     r.dur("CP_EDGE_METRICS_FLUSH", 10*time.Second),
+		ClientPerSec:     r.nonNegative("CP_EDGE_CLIENT_PER_SEC", 100),
+		RequestLog:       r.boolean("CP_EDGE_REQUEST_LOG", true),
+		GeoCountryHeader: r.str("CP_EDGE_GEO_COUNTRY_HEADER", ""),
+		GeoASNHeader:     r.str("CP_EDGE_GEO_ASN_HEADER", ""),
+		GeoASNameHeader:  r.str("CP_EDGE_GEO_AS_NAME_HEADER", ""),
 	}
 	if e.CNAMETarget == "" && e.Domain != "" {
 		e.CNAMETarget = "edge." + e.Domain

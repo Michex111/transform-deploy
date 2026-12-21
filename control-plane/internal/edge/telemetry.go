@@ -2,6 +2,7 @@ package edge
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -15,11 +16,19 @@ import (
 	"github.com/google/uuid"
 
 	"transform-deploy/control-plane/internal/metricstore"
+	"transform-deploy/control-plane/internal/requestlog"
 )
 
 // maxPending bounds what is kept for a control plane that cannot be reached: past this many services, a
 // failed report is dropped instead of kept for the next one.
 const maxPending = 5000
+
+// maxRecords bounds the request records waiting to be reported; past it new records are dropped and counted, so a
+// control plane that cannot be reached costs memory up to here and never delays a request.
+const maxRecords = 50000
+
+// recordsPerPost is how many records one report carries.
+const recordsPerPost = 5000
 
 // Telemetry counts what the router serves for each service and reports it to the control plane every
 // flush interval. Counting is a lock and a few additions per request; reporting never delays a request.
@@ -35,6 +44,10 @@ type Telemetry struct {
 	cur map[uuid.UUID]*metricstore.IngestItem
 
 	sent, failed int64
+
+	// records are the requests served since the last report, for the request log.
+	records []requestlog.Record
+	dropped atomic.Int64
 
 	// live is how many routers the control plane last said were alive (this one included).
 	live atomic.Int64
@@ -73,6 +86,45 @@ func (t *Telemetry) Record(serviceEnv uuid.UUID, status int, in, out int64, d ti
 		it.BytesIn += in
 	}
 	it.BytesOut += max(out, 0)
+}
+
+// AddRecord keeps one request for the request log, to be reported with the next flush. When too many are waiting it
+// drops the record and counts it (Dropped).
+func (t *Telemetry) AddRecord(r requestlog.Record) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(t.records) >= maxRecords {
+		t.dropped.Add(1)
+		return
+	}
+	t.records = append(t.records, r)
+}
+
+// Dropped is how many request records were dropped because too many were waiting.
+func (t *Telemetry) Dropped() int64 { return t.dropped.Load() }
+
+func (t *Telemetry) takeRecords() []requestlog.Record {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := t.records
+	t.records = nil
+	return out
+}
+
+// putBackRecords returns records that could not be reported, ahead of newer ones, as far as room allows.
+func (t *Telemetry) putBackRecords(recs []requestlog.Record) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	room := maxRecords - len(t.records)
+	if room <= 0 {
+		t.dropped.Add(int64(len(recs)))
+		return
+	}
+	if len(recs) > room {
+		t.dropped.Add(int64(len(recs) - room))
+		recs = recs[len(recs)-room:]
+	}
+	t.records = append(recs, t.records...)
 }
 
 func (t *Telemetry) take() map[uuid.UUID]*metricstore.IngestItem {
@@ -122,7 +174,7 @@ func (t *Telemetry) Flush(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := t.post(ctx, body); err != nil {
+	if err := t.post(ctx, "/internal/edge/metrics", body, false); err != nil {
 		t.putBack(items)
 		t.mu.Lock()
 		t.failed++
@@ -132,17 +184,43 @@ func (t *Telemetry) Flush(ctx context.Context) error {
 	t.mu.Lock()
 	t.sent++
 	t.mu.Unlock()
+	return t.flushRecords(ctx)
+}
+
+// flushRecords reports the waiting request records, gzipped, a batch at a time. What could not be reported is kept for
+// the next flush.
+func (t *Telemetry) flushRecords(ctx context.Context) error {
+	recs := t.takeRecords()
+	for len(recs) > 0 {
+		n := min(len(recs), recordsPerPost)
+		var buf bytes.Buffer
+		zw := gzip.NewWriter(&buf)
+		if err := json.NewEncoder(zw).Encode(requestlog.Batch{Records: recs[:n]}); err != nil {
+			return err
+		}
+		if err := zw.Close(); err != nil {
+			return err
+		}
+		if err := t.post(ctx, "/internal/edge/requests", buf.Bytes(), true); err != nil {
+			t.putBackRecords(recs)
+			return err
+		}
+		recs = recs[n:]
+	}
 	return nil
 }
 
-func (t *Telemetry) post(ctx context.Context, body []byte) error {
+func (t *Telemetry) post(ctx context.Context, path string, body []byte, gzipped bool) error {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.URL+"/internal/edge/metrics", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.URL+path, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if gzipped {
+		req.Header.Set("Content-Encoding", "gzip")
+	}
 	req.Header.Set("Authorization", "Bearer "+t.Token)
 	c := t.Client
 	if c == nil {

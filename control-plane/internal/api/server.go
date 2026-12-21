@@ -27,6 +27,7 @@ import (
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/logstore"
 	"transform-deploy/control-plane/internal/metricstore"
+	"transform-deploy/control-plane/internal/requestlog"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
@@ -47,6 +48,8 @@ type Server struct {
 	Blob blob.Store
 	// Background runs the platform areas' periodic tasks; handlers register theirs at start-up.
 	Background *background.Runner
+	// RequestLog is what the edge routers served, one record per request.
+	RequestLog *requestlog.Store
 	// Vault seals environment variables; nil when CP_SECRETS_KEYS is not set.
 	Vault *secrets.Vault
 	// Deploys plans deployments; nil unless GitHub, the gateway and the queue are configured.

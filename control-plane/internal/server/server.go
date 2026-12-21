@@ -32,6 +32,7 @@ import (
 	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/pki"
 	"transform-deploy/control-plane/internal/registry"
+	"transform-deploy/control-plane/internal/requestlog"
 	"transform-deploy/control-plane/internal/retention"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
@@ -66,6 +67,8 @@ type App struct {
 	Events *events.Bus
 	// Retention archives and deletes expired timeline, audit and host events.
 	Retention *retention.Runner
+	// RequestLog is what the edge routers served (internal/requestlog).
+	RequestLog *requestlog.Store
 	// Background runs the periodic tasks of the platform areas (internal/background). Run starts it; tests call
 	// RunOnce or RunAll instead.
 	Background *background.Runner
@@ -129,6 +132,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	mux.HandleFunc("POST /hooks/deploy/{token}", apiServer.DeployHook)
 	// Routers report here with a token of their own (see `transform-cp edges`); keep the path off the internet.
 	mux.HandleFunc("POST /internal/edge/metrics", apiServer.EdgeMetrics)
+	mux.HandleFunc("POST /internal/edge/requests", apiServer.EdgeRequests)
 	app.API = apiServer
 	app.Events = &events.Bus{Pool: st.Pool, Log: log}
 	apiServer.Events = app.Events
@@ -193,6 +197,16 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	}
 	app.Background = &background.Runner{Pool: st.Pool, Log: log}
 	apiServer.Background = app.Background
+	app.RequestLog = requestlog.New(st.Pool)
+	apiServer.RequestLog = app.RequestLog
+	app.Background.Add(background.Task{Name: "request-log", Every: 15 * time.Minute, Run: func(ctx context.Context) error {
+		rep, err := app.RequestLog.Maintain(ctx, requestlog.PlanRetention(entitlements.StoreSource{Q: st.Queries}),
+			requestlog.Thinning{RawDays: cfg.RequestLog.RawDays, PerHour: cfg.RequestLog.SamplePerHour})
+		if rep.Thinned+rep.Deleted > 0 || rep.Dropped > 0 {
+			log.InfoContext(ctx, "request log maintained", "sampled_days", rep.Sampled, "thinned", rep.Thinned, "deleted", rep.Deleted, "dropped", rep.Dropped)
+		}
+		return err
+	}})
 	if cfg.Mail.Enabled() {
 		sender := &notify.Sender{Q: st.Queries, Mail: cfg.Mail, Log: log}
 		app.Background.Add(background.Task{Name: "mail", Every: 30 * time.Second, Run: sender.RunOnce})
@@ -211,6 +225,9 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	limit := func(r *http.Request) int64 {
 		if strings.HasPrefix(r.URL.Path, "/webhooks/") {
 			return githubhook.MaxBody // the handler enforces and reports this itself
+		}
+		if r.URL.Path == "/internal/edge/requests" {
+			return api.MaxRequestLogBody // batches of request records; the handler enforces this itself
 		}
 		return cfg.MaxBodyBytes
 	}

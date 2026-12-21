@@ -499,3 +499,56 @@ func TestTheRoutersCountsReachTheSeriesThroughTheRealEndpoint(t *testing.T) {
 func slogDiscard() *slog.Logger { return slog.New(slog.DiscardHandler) }
 
 var _ = httptest.NewServer
+
+// The request log end to end: a router serves real requests, reports them, and the summary the dashboard reads adds
+// them up by route.
+func TestServedRequestsReachTheEdgeSummaryThroughTheRealEndpoint(t *testing.T) {
+	w := newWorld(t, withEnv("CP_EDGE_INGEST_TOKEN", ingestToken), withEnv("CP_EDGE_DOMAIN", platformDomain))
+	h := w.addHost("host-1", capacity(8, 16384))
+	_, name := w.deployAPI(h, http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/v1/orders/") {
+			http.Error(rw, "broken", http.StatusInternalServerError)
+			return
+		}
+		_, _ = fmt.Fprint(rw, "hello")
+	}))
+	e := w.startEdge(func(_ *config.EdgeRole, srv *edge.Server) {
+		srv.Handler.Telemetry = &edge.Telemetry{URL: w.app.URL, Token: ingestToken, Log: slogDiscard(), Every: 200 * time.Millisecond}
+		srv.Handler.RequestLog = true
+	})
+	e.waitServes(name, 200)
+	for range 5 {
+		e.get(name, "/")
+	}
+	e.get(name, "/v1/orders/8812")
+	e.get(name, "/v1/orders/9034")
+	se := w.serviceEnv("api").ID
+	eventually(t, 15*time.Second, "the requests to be in the log", func() bool {
+		return w.count(`select count(*) from edge_requests where service_env_id = $1 and route = '/v1/orders/:id'`, se) >= 2
+	})
+	r := w.viewer.Do("GET", fmt.Sprintf("/api/v1/orgs/acme/service-envs/%s/edge/summary?group=route&from=%d&to=%d", se,
+		time.Now().Add(-10*time.Minute).Unix(), time.Now().Add(time.Minute).Unix()), nil)
+	if r.Status != 200 {
+		t.Fatalf("%d %s", r.Status, r.Body)
+	}
+	var sum struct {
+		Total  int64
+		Groups []struct {
+			Key      string
+			Requests int64
+			Errors   int64
+		}
+	}
+	r.JSON(&sum)
+	byRoute := map[string][2]int64{}
+	for _, g := range sum.Groups {
+		byRoute[g.Key] = [2]int64{g.Requests, g.Errors}
+	}
+	// Five of /, perhaps more from waiting for the route; both orders under one route, both errors.
+	if got := byRoute["/v1/orders/:id"]; got != [2]int64{2, 2} {
+		t.Fatalf("orders: %v (%+v)", got, sum)
+	}
+	if got := byRoute["/"]; got[0] < 5 || got[1] != 0 {
+		t.Fatalf("root: %v (%+v)", got, sum)
+	}
+}

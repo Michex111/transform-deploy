@@ -358,6 +358,13 @@ two equal.
   audit log for `CP_AUDIT_RETENTION` (400 days), hosts' events for `CP_HOST_EVENT_RETENTION` (90 days). Older rows are written to object
   storage (`archive/<org>/<table>/...`, gzipped JSON lines) and then deleted, hourly; with no object storage nothing is deleted unless
   `CP_RETENTION_WITHOUT_ARCHIVE=true`. `transform-cp archive get --table T --org SLUG --from DATE` reads them back.
+- **Request log** (`internal/requestlog`): with `CP_EDGE_INGEST_URL` and a token, each router also reports every request it serves
+  for a tenant (`CP_EDGE_REQUEST_LOG`, on by default) to `POST /internal/edge/requests`; records are kept by day and thinned after
+  `CP_REQUEST_LOG_RAW_DAYS` (2) to `CP_REQUEST_LOG_SAMPLE_PER_HOUR` (360) per service and hour, with weights that keep every sum exact, until
+  the plan's `metrics_retention_days`. It feeds the edge and observability summaries, firewall traffic, the CDN overview and web analytics. The
+  router has no address database: behind a trusted balancer (`CP_EDGE_TRUST_FORWARDED`) it reads the country and network a fronting proxy wrote
+  (`CP_EDGE_GEO_COUNTRY_HEADER`, `CP_EDGE_GEO_ASN_HEADER`, `CP_EDGE_GEO_AS_NAME_HEADER`); otherwise they are unknown. Bots are named from an
+  embedded user-agent table and verified only from published address ranges built in.
 - **Background tasks** (`internal/background`): the platform areas' periodic work (alert checks, webhook deliveries,
   idle services going to sleep, expired sandboxes, usage roll-ups) runs as plain loops, one per task, each under a Postgres
   advisory lock so one api replica runs a task at a time. They need no job queue (River runs only with GitHub configured).

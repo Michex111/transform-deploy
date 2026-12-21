@@ -1323,7 +1323,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/platform-limits' \
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/edge/summary`
 
-**What the edge routers saw for one service environment (viewer)** · operationId `getEdgeSummary` · **planned**
+**What the edge routers saw for one service environment (viewer)** · operationId `getEdgeSummary` · live
 
 Per-request records aggregated per minute and by dimension. Feeds Observability, Firewall traffic, CDN and Analytics. A bad group or `to <= from` is 400.
 
@@ -1353,7 +1353,7 @@ Metric queries over the edge request log, notebooks and alerts.
 
 ### `GET /api/v1/orgs/{org}/observability/summary`
 
-**The edge summary across the services in scope (viewer)** · operationId `getObservabilitySummary` · **planned**
+**The edge summary across the services in scope (viewer)** · operationId `getObservabilitySummary` · live
 
 With group=service each group has `ref` (the service environment id) and `project_id`, so a row can open that service.
 

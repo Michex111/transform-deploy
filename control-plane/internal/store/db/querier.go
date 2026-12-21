@@ -227,6 +227,8 @@ type Querier interface {
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
 	ListOrgIDs(ctx context.Context) ([]uuid.UUID, error)
 	ListOrgKeys(ctx context.Context) ([]OrgKey, error)
+	// The organization's live service environments with the names a request-log summary shows ("api · production").
+	ListOrgServiceEnvLabels(ctx context.Context, orgID uuid.UUID) ([]ListOrgServiceEnvLabelsRow, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
 	ListPlans(ctx context.Context) ([]Plan, error)
 	ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]ListProjectRepoIDsRow, error)

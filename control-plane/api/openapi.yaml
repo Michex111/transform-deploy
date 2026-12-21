@@ -1322,9 +1322,7 @@ paths:
       operationId: getEdgeSummary
       tags:
       - platform
-      - planned
       summary: What the edge routers saw for one service environment (viewer)
-      x-status: planned
       x-min-role: viewer
       description: Per-request records aggregated per minute and by dimension. Feeds Observability, Firewall traffic, CDN and Analytics. A bad group or `to <= from` is 400.
       parameters:
@@ -1382,9 +1380,7 @@ paths:
       operationId: getObservabilitySummary
       tags:
       - observability
-      - planned
       summary: The edge summary across the services in scope (viewer)
-      x-status: planned
       x-min-role: viewer
       description: With group=service each group has `ref` (the service environment id) and `project_id`, so a row can open that service.
       parameters:

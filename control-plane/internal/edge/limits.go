@@ -1,11 +1,8 @@
 package edge
 
 import (
-	"net"
 	"net/http"
-	"net/netip"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -94,14 +91,8 @@ func (l *Limits) clientLimiter() *ratelimit.Limiter {
 // clientIP is the address the request came from. Behind a balancer we trust, it is the last entry of
 // X-Forwarded-For (what the balancer saw), never the first (what the client claims).
 func (l *Limits) clientIP(r *http.Request) string {
-	if l.TrustForwarded {
-		parts := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
-		if a, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil {
-			return a.Unmap().String()
-		}
-	}
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
+	if a := ClientIP(r, l.TrustForwarded); a.IsValid() {
+		return a.String()
 	}
 	return r.RemoteAddr
 }

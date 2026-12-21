@@ -48,7 +48,3 @@ func (s *Server) UpdateNotebook(ctx context.Context, request apigen.UpdateNotebo
 func (s *Server) RunObservabilityQuery(ctx context.Context, request apigen.RunObservabilityQueryRequestObject) (apigen.RunObservabilityQueryResponseObject, error) {
 	return nil, errNotImplemented("runObservabilityQuery")
 }
-
-func (s *Server) GetObservabilitySummary(ctx context.Context, request apigen.GetObservabilitySummaryRequestObject) (apigen.GetObservabilitySummaryResponseObject, error) {
-	return nil, errNotImplemented("getObservabilitySummary")
-}

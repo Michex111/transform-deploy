@@ -86,6 +86,10 @@ func (s *Server) build() {
 	s.openGauge = func() { m.open.Set(float64(len(br.Open()))) }
 	if e.IngestURL != "" && e.IngestToken != "" {
 		s.Handler.Telemetry = &Telemetry{URL: e.IngestURL, Token: e.IngestToken, Log: s.Log, Every: e.MetricsFlush}
+		s.Handler.RequestLog = e.RequestLog
+	}
+	if e.TrustForwarded && (e.GeoCountryHeader != "" || e.GeoASNHeader != "" || e.GeoASNameHeader != "") {
+		s.Handler.Geo = HeaderGeo{Country: e.GeoCountryHeader, ASN: e.GeoASNHeader, ASName: e.GeoASNameHeader}
 	}
 	s.Handler.Limits = &Limits{ClientPerSec: e.ClientPerSec, TrustForwarded: e.TrustForwarded}
 	if tel := s.Handler.Telemetry; tel != nil {

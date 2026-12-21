@@ -208,6 +208,46 @@ type Edge struct {
 	RevokedAt  *time.Time
 }
 
+type EdgeRequest struct {
+	ID           *int64
+	Ts           time.Time
+	OrgID        uuid.UUID
+	ServiceEnvID uuid.UUID
+	W            int32
+	Host         string
+	Path         string
+	Route        string
+	Method       string
+	Status       int16
+	Ms           int32
+	TtfbMs       int32
+	BytesIn      int64
+	BytesOut     int64
+	Cache        string
+	Ip           *netip.Addr
+	Country      string
+	Asn          int32
+	AsName       string
+	Ua           string
+	BotName      string
+	BotCategory  string
+	BotVerified  bool
+	Referrer     string
+	UtmSource    string
+	UtmMedium    string
+	UtmCampaign  string
+	UtmTerm      string
+	UtmContent   string
+	Router       string
+	FwAction     string
+	FwRule       string
+}
+
+type EdgeRequestDay struct {
+	Day       pgtype.Date
+	SampledAt *time.Time
+}
+
 type EnvVar struct {
 	ID           uuid.UUID
 	OrgID        uuid.UUID

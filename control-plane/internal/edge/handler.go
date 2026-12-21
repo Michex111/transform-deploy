@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -14,6 +15,8 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+
+	"transform-deploy/control-plane/internal/requestlog"
 )
 
 // Handler routes requests by Host: to a container service's upstream, or to a static site's files.
@@ -32,6 +35,13 @@ type Handler struct {
 	Telemetry *Telemetry
 	// Limits refuses requests past an organization's plan or one client's share; nil limits nothing.
 	Limits *Limits
+	// Geo says where clients are; nil knows nothing (every country is unknown).
+	Geo Geo
+	// Bots classifies user agents; nil uses KnownBots.
+	Bots Bots
+	// RequestLog, when true, reports every request served for a tenant to the control plane's request log (through
+	// Telemetry); off, only the counters are reported.
+	RequestLog bool
 }
 
 // Metrics are the router's counters.
@@ -78,11 +88,21 @@ type recorder struct {
 	http.ResponseWriter
 	status int
 	bytes  int64
+	// start is when the request arrived and first when the response began (time to first byte).
+	start time.Time
+	first time.Duration
+}
+
+func (r *recorder) began() {
+	if r.first == 0 && !r.start.IsZero() {
+		r.first = max(time.Since(r.start), time.Nanosecond)
+	}
 }
 
 func (r *recorder) WriteHeader(code int) {
 	if r.status == 0 {
 		r.status = code
+		r.began()
 	}
 	r.ResponseWriter.WriteHeader(code)
 }
@@ -90,6 +110,7 @@ func (r *recorder) WriteHeader(code int) {
 func (r *recorder) Write(p []byte) (int, error) {
 	if r.status == 0 {
 		r.status = http.StatusOK
+		r.began()
 	}
 	n, err := r.ResponseWriter.Write(p)
 	r.bytes += int64(n)
@@ -104,7 +125,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	id := requestID(r)
 	w.Header().Set("X-Request-Id", id)
-	rec := &recorder{ResponseWriter: w}
+	rec := &recorder{ResponseWriter: w, start: start}
+	var body *countingBody
+	if r.Body != nil && r.Body != http.NoBody {
+		body = &countingBody{ReadCloser: r.Body}
+		r.Body = body
+	}
 
 	kind, route, upstream := "unknown", (*Route)(nil), ""
 	if host, ok := NormalizeHost(r.Host); ok {
@@ -141,7 +167,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Metrics.duration.WithLabelValues(kind).Observe(elapsed.Seconds())
 	}
 	if h.Telemetry != nil && route != nil && (kind == "container" || kind == "static" || kind == "limited") {
-		h.Telemetry.Record(route.ServiceEnvID, rec.status, r.ContentLength, rec.bytes, elapsed)
+		in := r.ContentLength
+		if body != nil {
+			in = max(in, body.n)
+		}
+		h.Telemetry.Record(route.ServiceEnvID, rec.status, in, rec.bytes, elapsed)
+		if h.RequestLog {
+			h.Telemetry.AddRecord(h.record(r, rec, route, start, elapsed, in))
+		}
 	}
 	h.access(r, rec, route, id, kind, upstream, elapsed)
 }
@@ -269,4 +302,41 @@ func (h *Handler) forward(w http.ResponseWriter, r *http.Request, rt *Route, id 
 func isTimeout(err error) bool {
 	var ne net.Error
 	return errors.As(err, &ne) && ne.Timeout()
+}
+
+// countingBody counts the bytes of a request body as the upstream reads them.
+type countingBody struct {
+	io.ReadCloser
+	n int64
+}
+
+func (c *countingBody) Read(p []byte) (int, error) {
+	n, err := c.ReadCloser.Read(p)
+	c.n += int64(n)
+	return n, err
+}
+
+// record is what the request log keeps of one request. Of the query string only the five utm_* parameters are kept;
+// no header but the user agent and the referrer, no cookie, no body.
+func (h *Handler) record(r *http.Request, rec *recorder, rt *Route, start time.Time, elapsed time.Duration, in int64) requestlog.Record {
+	f := h.facts(r)
+	q := r.URL.Query()
+	host, _ := NormalizeHost(r.Host)
+	route := r.URL.Path
+	if !rt.Static {
+		route = RoutePattern(r.URL.Path)
+	}
+	out := requestlog.Record{
+		TS: start.UnixMilli(), ServiceEnvID: rt.ServiceEnvID, Host: host, Path: clip(r.URL.Path, 512), Route: route,
+		Method: r.Method, Status: rec.status, MS: int(elapsed.Milliseconds()), TTFBMS: int(rec.first.Milliseconds()),
+		BytesIn: max(in, 0), BytesOut: rec.bytes, Cache: requestlog.CacheBypass,
+		IP: f.IPText(), Country: f.Country, ASN: f.ASN, ASName: f.ASName, UA: clip(r.UserAgent(), 300),
+		BotName: f.Bot.Name, BotCategory: f.Bot.Category, BotVerified: f.Bot.Verified, Referrer: clip(r.Referer(), 512),
+		UTMSource: clip(q.Get("utm_source"), 200), UTMMedium: clip(q.Get("utm_medium"), 200), UTMCampaign: clip(q.Get("utm_campaign"), 200),
+		UTMTerm: clip(q.Get("utm_term"), 200), UTMContent: clip(q.Get("utm_content"), 200),
+	}
+	if rec.first == 0 {
+		out.TTFBMS = out.MS
+	}
+	return out
 }
