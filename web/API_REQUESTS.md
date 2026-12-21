@@ -444,6 +444,11 @@ What each area asks of the edge routers and the control plane, in one place. Eac
 | Storage | Blob backends and regions, tokens that can be rotated with an overlap, request counters, and variables written into a project's services. | 6.9 |
 | Sandboxes | Micro-VM images, a clone step, public addresses per port, expiry, snapshots and a shell bridge on top of `internal/microvm`. | 6.10 |
 | Drives, Daemons | Nothing new: two read-only views. | 6.11 |
+| Sleep and wake | The edge holds requests for a sleeping service and signals a wake; the host agent keeps a paused or checkpointed container and resumes it; wake latency is recorded (`wake_ms`) and exposed as a metric. Plan limits `always_on` and `sleep_after_max_min`. | `service-envs/{id}/wake`, settings keys `run.sleep.*` |
+| Account, billing, team settings | Personal access tokens (hashed, shown once, scoped to an account or a team), invites, linked logins through transform-identity; a billing provider behind `billing/checkout` and `billing/portal` (hosted pages, so no card data touches the dashboard) with invoices and a spend limit that can pause projects; signed webhooks with a delivery log; deployment protection enforced at the edge; delete and leave team. | `me/*`, `orgs/{org}/billing`, `spend`, `invoices`, `webhooks`, `protection` |
+| Blob credentials | An S3-compatible front for each store (path-style, access key pair, secret shown once), read-write and read-only tokens with optional expiry, rotation that reissues every connection's token. | 6.9 |
+| Sandbox environment | `PUT sandboxes/{id}/env` (secret values write-only and never returned), `POST sandboxes/{id}/extend` up to the plan's `sandbox_max_min`, applied to new shells. | 6.10 |
+| Firewall traffic filter, Daemons range, UTM | `filter=dim:value,...` on `firewall/traffic`; `from` and `to` on `daemons` (restarts counted inside the range); `utm_*` dimensions on web analytics rows, so the edge request log must keep the five UTM query parameters. | 6.6, 6.8, 6.11 |
 
 ### 6.13 Not planned yet, listed so nobody is surprised
 

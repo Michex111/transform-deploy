@@ -656,3 +656,13 @@ Deviations from the plan: framework names are plain wordmarks, not logos; the do
 `control-plane/api/API_REFERENCE.md` (173 KB) instead of embedding it; the OG image is an SVG (`public/og.svg`), because there is no PNG
 tooling here; the closing CTA copies `transform deploy` (the CLI is a Go binary, not an npm package).
 Not built: annual-price toggle persistence, a Guides section beyond the docs pages, the "Recently shipped" row on the home page.
+
+Phase 29 was the audit. `tests/sweep/routes.test.tsx` opens every route the router knows (about 100, taken from the router itself, so new pages
+are covered the day they are added) and fails on a page with no `<h1>`, on "undefined", "NaN", "[object Object]", and on the error or not-found
+screens: none found. A 390px sweep in Chrome (a 390px iframe, because the window cannot be made that narrow) of 41 pages, looking for anything
+wider than the screen that is not inside a scroll area, found two: the pricing comparison table (its hidden "Included" labels escaped the
+scroll area) and the log viewer's search box on `/design`; both fixed. The light theme was checked against vercel.com's own CSS variables:
+gray 100 to 1000, bg 100 and 200 and the 8% rings already matched; gray-900 (40% to 30%), the strong ring (`--ds-alpha-400`),
+blue-900, red-900 and the card shadow were corrected. The home page's type and spacing were measured against the spec (H1 64/64 at -3.84px,
+H2 56/60 at -3.36px, 40px pill buttons, 64px header, 160px sections, 1280px container): all equal. Not checked: Safari and Firefox, a real phone,
+and a screen reader pass. `API_REQUESTS.md` §6.12 now lists the control-plane work for phases 24 to 26.

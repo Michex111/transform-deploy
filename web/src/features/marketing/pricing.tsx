@@ -37,7 +37,7 @@ export function PricingPage() {
       <section id="compare" className="border-t border-line py-24">
         <Container>
           <Reveal><h2 className={`${mkH2} max-w-3xl`}>Compare plans</h2></Reveal>
-          <div className="mt-12 overflow-x-auto">
+          <div className="relative mt-12 overflow-x-auto md:overflow-visible">
             <table className="w-full min-w-[640px] text-left text-sm">
               <caption className="sr-only">Every plan limit, by plan</caption>
               <thead>

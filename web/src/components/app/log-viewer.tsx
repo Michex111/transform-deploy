@@ -78,7 +78,7 @@ export function LogViewer({ lines, className, follow, header, maxHeight = 384 }:
             <span className="num">{warnings + errors}</span>
           </span>
         )}
-        <label className="ml-auto flex h-8 w-64 items-center gap-2 rounded-md bg-bg px-2 shadow-[0_0_0_1px_var(--ds-alpha-400)] focus-within:shadow-[0_0_0_1px_var(--ds-blue-700)]">
+        <label className="ml-auto flex h-8 w-64 max-w-full items-center gap-2 rounded-md bg-bg px-2 shadow-[0_0_0_1px_var(--ds-alpha-400)] focus-within:shadow-[0_0_0_1px_var(--ds-blue-700)]">
           <Search className="size-4 text-faint" strokeWidth={1.5} />
           <input ref={find} aria-label="Find in logs" placeholder="Find in logs" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint" />
           <Kbd>Ctrl F</Kbd>
