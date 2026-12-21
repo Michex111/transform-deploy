@@ -378,11 +378,24 @@ async fn wait_healthy(ctx: &Ctx, name: &str, plan: &HealthPlan) -> Result<(), Fa
         .map_err(|e| Failure::Error(AgentError::Internal(e.to_string())))?;
     let deadline = Instant::now() + plan.timeout;
     let mut last = String::from("no attempt completed");
+    // The restart policy brings an exiting process back: running now is not enough, it must not have exited since it started.
+    let mut started_restarts: Option<u32> = None;
+    let still_up = |c: &crate::docker::Container, first: Option<u32>| -> Result<(), Failure> {
+        if c.state != "running" {
+            return Err(Failure::Unhealthy(format!("container is {} instead of running", c.state)));
+        }
+        if first.is_some_and(|n| c.restarts > n) {
+            return Err(Failure::Unhealthy("the process exited and was restarted".into()));
+        }
+        Ok(())
+    };
     loop {
         // A dead container will never become healthy; fail fast.
         match docker.status(name).await {
-            Ok(Some(c)) if c.state == "running" => {}
-            Ok(Some(c)) => return Err(Failure::Unhealthy(format!("container is {} instead of running", c.state))),
+            Ok(Some(c)) => {
+                still_up(&c, started_restarts)?;
+                started_restarts.get_or_insert(c.restarts);
+            }
             Ok(None) => return Err(Failure::Unhealthy("container disappeared".into())),
             Err(e) => return Err(Failure::Error(e.into())),
         }
@@ -403,10 +416,18 @@ async fn wait_healthy(ctx: &Ctx, name: &str, plan: &HealthPlan) -> Result<(), Fa
                 }
             }
             Probe::Tcp { port } => {
-                match tokio::time::timeout(Duration::from_secs(3), tokio::net::TcpStream::connect((plan.host.as_str(), *port))).await {
-                    Ok(Ok(_)) => return Ok(()),
-                    Ok(Err(e)) => last = format!("tcp :{port} failed: {e}"),
-                    Err(_) => last = format!("tcp :{port} timed out"),
+                let connected = tcp_probe(&plan.host, *port).await;
+                match connected {
+                    Ok(()) => match docker.status(name).await {
+                        // The process may have exited while the probe ran.
+                        Ok(Some(c)) => {
+                            still_up(&c, started_restarts)?;
+                            return Ok(());
+                        }
+                        Ok(None) => return Err(Failure::Unhealthy("container disappeared".into())),
+                        Err(e) => return Err(Failure::Error(e.into())),
+                    },
+                    Err(why) => last = format!("tcp :{port} {why}"),
                 }
             }
             Probe::DockerHealth => match docker.health_status(name).await {
@@ -428,6 +449,22 @@ async fn wait_healthy(ctx: &Ctx, name: &str, plan: &HealthPlan) -> Result<(), Fa
             _ = ctx.cancel.cancelled() => return Err(Failure::Cancelled),
             _ = tokio::time::sleep(pause) => {}
         }
+    }
+}
+
+/// Connects to a port, and refuses a connection the other end hangs up on at once: what Docker's userland proxy does for a
+/// published port whose container listens on nothing. A server that is there keeps the connection open (or speaks first).
+async fn tcp_probe(host: &str, port: u16) -> Result<(), String> {
+    use tokio::io::AsyncReadExt;
+    let mut stream = match tokio::time::timeout(Duration::from_secs(3), tokio::net::TcpStream::connect((host, port))).await {
+        Ok(Ok(s)) => s,
+        Ok(Err(e)) => return Err(format!("failed: {e}")),
+        Err(_) => return Err("timed out".into()),
+    };
+    let mut buf = [0u8; 1];
+    match tokio::time::timeout(Duration::from_millis(250), stream.read(&mut buf)).await {
+        Ok(Ok(0)) | Ok(Err(_)) => Err("was accepted and closed at once: nothing listens in the container".into()),
+        _ => Ok(()),
     }
 }
 

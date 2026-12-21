@@ -583,8 +583,15 @@ fn container_event(m: &AgentMessage) -> ContainerEvent {
     }
 }
 
-async fn next_event(cp: &mut FakeCp, secs: u64) -> ContainerEvent {
-    container_event(&cp.recv_where(secs, |p| matches!(p, Out::ContainerEvent(_))).await)
+/// The next event about `app`. Every agent watches the whole host, so tests that run alongside see each other's
+/// containers: those events are skipped.
+async fn next_event(cp: &mut FakeCp, app: &str, secs: u64) -> ContainerEvent {
+    loop {
+        let ev = container_event(&cp.recv_where(secs, |p| matches!(p, Out::ContainerEvent(_))).await);
+        if ev.app == app {
+            return ev;
+        }
+    }
 }
 
 /// A container that stays up past the default "still running after 5s" check, then does `after`.
@@ -592,7 +599,8 @@ fn then(app: &str, mem: u64, after: &str) -> In {
     In::DeployContainer(DeployContainer {
         app: app.into(),
         image: "busybox".into(),
-        command: vec!["sh".into(), "-c".into(), format!("sleep 6; {after}")],
+        // Past the five seconds a deploy watches it, with room for a busy machine: it fails after it was deployed.
+        command: vec!["sh".into(), "-c".into(), format!("sleep 10; {after}")],
         resources: (mem > 0).then(|| Resources { memory_bytes: mem, ..Default::default() }),
         ..Default::default()
     })
@@ -609,10 +617,10 @@ async fn a_crash_and_its_restart_are_reported_and_a_stop_we_asked_for_is_not() {
     let app = env.app.clone();
     env.deployed("d1", then(&app, 0, "exit 3")).await;
 
-    let crashed = next_event(&mut env.cp, 30).await;
+    let crashed = next_event(&mut env.cp, &app, 30).await;
     assert_eq!((crashed.app.as_str(), crashed.kind, crashed.exit_code), (app.as_str(), container_event::Kind::Crashed as i32, 3), "{crashed:?}");
     assert!(!crashed.container_id.is_empty());
-    let restarted = next_event(&mut env.cp, 30).await;
+    let restarted = next_event(&mut env.cp, &app, 30).await;
     assert_eq!((restarted.app.as_str(), restarted.kind), (app.as_str(), container_event::Kind::Restarted as i32), "{restarted:?}");
 
     // Stopping and removing it ourselves says nothing, however it ends.
@@ -648,7 +656,7 @@ async fn running_out_of_memory_is_one_oom_report_and_the_agent_advertises_the_ca
     let reply = run(&mut cp, "o1", then(&app, 16 << 20, "x=$(head -c 60000000 /dev/zero | tr '\\0' a); sleep 1")).await;
     assert!(matches!(reply.payload, Some(Out::Result(_))), "{reply:?}");
 
-    let oom = next_event(&mut cp, 30).await;
+    let oom = next_event(&mut cp, &app, 30).await;
     assert_eq!((oom.app.as_str(), oom.kind), (app.as_str(), container_event::Kind::Oom as i32), "{oom:?}");
     // The exit that follows the kill is the same story, not a crash on top of it.
     let rest = cp.drain(1500).await;
@@ -807,4 +815,24 @@ async fn a_service_sleeps_frozen_and_wakes_where_it_was() {
     // Only sandboxes are snapshotted (tests/sandbox.rs): a service is refused, and says why.
     let snap = run(&mut env.cp, "x1", In::SnapshotContainer(SnapshotContainer { app, image: "reg.example/o/s:t".into(), ..Default::default() })).await;
     assert!(matches!(snap.payload, Some(Out::Error(ref e)) if code(e) == ErrorCode::InvalidArgument && e.message.contains("not a sandbox")), "{snap:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs Docker and network; set DOCKER_TESTS=1"]
+async fn a_tcp_check_is_not_fooled_by_the_port_proxy_of_a_crashing_container() {
+    if !enabled() {
+        return;
+    }
+    let mut env = Env::start("tcpcrash").await;
+    let port = free_port();
+    // Exits at once, and the restart policy brings it back again and again: Docker's port proxy still accepts on the
+    // published port. The deploy must fail, not report a healthy service.
+    let tcp = HealthCheck { check: Some(health_check::Check::Tcp(TcpCheck { port: 0 })), timeout_secs: 15, interval_secs: 1 };
+    let mut d = env.deploy("busybox", port, Some(tcp));
+    if let In::DeployContainer(ref mut dc) = d {
+        dc.command = vec!["sh".into(), "-c".into(), "echo boom >&2; exit 3".into()];
+    }
+    let err = env.failed("d1", d).await;
+    assert_eq!(code(&err), ErrorCode::HealthCheckFailed, "{}", err.message);
+    assert!(!env.status("s1").await.exists);
 }
