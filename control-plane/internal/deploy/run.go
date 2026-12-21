@@ -309,11 +309,7 @@ type planned struct {
 // instances of the live release are: an instance stays on its host when that still qualifies.
 func (d *Deployer) place(ctx context.Context, q *db.Queries, se db.GetServiceEnvDetailRow, rs spec.RuntimeSpec, typ string, want int,
 	running []db.DeploymentTarget, scaling bool, pin *db.Volume) ([]planned, error) {
-	hosts, err := q.ListHosts(ctx)
-	if err != nil {
-		return nil, err
-	}
-	res, err := q.ListReservations(ctx)
+	cands, byID, err := d.Candidates(ctx, q, se.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -323,10 +319,6 @@ func (d *Deployer) place(ctx context.Context, q *db.Queries, se db.GetServiceEnv
 	need := Need{}
 	if typ == spec.TypeContainer {
 		need = needOf(rs)
-	}
-	byID := map[uuid.UUID]db.Host{}
-	for _, h := range hosts {
-		byID[h.ID] = h
 	}
 	liveBy := map[int]db.DeploymentTarget{}
 	sticky := map[int]uuid.UUID{}
@@ -344,30 +336,6 @@ func (d *Deployer) place(ctx context.Context, q *db.Queries, se db.GetServiceEnv
 		toPlace = append(toPlace, i)
 	}
 
-	cands := make([]Candidate, 0, len(hosts))
-	for _, h := range hosts {
-		c := Candidate{ID: h.ID, Name: h.Name, Online: h.Status == "online", Capabilities: h.Capabilities, OwnByInstance: map[int]Need{}}
-		if h.Cpus.Valid {
-			c.CPUs = float64(h.Cpus.Int32)
-		}
-		if h.MemTotal != nil {
-			c.Memory = *h.MemTotal
-		}
-		_ = json.Unmarshal(h.Labels, &c.Labels)
-		for _, r := range res {
-			if r.HostID != h.ID {
-				continue
-			}
-			n := d.reservationOf(r.RuntimeSpec)
-			c.ReservedCPU += n.CPU
-			c.ReservedMemory += n.Memory
-			c.Apps++
-			if r.ServiceEnvID == se.ID {
-				c.OwnByInstance[int(r.Instance)] = n
-			}
-		}
-		cands = append(cands, c)
-	}
 	if pin != nil && pin.Status == "removing" {
 		return nil, &NoHostError{Reasons: []string{"its previous disk is still being deleted from its host; the new one is made when that is done"}}
 	}
@@ -443,6 +411,58 @@ func (d *Deployer) place(ctx context.Context, q *db.Queries, se db.GetServiceEnv
 		p.port = int(a.Port)
 	}
 	return out, nil
+}
+
+// Candidates are the hosts with what is reserved on each: every service instance's size and every running
+// sandbox's. own is the service environment being placed (uuid.Nil for none): what its instances hold is kept
+// apart, because they are about to be replaced.
+func (d *Deployer) Candidates(ctx context.Context, q *db.Queries, own uuid.UUID) ([]Candidate, map[uuid.UUID]db.Host, error) {
+	hosts, err := q.ListHosts(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	res, err := q.ListReservations(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	sbx, err := q.ListSandboxReservations(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	byID := map[uuid.UUID]db.Host{}
+	cands := make([]Candidate, 0, len(hosts))
+	for _, h := range hosts {
+		byID[h.ID] = h
+		c := Candidate{ID: h.ID, Name: h.Name, Online: h.Status == "online", Capabilities: h.Capabilities, OwnByInstance: map[int]Need{}}
+		if h.Cpus.Valid {
+			c.CPUs = float64(h.Cpus.Int32)
+		}
+		if h.MemTotal != nil {
+			c.Memory = *h.MemTotal
+		}
+		_ = json.Unmarshal(h.Labels, &c.Labels)
+		for _, r := range res {
+			if r.HostID != h.ID {
+				continue
+			}
+			n := d.reservationOf(r.RuntimeSpec)
+			c.ReservedCPU += n.CPU
+			c.ReservedMemory += n.Memory
+			c.Apps++
+			if own != uuid.Nil && r.ServiceEnvID == own {
+				c.OwnByInstance[int(r.Instance)] = n
+			}
+		}
+		for _, r := range sbx {
+			if r.HostID.UUID == h.ID {
+				c.ReservedCPU += float64(r.Vcpu)
+				c.ReservedMemory += int64(r.MemoryGb) << 30
+				c.Apps++
+			}
+		}
+		cands = append(cands, c)
+	}
+	return cands, byID, nil
 }
 
 // sized fills in the CPU and memory an instance type stands for, where the spec set none itself.

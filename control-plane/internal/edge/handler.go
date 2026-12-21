@@ -191,7 +191,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.Metrics.requests.WithLabelValues(x.Kind, strconv.Itoa(rec.status/100)+"xx").Inc()
 		h.Metrics.duration.WithLabelValues(x.Kind).Observe(elapsed.Seconds())
 	}
-	if h.Telemetry != nil && x.Route != nil && counted(x.Kind) {
+	if h.Telemetry != nil && x.Route != nil && !x.Route.Sandbox && counted(x.Kind) {
 		in := r.ContentLength
 		if body != nil {
 			in = max(in, body.n)

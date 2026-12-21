@@ -75,13 +75,20 @@ A full commented example is in [`deploy/config.example.toml`](deploy/config.exam
 | `--exec` | `AGENT_EXEC` | `exec` | on; `--exec=false` stops the agent offering shells (the `exec` capability) |
 | `--exec-idle-secs` | `AGENT_EXEC_IDLE_SECS` | `exec_idle_secs` | 1800: a shell with no input and no output for this long is ended |
 | `--exec-max-secs` | `AGENT_EXEC_MAX_SECS` | `exec_max_secs` | 7200: a shell is ended after this long whatever it is doing |
+| `--sandboxes` | `AGENT_SANDBOXES` | `sandboxes` | on; `--sandboxes=false` stops the agent offering sandboxes and snapshots (the `sandbox` and `snapshot` capabilities) |
+| `--sandbox-runtime` | `AGENT_SANDBOX_RUNTIME` | `sandbox_runtime` | unset: the OCI runtime sandbox containers use (for example gVisor's `runsc`, registered with Docker) |
 | `--private-ip` | `AGENT_PRIVATE_IP` | `private_ip` | this machine's address, if it is a private one (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7) |
 | `--labels` | `AGENT_LABELS` | `labels` (a table) | none; `key=value,key=value` |
 
 **Sleep and wake.** The agent always offers the capability `sleep`: `SleepContainer` pauses a managed container (frozen
 with its memory and port, so waking is a resume, not a cold start) and `WakeContainer` resumes it and reports how long that
-took (`WakeResult.wake_ms`, 0 when it was not asleep). The control plane decides when a service is idle. `SnapshotContainer`
-is answered `UNIMPLEMENTED` until sandbox snapshots are built.
+took (`WakeResult.wake_ms`, 0 when it was not asleep). The control plane decides when a service is idle.
+
+**Sandboxes.** An app named `x-` and 32 hex digits is a sandbox: its container drops every capability but `CHOWN`,
+`DAC_OVERRIDE`, `FOWNER`, `FSETID`, `KILL`, `SETGID`, `SETUID` and `NET_BIND_SERVICE`, runs an init, and uses
+`AGENT_SANDBOX_RUNTIME` when set. `ExecStart` takes variables and a directory for one command (capability `exec_env`).
+`SnapshotContainer` (capability `snapshot`) commits a sandbox's container, pushes it to the image given with the
+credentials given, answers its size and digest, and removes the local copy; it refuses an app that is not a sandbox.
 
 **Persistent disks.** The agent always offers the capability `volumes`: a container may mount Docker named volumes `transform-vol-<id>` (labelled as managed, made before the old container is stopped, mounted again by every later container). A deploy never removes one; only the control plane's `RemoveVolume` does, and the agent refuses it for a volume that is not its own or that a container still mounts. Usage is measured and reported with the metrics; the size is a soft limit the control plane warns about, not one the agent enforces.
 

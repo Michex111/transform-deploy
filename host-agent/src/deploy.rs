@@ -151,6 +151,7 @@ pub async fn deploy_container(ctx: &Ctx, req: DeployContainer) -> Result<Command
             alias: req.app.clone(),
             command,
             mounts,
+            hardening: isolation::hardening(&req.app, agent.cfg.sandbox_runtime.as_deref()),
         })
         .await;
 

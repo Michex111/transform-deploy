@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -24,13 +25,16 @@ type Route struct {
 	ServiceEnvID uuid.UUID
 	Org, Service string
 	Static       bool
-	Suspended    bool   // stopped by a person (or its organization was): answered with 503
-	OrgSuspended bool   // the whole organization is suspended
-	SpendPaused  bool   // the organization reached its spend limit and asked to be paused
-	Sleeping     bool   // idle and paused: the next request wakes it (the Sleep stage holds it meanwhile)
-	OrgRate      int    // requests a second the routers serve for the organization together (0: no limit)
-	Upstream     string // host:port of a container service (the first of Upstreams)
-	SitePrefix   string // object key prefix of a static site
+	Suspended    bool // stopped by a person (or its organization was): answered with 503
+	OrgSuspended bool // the whole organization is suspended
+	SpendPaused  bool // the organization reached its spend limit and asked to be paused
+	Sleeping     bool // idle and paused: the next request wakes it (the Sleep stage holds it meanwhile)
+	// Sandbox is a port of a running sandbox (<id>-<port>.<sandbox domain>): it has no service environment, so
+	// no platform area's configuration applies and nothing is recorded in the request log.
+	Sandbox    bool
+	OrgRate    int    // requests a second the routers serve for the organization together (0: no limit)
+	Upstream   string // host:port of a container service (the first of Upstreams)
+	SitePrefix string // object key prefix of a static site
 	// Upstreams is every instance of a container service that takes requests, in instance order. A
 	// service with one instance has one. Instances being replaced are not in it.
 	Upstreams []string
@@ -160,6 +164,8 @@ type Loader struct {
 	Debounce time.Duration
 	// Sources are the platform areas whose configuration is loaded with the routes.
 	Sources []ConfigSource
+	// SandboxDomain is where sandboxes' ports are served; empty serves none.
+	SandboxDomain string
 
 	table  atomic.Pointer[Table]
 	loaded atomic.Int64 // unix nanos of the last good load
@@ -216,10 +222,18 @@ func (l *Loader) Reload(ctx context.Context) error {
 		}
 		t.routes[r.Hostname] = rt
 	}
+	if l.SandboxDomain != "" {
+		if err := l.sandboxRoutes(ctx, t); err != nil {
+			return err
+		}
+	}
 	// Every area's configuration is loaded with the routes; if one cannot be read, the old table stays whole rather
 	// than serving routes without, say, their firewall.
 	envs := map[uuid.UUID]*EnvConfig{}
 	for _, rt := range t.routes {
+		if rt.Sandbox {
+			continue
+		}
 		if envs[rt.ServiceEnvID] == nil {
 			envs[rt.ServiceEnvID] = NewEnvConfig(rt.ServiceEnvID, nil)
 		}
@@ -240,6 +254,30 @@ func (l *Loader) Reload(ctx context.Context) error {
 	l.loaded.Store(time.Now().UnixNano())
 	if l.onLoad != nil {
 		l.onLoad(t)
+	}
+	return nil
+}
+
+// sandboxRoutes adds a route for every port of every running sandbox: <32 hex digits of its id>-<port>.<domain>.
+// An organization that is suspended keeps the names, answered with 503.
+func (l *Loader) sandboxRoutes(ctx context.Context, t *Table) error {
+	rows, err := l.Store.ListSandboxRoutes(ctx)
+	if err != nil {
+		return fmt.Errorf("load sandbox routes: %w", err)
+	}
+	for _, r := range rows {
+		host := strings.ReplaceAll(r.ID.String(), "-", "") + "-" + strconv.Itoa(int(r.ContainerPort)) + "." + l.SandboxDomain
+		rt := &Route{Host: host, OrgID: r.OrgID, Org: r.OrgSlug, Service: "sandbox", Sandbox: true, rr: new(atomic.Uint64)}
+		if r.OrgSuspended {
+			rt.Suspended, rt.OrgSuspended = true, true
+		} else {
+			if r.HostIp == nil {
+				continue
+			}
+			rt.Upstream = net.JoinHostPort(r.HostIp.String(), strconv.Itoa(int(r.HostPort)))
+			rt.Upstreams = []string{rt.Upstream}
+		}
+		t.routes[host] = rt
 	}
 	return nil
 }

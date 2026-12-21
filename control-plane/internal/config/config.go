@@ -67,6 +67,8 @@ type Config struct {
 	OTLPEndpoint string
 	// BlobStores is how organizations' blob stores are offered.
 	BlobStores BlobStores
+	// Sandboxes is how organizations' sandboxes are run.
+	Sandboxes Sandboxes
 	// InstanceTypes is the catalog of service sizes (CP_INSTANCE_TYPES, a JSON array; built-in if unset).
 	InstanceTypes        *compute.Catalog
 	LoginStateCookieName string
@@ -176,6 +178,7 @@ func Load(get Getenv) (*Config, error) {
 	c.Webhooks = r.loadWebhooks()
 	c.OTLPEndpoint = r.str("CP_OTLP_ENDPOINT", "")
 	c.BlobStores = r.loadBlobStores()
+	c.Sandboxes = r.loadSandboxes(c.Edge.Domain)
 	c.InstanceTypes = r.loadInstanceTypes()
 	pub := r.str("CP_PUBLIC_URL", "")
 	lvl := r.str("CP_LOG_LEVEL", "info")

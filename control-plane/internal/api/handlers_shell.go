@@ -129,7 +129,7 @@ func (s *Server) CreateShellTicket(ctx context.Context, req apigen.CreateShellTi
 		return nil, err
 	}
 	if err := s.Store.InsertShellTicket(ctx, db.InsertShellTicketParams{
-		OrgID: a.Org.ID, ServiceEnvID: se.ID, UserID: a.P.UserID, Credential: shellCredential(a.P, r),
+		OrgID: a.Org.ID, ServiceEnvID: uuid.NullUUID{UUID: se.ID, Valid: true}, UserID: a.P.UserID, Credential: shellCredential(a.P, r),
 		Instance: instance, TokenHash: hashTicket(ticket), ExpiresAt: expires,
 	}); err != nil {
 		return nil, err
@@ -186,7 +186,7 @@ func (s *Server) ShellSocket(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
-	if t.OrgID != a.Org.ID || t.ServiceEnvID != se.ID || t.UserID != a.P.UserID || t.Credential != shellCredential(a.P, r) {
+	if t.OrgID != a.Org.ID || t.ServiceEnvID.UUID != se.ID || t.UserID != a.P.UserID || t.Credential != shellCredential(a.P, r) {
 		fail(errForbidden("ticket_mismatch", "this ticket was made for another service or another login"))
 		return
 	}
@@ -200,15 +200,41 @@ func (s *Server) ShellSocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		Subprotocols:   []string{ShellSubprotocol},
-		OriginPatterns: []string{s.Cfg.PublicURL.Host},
-	})
+	c, err := acceptShell(w, r, s.Cfg.PublicURL.Host)
 	if err != nil {
 		return // Accept has answered
 	}
+	instance := target.Instance
+	s.shell(ctx, c, a, shellSession{
+		host: target.HostID, app: *target.App,
+		opened: func(ctx context.Context) {
+			s.shellRecord(ctx, a, se, instance, events.ShellOpened, "shell.open", map[string]any{"instance": instance})
+		},
+		closed: func(opened time.Time, reason string, exit *int32) {
+			s.shellClosed(a, se, instance, opened, reason, exit)
+		},
+	})
+}
+
+// shellSession is where a shell runs (a container on a host, with the variables and directory it starts with) and
+// how its opening and closing are recorded.
+type shellSession struct {
+	host    uuid.UUID
+	app     string
+	env     []string
+	workdir string
+	opened  func(ctx context.Context)
+	closed  func(opened time.Time, reason string, exit *int32)
+}
+
+// acceptShell upgrades a shell connection: the shell subprotocol, from the dashboard's origin (or no browser).
+func acceptShell(w http.ResponseWriter, r *http.Request, origin string) (*websocket.Conn, error) {
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{ShellSubprotocol}, OriginPatterns: []string{origin}})
+	if err != nil {
+		return nil, err
+	}
 	c.SetReadLimit(256 << 10)
-	s.shell(ctx, c, a, se, target)
+	return c, nil
 }
 
 func sendShell(ctx context.Context, c *websocket.Conn, m shellMessage) error {
@@ -236,7 +262,7 @@ func validShellStart(m shellMessage) string {
 func clampSize(v uint32) uint32 { return max(1, min(v, 1000)) }
 
 // shell runs one terminal session over an accepted connection. It never records or logs what is typed or printed.
-func (s *Server) shell(parent context.Context, c *websocket.Conn, a *orgAccess, se db.GetServiceEnvDetailRow, target db.ListDeploymentTargetsRow) {
+func (s *Server) shell(parent context.Context, c *websocket.Conn, a *orgAccess, ss shellSession) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	closeWith := func(code websocket.StatusCode, reason string) { _ = c.Close(code, reason) }
@@ -265,11 +291,11 @@ func (s *Server) shell(parent context.Context, c *websocket.Conn, a *orgAccess, 
 		rows = clampSize(start.Rows)
 	}
 
-	es, err := s.Gateway.OpenExec(ctx, target.HostID, &pb.ExecStart{App: *target.App, Command: start.Command, Tty: start.TTY, Cols: cols, Rows: rows})
+	es, err := s.Gateway.OpenExec(ctx, ss.host, &pb.ExecStart{App: ss.app, Command: start.Command, Tty: start.TTY, Cols: cols, Rows: rows, Env: ss.env, Workdir: ss.workdir})
 	if err != nil {
 		msg := "the shell could not be opened"
 		if errors.Is(err, agentgw.ErrHostOffline) {
-			msg = "the host this instance runs on is not connected right now"
+			msg = "the host it runs on is not connected right now"
 		}
 		_ = sendShell(ctx, c, shellMessage{Type: "error", Code: "unavailable", Message: msg})
 		closeWith(websocket.StatusInternalError, "unavailable")
@@ -277,9 +303,9 @@ func (s *Server) shell(parent context.Context, c *websocket.Conn, a *orgAccess, 
 	}
 	defer es.Close()
 	opened := time.Now()
-	s.shellRecord(ctx, a, se, target.Instance, events.ShellOpened, "shell.open", map[string]any{"instance": target.Instance})
+	ss.opened(ctx)
 	if err := sendShell(ctx, c, shellMessage{Type: "started"}); err != nil {
-		s.shellClosed(a, se, target.Instance, opened, "client_closed", nil)
+		ss.closed(opened, "client_closed", nil)
 		return
 	}
 
@@ -410,7 +436,7 @@ loop:
 	default:
 		closeWith(websocket.StatusGoingAway, "")
 	}
-	s.shellClosed(a, se, target.Instance, opened, reason, exit)
+	ss.closed(opened, reason, exit)
 }
 
 func (s *Server) shellClosed(a *orgAccess, se db.GetServiceEnvDetailRow, instance int32, opened time.Time, reason string, exit *int32) {

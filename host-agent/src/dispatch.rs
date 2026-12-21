@@ -174,7 +174,7 @@ async fn execute(ctx: Ctx, command: In, input: Option<mpsc::Receiver<ExecIn>>) -
         In::RemoveVolume(r) => crate::volume::remove_volume(&ctx, r).await,
         In::SleepContainer(r) => crate::sleep::sleep_container(&ctx, r).await,
         In::WakeContainer(r) => crate::sleep::wake_container(&ctx, r).await,
-        In::SnapshotContainer(_) => Err(AgentError::Unimplemented("snapshot_container")),
+        In::SnapshotContainer(r) => crate::snapshot::snapshot_container(&ctx, r).await,
         In::DeployStaticSite(r) => static_site::deploy_static_site(&ctx, r).await,
         In::ExecStart(r) => match input {
             Some(rx) => exec::exec(&ctx, r, rx).await,

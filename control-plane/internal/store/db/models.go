@@ -716,6 +716,67 @@ type RuntimeLog struct {
 	Line         string
 }
 
+type Sandbox struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	Name          string
+	Runtime       string
+	Image         string
+	Vcpu          int32
+	MemoryGb      int32
+	TimeoutMin    int32
+	Status        string
+	StoppedReason *string
+	CreatedAt     time.Time
+	CreatedBy     uuid.NullUUID
+	ExpiresAt     time.Time
+	StoppedAt     *time.Time
+	RepoUrl       *string
+	Ref           *string
+	SnapshotID    uuid.NullUUID
+	Ports         []int32
+	Env           []byte
+	HostID        uuid.NullUUID
+	HostIp        *netip.Addr
+	StartRequest  *string
+	ReadyAt       *time.Time
+	CpuSeconds    float64
+	TransferIn    int64
+	TransferOut   int64
+	MetricsAt     *time.Time
+}
+
+type SandboxLog struct {
+	ID        int64
+	SandboxID uuid.UUID
+	T         time.Time
+	Stream    string
+	Text      string
+}
+
+type SandboxPort struct {
+	HostID        uuid.UUID
+	Port          int32
+	SandboxID     uuid.UUID
+	ContainerPort int32
+}
+
+type SandboxSnapshot struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	Name        string
+	SandboxID   uuid.UUID
+	SandboxName string
+	Runtime     string
+	Vcpu        int32
+	MemoryGb    int32
+	Image       string
+	Digest      *string
+	SizeBytes   int64
+	Status      string
+	CreatedAt   time.Time
+}
+
 type Service struct {
 	ID        uuid.UUID
 	OrgID     uuid.UUID
@@ -807,7 +868,7 @@ type Session struct {
 type ShellTicket struct {
 	ID           uuid.UUID
 	OrgID        uuid.UUID
-	ServiceEnvID uuid.UUID
+	ServiceEnvID uuid.NullUUID
 	UserID       uuid.UUID
 	Credential   string
 	Instance     int32
@@ -815,6 +876,7 @@ type ShellTicket struct {
 	CreatedAt    time.Time
 	ExpiresAt    time.Time
 	UsedAt       *time.Time
+	SandboxID    uuid.NullUUID
 }
 
 type Span struct {

@@ -24,6 +24,8 @@ type TLSOptions struct {
 
 	// Domain is the platform domain.
 	Domain string
+	// SandboxDomain is where sandboxes' ports are served. With a wildcard certificate it gets one of its own.
+	SandboxDomain string
 	// Allowed says whether a hostname is one the router serves. In acme mode a certificate is
 	// obtained only for such names, so nobody can make the router ask a CA for a name it does not serve.
 	Allowed func(host string) bool
@@ -178,8 +180,12 @@ func newACMETLS(ctx context.Context, o TLSOptions) (*TLS, error) {
 				DNS01Solver: &certmagic.DNS01Solver{DNSManager: certmagic.DNSManager{DNSProvider: &cloudflare.Provider{APIToken: o.DNSToken}}},
 			})}
 		}
-		if err := wild.ManageSync(ctx, []string{"*." + o.Domain}); err != nil {
-			return nil, fmt.Errorf("certificate for *.%s: %w", o.Domain, err)
+		names := []string{"*." + o.Domain}
+		if o.SandboxDomain != "" {
+			names = append(names, "*."+o.SandboxDomain)
+		}
+		if err := wild.ManageSync(ctx, names); err != nil {
+			return nil, fmt.Errorf("certificate for %s: %w", strings.Join(names, " and "), err)
 		}
 	}
 
@@ -192,7 +198,7 @@ func newACMETLS(ctx context.Context, o TLSOptions) (*TLS, error) {
 				challenge = true
 			}
 		}
-		if wild != nil && !challenge && strings.HasSuffix(name, under) {
+		if wild != nil && !challenge && (strings.HasSuffix(name, under) || (o.SandboxDomain != "" && strings.HasSuffix(name, "."+o.SandboxDomain))) {
 			return wild.GetCertificate(hello)
 		}
 		return demand.GetCertificate(hello)

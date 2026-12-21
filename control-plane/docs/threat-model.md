@@ -227,6 +227,24 @@ A shell is remote code execution as the service's user, by design. It is the mos
   each chunk's, so a body could be altered on the wire without TLS.
 - **Size and abuse:** 5 GiB an object, the plan's storage, and its monthly operation and transfer counts.
 
+### 5.12i Sandboxes
+- **What runs:** anything a developer (or the agent they gave a sandbox to) types. A sandbox is a container, not a
+  virtual machine: it shares the host's kernel. It keeps eight capabilities (none of `NET_RAW`, `SYS_ADMIN`,
+  `SYS_PTRACE`, ...), cannot gain privileges, has an init, and the size and process limits of its plan. Hosts that need a
+  stronger boundary run sandboxes under gVisor (`AGENT_SANDBOX_RUNTIME=runsc`) or run no sandboxes
+  (`AGENT_SANDBOXES=false`), and placement then avoids them.
+- **Neighbours:** a sandbox joins its organization's sandbox network: other organizations' containers and its own
+  organization's services are on other networks. It reaches the internet (to clone, to install packages), so it can do
+  what any client on the internet can; egress is not filtered.
+- **Variables:** secrets are sealed with the organization's data key and opened for each command or shell only; they are
+  never put in the container's own environment, never returned, and not written to the sandbox's log. Credentials in a
+  repository address are masked in the log; the address itself is shown to the organization's members as it was given.
+- **Ports:** only the ports asked for are published, on the host's private address, and served by the routers at
+  names made from the sandbox's id; anyone with the address can reach them while the sandbox runs.
+- **Snapshots** are kept in the organization's registry repository, pushed and pulled with tickets that name only it.
+- **Lifetime:** the plan's longest time, extensions included; the `sandboxes` task stops one whose time is up even if
+  the replica that started it is gone, and a stopped sandbox's container is removed.
+
 ### 5.13 Denial of service and abuse
 - **Request rates** (`internal/ratelimit`; per process, or shared by every api replica through Redis when `CP_REDIS_URL` is set): `anon` (sign-in, token endpoint, hooks; per address), `api` (per user), `heavy` (deploys, imports, shell tickets, settings, domains; per user), `auth_fail` (per address). A refused request is `429` with `Retry-After`, and counted in `cp_rate_limited_total{class}`.
 - **Quotas by plan:** services, instances, instance types, disk size, concurrent builds, **builds per day** and **custom domains**, with the platform-wide caps `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS`, and a build concurrency per organization so one tenant cannot hold every worker.

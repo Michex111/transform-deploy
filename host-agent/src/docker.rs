@@ -73,6 +73,8 @@ pub struct DeploySpec {
     pub command: Vec<String>,
     /// Volumes to mount, as (volume name, path inside the container).
     pub mounts: Vec<(String, String)>,
+    /// What more than the usual is taken away (sandboxes).
+    pub hardening: crate::isolation::Hardening,
 }
 
 /// What an exec writes, as `(is_stderr, bytes)`.
@@ -172,7 +174,15 @@ impl Engine {
                 // Whatever the image's user does, it cannot gain privileges through setuid or file capabilities,
                 // and it never has the capabilities that only an attacker wants.
                 security_opt: Some(vec!["no-new-privileges".to_string()]),
-                cap_drop: Some(crate::isolation::DROPPED_CAPS.iter().map(|c| (*c).to_string()).collect()),
+                cap_drop: Some(if spec.hardening.sandbox {
+                    vec!["ALL".to_string()]
+                } else {
+                    crate::isolation::DROPPED_CAPS.iter().map(|c| (*c).to_string()).collect()
+                }),
+                cap_add: spec.hardening.sandbox.then(|| crate::isolation::SANDBOX_CAPS.iter().map(|c| (*c).to_string()).collect()),
+                // A sandbox's code may leave processes behind; an init reaps them.
+                init: spec.hardening.sandbox.then_some(true),
+                runtime: spec.hardening.runtime.clone(),
                 // Containers should survive agent and host restarts.
                 restart_policy: Some(RestartPolicy {
                     name: Some(RestartPolicyNameEnum::UNLESS_STOPPED),
@@ -368,6 +378,50 @@ impl Engine {
             .collect())
     }
 
+    /// Saves a container's filesystem as `repo:tag` (the container is paused while it is read).
+    pub async fn commit(&self, name: &str, repo: &str, tag: &str) -> Result<(), DockerError> {
+        let opts = bollard::query_parameters::CommitContainerOptionsBuilder::default()
+            .container(name)
+            .repo(repo)
+            .tag(tag)
+            .pause(true)
+            .build();
+        match self.docker.commit_container(opts, bollard::models::ContainerConfig::default()).await {
+            Ok(_) => Ok(()),
+            Err(bollard::errors::Error::DockerResponseServerError { status_code: 404, .. }) => Err(DockerError::NotFound(name.to_string())),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Pushes `repo:tag` and returns the digest the registry stored, when Docker says it.
+    pub async fn push(&self, repo: &str, tag: &str, creds: Option<DockerCredentials>) -> Result<Option<String>, DockerError> {
+        let opts = bollard::query_parameters::PushImageOptionsBuilder::default().tag(tag).build();
+        let mut push = self.docker.push_image(repo, Some(opts), creds);
+        let mut digest = None;
+        while let Some(item) = push.next().await {
+            let info = item?;
+            // The last status line is "<tag>: digest: sha256:... size: N".
+            if let Some(d) = info.status.as_deref().and_then(|s| s.split("digest: ").nth(1)).and_then(|r| r.split_whitespace().next()) {
+                digest = Some(d.to_string());
+            }
+        }
+        Ok(digest)
+    }
+
+    /// An image's size in bytes, and the digests registries know it by.
+    pub async fn image_size(&self, image: &str) -> Result<(u64, Vec<String>), DockerError> {
+        let i = self.docker.inspect_image(image, None::<bollard::query_parameters::InspectImageOptions>).await?;
+        Ok((i.size.unwrap_or(0).max(0) as u64, i.repo_digests.unwrap_or_default()))
+    }
+
+    /// Removes a local image tag; a missing one is fine.
+    pub async fn remove_image(&self, image: &str) -> Result<(), DockerError> {
+        match self.docker.remove_image(image, None::<bollard::query_parameters::RemoveImageOptions>, None).await {
+            Ok(_) | Err(bollard::errors::Error::DockerResponseServerError { status_code: 404, .. }) => Ok(()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
     /// Freezes a container with its memory (a sleeping service). Pausing one that is already paused is fine.
     pub async fn pause(&self, name: &str) -> Result<(), DockerError> {
         let c = self.inspect(name).await?;
@@ -471,8 +525,16 @@ impl Engine {
 
     /// Makes a command to run inside a running container, with standard input, output and (when
     /// `tty`) a pseudo-terminal. It runs unprivileged, with the container's own limits and restrictions.
-    pub async fn exec_create(&self, name: &str, cmd: Vec<String>, tty: bool, env: Vec<String>) -> Result<String, DockerError> {
+    pub async fn exec_create(
+        &self,
+        name: &str,
+        cmd: Vec<String>,
+        tty: bool,
+        env: Vec<String>,
+        workdir: Option<String>,
+    ) -> Result<String, DockerError> {
         let opts = bollard::exec::CreateExecOptions {
+            working_dir: workdir,
             attach_stdin: Some(true),
             attach_stdout: Some(true),
             attach_stderr: Some(true),
@@ -519,7 +581,7 @@ impl Engine {
     /// Runs `cmd` in the container and returns what it printed on standard output (at most 64 KiB), or an error when it
     /// failed or took longer than ten seconds.
     pub async fn exec_output(&self, name: &str, cmd: Vec<String>) -> Result<String, DockerError> {
-        let id = self.exec_create(name, cmd, false, Vec::new()).await?;
+        let id = self.exec_create(name, cmd, false, Vec::new(), None).await?;
         let run = async {
             let mut streams = self.exec_start(&id, false).await?;
             drop(streams.input);
@@ -543,7 +605,7 @@ impl Engine {
 
     /// Runs `cmd` in the container without attaching to it, and waits for it to finish.
     pub async fn exec_quiet(&self, name: &str, cmd: Vec<String>) -> Result<(), DockerError> {
-        let id = self.exec_create(name, cmd, false, Vec::new()).await?;
+        let id = self.exec_create(name, cmd, false, Vec::new(), None).await?;
         let opts = bollard::exec::StartExecOptions { detach: true, tty: false, output_capacity: None };
         self.docker.start_exec(&id, Some(opts)).await?;
         Ok(())

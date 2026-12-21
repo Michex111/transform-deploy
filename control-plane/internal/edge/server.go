@@ -59,7 +59,7 @@ func New(cfg *config.EdgeRole, log *slog.Logger, st *store.Store) (*Server, erro
 func (s *Server) build() {
 	e := s.Cfg.Edge
 	cache := cdn.NewCache(int64(e.CacheMB) << 20)
-	s.Loader = &Loader{Pool: s.Store.Pool, Store: s.Store, Log: s.Log, SitesPrefix: s.Cfg.SitesPrefix, Every: e.ReloadEvery,
+	s.Loader = &Loader{Pool: s.Store.Pool, Store: s.Store, Log: s.Log, SitesPrefix: s.Cfg.SitesPrefix, Every: e.ReloadEvery, SandboxDomain: s.Cfg.SandboxDomain,
 		Sources: []ConfigSource{ProtectionSource{APIOrigin: e.APIOrigin}, &FirewallSource{}, &CdnSource{Cache: cache}, WebSource{}}}
 	br := &Breakers{}
 	m := NewMetrics(s.Metrics)
@@ -148,7 +148,7 @@ func (s *Server) Serve(ctx context.Context, lns Listeners) error {
 	if e.TLS != "off" {
 		var err error
 		tlsCfg, err = NewTLS(ctx, TLSOptions{
-			Mode: e.TLS, CertFile: e.CertFile, KeyFile: e.KeyFile, Domain: e.Domain,
+			Mode: e.TLS, CertFile: e.CertFile, KeyFile: e.KeyFile, Domain: e.Domain, SandboxDomain: s.Cfg.SandboxDomain,
 			Allowed: func(host string) bool { _, ok := s.Loader.Table().Lookup(host); return ok },
 			Email:   e.ACMEEmail, CA: e.ACMECA, Dir: e.ACMEDir, DNSProvider: e.DNSProvider, DNSToken: e.DNSToken,
 			Issuer: s.Issuer, WildcardIssuer: s.WildcardIssuer, Log: s.Log,

@@ -174,3 +174,37 @@ fn volumes_cannot_collide_or_pile_up() {
     assert!(volumes(&many[..4]).is_ok());
     assert!(volumes(&[vol("not-ours", "/data")]).is_err());
 }
+
+#[test]
+fn sandboxes_are_known_by_their_name_and_hardened() {
+    let id = "x-0123456789abcdef0123456789abcdef";
+    assert!(is_sandbox(id));
+    for not in ["s-0123456789ab", "x-0123", "x-0123456789ABCDEF0123456789abcdef", "x-0123456789abcdef0123456789abcdeg", "xx-0123456789abcdef0123456789abcdef"] {
+        assert!(!is_sandbox(not), "{not}");
+    }
+    assert_eq!(hardening("s-0123456789ab", Some("runsc")), Hardening::default(), "a service is never given the sandbox profile or runtime");
+    assert_eq!(hardening(id, None), Hardening { sandbox: true, runtime: None });
+    assert_eq!(hardening(id, Some("runsc")), Hardening { sandbox: true, runtime: Some("runsc".into()) });
+    assert!(!SANDBOX_CAPS.contains(&"NET_RAW") && !SANDBOX_CAPS.contains(&"SYS_ADMIN"));
+}
+
+#[test]
+fn exec_variables_and_directories_are_checked() {
+    assert_eq!(exec_env(&["A=1".into(), "_B=x=y".into(), "C=".into()]).unwrap().len(), 3);
+    for bad in ["A", "=1", "1A=x", "A-B=x", "A=\0"] {
+        assert!(exec_env(&[bad.to_string()]).is_err(), "{bad:?}");
+    }
+    assert!(exec_env(&vec!["A=1".to_string(); MAX_EXEC_ENV + 1]).is_err());
+    assert!(exec_env(&[format!("A={}", "x".repeat(MAX_EXEC_ENV_LEN))]).is_err());
+    assert_eq!(workdir("").unwrap(), None);
+    assert_eq!(workdir("/workspace").unwrap().as_deref(), Some("/workspace"));
+    assert!(workdir("workspace").is_err() && workdir("/a\0").is_err());
+}
+
+#[test]
+fn a_snapshot_names_one_tag_of_one_repository() {
+    assert_eq!(snapshot_ref("reg.example:5000/org/snap:v1").unwrap(), ("reg.example:5000/org/snap".into(), "v1".into()));
+    for bad in ["snap:v1", "reg/snap", "reg/snap@sha256:00", "reg/Snap:v1", "reg/snap:", "reg/snap:-x", "reg//snap:v1", "reg/snap:a b"] {
+        assert!(snapshot_ref(bad).is_err(), "{bad:?}");
+    }
+}

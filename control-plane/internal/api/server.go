@@ -30,6 +30,7 @@ import (
 	"transform-deploy/control-plane/internal/metricstore"
 	"transform-deploy/control-plane/internal/protection"
 	"transform-deploy/control-plane/internal/requestlog"
+	"transform-deploy/control-plane/internal/sandbox"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
@@ -47,6 +48,8 @@ type Server struct {
 	Jobs   Resolver
 	// Gateway is nil when the agent gateway is not configured.
 	Gateway *agentgw.Gateway
+	// Sandboxes runs sandboxes; nil when the agent gateway is not configured.
+	Sandboxes sandbox.Runtime
 	// Blob holds archived build logs; nil when no object storage is configured.
 	Blob blob.Store
 	// Background runs the platform areas' periodic tasks; handlers register theirs at start-up.

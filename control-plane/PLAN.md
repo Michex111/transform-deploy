@@ -1147,6 +1147,14 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   usage), `handlers_blobstores.go` (21 operations; connections write sealed variables), `blob_dataplane.go` (`/blob/v1` with
   tokens and public reads, an S3-compatible API with SigV4 and aws-chunked bodies at `/s3` or `CP_BLOB_S3_HOST`),
   `CP_BLOB_REGIONS`, `CP_BLOB_PUBLIC_URL`; tested with minio-go as the S3 client.
+- **Phase 40: DONE.** Migration 00041 (sandboxes, their ports, log and snapshots; shell tickets for sandboxes).
+  `internal/sandbox`: the dashboard's checks, sealed variables, and `Runtime` with the agent backend (placement shared with
+  services, ports from the hosts' range, derived command ids). 13 operations, the sandbox shell socket (the service shell's
+  session code, shared), the `sandboxes` task (timeouts, starts and snapshots nobody waited for), routes at
+  `<id>-<port>.<CP_SANDBOX_DOMAIN>`, usage from metrics reports, `x-<id>` app names in the gateway. Agent: the sandbox
+  hardening profile, `AGENT_SANDBOX_RUNTIME`, exec variables and directory (`exec_env`), `snapshot_container` (commit,
+  push, remove). CLI `transform sandbox`. Tested against a scripted host, and end to end with the real agent, a real
+  registry and the router.
 
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and

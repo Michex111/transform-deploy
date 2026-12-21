@@ -472,6 +472,20 @@ two equal.
   without checking chunk signatures, so use TLS) at `/s3` or at the root of `CP_BLOB_S3_HOST`. `CP_BLOB_PUBLIC_URL`
   changes the address objects are shown at. The JSON form of `putBlob` records an object without bytes (what the
   dashboard sends today); the `application/octet-stream` form stores them.
+- **Sandboxes** (`internal/sandbox`, `handlers_sandboxes.go`): short-lived hardened containers for code nobody has
+  reviewed. `sandbox.Runtime` places one on a host with room (its size is reserved like a service's, and services count
+  it), publishes its ports on host ports from the services' range, and asks the host's agent for a container named
+  `x-<id>`, which the agent hardens: every capability dropped but eight (chown, dac_override, fowner, fsetid, kill,
+  setgid, setuid, net_bind_service), `no-new-privileges`, an init, the organization's sandbox network (not its services'),
+  and `AGENT_SANDBOX_RUNTIME` (gVisor's `runsc`, say) where the host has one. The container only waits; commands and
+  shells come in through exec, in `/workspace`, with the sandbox's variables (secrets sealed by the vault, opened per
+  command), and a repository is cloned there with them once it starts. Its ports are served by the routers at
+  `<id>-<port>.<CP_SANDBOX_DOMAIN>` (with a wildcard certificate when the routers use DNS-01). Snapshots are the
+  container's filesystem pushed to the platform registry (`<org>/sandbox-snapshots:<id>`) and pulled with a ticket by
+  a sandbox that starts from one; deleting a snapshot drops its record, and the registry's garbage collection frees the
+  image. The `sandboxes` task stops sandboxes whose time is up and finishes starts and snapshots that the replica that
+  asked for them did not; usage (CPU seconds, transfer) comes from the hosts' metrics reports. The plan sets how many may
+  run at once and for how long.
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
 - **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 21 alert rules with their own
@@ -529,7 +543,10 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_DISK_RETENTION` | `168h` | how long the data of a detached disk, or of a deleted service's disk, is kept before the host is told to delete it |
 | `CP_DEPLOY_DRAIN_DELAY` | `2s` | how long an instance that is being replaced or removed stays up after the router was told to stop sending it requests |
 | `CP_CONTAINER_PIDS` | `1024` | process limit per container |
-| `CP_PORT_MIN` / `_MAX` | `20000` / `29999` | host ports handed to services (per host) |
+| `CP_PORT_MIN` / `_MAX` | `20000` / `29999` | host ports handed to services and sandboxes (per host) |
+| `CP_SANDBOX_RUNTIMES` | `node22=node:22-bookworm,python312=python:3.12-bookworm,ubuntu=buildpack-deps:noble` | the images behind a sandbox's runtimes (`id=image,…`) |
+| `CP_SANDBOX_DOMAIN` | `sandbox.<CP_EDGE_DOMAIN>` | api and edge: where a sandbox's ports are served, `<id>-<port>.<domain>`; unset with no edge domain: not served |
+| `CP_SANDBOX_START_TIMEOUT` | `10m` | how long a host may take to start a sandbox (the first pull of its image included) |
 | `CP_SITES_BUCKET` / `_REGION` / `_ENDPOINT` / `_PREFIX` | the S3 settings above / `sites` | where agents publish static sites |
 | `CP_EDGE_DOMAIN` / `_CNAME_TARGET` | unset / `edge.<domain>` | platform domain (api: names services, edge: required) / where users point their own domains |
 | `CP_EDGE_HTTP_ADDR` / `_HTTPS_ADDR` | `127.0.0.1:8080` / unset | listeners of the edge role; https is required unless TLS is off |

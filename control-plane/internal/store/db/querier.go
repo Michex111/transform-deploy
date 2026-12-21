@@ -17,8 +17,10 @@ type Querier interface {
 	AddMember(ctx context.Context, arg AddMemberParams) (Member, error)
 	// The deployed pointer moves only when a deployment succeeded.
 	AdvanceServiceEnv(ctx context.Context, arg AdvanceServiceEnvParams) error
-	// The lowest free port of the range on the host, or no row when the range is full.
+	// The lowest free port of the range on the host (that no service and no sandbox holds), or no row when the range is full.
 	AllocatePort(ctx context.Context, arg AllocatePortParams) (PortAllocation, error)
+	// The lowest port of the range that no service and no sandbox holds on the host. Run under LockHostPorts.
+	AllocateSandboxPort(ctx context.Context, arg AllocateSandboxPortParams) (SandboxPort, error)
 	AnswerInvite(ctx context.Context, arg AnswerInviteParams) error
 	// What the agent says about its machine. A fact the agent does not know (null) and a field an
 	// administrator set by hand both stay as they are.
@@ -73,6 +75,8 @@ type Querier interface {
 	CountRedirects(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
 	// Builds of the organization that a live worker is on, other than this one.
 	CountRunningOrgBuilds(ctx context.Context, arg CountRunningOrgBuildsParams) (int64, error)
+	// Running and not yet past their time: what the plan's limit counts.
+	CountRunningSandboxes(ctx context.Context, orgID uuid.UUID) (int32, error)
 	CountWebhooks(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CreateEnvironment(ctx context.Context, arg CreateEnvironmentParams) (Environment, error)
 	CreateHost(ctx context.Context, arg CreateHostParams) (Host, error)
@@ -98,9 +102,11 @@ type Querier interface {
 	DeletePortAllocation(ctx context.Context, arg DeletePortAllocationParams) error
 	DeleteRedirect(ctx context.Context, arg DeleteRedirectParams) (int64, error)
 	DeleteRoute(ctx context.Context, arg DeleteRouteParams) (string, error)
+	DeleteSandbox(ctx context.Context, arg DeleteSandboxParams) error
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
 	DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) error
+	DeleteSnapshot(ctx context.Context, arg DeleteSnapshotParams) (SandboxSnapshot, error)
 	DeleteVolumeNow(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
 	DeleteWebhook(ctx context.Context, arg DeleteWebhookParams) (int64, error)
 	// Takes pending commands for sending. skip locked keeps two deliverers from sending one twice.
@@ -122,6 +128,7 @@ type Querier interface {
 	ExpireCommands(ctx context.Context) ([]AgentCommand, error)
 	// Rotation: the connection's tokens stop working at $2 (now, or after the overlap).
 	ExpireConnectionTokens(ctx context.Context, arg ExpireConnectionTokensParams) error
+	ExtendSandbox(ctx context.Context, arg ExtendSandboxParams) (Sandbox, error)
 	// The service environment an agent's app name (s-, the first 12 hex digits of its id, and for an instance after
 	// the first -N) refers to,
 	// but only when that environment has a port on this host: an agent cannot speak for another host's.
@@ -130,8 +137,10 @@ type Querier interface {
 	FinishBuildSucceeded(ctx context.Context, arg FinishBuildSucceededParams) (Build, error)
 	FinishDeployment(ctx context.Context, arg FinishDeploymentParams) (Deployment, error)
 	FinishDeploymentTarget(ctx context.Context, arg FinishDeploymentTargetParams) error
+	FinishSnapshot(ctx context.Context, arg FinishSnapshotParams) (SandboxSnapshot, error)
 	// Ends a delivery without an attempt (its webhook was turned off).
 	FinishWebhookDelivery(ctx context.Context, arg FinishWebhookDeliveryParams) error
+	FreeSandboxPorts(ctx context.Context, sandboxID uuid.UUID) error
 	GetAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
 	GetAlert(ctx context.Context, arg GetAlertParams) (Alert, error)
 	GetBillingAccount(ctx context.Context, orgID uuid.UUID) (BillingAccount, error)
@@ -202,6 +211,8 @@ type Querier interface {
 	GetProjectProtection(ctx context.Context, projectID uuid.UUID) (ProjectProtection, error)
 	GetPush(ctx context.Context, id uuid.UUID) (Push, error)
 	GetPushForProject(ctx context.Context, arg GetPushForProjectParams) (Push, error)
+	GetSandbox(ctx context.Context, arg GetSandboxParams) (GetSandboxRow, error)
+	GetSandboxByID(ctx context.Context, id uuid.UUID) (Sandbox, error)
 	GetServiceByName(ctx context.Context, arg GetServiceByNameParams) (Service, error)
 	GetServiceEnvByID(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
 	// Everything needed to describe, place and deploy a service environment.
@@ -210,6 +221,7 @@ type Querier interface {
 	GetServiceEnvForOrg(ctx context.Context, arg GetServiceEnvForOrgParams) (ServiceEnv, error)
 	GetServiceEnvSettings(ctx context.Context, arg GetServiceEnvSettingsParams) (ServiceEnvSetting, error)
 	GetSessionByHash(ctx context.Context, tokenHash []byte) (GetSessionByHashRow, error)
+	GetSnapshot(ctx context.Context, arg GetSnapshotParams) (SandboxSnapshot, error)
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByEmail(ctx context.Context, lower string) (User, error)
 	GetUserByGitHubID(ctx context.Context, githubUserID *int64) (User, error)
@@ -263,10 +275,16 @@ type Querier interface {
 	InsertPush(ctx context.Context, arg InsertPushParams) (Push, error)
 	InsertRedirect(ctx context.Context, arg InsertRedirectParams) (CdnRedirect, error)
 	InsertRoute(ctx context.Context, arg InsertRouteParams) (CdnRoute, error)
+	InsertSandbox(ctx context.Context, arg InsertSandboxParams) (Sandbox, error)
+	InsertSandboxLog(ctx context.Context, arg InsertSandboxLogParams) error
+	// A line about a sandbox from its host: only one that runs there.
+	InsertSandboxLogOnHost(ctx context.Context, arg InsertSandboxLogOnHostParams) error
+	InsertSandboxShellTicket(ctx context.Context, arg InsertSandboxShellTicketParams) error
 	// The project is taken from the service environment when one is given, so callers cannot
 	// disagree with the database about which project it belongs to.
 	InsertServiceEvent(ctx context.Context, arg InsertServiceEventParams) (ServiceEvent, error)
 	InsertShellTicket(ctx context.Context, arg InsertShellTicketParams) error
+	InsertSnapshot(ctx context.Context, arg InsertSnapshotParams) (SandboxSnapshot, error)
 	InsertVolume(ctx context.Context, arg InsertVolumeParams) (Volume, error)
 	InsertWake(ctx context.Context, arg InsertWakeParams) error
 	InsertWebhook(ctx context.Context, arg InsertWebhookParams) (Webhook, error)
@@ -317,6 +335,7 @@ type Querier interface {
 	ListEnvVars(ctx context.Context, arg ListEnvVarsParams) ([]EnvVar, error)
 	ListEnvironments(ctx context.Context, arg ListEnvironmentsParams) ([]Environment, error)
 	ListEnvironmentsForBranch(ctx context.Context, arg ListEnvironmentsForBranchParams) ([]Environment, error)
+	ListExpiredSandboxes(ctx context.Context) ([]Sandbox, error)
 	ListFirewallAudit(ctx context.Context, arg ListFirewallAuditParams) ([]FirewallAudit, error)
 	ListHostApps(ctx context.Context, hostID uuid.UUID) ([]HostApp, error)
 	ListHostEvents(ctx context.Context, arg ListHostEventsParams) ([]HostEvent, error)
@@ -345,6 +364,7 @@ type Querier interface {
 	// The organization's live service environments with the names a request-log summary shows ("api · production").
 	ListOrgServiceEnvLabels(ctx context.Context, orgID uuid.UUID) ([]ListOrgServiceEnvLabelsRow, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
+	ListPendingSnapshots(ctx context.Context) ([]SandboxSnapshot, error)
 	ListPersistent(ctx context.Context, arg ListPersistentParams) ([]ListPersistentRow, error)
 	ListPersonalTokens(ctx context.Context, userID uuid.UUID) ([]ListPersonalTokensRow, error)
 	ListPlans(ctx context.Context) ([]Plan, error)
@@ -365,6 +385,16 @@ type Querier interface {
 	// instances has a row for each, except those being replaced (draining), which get no new requests.
 	ListRoutes(ctx context.Context) ([]ListRoutesRow, error)
 	ListRoutingRules(ctx context.Context, serviceEnvID uuid.UUID) ([]CdnRoute, error)
+	ListRunningSandboxesOnHost(ctx context.Context, hostID uuid.NullUUID) ([]uuid.UUID, error)
+	ListSandboxLogs(ctx context.Context, arg ListSandboxLogsParams) ([]ListSandboxLogsRow, error)
+	ListSandboxPorts(ctx context.Context, sandboxID uuid.UUID) ([]SandboxPort, error)
+	// What running sandboxes hold on each host, for placement.
+	ListSandboxReservations(ctx context.Context) ([]ListSandboxReservationsRow, error)
+	// Every port of every running, started sandbox, for the routers.
+	ListSandboxRoutes(ctx context.Context) ([]ListSandboxRoutesRow, error)
+	// Sandboxes that existed in [from, to).
+	ListSandboxUsage(ctx context.Context, arg ListSandboxUsageParams) ([]ListSandboxUsageRow, error)
+	ListSandboxes(ctx context.Context, orgID uuid.UUID) ([]ListSandboxesRow, error)
 	ListServiceBuilds(ctx context.Context, arg ListServiceBuildsParams) ([]Build, error)
 	ListServiceEnvDeployments(ctx context.Context, arg ListServiceEnvDeploymentsParams) ([]Deployment, error)
 	ListServiceEnvSettingsForProject(ctx context.Context, projectID uuid.UUID) ([]ServiceEnvSetting, error)
@@ -380,8 +410,10 @@ type Querier interface {
 	// Awake, running container services, with what decides whether they sleep: their settings, their plan, and when they
 	// were last busy (a request, their deployment, or their last wake).
 	ListSleepCandidates(ctx context.Context) ([]ListSleepCandidatesRow, error)
+	ListSnapshots(ctx context.Context, orgID uuid.UUID) ([]SandboxSnapshot, error)
 	// Teams where this person is the only owner and somebody else is a member: they cannot leave those behind ownerless.
 	ListSoleOwnedOrgsWithOthers(ctx context.Context, userID uuid.UUID) ([]string, error)
+	ListStartingSandboxes(ctx context.Context) ([]Sandbox, error)
 	// Deployments a job should be handling but may not be (a crashed replica, a lost job).
 	ListStuckDeployments(ctx context.Context, dollar_1 float64) ([]uuid.UUID, error)
 	// The enabled webhooks that listen to kind and existed when the event happened.
@@ -406,8 +438,10 @@ type Querier interface {
 	// Serialises role changes in one organization so the last owner cannot be removed concurrently.
 	LockOrgMembers(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
 	LockOrgObservability(ctx context.Context, orgID uuid.UUID) error
+	LockOrgSandboxes(ctx context.Context, dollar_1 string) error
 	// Serializes creating webhooks in one organization, so the count limit holds.
 	LockOrgWebhooks(ctx context.Context, orgID uuid.UUID) error
+	LockSandbox(ctx context.Context, arg LockSandboxParams) (Sandbox, error)
 	LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
 	MarkAsleep(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
 	MarkAwake(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
@@ -416,6 +450,8 @@ type Querier interface {
 	MarkHostOnline(ctx context.Context, arg MarkHostOnlineParams) error
 	MarkMailFailed(ctx context.Context, arg MarkMailFailedParams) error
 	MarkMailSent(ctx context.Context, id int64) error
+	// The first caller to see the start succeed does what follows (the clone); everyone else gets no row.
+	MarkSandboxReady(ctx context.Context, id uuid.UUID) (Sandbox, error)
 	MarkSpendAlerted(ctx context.Context, arg MarkSpendAlertedParams) error
 	MarkUsageAlerted(ctx context.Context, arg MarkUsageAlertedParams) (int64, error)
 	MarkVolumeRemoved(ctx context.Context, id uuid.UUID) error
@@ -430,6 +466,7 @@ type Querier interface {
 	OrphanServicesNotIn(ctx context.Context, arg OrphanServicesNotInParams) error
 	OtherActiveDeployment(ctx context.Context, arg OtherActiveDeploymentParams) (bool, error)
 	PersistentExists(ctx context.Context, arg PersistentExistsParams) (int64, error)
+	PlaceSandbox(ctx context.Context, arg PlaceSandboxParams) (Sandbox, error)
 	ProjectEnvironmentNames(ctx context.Context, projectID uuid.UUID) ([]string, error)
 	// The live service environments of a project, with their environment's name (what a connection writes to).
 	ProjectServiceEnvs(ctx context.Context, projectID uuid.UUID) ([]ProjectServiceEnvsRow, error)
@@ -449,6 +486,8 @@ type Querier interface {
 	// The newest spans of a window (the list filters them further).
 	RecentSpans(ctx context.Context, arg RecentSpansParams) ([]Span, error)
 	RecordAlertCheck(ctx context.Context, arg RecordAlertCheckParams) (Alert, error)
+	// A host's reading of a sandbox's container: CPU in percent of a core since the last one, and the network counters.
+	RecordSandboxMetrics(ctx context.Context, arg RecordSandboxMetricsParams) error
 	RecordWebhookAttempt(ctx context.Context, arg RecordWebhookAttemptParams) error
 	// On reconnect: whatever was sent but never accepted goes again (the agent drops what it
 	// was told once the stream ends), together with anything still pending.
@@ -474,6 +513,7 @@ type Querier interface {
 	RevokeConnectionTokens(ctx context.Context, connectionID uuid.NullUUID) error
 	RevokeDeployHook(ctx context.Context, arg RevokeDeployHookParams) (int64, error)
 	RevokeEdge(ctx context.Context, name string) (int64, error)
+	SandboxNameRunning(ctx context.Context, arg SandboxNameRunningParams) (bool, error)
 	SetAlertEnabled(ctx context.Context, arg SetAlertEnabledParams) (Alert, error)
 	SetAnalyticsEnabled(ctx context.Context, arg SetAnalyticsEnabledParams) (WebStat, error)
 	SetAttackMode(ctx context.Context, arg SetAttackModeParams) (FirewallConfig, error)
@@ -502,6 +542,7 @@ type Querier interface {
 	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
 	SetPushStatus(ctx context.Context, arg SetPushStatusParams) error
 	SetRoutePosition(ctx context.Context, arg SetRoutePositionParams) error
+	SetSandboxEnv(ctx context.Context, arg SetSandboxEnvParams) (Sandbox, error)
 	SetServiceEnvBaseSpec(ctx context.Context, arg SetServiceEnvBaseSpecParams) error
 	// Deleting also ends a suspension: what comes back on restore is a service that runs.
 	SetServiceEnvDeleted(ctx context.Context, arg SetServiceEnvDeletedParams) (ServiceEnv, error)
@@ -513,6 +554,8 @@ type Querier interface {
 	SetVolumeUsage(ctx context.Context, arg SetVolumeUsageParams) error
 	StartDeployment(ctx context.Context, arg StartDeploymentParams) (Deployment, error)
 	StartSpendPeriod(ctx context.Context, arg StartSpendPeriodParams) error
+	// Marks a running sandbox stopped. No row when it was not running. Its ports are freed with FreeSandboxPorts.
+	StopSandbox(ctx context.Context, arg StopSandboxParams) (Sandbox, error)
 	// Instances wanted across the organization's active services that are neither suspended nor deleted (what
 	// max_instances caps); the platform's own counting for the Usage page.
 	SumOrgDesiredInstances(ctx context.Context, orgID uuid.UUID) (int64, error)

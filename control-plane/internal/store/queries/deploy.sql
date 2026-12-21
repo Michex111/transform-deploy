@@ -195,10 +195,11 @@ select * from port_allocations where host_id = $1 and service_env_id = $2 and in
 select pg_advisory_xact_lock(hashtextextended('ports:' || $1::text, 0));
 
 -- name: AllocatePort :one
--- The lowest free port of the range on the host, or no row when the range is full.
+-- The lowest free port of the range on the host (that no service and no sandbox holds), or no row when the range is full.
 insert into port_allocations (host_id, port, service_env_id, instance)
 select $1, p, $2, sqlc.arg('instance')::int from generate_series($3::int, $4::int) as p
 where not exists (select 1 from port_allocations a where a.host_id = $1 and a.port = p)
+  and not exists (select 1 from sandbox_ports s where s.host_id = $1 and s.port = p)
 order by p
 limit 1
 returning *;

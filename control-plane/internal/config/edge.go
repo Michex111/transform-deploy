@@ -168,6 +168,8 @@ type EdgeRole struct {
 	SitesBucket   string // defaults to the blob bucket
 	SitesPrefix   string
 	ShutdownGrace time.Duration
+	// SandboxDomain is where sandboxes' ports are served (<id>-<port>.<SandboxDomain>); empty serves none.
+	SandboxDomain string
 }
 
 // LoadEdge reads and validates the router role's configuration.
@@ -182,6 +184,7 @@ func LoadEdge(get Getenv) (*EdgeRole, error) {
 		SitesPrefix:   strings.Trim(r.str("CP_SITES_PREFIX", "sites"), "/"),
 		ShutdownGrace: r.dur("CP_SHUTDOWN_GRACE", 20*time.Second),
 	}
+	c.SandboxDomain = r.loadSandboxes(c.Edge.Domain).Domain
 	lvl := r.str("CP_LOG_LEVEL", "info")
 	errs := append([]error{}, r.errs...)
 	if c.Env != "development" && c.Env != "production" {

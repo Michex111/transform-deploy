@@ -49,6 +49,10 @@ func (g *Gateway) containerEvent(ctx context.Context, s *session, ev *pb.Contain
 		g.metrics.containerEvents.WithLabelValues("unknown_kind").Inc()
 		return
 	}
+	if hex, ok := ParseSandboxApp(ev.GetApp()); ok {
+		g.sandboxEvent(ctx, s, hex, kind, ev.GetExitCode())
+		return
+	}
 	prefix, instance, ok := ParseApp(ev.GetApp())
 	if !ok {
 		g.metrics.containerEvents.WithLabelValues("not_a_service").Inc()
@@ -109,4 +113,27 @@ func containerEventMessage(kind events.Kind, exitCode int32) string {
 	default:
 		return "the health check is failing"
 	}
+}
+
+// sandboxEvent writes what happened to a sandbox's container into the sandbox's log, as a fixed sentence.
+func (g *Gateway) sandboxEvent(ctx context.Context, s *session, hex string, kind events.Kind, exitCode int32) {
+	// A crash loop is one line per kind per EventGap, as for a service.
+	id, _ := uuid.Parse(hex)
+	key, now := eventKey{id, kind, 0}, g.now()
+	if gate, seen := s.eventGates[key]; seen && now.Sub(gate.last) < g.Cfg.EventGap {
+		g.metrics.containerEvents.WithLabelValues("rate_limited").Inc()
+		return
+	}
+	if len(s.eventGates) >= maxTrackedEvents {
+		s.eventGates = map[eventKey]eventGate{}
+	}
+	s.eventGates[key] = eventGate{last: now}
+	err := g.Store.InsertSandboxLogOnHost(ctx, db.InsertSandboxLogOnHostParams{
+		HostID: uuid.NullUUID{UUID: s.host.ID, Valid: true}, Column2: hex, Stream: "stderr", Text: "The sandbox's container: " + containerEventMessage(kind, exitCode) + ".",
+	})
+	if err != nil {
+		g.Log.ErrorContext(ctx, "agent gateway: record sandbox event", "err", err)
+		return
+	}
+	g.metrics.containerEvents.WithLabelValues("sandbox").Inc()
 }

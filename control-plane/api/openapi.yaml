@@ -3923,9 +3923,7 @@ paths:
       operationId: listSandboxes
       tags:
       - sandboxes
-      - planned
       summary: Sandboxes and how many may run at once (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -3942,9 +3940,7 @@ paths:
       operationId: createSandbox
       tags:
       - sandboxes
-      - planned
       summary: Start a sandbox (developer)
-      x-status: planned
       x-min-role: developer
       x-plan-limit: sandboxes
       description: 'Defaults: Node.js 22, 2 vCPU, 4 GB, 30 minutes (or the snapshot''s size). 409 when a running sandbox has the name or the plan''s running limit is reached.'
@@ -3970,9 +3966,7 @@ paths:
       operationId: getSandbox
       tags:
       - sandboxes
-      - planned
       summary: One sandbox; a running one past its timeout reads as stopped (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -3994,9 +3988,7 @@ paths:
       operationId: deleteSandbox
       tags:
       - sandboxes
-      - planned
       summary: Delete a sandbox, running or not (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -4015,9 +4007,7 @@ paths:
       operationId: stopSandbox
       tags:
       - sandboxes
-      - planned
       summary: Stop a running sandbox (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -4038,8 +4028,7 @@ paths:
   /api/v1/orgs/{org}/sandboxes/{sandbox_id}/env:
     put:
       operationId: setSandboxEnv
-      tags: [sandboxes, planned]
-      x-status: planned
+      tags: [sandboxes]
       x-min-role: developer
       summary: Replace a sandbox's environment variables (developer)
       description: |
@@ -4067,8 +4056,7 @@ paths:
   /api/v1/orgs/{org}/sandboxes/{sandbox_id}/extend:
     post:
       operationId: extendSandbox
-      tags: [sandboxes, planned]
-      x-status: planned
+      tags: [sandboxes]
       x-min-role: developer
       summary: Add time to a running sandbox (developer)
       description: |
@@ -4097,9 +4085,7 @@ paths:
       operationId: snapshotSandbox
       tags:
       - sandboxes
-      - planned
       summary: Keep the sandbox's filesystem (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -4128,9 +4114,7 @@ paths:
       operationId: getSandboxLogs
       tags:
       - sandboxes
-      - planned
       summary: What happened in a sandbox (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -4160,9 +4144,7 @@ paths:
       operationId: createSandboxShellTicket
       tags:
       - sandboxes
-      - planned
       summary: A one-use ticket (30 seconds) for a shell in a running sandbox (developer)
-      x-status: planned
       x-min-role: developer
       description: '`path` is `…/sandboxes/{id}/shell`, a WebSocket speaking `transform.shell.v1`. 409 when stopped.'
       parameters:
@@ -4186,9 +4168,7 @@ paths:
       operationId: listSnapshots
       tags:
       - sandboxes
-      - planned
       summary: Snapshots (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -4213,9 +4193,7 @@ paths:
       operationId: deleteSnapshot
       tags:
       - sandboxes
-      - planned
       summary: Delete a snapshot (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -4234,9 +4212,7 @@ paths:
       operationId: getSandboxUsage
       tags:
       - sandboxes
-      - planned
       summary: Creations, running count and use per sandbox (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'

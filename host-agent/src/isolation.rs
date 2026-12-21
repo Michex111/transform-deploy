@@ -199,3 +199,95 @@ pub fn volumes(list: &[VolumeMount]) -> Result<Vec<(String, String)>, AgentError
     }
     Ok(out)
 }
+
+/// App names of sandboxes start with this (`x-` and 32 hex digits). A sandbox runs code nobody has
+/// reviewed, so its container is hardened further than a service's (see `SANDBOX_CAPS`).
+pub const SANDBOX_PREFIX: &str = "x-";
+
+/// Whether an app is a sandbox.
+pub fn is_sandbox(app: &str) -> bool {
+    app.strip_prefix(SANDBOX_PREFIX)
+        .is_some_and(|rest| rest.len() == 32 && rest.chars().all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)))
+}
+
+/// The only capabilities a sandbox keeps: enough for a root user to install packages and own files,
+/// and to listen on low ports. Everything else in Docker's default set (and every capability Docker
+/// never grants) is dropped.
+pub const SANDBOX_CAPS: [&str; 8] = ["CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "SETGID", "SETUID", "NET_BIND_SERVICE"];
+
+/// How a container is hardened beyond what every container gets.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Hardening {
+    /// Every capability but `SANDBOX_CAPS` is dropped, and an init process reaps what the code leaves behind.
+    pub sandbox: bool,
+    /// An OCI runtime registered with Docker (gVisor's `runsc`, Kata, ...); `None` keeps Docker's default.
+    pub runtime: Option<String>,
+}
+
+/// The hardening for an app: sandboxes get the sandbox profile and the configured runtime.
+pub fn hardening(app: &str, runtime: Option<&str>) -> Hardening {
+    if !is_sandbox(app) {
+        return Hardening::default();
+    }
+    Hardening { sandbox: true, runtime: runtime.filter(|r| !r.is_empty()).map(str::to_string) }
+}
+
+/// Most variables an exec may set, and the longest `KEY=VALUE`.
+pub const MAX_EXEC_ENV: usize = 64;
+pub const MAX_EXEC_ENV_LEN: usize = 8192;
+
+/// Variables for one exec, checked: `KEY=VALUE` with a key of letters, digits and `_` that does not
+/// start with a digit, no NUL anywhere.
+pub fn exec_env(env: &[String]) -> Result<Vec<String>, AgentError> {
+    if env.len() > MAX_EXEC_ENV {
+        return Err(AgentError::InvalidArgument(format!("at most {MAX_EXEC_ENV} variables")));
+    }
+    for e in env {
+        let Some((k, _)) = e.split_once('=') else {
+            return Err(AgentError::InvalidArgument("a variable is not KEY=VALUE".into()));
+        };
+        let key_ok = !k.is_empty()
+            && !k.starts_with(|c: char| c.is_ascii_digit())
+            && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if !key_ok || e.len() > MAX_EXEC_ENV_LEN || e.contains('\0') {
+            return Err(AgentError::InvalidArgument("a variable's name is not valid, or it is too long or holds a NUL byte".into()));
+        }
+    }
+    Ok(env.to_vec())
+}
+
+/// Where an exec starts: empty for the image's own, else an absolute path.
+pub fn workdir(dir: &str) -> Result<Option<String>, AgentError> {
+    if dir.is_empty() {
+        return Ok(None);
+    }
+    if !dir.starts_with('/') || dir.len() > 4096 || dir.contains('\0') {
+        return Err(AgentError::InvalidArgument("workdir must be an absolute path".into()));
+    }
+    Ok(Some(dir.to_string()))
+}
+
+/// A snapshot's destination, `registry/repository:tag`, checked so it names one tag of one repository and
+/// nothing a shell or a URL could misread. Returns (repository with registry, tag).
+pub fn snapshot_ref(image: &str) -> Result<(String, String), AgentError> {
+    let bad = || AgentError::InvalidArgument(format!("image {image:?} must be registry/repository:tag"));
+    if image.len() > 512 || image.contains('@') {
+        return Err(bad());
+    }
+    let slash = image.find('/').ok_or_else(bad)?;
+    let colon = image.rfind(':').filter(|&c| c > slash).ok_or_else(bad)?;
+    let (repo, tag) = (&image[..colon], &image[colon + 1..]);
+    let repo_ok = repo
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '-' | '/' | ':'))
+        && !repo.contains("//")
+        && !repo.ends_with('/');
+    let tag_ok = !tag.is_empty()
+        && tag.len() <= 128
+        && tag.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        && !tag.starts_with(['.', '-']);
+    if !repo_ok || !tag_ok {
+        return Err(bad());
+    }
+    Ok((repo.to_string(), tag.to_string()))
+}

@@ -2595,7 +2595,7 @@ Short-lived micro-VMs and their snapshots.
 
 ### `GET /api/v1/orgs/{org}/sandboxes`
 
-**Sandboxes and how many may run at once (viewer)** · operationId `listSandboxes` · **planned**
+**Sandboxes and how many may run at once (viewer)** · operationId `listSandboxes` · live
 
 **Answer** `200`
 
@@ -2608,7 +2608,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/sandboxes' \
 
 ### `POST /api/v1/orgs/{org}/sandboxes`
 
-**Start a sandbox (developer)** · operationId `createSandbox` · **planned** · plan limit `sandboxes`
+**Start a sandbox (developer)** · operationId `createSandbox` · live · plan limit `sandboxes`
 
 Defaults: Node.js 22, 2 vCPU, 4 GB, 30 minutes (or the snapshot's size). 409 when a running sandbox has the name or the plan's running limit is reached.
 
@@ -2629,7 +2629,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes' \
 
 ### `GET /api/v1/orgs/{org}/sandboxes/{sandbox_id}`
 
-**One sandbox; a running one past its timeout reads as stopped (viewer)** · operationId `getSandbox` · **planned**
+**One sandbox; a running one past its timeout reads as stopped (viewer)** · operationId `getSandbox` · live
 
 **Answer** `200`
 
@@ -2642,7 +2642,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>' 
 
 ### `DELETE /api/v1/orgs/{org}/sandboxes/{sandbox_id}`
 
-**Delete a sandbox, running or not (developer)** · operationId `deleteSandbox` · **planned**
+**Delete a sandbox, running or not (developer)** · operationId `deleteSandbox` · live
 
 **Answer** `204` done
 
@@ -2653,7 +2653,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id
 
 ### `POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/stop`
 
-**Stop a running sandbox (developer)** · operationId `stopSandbox` · **planned**
+**Stop a running sandbox (developer)** · operationId `stopSandbox` · live
 
 **Answer** `200`
 
@@ -2666,7 +2666,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/
 
 ### `PUT /api/v1/orgs/{org}/sandboxes/{sandbox_id}/env`
 
-**Replace a sandbox's environment variables (developer)** · operationId `setSandboxEnv` · **planned**
+**Replace a sandbox's environment variables (developer)** · operationId `setSandboxEnv` · live
 
 The list is the new whole set. A secret sent without a `value` keeps the value it has; a secret whose key is not in the list is removed. Shells opened after this call see the change; a shell that is already open does not. 400 for a bad or duplicate key, a `TRANSFORM_` prefix, a value over 4096 characters, or more than 20 variables.
 
@@ -2687,7 +2687,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/e
 
 ### `POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/extend`
 
-**Add time to a running sandbox (developer)** · operationId `extendSandbox` · **planned**
+**Add time to a running sandbox (developer)** · operationId `extendSandbox` · live
 
 Moves `expires_at` and `timeout_min` forward by `minutes`. 409 when the sandbox is stopped, or when the time left plus `minutes` would pass the plan's `sandbox_max_min` (see `getPlatformLimits`).
 
@@ -2708,7 +2708,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/
 
 ### `POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/snapshots`
 
-**Keep the sandbox's filesystem (developer)** · operationId `snapshotSandbox` · **planned**
+**Keep the sandbox's filesystem (developer)** · operationId `snapshotSandbox` · live
 
 **Body**
 
@@ -2727,7 +2727,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/
 
 ### `GET /api/v1/orgs/{org}/sandboxes/{sandbox_id}/logs`
 
-**What happened in a sandbox (viewer)** · operationId `getSandboxLogs` · **planned**
+**What happened in a sandbox (viewer)** · operationId `getSandboxLogs` · live
 
 **Answer** `200`
 
@@ -2742,7 +2742,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/l
 
 ### `POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/shell-tickets`
 
-**A one-use ticket (30 seconds) for a shell in a running sandbox (developer)** · operationId `createSandboxShellTicket` · **planned**
+**A one-use ticket (30 seconds) for a shell in a running sandbox (developer)** · operationId `createSandboxShellTicket` · live
 
 `path` is `…/sandboxes/{id}/shell`, a WebSocket speaking `transform.shell.v1`. 409 when stopped.
 
@@ -2757,7 +2757,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/
 
 ### `GET /api/v1/orgs/{org}/snapshots`
 
-**Snapshots (viewer)** · operationId `listSnapshots` · **planned**
+**Snapshots (viewer)** · operationId `listSnapshots` · live
 
 **Answer** `200`
 
@@ -2772,7 +2772,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/snapshots' \
 
 ### `DELETE /api/v1/orgs/{org}/snapshots/{snapshot_id}`
 
-**Delete a snapshot (developer)** · operationId `deleteSnapshot` · **planned**
+**Delete a snapshot (developer)** · operationId `deleteSnapshot` · live
 
 **Answer** `204` done
 
@@ -2783,7 +2783,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/snapshots/<snapshot_i
 
 ### `GET /api/v1/orgs/{org}/sandbox-usage`
 
-**Creations, running count and use per sandbox (viewer)** · operationId `getSandboxUsage` · **planned**
+**Creations, running count and use per sandbox (viewer)** · operationId `getSandboxUsage` · live
 
 **Query**
 

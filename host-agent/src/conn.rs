@@ -96,6 +96,11 @@ async fn hello(agent: &Agent) -> AgentMessage {
     }
     if agent.cfg.exec {
         capabilities.push("exec".into());
+        capabilities.push("exec_env".into());
+    }
+    if agent.cfg.sandboxes {
+        capabilities.push("sandbox".into());
+        capabilities.push("snapshot".into());
     }
     message(
         "",

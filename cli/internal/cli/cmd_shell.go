@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -79,13 +80,19 @@ func (e *Env) shellCmd(args []string) int {
 	if err := s.api.Do(ctx, http.MethodPost, tpath, map[string]any{"instance": *instance}, &ticket); err != nil {
 		return e.fail(err)
 	}
+	banner := fmt.Sprintf("Connected to %s (%s), instance %d.", clean(se.ServiceName), clean(se.EnvironmentName), ticket.Instance)
+	return e.runShell(ctx, s, ticket, command, *forceTTY, *noTTY, banner)
+}
 
+// runShell opens the connection a ticket is for and runs a terminal session, or one command, through it. The exit
+// status is the command's own. banner is said when a terminal session starts.
+func (e *Env) runShell(ctx context.Context, s *session, ticket ShellTicket, command []string, forceTTY, noTTY bool, banner string) int {
 	stdin, _ := e.Stdin.(*os.File)
 	stdout, _ := e.Stdout.(*os.File)
 	stdinTerm := stdin != nil && term.IsTerminal(int(stdin.Fd()))
 	stdoutTerm := stdout != nil && term.IsTerminal(int(stdout.Fd()))
-	useTTY := (stdinTerm && stdoutTerm) || *forceTTY
-	if *noTTY {
+	useTTY := (stdinTerm && stdoutTerm) || forceTTY
+	if noTTY {
 		useTTY = false
 	}
 	cols, rows := 80, 24
@@ -120,7 +127,7 @@ func (e *Env) shellCmd(args []string) int {
 		var once sync.Once
 		restore = func() { once.Do(func() { _ = term.Restore(int(stdin.Fd()), old) }) }
 		defer restore()
-		_, _ = fmt.Fprintf(e.Stderr, "Connected to %s (%s), instance %d. Type ~. at the start of a line to disconnect.\r\n", clean(se.ServiceName), clean(se.EnvironmentName), ticket.Instance)
+		_, _ = fmt.Fprintf(e.Stderr, "%s Type ~. at the start of a line to disconnect.\r\n", banner)
 		watchResize(ctx, func() {
 			if w, h, err := term.GetSize(int(stdout.Fd())); err == nil && w > 0 && h > 0 {
 				_ = write(shellFrame{Type: "resize", Cols: uint32(w), Rows: uint32(h)}) //nolint:gosec // a terminal's size

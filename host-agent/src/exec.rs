@@ -77,6 +77,8 @@ pub async fn exec(ctx: &Ctx, req: ExecStart, mut input: mpsc::Receiver<ExecIn>) 
     }
     validate_app(&req.app)?;
     check_command(&req.command)?;
+    let mut env = crate::isolation::exec_env(&req.env)?;
+    let workdir = crate::isolation::workdir(&req.workdir)?;
     let name = container_name(&req.app);
     let found = find_ours(ctx, &name).await?.ok_or_else(|| AgentError::NotFound(name.clone()))?;
     if found.state != "running" {
@@ -86,9 +88,11 @@ pub async fn exec(ctx: &Ctx, req: ExecStart, mut input: mpsc::Receiver<ExecIn>) 
 
     let tty = req.tty;
     let cmd = if req.command.is_empty() { vec!["/bin/sh".to_string()] } else { req.command.clone() };
-    let env = if tty { vec!["TERM=xterm-256color".to_string()] } else { Vec::new() };
+    if tty && !env.iter().any(|e| e.starts_with("TERM=")) {
+        env.push("TERM=xterm-256color".to_string());
+    }
     let docker = &ctx.agent.docker;
-    let id = docker.exec_create(&name, cmd, tty, env).await?;
+    let id = docker.exec_create(&name, cmd, tty, env, workdir).await?;
     let streams = docker.exec_start(&id, tty).await?;
     if tty {
         let _ = docker.exec_resize(&id, size(req.cols, 80), size(req.rows, 24)).await;

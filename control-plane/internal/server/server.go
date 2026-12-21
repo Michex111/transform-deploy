@@ -35,6 +35,7 @@ import (
 	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/control-plane/internal/requestlog"
 	"transform-deploy/control-plane/internal/retention"
+	"transform-deploy/control-plane/internal/sandbox"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/core/gitmirror"
@@ -213,6 +214,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	apiServer.RegisterTraceTasks(app.Background)
 	apiServer.RegisterWebStatsTasks(app.Background)
 	apiServer.RegisterSleepTasks(app.Background)
+	apiServer.RegisterSandboxTasks(app.Background)
 	// A payment provider says a checkout completed or a subscription ended; the body is signed (CP_BILLING_WEBHOOK_SECRET).
 	mux.HandleFunc("POST /webhooks/billing", apiServer.BillingWebhook)
 	mux.HandleFunc("GET "+protection.AuthorizePath, apiServer.ProtectionAuthorize)
@@ -236,6 +238,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	}
 	// The terminal connection upgrades to a WebSocket, which the generated handlers cannot do.
 	mux.Handle("GET /api/v1/orgs/{org}/service-envs/{service_env_id}/shell", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(http.HandlerFunc(apiServer.ShellSocket))))
+	mux.Handle("GET /api/v1/orgs/{org}/sandboxes/{sandbox_id}/shell", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(http.HandlerFunc(apiServer.SandboxShellSocket))))
 	mux.Handle("/api/", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(apiHandler)))
 
 	if app.Gateway != nil {
@@ -288,12 +291,24 @@ func (a *App) setupDeploy(apiServer *api.Server) error {
 		vault = secrets.New(a.Store, ring)
 	}
 	a.Vault, apiServer.Vault = vault, vault
-	if a.Jobs == nil || a.Gateway == nil {
-		return nil
-	}
 	ticketSecret, err := registry.TicketSecret(a.Cfg.SessionSecret)
 	if err != nil {
 		return err
+	}
+	if a.Gateway != nil {
+		if _, err := sandbox.ParseRuntimes(a.Cfg.Sandboxes.Runtimes); err != nil {
+			return err
+		}
+		// Placement counts services and sandboxes alike, whether or not deployments are configured here.
+		hosts := &deploy.Deployer{Catalog: a.Cfg.InstanceTypes}
+		apiServer.Sandboxes = &sandbox.Agent{
+			Store: a.Store, Gateway: a.Gateway, Hosts: hosts.Candidates, Registry: a.Cfg.Registry.Addr,
+			Tickets: registry.Tickets{Secret: ticketSecret}, PortMin: a.Cfg.Deploy.PortMin, PortMax: a.Cfg.Deploy.PortMax,
+			Pids: a.Cfg.Deploy.ContainerPids, StartTimeout: a.Cfg.Sandboxes.StartTimeout,
+		}
+	}
+	if a.Jobs == nil || a.Gateway == nil {
+		return nil
 	}
 	cfg := a.Cfg.Deploy
 	if cfg.SitesBucket == "" {

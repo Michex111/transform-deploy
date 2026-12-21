@@ -49,6 +49,7 @@ const allocatePort = `-- name: AllocatePort :one
 insert into port_allocations (host_id, port, service_env_id, instance)
 select $1, p, $2, $5::int from generate_series($3::int, $4::int) as p
 where not exists (select 1 from port_allocations a where a.host_id = $1 and a.port = p)
+  and not exists (select 1 from sandbox_ports s where s.host_id = $1 and s.port = p)
 order by p
 limit 1
 returning host_id, port, service_env_id, created_at, instance
@@ -62,7 +63,7 @@ type AllocatePortParams struct {
 	Instance     int32
 }
 
-// The lowest free port of the range on the host, or no row when the range is full.
+// The lowest free port of the range on the host (that no service and no sandbox holds), or no row when the range is full.
 func (q *Queries) AllocatePort(ctx context.Context, arg AllocatePortParams) (PortAllocation, error) {
 	row := q.db.QueryRow(ctx, allocatePort,
 		arg.HostID,

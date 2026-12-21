@@ -51,3 +51,20 @@ func ParseApp(app string) (prefix string, instance int, ok bool) {
 func VolumeName(serviceEnvID uuid.UUID) string {
 	return "transform-vol-" + strings.ReplaceAll(serviceEnvID.String(), "-", "")
 }
+
+// reSandboxApp is the agent-side name of a sandbox: x- and the 32 hex digits of its id. The agent hardens a
+// container with such a name further than a service's.
+var reSandboxApp = regexp.MustCompile(`^x-([0-9a-f]{32})$`)
+
+// SandboxApp is the agent-side name of a sandbox.
+func SandboxApp(id uuid.UUID) string { return "x-" + strings.ReplaceAll(id.String(), "-", "") }
+
+// ParseSandboxApp returns the 32 hex digits of a sandbox's id from its agent-side name; ok is false for any
+// other name.
+func ParseSandboxApp(app string) (hex string, ok bool) {
+	m := reSandboxApp.FindStringSubmatch(app)
+	if m == nil {
+		return "", false
+	}
+	return m[1], true
+}
