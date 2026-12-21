@@ -461,6 +461,17 @@ two equal.
   waits for the hosts to answer, records the wake (`service_wakes`: the wake series and the 24-hour numbers) and lets
   the held requests through. `wakeServiceEnv` does the same on demand. `service.sleeping` and `service.woke` reach
   webhooks. Long-lived connections that the routers do not see as requests do not keep a service awake.
+- **Blob stores** (`handlers_blobstores.go`, `blob_dataplane.go`): an organization's object storage. The bytes are in the
+  platform's object storage (`CP_BLOB_*`) under `blob-stores/<store id>/`; the database keeps the index, credentials and
+  hourly usage, counted against the plan's monthly operations and transfer. `CP_BLOB_REGIONS` (`id=Label;…`) lists the
+  regions offered (labels: every store shares the one storage). Connecting a store to a project writes `<PREFIX>_STORE_ID`
+  and a secret token (and, for admins, the S3 trio) into its services' variables, as secrets sealed by the vault; renaming
+  moves them, disconnecting removes them and revokes what the connection made, rotation replaces tokens (the old ones may
+  stay valid up to 30 days). The data plane is `/blob/v1/{store}/{path}` (Bearer `trf_blob_rw_…`/`trf_blob_ro_…`; a public
+  store is readable without one) and an S3-compatible API (SigV4 in the header, path style; `aws-chunked` bodies decoded
+  without checking chunk signatures, so use TLS) at `/s3` or at the root of `CP_BLOB_S3_HOST`. `CP_BLOB_PUBLIC_URL`
+  changes the address objects are shown at. The JSON form of `putBlob` records an object without bytes (what the
+  dashboard sends today); the `application/octet-stream` form stores them.
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
 - **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 21 alert rules with their own

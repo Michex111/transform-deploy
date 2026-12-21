@@ -3303,9 +3303,7 @@ paths:
       operationId: listBlobRegions
       tags:
       - storage
-      - planned
       summary: Regions a blob store can live in (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -3330,9 +3328,7 @@ paths:
       operationId: listBlobStores
       tags:
       - storage
-      - planned
       summary: Blob stores (of a project, when asked) (viewer)
-      x-status: planned
       x-min-role: viewer
       x-plan-limit: blob_stores
       parameters:
@@ -3365,9 +3361,7 @@ paths:
       operationId: createBlobStore
       tags:
       - storage
-      - planned
       summary: Create a blob store (developer)
-      x-status: planned
       x-min-role: developer
       x-plan-limit: blob_stores
       description: 400 bad name, region or access; 409 the name is taken (any case) or the plan's count is reached. With `connect`, the store is also connected to the project in one step, and nothing is created if that fails.
@@ -3393,9 +3387,7 @@ paths:
       operationId: getBlobStore
       tags:
       - storage
-      - planned
       summary: One store with its connections and usage (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -3417,9 +3409,7 @@ paths:
       operationId: updateBlobStore
       tags:
       - storage
-      - planned
       summary: Rename a store or change who can read it (admin)
-      x-status: planned
       x-min-role: admin
       description: Send `name`, `access` or both. Switching to `public` makes every blob readable by anyone with its URL; switching to `private` makes reads need a token or a signed URL.
       parameters:
@@ -3448,9 +3438,7 @@ paths:
       operationId: deleteBlobStore
       tags:
       - storage
-      - planned
       summary: Delete a store and its blobs (admin)
-      x-status: planned
       x-min-role: admin
       description: 400 unless both phrases match. Removes the variables from every connected project.
       parameters:
@@ -3476,9 +3464,7 @@ paths:
       operationId: rotateBlobCredentials
       tags:
       - storage
-      - planned
       summary: Issue new tokens to every connection (admin)
-      x-status: planned
       x-min-role: admin
       description: The old token works until `old_token_valid_until` (0 to 30 days).
       parameters:
@@ -3508,9 +3494,7 @@ paths:
       operationId: connectBlobStore
       tags:
       - storage
-      - planned
       summary: Connect a store to a project (developer)
-      x-status: planned
       x-min-role: developer
       description: |
         Writes these variables into every service of the project that is in one of `environments` (all of them when omitted), in one change. 409 if any name is already set.
@@ -3545,9 +3529,7 @@ paths:
       operationId: renameBlobConnection
       tags:
       - storage
-      - planned
       summary: Change a connection's prefix (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -3586,9 +3568,7 @@ paths:
       operationId: disconnectBlobStore
       tags:
       - storage
-      - planned
       summary: Disconnect a store from a project (developer)
-      x-status: planned
       x-min-role: developer
       description: Removes the variables it wrote.
       parameters:
@@ -3613,9 +3593,7 @@ paths:
       operationId: listBlobCredentials
       tags:
       - storage
-      - planned
       summary: S3 access keys and tokens of a store (viewer)
-      x-status: planned
       x-min-role: viewer
       description: Secrets are never returned here. Each entry has only a `hint` (the last 4 characters) so people can tell them apart.
       parameters:
@@ -3639,9 +3617,7 @@ paths:
       operationId: createBlobAccessKey
       tags:
       - storage
-      - planned
       summary: Create an S3 access key (admin)
-      x-status: planned
       x-min-role: admin
       description: Returns the secret access key once, in this response. A store may have at most 5 active keys (409).
       parameters:
@@ -3671,9 +3647,7 @@ paths:
       operationId: revokeBlobAccessKey
       tags:
       - storage
-      - planned
       summary: Revoke an S3 access key (admin)
-      x-status: planned
       x-min-role: admin
       description: The key stops working at once and stays in the list as `revoked`. 409 if it is already revoked.
       parameters:
@@ -3698,9 +3672,7 @@ paths:
       operationId: createBlobToken
       tags:
       - storage
-      - planned
       summary: Create a store token (developer)
-      x-status: planned
       x-min-role: developer
       description: Returns the token once, in this response. `read_write` tokens can put and delete; `read_only` tokens can only list and read.
       parameters:
@@ -3730,9 +3702,7 @@ paths:
       operationId: revokeBlobToken
       tags:
       - storage
-      - planned
       summary: Revoke a store token (developer)
-      x-status: planned
       x-min-role: developer
       description: Code that uses it gets 401 from then on. It stays in the list as `revoked`. 409 if it is already revoked.
       parameters:
@@ -3757,9 +3727,7 @@ paths:
       operationId: issueBlobEnvLocal
       tags:
       - storage
-      - planned
       summary: Issue credentials for a local .env file (developer)
-      x-status: planned
       x-min-role: developer
       description: Creates a token named `.env.local` (and, when `s3` is true, an access key of the same name, which needs the admin role) and returns the variables ready to paste. The values are shown once; revoke them on the Keys page.
       parameters:
@@ -3789,9 +3757,7 @@ paths:
       operationId: listBlobs
       tags:
       - storage
-      - planned
       summary: Blobs one level down (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -3822,9 +3788,7 @@ paths:
       operationId: putBlob
       tags:
       - storage
-      - planned
       summary: Add or replace a blob (developer)
-      x-status: planned
       x-min-role: developer
       description: 'Two forms. `application/octet-stream`: the body is the file, streamed, named by the `pathname` query parameter, typed by `content_type` (default: guessed from the name). `application/json`: records an object from its metadata (`BlobPutInput`) without bytes. Either replaces an object at the same path. 409 when the plan''s storage is full.'
       parameters:
@@ -3867,9 +3831,7 @@ paths:
       operationId: deleteBlob
       tags:
       - storage
-      - planned
       summary: Delete a blob, or a folder when the path ends in / (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -3893,9 +3855,7 @@ paths:
       operationId: createBlobFolder
       tags:
       - storage
-      - planned
       summary: Make a folder (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -3929,9 +3889,7 @@ paths:
       operationId: getBlobUsage
       tags:
       - storage
-      - planned
       summary: Operations and transfer over time, per store (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'

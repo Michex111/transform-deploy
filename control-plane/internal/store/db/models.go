@@ -100,6 +100,76 @@ type BillingAccount struct {
 	UpdatedAt        time.Time
 }
 
+type BlobConnection struct {
+	ID           uuid.UUID
+	StoreID      uuid.UUID
+	OrgID        uuid.UUID
+	ProjectID    uuid.UUID
+	Prefix       string
+	Environments []string
+	Token        bool
+	TokenKind    string
+	S3           bool
+	CreatedAt    time.Time
+}
+
+type BlobKey struct {
+	ID           uuid.UUID
+	StoreID      uuid.UUID
+	OrgID        uuid.UUID
+	Name         string
+	AccessKeyID  string
+	SecretEnc    []byte
+	Hint         string
+	CreatedAt    time.Time
+	LastUsedAt   *time.Time
+	RevokedAt    *time.Time
+	ConnectionID uuid.NullUUID
+}
+
+type BlobObject struct {
+	StoreID     uuid.UUID
+	Pathname    string
+	Size        int64
+	ContentType string
+	UploadedAt  time.Time
+}
+
+type BlobStore struct {
+	ID             uuid.UUID
+	OrgID          uuid.UUID
+	Name           string
+	Region         string
+	Access         string
+	CreatedAt      time.Time
+	TokenRotatedAt *time.Time
+}
+
+type BlobToken struct {
+	ID           uuid.UUID
+	StoreID      uuid.UUID
+	OrgID        uuid.UUID
+	Name         string
+	Kind         string
+	TokenHash    []byte
+	Hint         string
+	CreatedAt    time.Time
+	ExpiresAt    *time.Time
+	LastUsedAt   *time.Time
+	RevokedAt    *time.Time
+	ConnectionID uuid.NullUUID
+}
+
+type BlobUsage struct {
+	StoreID     uuid.UUID
+	OrgID       uuid.UUID
+	Hour        time.Time
+	Simple      int64
+	Advanced    int64
+	TransferIn  int64
+	TransferOut int64
+}
+
 type Build struct {
 	ID                uuid.UUID
 	OrgID             uuid.UUID

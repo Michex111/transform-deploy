@@ -138,6 +138,8 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	mux.HandleFunc("POST "+api.OTLPPath, apiServer.IngestTraces)
 	mux.HandleFunc("POST /internal/edge/vitals", apiServer.EdgeVitals)
 	mux.HandleFunc("POST /internal/edge/wake", apiServer.EdgeWake)
+	mux.HandleFunc("/blob/v1/", apiServer.BlobAPI)
+	mux.Handle("/s3/", apiServer.S3API("/s3"))
 	app.API = apiServer
 	app.Events = &events.Bus{Pool: st.Pool, Log: log}
 	apiServer.Events = app.Events
@@ -246,6 +248,10 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		if r.URL.Path == "/internal/edge/requests" {
 			return api.MaxRequestLogBody // batches of request records; the handler enforces this itself
 		}
+		if strings.HasPrefix(r.URL.Path, "/blob/v1/") || strings.HasPrefix(r.URL.Path, "/s3/") ||
+			(cfg.BlobStores.S3Host != "" && strings.EqualFold(hostOnly(r.Host), cfg.BlobStores.S3Host)) {
+			return api.MaxBlobObject // objects; the handlers enforce what the plan allows
+		}
 		if r.URL.Path == "/internal/edge/vitals" {
 			return 4 << 20 // batches of Speed Insights reports; the handler enforces this itself
 		}
@@ -254,7 +260,19 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		}
 		return cfg.MaxBodyBytes
 	}
-	app.Handler = api.Observe(log, app.Metrics, api.LimitBodyBy(limit, apiServer.Rates.LimitAnon(mux)))
+	var root http.Handler = mux
+	if h := cfg.BlobStores.S3Host; h != "" {
+		// The S3-compatible API at the root of its own host (virtual hosts are not supported: path style only).
+		s3 := apiServer.S3API("")
+		root = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.EqualFold(hostOnly(r.Host), h) {
+				s3.ServeHTTP(w, r)
+				return
+			}
+			mux.ServeHTTP(w, r)
+		})
+	}
+	app.Handler = api.Observe(log, app.Metrics, api.LimitBodyBy(limit, apiServer.Rates.LimitAnon(root)))
 	return app, nil
 }
 
@@ -507,4 +525,12 @@ func (a *App) StopEvents(ctx context.Context) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+// hostOnly is a Host header without its port.
+func hostOnly(h string) string {
+	if host, _, err := net.SplitHostPort(h); err == nil {
+		return host
+	}
+	return h
 }

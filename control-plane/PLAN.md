@@ -1143,6 +1143,11 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   awaited), `POST /internal/edge/wake`, `wakeServiceEnv`, sleep state on service environments and instances, the wake
   series, the router's `SleepStage` (requests held while the service wakes); tested end to end in the deploy suite.
 
+- **Phase 39: DONE.** Migration 00040 (stores, objects as the index, connections, hashed tokens, sealed S3 keys, hourly
+  usage), `handlers_blobstores.go` (21 operations; connections write sealed variables), `blob_dataplane.go` (`/blob/v1` with
+  tokens and public reads, an S3-compatible API with SigV4 and aws-chunked bodies at `/s3` or `CP_BLOB_S3_HOST`),
+  `CP_BLOB_REGIONS`, `CP_BLOB_PUBLIC_URL`; tested with minio-go as the S3 client.
+
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
   `../cli` when touched; `cargo clippy --all-targets -- -D warnings && cargo test` in `../host-agent` when touched;

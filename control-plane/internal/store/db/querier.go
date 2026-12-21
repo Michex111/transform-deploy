@@ -26,6 +26,8 @@ type Querier interface {
 	ArchiveProject(ctx context.Context, arg ArchiveProjectParams) (int64, error)
 	// The disk is wanted: kept for good again, at the size and place the release asks for.
 	AttachVolume(ctx context.Context, arg AttachVolumeParams) (Volume, error)
+	BlobMonthUsage(ctx context.Context, storeID uuid.UUID) (BlobMonthUsageRow, error)
+	BlobStoreTotals(ctx context.Context, storeID uuid.UUID) (BlobStoreTotalsRow, error)
 	BumpEnvVersion(ctx context.Context, arg BumpEnvVersionParams) (ServiceEnv, error)
 	// A suspended organization's queued builds end at once and its running ones are told to stop.
 	CancelOrgBuilds(ctx context.Context, orgID uuid.UUID) ([]CancelOrgBuildsRow, error)
@@ -49,8 +51,11 @@ type Querier interface {
 	ClearSubscription(ctx context.Context, orgID uuid.UUID) error
 	// Only the host the command belongs to can complete it, and only once.
 	CompleteCommand(ctx context.Context, arg CompleteCommandParams) (AgentCommand, error)
+	CountActiveBlobKeys(ctx context.Context, storeID uuid.UUID) (int64, error)
 	CountActiveServices(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CountAlerts(ctx context.Context, orgID uuid.UUID) (int64, error)
+	CountBlobStores(ctx context.Context, orgID uuid.UUID) (int64, error)
+	CountBlobUsage(ctx context.Context, arg CountBlobUsageParams) error
 	// Builds the organization started in the last 24 hours, for the daily build quota.
 	CountBuildsInLastDay(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CountCustomDomains(ctx context.Context, arg CountCustomDomainsParams) (int64, error)
@@ -77,6 +82,10 @@ type Querier interface {
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
 	DeleteAgentSession(ctx context.Context, arg DeleteAgentSessionParams) (int64, error)
 	DeleteAlert(ctx context.Context, arg DeleteAlertParams) (int64, error)
+	DeleteBlobConnection(ctx context.Context, id uuid.UUID) error
+	// One object, or everything under a folder (a pathname ending in /).
+	DeleteBlobObjects(ctx context.Context, arg DeleteBlobObjectsParams) ([]string, error)
+	DeleteBlobStore(ctx context.Context, arg DeleteBlobStoreParams) (int64, error)
 	DeleteBuildLogs(ctx context.Context, buildID uuid.UUID) error
 	DeleteCustomDomain(ctx context.Context, arg DeleteCustomDomainParams) (int64, error)
 	DeleteEnvVar(ctx context.Context, arg DeleteEnvVarParams) (int64, error)
@@ -111,6 +120,8 @@ type Querier interface {
 	// per instance.
 	ExpectedApps(ctx context.Context, hostID uuid.UUID) ([]ExpectedAppsRow, error)
 	ExpireCommands(ctx context.Context) ([]AgentCommand, error)
+	// Rotation: the connection's tokens stop working at $2 (now, or after the overlap).
+	ExpireConnectionTokens(ctx context.Context, arg ExpireConnectionTokensParams) error
 	// The service environment an agent's app name (s-, the first 12 hex digits of its id, and for an instance after
 	// the first -N) refers to,
 	// but only when that environment has a port on this host: an agent cannot speak for another host's.
@@ -124,6 +135,14 @@ type Querier interface {
 	GetAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
 	GetAlert(ctx context.Context, arg GetAlertParams) (Alert, error)
 	GetBillingAccount(ctx context.Context, orgID uuid.UUID) (BillingAccount, error)
+	GetBlobConnection(ctx context.Context, arg GetBlobConnectionParams) (GetBlobConnectionRow, error)
+	GetBlobKey(ctx context.Context, arg GetBlobKeyParams) (BlobKey, error)
+	GetBlobKeyByAccessKey(ctx context.Context, accessKeyID string) (BlobKey, error)
+	GetBlobObject(ctx context.Context, arg GetBlobObjectParams) (BlobObject, error)
+	GetBlobStore(ctx context.Context, arg GetBlobStoreParams) (BlobStore, error)
+	GetBlobStoreByID(ctx context.Context, id uuid.UUID) (BlobStore, error)
+	GetBlobToken(ctx context.Context, arg GetBlobTokenParams) (BlobToken, error)
+	GetBlobTokenByHash(ctx context.Context, tokenHash []byte) (GetBlobTokenByHashRow, error)
 	GetBuild(ctx context.Context, id uuid.UUID) (Build, error)
 	GetBuildForOrg(ctx context.Context, arg GetBuildForOrgParams) (Build, error)
 	// Everything a worker needs to fetch a build's commit, and nothing a build may see.
@@ -207,6 +226,10 @@ type Querier interface {
 	HeartbeatBuild(ctx context.Context, arg HeartbeatBuildParams) (*time.Time, error)
 	InsertAlert(ctx context.Context, arg InsertAlertParams) (Alert, error)
 	InsertAudit(ctx context.Context, arg InsertAuditParams) error
+	InsertBlobConnection(ctx context.Context, arg InsertBlobConnectionParams) (BlobConnection, error)
+	InsertBlobKey(ctx context.Context, arg InsertBlobKeyParams) (BlobKey, error)
+	InsertBlobStore(ctx context.Context, arg InsertBlobStoreParams) (BlobStore, error)
+	InsertBlobToken(ctx context.Context, arg InsertBlobTokenParams) (BlobToken, error)
 	InsertBuild(ctx context.Context, arg InsertBuildParams) (Build, error)
 	InsertBuildLog(ctx context.Context, arg []InsertBuildLogParams) (int64, error)
 	InsertCdnHistory(ctx context.Context, arg InsertCdnHistoryParams) error
@@ -271,6 +294,13 @@ type Querier interface {
 	ListArchiveBatches(ctx context.Context, arg ListArchiveBatchesParams) ([]ArchiveBatch, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
 	ListBillingAccountsWithLimits(ctx context.Context) ([]ListBillingAccountsWithLimitsRow, error)
+	ListBlobConnections(ctx context.Context, storeID uuid.UUID) ([]ListBlobConnectionsRow, error)
+	ListBlobKeys(ctx context.Context, storeID uuid.UUID) ([]BlobKey, error)
+	// What is under a prefix, in order (folders are worked out by the caller).
+	ListBlobObjects(ctx context.Context, arg ListBlobObjectsParams) ([]BlobObject, error)
+	ListBlobStores(ctx context.Context, orgID uuid.UUID) ([]BlobStore, error)
+	ListBlobTokens(ctx context.Context, storeID uuid.UUID) ([]BlobToken, error)
+	ListBlobUsage(ctx context.Context, arg ListBlobUsageParams) ([]BlobUsage, error)
 	ListBuildLogs(ctx context.Context, arg ListBuildLogsParams) ([]ListBuildLogsRow, error)
 	// Every service environment's redirects and enabled routing rules, for the routers.
 	ListCdnConfigs(ctx context.Context) ([]ListCdnConfigsRow, error)
@@ -308,6 +338,7 @@ type Querier interface {
 	// Invitations to the person's e-mail address, to teams they are not in yet.
 	ListOpenInvitesForUser(ctx context.Context, id uuid.UUID) ([]ListOpenInvitesForUserRow, error)
 	ListOrgAdminsEmails(ctx context.Context, orgID uuid.UUID) ([]ListOrgAdminsEmailsRow, error)
+	ListOrgBlobConnections(ctx context.Context, orgID uuid.UUID) ([]ListOrgBlobConnectionsRow, error)
 	ListOrgIDs(ctx context.Context) ([]uuid.UUID, error)
 	ListOrgKeys(ctx context.Context) ([]OrgKey, error)
 	ListOrgMemberEmails(ctx context.Context, orgID uuid.UUID) ([]ListOrgMemberEmailsRow, error)
@@ -366,6 +397,7 @@ type Querier interface {
 	// The host's current session, locked, so a replacement can tell who it replaced.
 	LockAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
 	LockAlert(ctx context.Context, id uuid.UUID) (Alert, error)
+	LockBlobStores(ctx context.Context, orgID uuid.UUID) error
 	// Serializes changes to one service environment's redirects and routing rules (counts and order must hold).
 	LockCdn(ctx context.Context, serviceEnvID uuid.UUID) error
 	LockFirewallConfig(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
@@ -398,6 +430,9 @@ type Querier interface {
 	OrphanServicesNotIn(ctx context.Context, arg OrphanServicesNotInParams) error
 	OtherActiveDeployment(ctx context.Context, arg OtherActiveDeploymentParams) (bool, error)
 	PersistentExists(ctx context.Context, arg PersistentExistsParams) (int64, error)
+	ProjectEnvironmentNames(ctx context.Context, projectID uuid.UUID) ([]string, error)
+	// The live service environments of a project, with their environment's name (what a connection writes to).
+	ProjectServiceEnvs(ctx context.Context, projectID uuid.UUID) ([]ProjectServiceEnvsRow, error)
 	PruneCdn(ctx context.Context, before time.Time) error
 	PruneFirewall(ctx context.Context, endsAt time.Time) error
 	PruneHostMetrics(ctx context.Context, collectedAt time.Time) (int64, error)
@@ -433,12 +468,18 @@ type Querier interface {
 	// The same organization connects an installation again (after uninstalling, or to refresh its account).
 	ReviveInstallation(ctx context.Context, arg ReviveInstallationParams) (GitInstallation, error)
 	ReviveProject(ctx context.Context, arg ReviveProjectParams) (Project, error)
+	RevokeBlobKey(ctx context.Context, arg RevokeBlobKeyParams) (int64, error)
+	RevokeBlobToken(ctx context.Context, arg RevokeBlobTokenParams) (int64, error)
+	RevokeConnectionKeys(ctx context.Context, connectionID uuid.NullUUID) error
+	RevokeConnectionTokens(ctx context.Context, connectionID uuid.NullUUID) error
 	RevokeDeployHook(ctx context.Context, arg RevokeDeployHookParams) (int64, error)
 	RevokeEdge(ctx context.Context, name string) (int64, error)
 	SetAlertEnabled(ctx context.Context, arg SetAlertEnabledParams) (Alert, error)
 	SetAnalyticsEnabled(ctx context.Context, arg SetAnalyticsEnabledParams) (WebStat, error)
 	SetAttackMode(ctx context.Context, arg SetAttackModeParams) (FirewallConfig, error)
 	SetBillingEmail(ctx context.Context, arg SetBillingEmailParams) error
+	SetBlobConnectionPrefix(ctx context.Context, arg SetBlobConnectionPrefixParams) error
+	SetBlobRotated(ctx context.Context, id uuid.UUID) error
 	SetBuildLogKey(ctx context.Context, arg SetBuildLogKeyParams) error
 	SetCard(ctx context.Context, arg SetCardParams) error
 	SetCommandProgress(ctx context.Context, arg SetCommandProgressParams) (AgentCommand, error)
@@ -487,6 +528,8 @@ type Querier interface {
 	SuspendOrg(ctx context.Context, arg SuspendOrgParams) (Org, error)
 	// Zero rows means the session was replaced or reaped, or the host was disabled: the caller must hang up.
 	TouchAgentSession(ctx context.Context, arg TouchAgentSessionParams) (int64, error)
+	TouchBlobKey(ctx context.Context, id uuid.UUID) error
+	TouchBlobToken(ctx context.Context, id uuid.UUID) error
 	// Claims a call: at most one per interval, so a stuck loop on the caller's side cannot flood the queue.
 	TouchDeployHook(ctx context.Context, arg TouchDeployHookParams) (uuid.UUID, error)
 	// At most once every 20 seconds: a report arrives every few seconds and this is the only write on that path.
@@ -499,6 +542,7 @@ type Querier interface {
 	TraceRoots(ctx context.Context, arg TraceRootsParams) ([]Span, error)
 	TraceSpans(ctx context.Context, arg TraceSpansParams) ([]Span, error)
 	UnlinkGitHub(ctx context.Context, id uuid.UUID) (int64, error)
+	UpdateBlobStore(ctx context.Context, arg UpdateBlobStoreParams) (BlobStore, error)
 	UpdateEnvironment(ctx context.Context, arg UpdateEnvironmentParams) (Environment, error)
 	UpdateHostSettings(ctx context.Context, arg UpdateHostSettingsParams) (Host, error)
 	UpdateNotebook(ctx context.Context, arg UpdateNotebookParams) (Notebook, error)
@@ -508,6 +552,7 @@ type Querier interface {
 	UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) (Webhook, error)
 	UpsertAgentSession(ctx context.Context, arg UpsertAgentSessionParams) error
 	UpsertArchiveBatch(ctx context.Context, arg UpsertArchiveBatchParams) error
+	UpsertBlobObject(ctx context.Context, arg UpsertBlobObjectParams) (BlobObject, error)
 	UpsertDecision(ctx context.Context, arg UpsertDecisionParams) (uuid.UUID, error)
 	UpsertEnvVar(ctx context.Context, arg UpsertEnvVarParams) error
 	UpsertOrgProtection(ctx context.Context, arg UpsertOrgProtectionParams) (OrgProtection, error)

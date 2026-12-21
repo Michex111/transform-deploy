@@ -216,6 +216,17 @@ A shell is remote code execution as the service's user, by design. It is the mos
   makes new tokens for everyone. A wrong token counts against the `auth_fail` limit.
 - **Size:** 8 MiB on the wire, 32 MiB expanded, 10,000 spans, 64 attributes of at most 1 KiB each per span.
 
+### 5.12h Blob stores
+- **Credentials:** blob tokens are kept as SHA-256 hashes and shown once; S3 secrets are sealed with the organization's data
+  key (SigV4 needs them to check a signature) and shown once; a connection's token and secret reach services only as
+  secret variables. A token or key works for one store only; revoking is immediate.
+- **Public stores** serve their objects to anyone with the address; listings still need a token.
+- **Paths:** object names are checked (no `..`, no empty segment) and every key is under the store's own prefix in the
+  platform's storage, so one store cannot reach another's bytes.
+- **SigV4:** the date must be within 15 minutes; with `aws-chunked` bodies only the request's signature is checked, not
+  each chunk's, so a body could be altered on the wire without TLS.
+- **Size and abuse:** 5 GiB an object, the plan's storage, and its monthly operation and transfer counts.
+
 ### 5.13 Denial of service and abuse
 - **Request rates** (`internal/ratelimit`; per process, or shared by every api replica through Redis when `CP_REDIS_URL` is set): `anon` (sign-in, token endpoint, hooks; per address), `api` (per user), `heavy` (deploys, imports, shell tickets, settings, domains; per user), `auth_fail` (per address). A refused request is `429` with `Retry-After`, and counted in `cp_rate_limited_total{class}`.
 - **Quotas by plan:** services, instances, instance types, disk size, concurrent builds, **builds per day** and **custom domains**, with the platform-wide caps `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS`, and a build concurrency per organization so one tenant cannot hold every worker.

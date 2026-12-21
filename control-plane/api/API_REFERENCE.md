@@ -2191,7 +2191,7 @@ Blob stores, their connections and contents.
 
 ### `GET /api/v1/orgs/{org}/blob-regions`
 
-**Regions a blob store can live in (viewer)** · operationId `listBlobRegions` · **planned**
+**Regions a blob store can live in (viewer)** · operationId `listBlobRegions` · live
 
 **Answer** `200`
 
@@ -2206,7 +2206,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/blob-regions' \
 
 ### `GET /api/v1/orgs/{org}/stores`
 
-**Blob stores (of a project, when asked) (viewer)** · operationId `listBlobStores` · **planned** · plan limit `blob_stores`
+**Blob stores (of a project, when asked) (viewer)** · operationId `listBlobStores` · live · plan limit `blob_stores`
 
 **Query**
 
@@ -2228,7 +2228,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/stores' \
 
 ### `POST /api/v1/orgs/{org}/stores`
 
-**Create a blob store (developer)** · operationId `createBlobStore` · **planned** · plan limit `blob_stores`
+**Create a blob store (developer)** · operationId `createBlobStore` · live · plan limit `blob_stores`
 
 400 bad name, region or access; 409 the name is taken (any case) or the plan's count is reached. With `connect`, the store is also connected to the project in one step, and nothing is created if that fails.
 
@@ -2249,7 +2249,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores' \
 
 ### `GET /api/v1/orgs/{org}/stores/{store_id}`
 
-**One store with its connections and usage (viewer)** · operationId `getBlobStore` · **planned**
+**One store with its connections and usage (viewer)** · operationId `getBlobStore` · live
 
 **Answer** `200`
 
@@ -2262,7 +2262,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/stores/<store_id>' \
 
 ### `PATCH /api/v1/orgs/{org}/stores/{store_id}`
 
-**Rename a store or change who can read it (admin)** · operationId `updateBlobStore` · **planned**
+**Rename a store or change who can read it (admin)** · operationId `updateBlobStore` · live
 
 Send `name`, `access` or both. Switching to `public` makes every blob readable by anyone with its URL; switching to `private` makes reads need a token or a signed URL.
 
@@ -2283,7 +2283,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/stores/<store_id>' \
 
 ### `DELETE /api/v1/orgs/{org}/stores/{store_id}`
 
-**Delete a store and its blobs (admin)** · operationId `deleteBlobStore` · **planned**
+**Delete a store and its blobs (admin)** · operationId `deleteBlobStore` · live
 
 400 unless both phrases match. Removes the variables from every connected project.
 
@@ -2302,7 +2302,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>' \
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/rotate`
 
-**Issue new tokens to every connection (admin)** · operationId `rotateBlobCredentials` · **planned**
+**Issue new tokens to every connection (admin)** · operationId `rotateBlobCredentials` · live
 
 The old token works until `old_token_valid_until` (0 to 30 days).
 
@@ -2323,7 +2323,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/rotat
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/connections`
 
-**Connect a store to a project (developer)** · operationId `connectBlobStore` · **planned**
+**Connect a store to a project (developer)** · operationId `connectBlobStore` · live
 
 Writes these variables into every service of the project that is in one of `environments` (all of them when omitted), in one change. 409 if any name is already set. - `<PREFIX>_STORE_ID`, always. - `<PREFIX>_READ_WRITE_TOKEN` or `<PREFIX>_READ_ONLY_TOKEN` (a secret), unless `token` is false. `token_kind` picks which; the default is `read_write`. - `<PREFIX>_S3_ENDPOINT`, `<PREFIX>_ACCESS_KEY_ID` and `<PREFIX>_SECRET_ACCESS_KEY` (a secret) when `s3` is true. That creates an access key for the connection, so it needs the admin role. Disconnecting revokes the token and key it created.
 
@@ -2344,7 +2344,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/conne
 
 ### `PATCH /api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id}`
 
-**Change a connection's prefix (developer)** · operationId `renameBlobConnection` · **planned**
+**Change a connection's prefix (developer)** · operationId `renameBlobConnection` · live
 
 **Body**
 
@@ -2365,7 +2365,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/conn
 
 ### `DELETE /api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id}`
 
-**Disconnect a store from a project (developer)** · operationId `disconnectBlobStore` · **planned**
+**Disconnect a store from a project (developer)** · operationId `disconnectBlobStore` · live
 
 Removes the variables it wrote.
 
@@ -2378,7 +2378,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/con
 
 ### `GET /api/v1/orgs/{org}/stores/{store_id}/credentials`
 
-**S3 access keys and tokens of a store (viewer)** · operationId `listBlobCredentials` · **planned**
+**S3 access keys and tokens of a store (viewer)** · operationId `listBlobCredentials` · live
 
 Secrets are never returned here. Each entry has only a `hint` (the last 4 characters) so people can tell them apart.
 
@@ -2393,7 +2393,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/creden
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/access-keys`
 
-**Create an S3 access key (admin)** · operationId `createBlobAccessKey` · **planned**
+**Create an S3 access key (admin)** · operationId `createBlobAccessKey` · live
 
 Returns the secret access key once, in this response. A store may have at most 5 active keys (409).
 
@@ -2414,7 +2414,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/acces
 
 ### `DELETE /api/v1/orgs/{org}/stores/{store_id}/access-keys/{key_id}`
 
-**Revoke an S3 access key (admin)** · operationId `revokeBlobAccessKey` · **planned**
+**Revoke an S3 access key (admin)** · operationId `revokeBlobAccessKey` · live
 
 The key stops working at once and stays in the list as `revoked`. 409 if it is already revoked.
 
@@ -2427,7 +2427,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/acc
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/tokens`
 
-**Create a store token (developer)** · operationId `createBlobToken` · **planned**
+**Create a store token (developer)** · operationId `createBlobToken` · live
 
 Returns the token once, in this response. `read_write` tokens can put and delete; `read_only` tokens can only list and read.
 
@@ -2448,7 +2448,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/token
 
 ### `DELETE /api/v1/orgs/{org}/stores/{store_id}/tokens/{token_id}`
 
-**Revoke a store token (developer)** · operationId `revokeBlobToken` · **planned**
+**Revoke a store token (developer)** · operationId `revokeBlobToken` · live
 
 Code that uses it gets 401 from then on. It stays in the list as `revoked`. 409 if it is already revoked.
 
@@ -2461,7 +2461,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/tok
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/env-local`
 
-**Issue credentials for a local .env file (developer)** · operationId `issueBlobEnvLocal` · **planned**
+**Issue credentials for a local .env file (developer)** · operationId `issueBlobEnvLocal` · live
 
 Creates a token named `.env.local` (and, when `s3` is true, an access key of the same name, which needs the admin role) and returns the variables ready to paste. The values are shown once; revoke them on the Keys page.
 
@@ -2482,7 +2482,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/env-l
 
 ### `GET /api/v1/orgs/{org}/stores/{store_id}/blobs`
 
-**Blobs one level down (viewer)** · operationId `listBlobs` · **planned**
+**Blobs one level down (viewer)** · operationId `listBlobs` · live
 
 **Query**
 
@@ -2502,7 +2502,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/blobs'
 
 ### `PUT /api/v1/orgs/{org}/stores/{store_id}/blobs`
 
-**Add or replace a blob (developer)** · operationId `putBlob` · **planned**
+**Add or replace a blob (developer)** · operationId `putBlob` · live
 
 Two forms. `application/octet-stream`: the body is the file, streamed, named by the `pathname` query parameter, typed by `content_type` (default: guessed from the name). `application/json`: records an object from its metadata (`BlobPutInput`) without bytes. Either replaces an object at the same path. 409 when the plan's storage is full.
 
@@ -2530,7 +2530,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/blobs'
 
 ### `DELETE /api/v1/orgs/{org}/stores/{store_id}/blobs`
 
-**Delete a blob, or a folder when the path ends in / (developer)** · operationId `deleteBlob` · **planned**
+**Delete a blob, or a folder when the path ends in / (developer)** · operationId `deleteBlob` · live
 
 **Query**
 
@@ -2547,7 +2547,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/blo
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/folders`
 
-**Make a folder (developer)** · operationId `createBlobFolder` · **planned**
+**Make a folder (developer)** · operationId `createBlobFolder` · live
 
 **Body**
 
@@ -2568,7 +2568,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/folde
 
 ### `GET /api/v1/orgs/{org}/blob-usage`
 
-**Operations and transfer over time, per store (viewer)** · operationId `getBlobUsage` · **planned**
+**Operations and transfer over time, per store (viewer)** · operationId `getBlobUsage` · live
 
 **Query**
 
