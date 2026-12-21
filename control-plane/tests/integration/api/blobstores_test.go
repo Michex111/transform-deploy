@@ -142,6 +142,22 @@ func TestBlobStoresConnectionsAndTheDataPlane(t *testing.T) {
 	if upload.Status != 201 || !strings.Contains(upload.Body, `"content_type":"image/png"`) {
 		t.Fatalf("octet-stream upload: %d %s", upload.Status, upload.Body)
 	}
+	// A file larger than an ordinary API request may be (CP_MAX_BODY_BYTES, 1 MiB), as the dashboard sends it: the bytes
+	// themselves, named and typed in the query. The same bytes come back.
+	big := strings.Repeat("0123456789abcdef", 3<<16) // 3 MiB
+	upload = w.app.Anonymous("PUT", base+"/stores/"+st.ID+"/blobs?pathname=big/data.bin&content_type=application%2Fx-test", big,
+		"Content-Type", "application/octet-stream", "Authorization", "Bearer "+w.dev.Token)
+	if upload.Status != 201 || !strings.Contains(upload.Body, `"size":3145728`) || !strings.Contains(upload.Body, `"content_type":"application/x-test"`) {
+		t.Fatalf("a 3 MiB upload: %d %.300s", upload.Status, upload.Body)
+	}
+	if code, body := call("GET", "/big/data.bin", rw, nil); code != 200 || body != big {
+		t.Fatalf("the 3 MiB file back: %d, %d bytes", code, len(body))
+	}
+	// Only a file is let through at that size: anything else sent to the API keeps the ordinary limit.
+	if r := w.app.Anonymous("PUT", base+"/stores/"+st.ID+"/blobs", `{"pathname":"x","size":1,"pad":"`+big+`"}`,
+		"Content-Type", "application/json", "Authorization", "Bearer "+w.dev.Token); r.Status != 413 {
+		t.Fatalf("a 3 MiB JSON body: %d", r.Status)
+	}
 	if r := w.dev.Do("PUT", base+"/stores/"+st.ID+"/blobs", map[string]any{"pathname": "notes.md", "size": 42, "content_type": "text/markdown"}); r.Status != 201 {
 		t.Fatalf("json upload: %d %s", r.Status, r.Body)
 	}
@@ -149,7 +165,7 @@ func TestBlobStoresConnectionsAndTheDataPlane(t *testing.T) {
 		t.Fatalf("folder: %d %s", r.Status, r.Body)
 	}
 	r = w.viewer.Do("GET", base+"/stores/"+st.ID+"/blobs?prefix=", nil)
-	if r.Status != 200 || !strings.Contains(r.Body, `"folders":["docs/","empty/","img/"]`) || !strings.Contains(r.Body, `"pathname":"notes.md"`) {
+	if r.Status != 200 || !strings.Contains(r.Body, `"folders":["big/","docs/","empty/","img/"]`) || !strings.Contains(r.Body, `"pathname":"notes.md"`) {
 		t.Fatalf("listing: %d %s", r.Status, r.Body)
 	}
 	if r := w.dev.Do("DELETE", base+"/stores/"+st.ID+"/blobs?pathname=docs/", nil); r.Status != 204 {

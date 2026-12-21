@@ -168,6 +168,10 @@ describe("mock blob stores", () => {
     expect((await mockFetch("DELETE", `${O}/stores/${id}/blobs?pathname=images/`)).status).toBe(204); // a whole folder
     expect((await ls()).folders).not.toContain("images/");
     expect((await mockFetch("DELETE", `${O}/stores/${id}/blobs?pathname=nope.txt`)).status).toBe(404);
+    // The file itself, as the dashboard sends it: named and typed in the query, sized by its bytes.
+    const sent = await json<BlobObject>(await mockFetch("PUT", `${O}/stores/${id}/blobs?pathname=docs/a.txt&content_type=text/plain`, new File(["hello"], "a.txt")));
+    expect(sent).toMatchObject({ pathname: "docs/a.txt", size: 5, content_type: "text/plain" });
+    expect((await mockFetch("PUT", `${O}/stores/${id}/blobs`, new File(["x"], "x"))).status).toBe(400); // no pathname
     setMockRole("viewer");
     expect((await put({ pathname: "x", size: 1 })).status).toBe(403);
   });

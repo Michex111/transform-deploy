@@ -361,12 +361,15 @@ route("GET", `${O}/stores/{sid}/blobs`, ({ p, q }) => {
   return json(out);
 });
 /** The mock keeps what was uploaded as metadata only. The real store takes the bytes. */
-route("PUT", `${O}/stores/{sid}/blobs`, ({ p, body }) => {
+route("PUT", `${O}/stores/{sid}/blobs`, ({ p, q, body }) => {
   const deny = needs("developer");
   if (deny) return deny;
   const r = find(p[1]);
   if (!r) return problem(404, "Store not found");
-  const b = (body ?? {}) as { pathname?: string; size?: number; content_type?: string };
+  // Two forms, as the control plane: the file itself (named by ?pathname=, typed by ?content_type=), or its description as JSON.
+  const b = (body instanceof Blob
+    ? { pathname: q.get("pathname") ?? "", size: body.size, content_type: q.get("content_type") || body.type || undefined }
+    : (body ?? {})) as { pathname?: string; size?: number; content_type?: string };
   const pathname = (b.pathname ?? "").replace(/^\/+/, "");
   if (!pathname || pathname.endsWith("/") || pathname.length > 512) return problem(400, "Bad path", "Give the blob a name, like images/logo.png.");
   if (!Number.isFinite(b.size) || b.size! < 0) return problem(400, "Bad size");

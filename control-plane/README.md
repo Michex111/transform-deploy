@@ -485,8 +485,11 @@ two equal.
   stay valid up to 30 days). The data plane is `/blob/v1/{store}/{path}` (Bearer `trf_blob_rw_…`/`trf_blob_ro_…`; a public
   store is readable without one) and an S3-compatible API (SigV4 in the header, path style; `aws-chunked` bodies decoded
   without checking chunk signatures, so use TLS) at `/s3` or at the root of `CP_BLOB_S3_HOST`. `CP_BLOB_PUBLIC_URL`
-  changes the address objects are shown at. The JSON form of `putBlob` records an object without bytes (what the
-  dashboard sends today); the `application/octet-stream` form stores them.
+  changes the address objects are shown at. `putBlob` stores a file sent as `application/octet-stream` (what the dashboard
+  sends: the bytes, named by `?pathname=` and typed by `?content_type=`), streamed to storage without being validated in
+  memory and up to the blob size limit rather than `CP_MAX_BODY_BYTES`; its JSON form records an object without bytes.
+  Requests that carry a blob (this one, `/blob/v1` and the S3 API) may take `CP_BLOB_UPLOAD_TIMEOUT` to arrive instead
+  of the server's 30-second read timeout.
 - **Sandboxes** (`internal/sandbox`, `handlers_sandboxes.go`): short-lived hardened containers for code nobody has
   reviewed. `sandbox.Runtime` places one on a host with room (its size is reserved like a service's, and services count
   it), publishes its ports on host ports from the services' range, and asks the host's agent for a container named
@@ -544,6 +547,7 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_REGISTRY_ADDR` | unset | host:port of the registry, as workers and deploy hosts reach it (required by the worker) |
 | `CP_REGISTRY_KEY_DIR` | unset | made by `registry init`; turns on `/registry/token` in the api role |
 | `CP_REGISTRY_SERVICE` / `_ISSUER` | `transform-registry` / `transform-cp` | must equal the registry's `auth.token` settings |
+| `CP_BLOB_UPLOAD_TIMEOUT` | `1h` | how long one request may take to send a blob (an upload through the dashboard or the API, `/blob/v1`, the S3 API) |
 | `CP_BLOB_DIR` or `CP_S3_ENDPOINT`, `_BUCKET`, `_ACCESS_KEY`, `_SECRET_KEY`, `_REGION`, `_SECURE` | unset | object storage for static sites and archived logs |
 | `CP_BUILD_CONCURRENCY` / `_ORG_CONCURRENCY` | `2` / `2` | builds one worker runs at once / one organization may run at once, over all workers |
 | `CP_BUILD_CPUS`, `_MEMORY_MB`, `_DISK_MB`, `_PIDS`, `_TIMEOUT` | `2`, `6144`, `4096`, `2048`, `30m` | per build; scratch disk is memory-backed, so `DISK_MB` must not exceed `MEMORY_MB` |

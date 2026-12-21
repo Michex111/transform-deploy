@@ -261,8 +261,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		if r.URL.Path == "/internal/edge/requests" {
 			return api.MaxRequestLogBody // batches of request records; the handler enforces this itself
 		}
-		if strings.HasPrefix(r.URL.Path, "/blob/v1/") || strings.HasPrefix(r.URL.Path, "/s3/") ||
-			(cfg.BlobStores.S3Host != "" && strings.EqualFold(hostOnly(r.Host), cfg.BlobStores.S3Host)) {
+		if isBlobUpload(r, cfg) {
 			return api.MaxBlobObject // objects; the handlers enforce what the plan allows
 		}
 		if r.URL.Path == "/internal/edge/vitals" {
@@ -285,7 +284,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 			mux.ServeHTTP(w, r)
 		})
 	}
-	app.Handler = api.Observe(log, app.Metrics, api.LimitBodyBy(limit, apiServer.Rates.LimitAnon(root)))
+	app.Handler = uploadDeadline(cfg, api.Observe(log, app.Metrics, api.LimitBodyBy(limit, apiServer.Rates.LimitAnon(root))))
 	return app, nil
 }
 
@@ -550,6 +549,23 @@ func (a *App) StopEvents(ctx context.Context) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+// isBlobUpload is a request whose body is a blob: the data plane, the S3-compatible API, or a file sent through the API.
+func isBlobUpload(r *http.Request, cfg *config.Config) bool {
+	return strings.HasPrefix(r.URL.Path, "/blob/v1/") || strings.HasPrefix(r.URL.Path, "/s3/") ||
+		(cfg.BlobStores.S3Host != "" && strings.EqualFold(hostOnly(r.Host), cfg.BlobStores.S3Host)) || api.IsBlobFileUpload(r)
+}
+
+// uploadDeadline gives a request that carries a blob CP_BLOB_UPLOAD_TIMEOUT to send it, instead of the server's
+// read timeout, which is meant for API calls and would cut off any file that takes longer than that to arrive.
+func uploadDeadline(cfg *config.Config, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ContentLength != 0 && isBlobUpload(r, cfg) {
+			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(cfg.BlobStores.UploadTimeout))
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // hostOnly is a Host header without its port.

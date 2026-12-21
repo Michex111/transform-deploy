@@ -31,7 +31,8 @@ func TestTheDashboardOpensEveryPageAgainstThisServer(t *testing.T) {
 	if exec.CommandContext(context.Background(), node, "-e", "require('playwright')").Run() != nil { //nolint:gosec // a fixed program
 		t.Skip("playwright is not installed")
 	}
-	w := newWorldWith(t, support.WithEnv("CP_WEB_DIR", dist), support.WithEnv("CP_RATE_API_PER_MIN", "0"), support.WithEnv("CP_RATE_HEAVY_PER_MIN", "0"))
+	w := newWorldWith(t, support.WithEnv("CP_WEB_DIR", dist), support.WithEnv("CP_RATE_API_PER_MIN", "0"), support.WithEnv("CP_RATE_HEAVY_PER_MIN", "0"),
+		support.WithEnv("CP_BLOB_DIR", t.TempDir()))
 	se := support.SeedServiceEnv(t, w.app, w.alphaProject, "api", "production")
 
 	b := w.app.NewBrowser()
@@ -99,5 +100,45 @@ func TestTheDashboardOpensEveryPageAgainstThisServer(t *testing.T) {
 	}
 	if len(bad) > 0 {
 		t.Fatalf("%d problems:\n%s", len(bad), strings.Join(bad, "\n"))
+	}
+
+	// A file uploaded on a store's page reaches the store whole: the dashboard sends the bytes themselves
+	// (application/octet-stream, with the cookie session's CSRF token), larger than an ordinary API request may be.
+	r := w.owner.Do("POST", "/api/v1/orgs/alpha/stores", map[string]any{"name": "files", "region": "default", "access": "private"})
+	if r.Status != 201 {
+		t.Fatalf("create a store: %d %s", r.Status, r.Body)
+	}
+	var st struct{ ID string }
+	r.JSON(&st)
+	const size = 2 << 20
+	ucfg, _ := json.Marshal(map[string]any{"base": w.app.URL, "cookies": cookies, "page": "/alpha/stores/blob/" + st.ID, "name": "big.bin", "size": size})
+	ufile := filepath.Join(t.TempDir(), "upload.json")
+	if err := os.WriteFile(ufile, ucfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	uscript, _ := filepath.Abs("testdata/upload.mjs")
+	uout, err := exec.CommandContext(context.Background(), node, uscript, ufile).Output() //nolint:gosec // this repository's script
+	if err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			t.Fatalf("upload: %v\n%s", err, ee.Stderr)
+		}
+		t.Fatalf("upload: %v", err)
+	}
+	var up struct {
+		Status      int
+		ContentType string
+		Body        string
+		Listed      *bool
+	}
+	if err := json.Unmarshal(uout, &up); err != nil {
+		t.Fatalf("%v: %s", err, uout)
+	}
+	if up.Status != 201 || up.ContentType != "application/octet-stream" || (up.Listed != nil && !*up.Listed) {
+		t.Fatalf("the dashboard's upload: %+v", up)
+	}
+	list := w.owner.Do("GET", "/api/v1/orgs/alpha/stores/"+st.ID+"/blobs?prefix=", nil)
+	if !strings.Contains(list.Body, `"pathname":"big.bin"`) || !strings.Contains(list.Body, `"size":2097152`) || !strings.Contains(list.Body, `"content_type":"application/x-test"`) {
+		t.Fatalf("what the store holds: %s", list.Body)
 	}
 }

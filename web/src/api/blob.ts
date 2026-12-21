@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BlobAccess, BlobAccessKey, BlobConnection, BlobConnectionInput, BlobCredentials, BlobEnvLocal, BlobListing, BlobObject, BlobRegion, BlobStore, BlobToken, TokenKind } from "@/lib/blob";
 import { timeWindow } from "@/lib/timerange";
-import { del, get, patch, post, put } from "./client";
+import { del, get, patch, post, putFile, qs } from "./client";
 
 const base = (org: string) => `/api/v1/orgs/${encodeURIComponent(org)}`;
 
@@ -56,7 +56,8 @@ export function useBlobMutations(org: string, id: string) {
   const done = () => qc.invalidateQueries({ queryKey: ["blob", org] });
   const s = `${base(org)}/stores/${id}`;
   return {
-    upload: useMutation({ mutationFn: (b: { pathname: string; size: number; content_type: string }) => put<BlobObject>(`${s}/blobs`, b), onSuccess: done }),
+    // The file's bytes, named by `pathname`; the server guesses the type from the name when the browser does not know it.
+    upload: useMutation({ mutationFn: ({ pathname, file }: { pathname: string; file: File }) => putFile<BlobObject>(`${s}/blobs${qs({ pathname, content_type: file.type })}`, file), onSuccess: done }),
     remove: useMutation({ mutationFn: (pathname: string) => del(`${s}/blobs?pathname=${encodeURIComponent(pathname)}`), onSuccess: done }),
     folder: useMutation({ mutationFn: (path: string) => post(`${s}/folders`, { path }), onSuccess: done }),
   };

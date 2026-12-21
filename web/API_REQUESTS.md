@@ -7,9 +7,9 @@
 > says how each was built). This file keeps the **reasoning behind** them (what each number means, what the mock invents, what
 > the edge routers record). Where the two differ, the spec wins.
 >
-> One thing the dashboard should change: an upload to a blob store sends JSON today, which records the object without its
-> bytes. `putBlob` stores the bytes when the body is `application/octet-stream` (the file itself, with `?content_type=`),
-> as the CLI and S3 clients do; the dashboard's upload should send that.
+> Uploads to a blob store send the file itself (`PUT .../stores/{id}/blobs?pathname=...&content_type=...`, body
+> `application/octet-stream`, through `putFile` in `src/api/client.ts`), so the store holds its bytes. The JSON form of
+> `putBlob`, which records an object without bytes, is no longer used by the dashboard.
 
 This began as a handoff for whoever worked on `control-plane/` next. The dashboard (`web/`) was built against an in-browser
 mock (`web/src/api/mock/`, run with `npm run dev:mock`), and everything the mock served that the real API did not was listed

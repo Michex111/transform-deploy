@@ -24,14 +24,16 @@ export function loginUrl(returnTo = location.pathname + location.search) {
 async function request(method: string, path: string, init?: { body?: unknown; accept?: string }): Promise<Response> {
   if (MOCK) return mockFetch(method, path, init?.body);
   const headers: Record<string, string> = { Accept: init?.accept ?? "application/json" };
-  if (init?.body !== undefined) headers["Content-Type"] = "application/json";
+  // A file goes as itself (application/octet-stream), streamed by the browser; anything else is JSON.
+  const raw = init?.body instanceof Blob;
+  if (init?.body !== undefined) headers["Content-Type"] = raw ? "application/octet-stream" : "application/json";
   // Cookie sessions must send the CSRF token on unsafe methods (it comes from GET /api/v1/me).
   if (method !== "GET" && csrf) headers["X-CSRF-Token"] = csrf;
   const res = await fetch(path, {
     method,
     headers,
     credentials: "same-origin",
-    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+    body: init?.body === undefined ? undefined : raw ? (init.body as Blob) : JSON.stringify(init.body),
   });
   return res;
 }
@@ -74,3 +76,5 @@ export const post = <T>(path: string, body?: unknown) => api<T>("POST", path, bo
 export const put = <T>(path: string, body: unknown) => api<T>("PUT", path, body);
 export const patch = <T>(path: string, body: unknown) => api<T>("PATCH", path, body);
 export const del = (path: string, body?: unknown) => api<void>("DELETE", path, body);
+/** PUT a file as the request body itself (application/octet-stream): its bytes, not a description of it. */
+export const putFile = <T>(path: string, file: Blob) => api<T>("PUT", path, file);

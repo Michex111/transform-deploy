@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"strings"
+	"time"
 )
 
 // BlobRegion is a region blob stores can be made in.
@@ -18,12 +19,16 @@ type BlobStores struct {
 	// S3Host is a hostname whose requests are the S3-compatible API at the root (CP_BLOB_S3_HOST); without it the S3 API
 	// is at /s3 on this server (path style).
 	S3Host string
+	// UploadTimeout is how long one request may take to send a blob (CP_BLOB_UPLOAD_TIMEOUT); the server's read
+	// timeout for every other request is much shorter.
+	UploadTimeout time.Duration
 }
 
 func (r *reader) loadBlobStores() BlobStores {
 	b := BlobStores{
-		PublicURL: strings.TrimRight(r.str("CP_BLOB_PUBLIC_URL", ""), "/"),
-		S3Host:    strings.ToLower(r.str("CP_BLOB_S3_HOST", "")),
+		PublicURL:     strings.TrimRight(r.str("CP_BLOB_PUBLIC_URL", ""), "/"),
+		S3Host:        strings.ToLower(r.str("CP_BLOB_S3_HOST", "")),
+		UploadTimeout: r.dur("CP_BLOB_UPLOAD_TIMEOUT", time.Hour),
 	}
 	for _, part := range strings.Split(r.str("CP_BLOB_REGIONS", "default=Default region"), ";") {
 		id, label, ok := strings.Cut(strings.TrimSpace(part), "=")

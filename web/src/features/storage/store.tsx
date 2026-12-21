@@ -86,7 +86,7 @@ function ManageBlobs({ s, st }: { s: Storage; st: BlobStore }) {
     let n = 0;
     for (const f of files) {
       try {
-        await m.upload.mutateAsync({ pathname: `${prefix}${f.webkitRelativePath || f.name}`, size: f.size, content_type: f.type });
+        await m.upload.mutateAsync({ pathname: `${prefix}${f.webkitRelativePath || f.name}`, file: f });
         n++;
       } catch (e) {
         toast.error(`${f.name}: ${e instanceof Error ? e.message : "could not upload"}`);

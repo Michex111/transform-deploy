@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"mime"
 	"net/http"
+	"regexp"
 	"sync"
 
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -126,17 +128,33 @@ func (s *Server) Handler() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	validator := oapimw.OapiRequestValidatorWithOptions(spec, &oapimw.Options{
-		SilenceServersWarning: true,
-		Options: openapi3filter.Options{
-			// Authentication already happened in middleware; the spec's security
-			// schemes are documentation for clients.
-			AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
-		},
-		ErrorHandlerWithOpts: func(_ context.Context, err error, w http.ResponseWriter, r *http.Request, _ oapimw.ErrorHandlerOpts) {
-			writeProblem(w, r, validationError(err))
-		},
-	})
+	validatorWith := func(excludeBody bool) func(http.Handler) http.Handler {
+		return oapimw.OapiRequestValidatorWithOptions(spec, &oapimw.Options{
+			SilenceServersWarning: true,
+			Options: openapi3filter.Options{
+				// Authentication already happened in middleware; the spec's security
+				// schemes are documentation for clients.
+				AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
+				ExcludeRequestBody: excludeBody,
+			},
+			ErrorHandlerWithOpts: func(_ context.Context, err error, w http.ResponseWriter, r *http.Request, _ oapimw.ErrorHandlerOpts) {
+				writeProblem(w, r, validationError(err))
+			},
+		})
+	}
+	checked, unbuffered := validatorWith(false), validatorWith(true)
+	// A file uploaded to a blob store is any bytes: the validator would read all of it into memory to check that it is
+	// "a string", so its body is streamed to the handler unchecked (the path and query still are).
+	validator := func(next http.Handler) http.Handler {
+		all, files := checked(next), unbuffered(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if IsBlobFileUpload(r) {
+				files.ServeHTTP(w, r)
+				return
+			}
+			all.ServeHTTP(w, r)
+		})
+	}
 	name := func(next apigen.StrictHandlerFunc, operationID string) apigen.StrictHandlerFunc {
 		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, req any) (any, error) {
 			setRoute(ctx, operationID)
@@ -332,4 +350,16 @@ func isUniqueViolation(err error, constraint string) bool {
 		return false
 	}
 	return constraint == "" || pe.ConstraintName == constraint
+}
+
+var reBlobFileUpload = regexp.MustCompile(`^/api/v1/orgs/[^/]+/stores/[^/]+/blobs$`)
+
+// IsBlobFileUpload is a file sent to a blob store through the API (putBlob's application/octet-stream form): its body
+// may be as large as a blob, and is streamed to storage.
+func IsBlobFileUpload(r *http.Request) bool {
+	if r.Method != http.MethodPut || !reBlobFileUpload.MatchString(r.URL.Path) {
+		return false
+	}
+	ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return ct == "application/octet-stream"
 }
