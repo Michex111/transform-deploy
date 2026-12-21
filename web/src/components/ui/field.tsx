@@ -1,0 +1,30 @@
+import { Eye, EyeOff } from "lucide-react";
+import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { Input } from "./input";
+
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="font-medium">{label}</div>
+      {children}
+      {hint && <div className="text-muted">{hint}</div>}
+    </div>
+  );
+}
+
+/** A mono text field with an eye toggle that reveals or masks the value. */
+export function SecretInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <Input
+      {...props}
+      type={shown ? "text" : "password"}
+      className="font-mono"
+      right={
+        <button type="button" aria-label={shown ? "Hide value" : "Show value"} onClick={() => setShown(!shown)} className="text-muted hover:text-fg [&_svg]:size-4">
+          {shown ? <EyeOff strokeWidth={1.5} /> : <Eye strokeWidth={1.5} />}
+        </button>
+      }
+    />
+  );
+}
