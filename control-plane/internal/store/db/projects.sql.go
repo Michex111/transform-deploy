@@ -12,7 +12,7 @@ import (
 )
 
 const getProject = `-- name: GetProject :one
-select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at from projects where org_id = $1 and id = $2
+select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at from projects where org_id = $1 and id = $2
 `
 
 type GetProjectParams struct {
@@ -35,6 +35,8 @@ func (q *Queries) GetProject(ctx context.Context, arg GetProjectParams) (Project
 		&i.ConfigPath,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
 	)
 	return i, err
 }
@@ -78,7 +80,7 @@ func (q *Queries) ListEnvironments(ctx context.Context, arg ListEnvironmentsPara
 }
 
 const listProjects = `-- name: ListProjects :many
-select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at from projects
+select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at from projects
 where org_id = $1 and archived_at is null
   and ($2::text = '' or full_name > $2::text)
 order by full_name
@@ -111,6 +113,8 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]P
 			&i.ConfigPath,
 			&i.CreatedAt,
 			&i.ArchivedAt,
+			&i.DeletingAt,
+			&i.DeletionStoppedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -56,7 +56,7 @@ func TestARealAgentGivesAShellInARealContainerThroughTheCommand(t *testing.T) {
 
 	// The free plan has no shell, and says which has.
 	code, _, er := c.run("shell", "worker", "--", "echo", "no")
-	if code != 1 || !strings.Contains(er, "starter plan includes it") {
+	if code != 1 || !strings.Contains(er, "team plan includes it") {
 		t.Fatalf("%d %s", code, er)
 	}
 	w.setPlan("team")

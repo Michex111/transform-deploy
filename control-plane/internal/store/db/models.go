@@ -580,15 +580,17 @@ type NotificationPref struct {
 }
 
 type Org struct {
-	ID              uuid.UUID
-	Slug            string
-	Name            string
-	CreatedBy       uuid.NullUUID
-	CreatedAt       time.Time
-	PlanID          string
-	SuspendedAt     *time.Time
-	SuspendedReason *string
-	SuspendedBy     uuid.NullUUID
+	ID                uuid.UUID
+	Slug              string
+	Name              string
+	CreatedBy         uuid.NullUUID
+	CreatedAt         time.Time
+	PlanID            string
+	SuspendedAt       *time.Time
+	SuspendedReason   *string
+	SuspendedBy       uuid.NullUUID
+	DeletingAt        *time.Time
+	DeletionStoppedAt *time.Time
 }
 
 type OrgKey struct {
@@ -650,16 +652,18 @@ type PortAllocation struct {
 }
 
 type Project struct {
-	ID             uuid.UUID
-	OrgID          uuid.UUID
-	InstallationID uuid.UUID
-	Provider       string
-	RepoID         int64
-	FullName       string
-	DefaultBranch  string
-	ConfigPath     string
-	CreatedAt      time.Time
-	ArchivedAt     *time.Time
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	InstallationID    uuid.UUID
+	Provider          string
+	RepoID            int64
+	FullName          string
+	DefaultBranch     string
+	ConfigPath        string
+	CreatedAt         time.Time
+	ArchivedAt        *time.Time
+	DeletingAt        *time.Time
+	DeletionStoppedAt *time.Time
 }
 
 type ProjectProtection struct {

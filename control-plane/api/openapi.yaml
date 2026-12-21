@@ -3259,8 +3259,7 @@ paths:
   /api/v1/orgs/{org}/projects/{project_id}/delete:
     post:
       operationId: deleteProject
-      tags: [projects, planned]
-      x-status: planned
+      tags: [projects]
       x-min-role: admin
       summary: Delete a project and everything in it (admin)
       description: |
@@ -3282,8 +3281,7 @@ paths:
   /api/v1/orgs/{org}/delete:
     post:
       operationId: deleteOrg
-      tags: [orgs, planned]
-      x-status: planned
+      tags: [orgs]
       x-min-role: owner
       summary: Delete the organization and everything in it (owner)
       description: |

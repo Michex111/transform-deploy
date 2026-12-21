@@ -264,7 +264,8 @@ A shell is remote code execution as the service's user, by design. It is the mos
 ## 6. Data we keep, and for how long
 | Data | Where | Kept |
 |---|---|---|
-| Accounts, organizations, membership, projects, deployments | PostgreSQL | until the organization is deleted |
+| Accounts, organizations, membership, projects, deployments | PostgreSQL | until the project or the organization is deleted (`deleteProject`, `deleteOrg`): gone for the API at once, its rows, files, disks and containers within minutes (a day at most for a host that is away) |
+| Registry images (builds, sandbox snapshots) | the registry | until the registry's garbage collection, after the build, snapshot, project or organization is deleted |
 | Timeline events and deployment events | PostgreSQL, then object storage | the plan's `event_retention_days`; older rows are archived (`archive/<org>/<table>/...`), then deleted |
 | Audit log | PostgreSQL, then object storage | `CP_AUDIT_RETENTION` (400 days), then archived and deleted |
 | Host events | PostgreSQL, then object storage | `CP_HOST_EVENT_RETENTION` (90 days), then archived and deleted |

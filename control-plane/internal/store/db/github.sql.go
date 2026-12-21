@@ -163,7 +163,7 @@ func (q *Queries) CreateInstallation(ctx context.Context, arg CreateInstallation
 const createProject = `-- name: CreateProject :one
 insert into projects (org_id, installation_id, provider, repo_id, full_name, default_branch, config_path)
 values ($1, $2, $3, $4, $5, $6, $7)
-returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at
+returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at
 `
 
 type CreateProjectParams struct {
@@ -198,6 +198,8 @@ func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (P
 		&i.ConfigPath,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
 	)
 	return i, err
 }
@@ -400,7 +402,7 @@ func (q *Queries) GetInstallationByProviderID(ctx context.Context, arg GetInstal
 }
 
 const getOrgByID = `-- name: GetOrgByID :one
-select id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by from orgs where id = $1
+select id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by, deleting_at, deletion_stopped_at from orgs where id = $1
 `
 
 func (q *Queries) GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error) {
@@ -416,12 +418,14 @@ func (q *Queries) GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error) {
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.SuspendedBy,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
 	)
 	return i, err
 }
 
 const getProjectByID = `-- name: GetProjectByID :one
-select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at from projects where id = $1
+select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at from projects where id = $1
 `
 
 func (q *Queries) GetProjectByID(ctx context.Context, id uuid.UUID) (Project, error) {
@@ -438,12 +442,14 @@ func (q *Queries) GetProjectByID(ctx context.Context, id uuid.UUID) (Project, er
 		&i.ConfigPath,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
 	)
 	return i, err
 }
 
 const getProjectByRepo = `-- name: GetProjectByRepo :one
-select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at from projects where provider = $1 and repo_id = $2 and archived_at is null
+select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at from projects where provider = $1 and repo_id = $2 and archived_at is null
 `
 
 type GetProjectByRepoParams struct {
@@ -465,12 +471,14 @@ func (q *Queries) GetProjectByRepo(ctx context.Context, arg GetProjectByRepoPara
 		&i.ConfigPath,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
 	)
 	return i, err
 }
 
 const getProjectByRepoAny = `-- name: GetProjectByRepoAny :one
-select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at from projects where provider = $1 and repo_id = $2
+select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at from projects where provider = $1 and repo_id = $2
 `
 
 type GetProjectByRepoAnyParams struct {
@@ -493,6 +501,8 @@ func (q *Queries) GetProjectByRepoAny(ctx context.Context, arg GetProjectByRepoA
 		&i.ConfigPath,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
 	)
 	return i, err
 }
@@ -1141,7 +1151,7 @@ const reviveProject = `-- name: ReviveProject :one
 update projects
 set archived_at = null, installation_id = $3, full_name = $4, default_branch = $5, config_path = $6
 where org_id = $1 and id = $2
-returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at
+returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at
 `
 
 type ReviveProjectParams struct {
@@ -1174,6 +1184,8 @@ func (q *Queries) ReviveProject(ctx context.Context, arg ReviveProjectParams) (P
 		&i.ConfigPath,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
 	)
 	return i, err
 }

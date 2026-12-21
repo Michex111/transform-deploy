@@ -33,13 +33,14 @@ insert into orgs (slug, name, created_by) values ($1, $2, $3) returning *;
 select * from orgs where id = $1;
 
 -- name: GetOrgBySlug :one
-select * from orgs where slug = $1;
+-- An organization being deleted is gone.
+select * from orgs where slug = $1 and deleting_at is null;
 
 -- name: ListOrgsForUser :many
 select o.id, o.slug, o.name, o.created_at, o.suspended_at, o.suspended_reason, m.role
 from orgs o
 join members m on m.org_id = o.id
-where m.user_id = $1
+where m.user_id = $1 and o.deleting_at is null
 order by o.slug;
 
 -- name: GetMemberRole :one

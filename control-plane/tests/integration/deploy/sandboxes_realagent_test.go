@@ -27,7 +27,8 @@ func TestARealSandboxRunsHardenedAndKeepsItsFilesInASnapshot(t *testing.T) {
 	must(t, err)
 	reg := support.RealRegistryWith(t, ticketSecret)
 	w := newWorld(t, withEnv("CP_REGISTRY_ADDR", reg.Addr), withEnv("CP_REGISTRY_INSECURE", "true"), withEnv("CP_EDGE_DOMAIN", platformDomain),
-		withEnv("CP_SANDBOX_RUNTIMES", "node22=busybox:latest,python312=busybox:latest,ubuntu=busybox:latest"))
+		// The image comes through the same mirror as the tests' other images: Docker Hub limits anonymous pulls.
+		withEnv("CP_SANDBOX_RUNTIMES", "node22=mirror.gcr.io/library/busybox:latest,python312=mirror.gcr.io/library/busybox:latest,ubuntu=mirror.gcr.io/library/busybox:latest"))
 	_, logs := w.startRealAgent("real-sandbox", capacity(8, 16384))
 	t.Cleanup(func() {
 		if t.Failed() {

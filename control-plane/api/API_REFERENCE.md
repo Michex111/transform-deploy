@@ -437,7 +437,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/usage' \
 
 ### `POST /api/v1/orgs/{org}/delete`
 
-**Delete the organization and everything in it (owner)** · operationId `deleteOrg` · **planned**
+**Delete the organization and everything in it (owner)** · operationId `deleteOrg` · live
 
 `confirm` is the slug. It cannot be undone.
 
@@ -692,7 +692,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/projects/<project_id>
 
 ### `POST /api/v1/orgs/{org}/projects/{project_id}/delete`
 
-**Delete a project and everything in it (admin)** · operationId `deleteProject` · **planned**
+**Delete a project and everything in it (admin)** · operationId `deleteProject` · live
 
 Unlike archiving, this removes its services, deployments, builds, environment variables, domains and logs. `confirm` is the repository name after the slash. It cannot be undone.
 

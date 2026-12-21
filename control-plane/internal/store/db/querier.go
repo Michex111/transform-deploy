@@ -70,8 +70,10 @@ type Querier interface {
 	// Builds a live worker is on (heartbeat within the given seconds), for the Usage page.
 	CountOrgBuildsRunningNow(ctx context.Context, arg CountOrgBuildsRunningNowParams) (int64, error)
 	CountOrgCustomDomains(ctx context.Context, orgID uuid.UUID) (int64, error)
+	CountOrgProjects(ctx context.Context, orgID uuid.UUID) (int32, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
+	CountProjectVolumesLeft(ctx context.Context, projectID uuid.UUID) (int32, error)
 	CountRedirects(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
 	// How often a service environment's containers were started again, or exited on their own, in a window.
 	CountRestarts(ctx context.Context, arg CountRestartsParams) (int32, error)
@@ -94,22 +96,30 @@ type Querier interface {
 	DeleteBlobStore(ctx context.Context, arg DeleteBlobStoreParams) (int64, error)
 	DeleteBuildLogs(ctx context.Context, buildID uuid.UUID) error
 	DeleteCustomDomain(ctx context.Context, arg DeleteCustomDomainParams) (int64, error)
+	DeleteEdgeRequestsOf(ctx context.Context, arg DeleteEdgeRequestsOfParams) error
 	DeleteEnvVar(ctx context.Context, arg DeleteEnvVarParams) (int64, error)
 	DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentParams) (int64, error)
 	DeleteExpiredSessions(ctx context.Context) (int64, error)
 	DeleteNotebook(ctx context.Context, arg DeleteNotebookParams) (int64, error)
 	DeleteOldShellTickets(ctx context.Context) error
+	DeleteOrgRow(ctx context.Context, id uuid.UUID) error
 	DeletePersonalToken(ctx context.Context, arg DeletePersonalTokenParams) (int64, error)
 	DeletePersonalTokensOfUser(ctx context.Context, userID uuid.UUID) error
 	DeletePortAllocation(ctx context.Context, arg DeletePortAllocationParams) error
+	DeleteProjectRow(ctx context.Context, id uuid.UUID) error
 	DeleteRedirect(ctx context.Context, arg DeleteRedirectParams) (int64, error)
+	DeleteRequestMetricsOf(ctx context.Context, arg DeleteRequestMetricsOfParams) error
 	DeleteRoute(ctx context.Context, arg DeleteRouteParams) (string, error)
+	DeleteRuntimeLogsOf(ctx context.Context, arg DeleteRuntimeLogsOfParams) error
 	DeleteSandbox(ctx context.Context, arg DeleteSandboxParams) error
+	DeleteServiceMetricsOf(ctx context.Context, arg DeleteServiceMetricsOfParams) error
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
 	DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) error
 	DeleteSnapshot(ctx context.Context, arg DeleteSnapshotParams) (SandboxSnapshot, error)
+	DeleteSpansOf(ctx context.Context, arg DeleteSpansOfParams) error
 	DeleteVolumeNow(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
+	DeleteWebVitalsOf(ctx context.Context, arg DeleteWebVitalsOfParams) error
 	DeleteWebhook(ctx context.Context, arg DeleteWebhookParams) (int64, error)
 	// Takes pending commands for sending. skip locked keeps two deliverers from sending one twice.
 	DeliverPending(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
@@ -194,6 +204,7 @@ type Querier interface {
 	GetOpenInviteForUser(ctx context.Context, arg GetOpenInviteForUserParams) (Invite, error)
 	GetOrg(ctx context.Context, id uuid.UUID) (Org, error)
 	GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error)
+	// An organization being deleted is gone.
 	GetOrgBySlug(ctx context.Context, slug string) (Org, error)
 	GetOrgKey(ctx context.Context, orgID uuid.UUID) (OrgKey, error)
 	GetOrgPlan(ctx context.Context, id uuid.UUID) (Plan, error)
@@ -329,6 +340,8 @@ type Querier interface {
 	ListDecisionsForPushes(ctx context.Context, arg ListDecisionsForPushesParams) ([]ListDecisionsForPushesRow, error)
 	// Build decisions whose build succeeded and that nobody deployed, and that no later push has overruled.
 	ListDecisionsToDeploy(ctx context.Context, arg ListDecisionsToDeployParams) ([]ListDecisionsToDeployRow, error)
+	ListDeletingOrgs(ctx context.Context) ([]Org, error)
+	ListDeletingProjects(ctx context.Context) ([]Project, error)
 	ListDeployHooks(ctx context.Context, arg ListDeployHooksParams) ([]ListDeployHooksRow, error)
 	ListDeploymentEvents(ctx context.Context, arg ListDeploymentEventsParams) ([]DeploymentEvent, error)
 	ListDeploymentTargets(ctx context.Context, deploymentID uuid.UUID) ([]ListDeploymentTargetsRow, error)
@@ -360,6 +373,7 @@ type Querier interface {
 	ListOpenInvitesForUser(ctx context.Context, id uuid.UUID) ([]ListOpenInvitesForUserRow, error)
 	ListOrgAdminsEmails(ctx context.Context, orgID uuid.UUID) ([]ListOrgAdminsEmailsRow, error)
 	ListOrgBlobConnections(ctx context.Context, orgID uuid.UUID) ([]ListOrgBlobConnectionsRow, error)
+	ListOrgBlobStoreIDs(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
 	// The organization's service environments that have a disk with data (attached or kept after a detach).
 	ListOrgDiskServiceEnvs(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
 	ListOrgIDs(ctx context.Context) ([]uuid.UUID, error)
@@ -372,7 +386,9 @@ type Querier interface {
 	ListPersistent(ctx context.Context, arg ListPersistentParams) ([]ListPersistentRow, error)
 	ListPersonalTokens(ctx context.Context, userID uuid.UUID) ([]ListPersonalTokensRow, error)
 	ListPlans(ctx context.Context) ([]Plan, error)
+	ListProjectBuildIDs(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error)
 	ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]ListProjectRepoIDsRow, error)
+	ListProjectServiceEnvIDs(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error)
 	ListProjects(ctx context.Context, arg ListProjectsParams) ([]Project, error)
 	// What the routers enforce for every service environment whose deployment protection is not off (production is
 	// skipped by the router, which knows which environment that is).
@@ -454,6 +470,13 @@ type Querier interface {
 	MarkHostOnline(ctx context.Context, arg MarkHostOnlineParams) error
 	MarkMailFailed(ctx context.Context, arg MarkMailFailedParams) error
 	MarkMailSent(ctx context.Context, id int64) error
+	MarkOrgDeleting(ctx context.Context, id uuid.UUID) (Org, error)
+	MarkOrgProjectsDeleting(ctx context.Context, orgID uuid.UUID) error
+	MarkOrgStopped(ctx context.Context, id uuid.UUID) (Org, error)
+	// Archived as well, so that every lookup of an active project already misses it.
+	MarkProjectDeleting(ctx context.Context, arg MarkProjectDeletingParams) (Project, error)
+	// The first caller stops the project's services; later ones see no row.
+	MarkProjectStopped(ctx context.Context, id uuid.UUID) (Project, error)
 	// The first caller to see the start succeed does what follows (the clone); everyone else gets no row.
 	MarkSandboxReady(ctx context.Context, id uuid.UUID) (Sandbox, error)
 	MarkSpendAlerted(ctx context.Context, arg MarkSpendAlertedParams) error
@@ -464,6 +487,7 @@ type Querier interface {
 	MaxPurgeSeq(ctx context.Context) (int64, error)
 	// A deployment from a later push to this service environment is already waiting, running or live.
 	NewerPushDeploymentExists(ctx context.Context, arg NewerPushDeploymentExistsParams) (bool, error)
+	NotifyRoutes(ctx context.Context) error
 	// Hosts marked online whose session row is gone (a replica died, or it was reaped).
 	OfflineOrphanedHosts(ctx context.Context) ([]uuid.UUID, error)
 	OrgSuspension(ctx context.Context, id uuid.UUID) (OrgSuspensionRow, error)
@@ -500,6 +524,7 @@ type Querier interface {
 	ReleaseBuild(ctx context.Context, arg ReleaseBuildParams) error
 	RemoveMember(ctx context.Context, arg RemoveMemberParams) (int64, error)
 	RemovePersistent(ctx context.Context, arg RemovePersistentParams) (int64, error)
+	RemoveProjectVolumesNow(ctx context.Context, projectID uuid.UUID) error
 	// A queued build is canceled at once; a running one is told to stop by its worker.
 	RequestBuildCancel(ctx context.Context, arg RequestBuildCancelParams) (Build, error)
 	RequestDeploymentCancel(ctx context.Context, arg RequestDeploymentCancelParams) (Deployment, error)
@@ -556,6 +581,7 @@ type Querier interface {
 	// Takes an instance out of the router's rotation (draining) or puts it back.
 	SetTargetDraining(ctx context.Context, arg SetTargetDrainingParams) error
 	SetVolumeUsage(ctx context.Context, arg SetVolumeUsageParams) error
+	SoftDeleteProjectServiceEnvs(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error)
 	StartDeployment(ctx context.Context, arg StartDeploymentParams) (Deployment, error)
 	StartSpendPeriod(ctx context.Context, arg StartSpendPeriodParams) error
 	// Marks a running sandbox stopped. No row when it was not running. Its ports are freed with FreeSandboxPorts.

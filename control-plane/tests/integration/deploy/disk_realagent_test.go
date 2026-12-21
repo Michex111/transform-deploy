@@ -73,9 +73,9 @@ func TestADiskKeepsItsFilesAcrossRedeploysAndDetachingUntilItsDataIsDeleted(t *t
 		}
 	}
 
-	// The free plan has no disks, and says which has.
-	code, _, er := c.run("disk", "attach", "worker", "/data", "1Gi")
-	if code != 1 || !strings.Contains(er, "starter plan") || volumeExists() {
+	// The free plan has one small disk; a bigger one is refused with the plan that has it.
+	code, _, er := c.run("disk", "attach", "worker", "/data", "5Gi")
+	if code != 1 || !strings.Contains(er, "team plan") || volumeExists() {
 		t.Fatalf("%d %s", code, er)
 	}
 	w.setPlan("team")

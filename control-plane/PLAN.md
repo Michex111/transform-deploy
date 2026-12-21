@@ -1160,6 +1160,12 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   state, the live release, restarts, crashes and OOM kills in the window; sorted). `internal/web` serves `CP_WEB_DIR`
   with an SPA fallback that never shadows the control plane's paths; `web/vite.config.ts` proxies `/api` with
   WebSockets, `/auth`, `/blob` and `/protection`.
+- **Phase 42: DONE.** Migration 00042 (`deleting_at`, `deletion_stopped_at` on projects and orgs). `deleteProject` (admin,
+  the repository's name) and `deleteOrg` (owner, the slug; a paid plan is canceled first) mark, which hides them from
+  every lookup and from the routers; the `deletions` task cancels deployments, removes containers and sandboxes, has
+  disks deleted through the disk janitor and waits for it (a day at most), deletes object storage by prefix
+  (`blob.PrefixDeleter`: build and runtime logs, sites, blob stores, archives) and the unkeyed rows, then the rows. The
+  last planned operations are served, and the 501 helper is gone.
 
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and

@@ -61,7 +61,7 @@ The dashboard is served by the same process when `CP_WEB_DIR` names its build (`
 `CP_WEB_DIR=../web/dist`): one origin for the pages, the API, the shell WebSockets and the sign-in cookies. Files under
 `assets/` are cached for good (their names change with their content), any other path that is not a file is a page of
 the application and gets `index.html`, and the control plane's own paths (`/api/`, `/auth/`, `/blob/`, ...) never do.
-In development, `npm run dev` in `web/` proxies the same paths, WebSockets included, to `CP_DEV_TARGET`.
+In development, `npm run dev` in `web/` proxies the same paths, WebSockets included, to the api role (`web/README.md`).
 
 ### Signing in and the API
 
@@ -80,6 +80,13 @@ In development, `npm run dev` in `web/` proxies the same paths, WebSockets inclu
 - **Deleting an account** (`DELETE /api/v1/me`) disables it here for good, since the login itself belongs to transform-identity:
   sessions, tokens and the GitHub link go, it leaves every shared team, and a team it alone owns with other members must be
   handed over first.
+- **Deleting a project or a team** (`POST .../projects/{id}/delete`, admin, confirmed with the repository's name;
+  `POST .../delete`, owner, confirmed with the slug; a paid plan is canceled first) marks it, so it is gone for the API and
+  the routers at once. The `deletions` task then cancels what was about to deploy, removes the containers and sandboxes,
+  has the disks deleted from their hosts (waiting up to a day for a host that is away), deletes build and runtime log
+  files, static sites, blob store objects and archives from object storage and the rows that have no foreign keys (logs,
+  metrics, request log, spans, vitals), and last the rows themselves. Registry images are left to the registry's garbage
+  collection. A team's slug is free again once it is deleted.
 - The API is described by [api/openapi.yaml](api/openapi.yaml) (readable: [api/API_REFERENCE.md](api/API_REFERENCE.md)); errors are RFC 9457 problem+json. Every operation is generated; those still tagged `planned` (with `x-status: planned`) are called by the dashboard but answer `501 not_implemented` from `internal/api/stubs_*.go` until their phase (PLAN.md, Round 5) replaces the stub with a handler and removes both marks.
   Run `make gen` after editing it, the SQL queries or the migrations.
 

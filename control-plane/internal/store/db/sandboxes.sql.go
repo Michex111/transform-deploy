@@ -729,7 +729,7 @@ select s.id, s.org_id, o.slug as org_slug, s.host_ip, p.port as host_port, p.con
 from sandboxes s
 join sandbox_ports p on p.sandbox_id = s.id
 join orgs o on o.id = s.org_id
-where s.status = 'running' and s.ready_at is not null and s.host_ip is not null and s.expires_at > now()
+where s.status = 'running' and s.ready_at is not null and s.host_ip is not null and s.expires_at > now() and o.deleting_at is null
 `
 
 type ListSandboxRoutesRow struct {

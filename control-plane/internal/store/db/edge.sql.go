@@ -264,7 +264,7 @@ left join plans p on p.id = o.plan_id
 left join billing_accounts ba on ba.org_id = o.id
 join deployment_targets t on t.deployment_id = se.current_deployment_id
 where dom.verified_at is not null
-  and se.deleted_at is null
+  and se.deleted_at is null and pr.deleting_at is null and o.deleting_at is null
   and se.current_deployment_id is not null
   and (s.type = 'static' or se.suspended_at is not null or o.suspended_at is not null or ba.paused_at is not null or (t.host_ip is not null and t.port is not null))
   and (t.draining_at is null or se.suspended_at is not null or o.suspended_at is not null or ba.paused_at is not null or s.type = 'static')
