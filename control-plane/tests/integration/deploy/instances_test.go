@@ -542,7 +542,16 @@ func TestRequestsSeeNoErrorsWhileInstancesAreReplacedOrLost(t *testing.T) {
 	w.newRelease("v2")
 	cmd0 := h1.next()
 	eventually(t, 5*time.Second, "instance 0 to leave the rotation", func() bool { return len(w.routesOf("api")) == 1 })
-	time.Sleep(300 * time.Millisecond) // the router has reloaded by now
+	// The router's own table, not a guess at how long its reload takes: each reload also reads every platform area.
+	routed := func() []string {
+		rt, ok := e.srv.Loader.Table().Lookup(name)
+		if !ok {
+			return nil
+		}
+		return rt.Upstreams
+	}
+	eventually(t, 5*time.Second, "the router to stop sending instance 0 requests", func() bool { return len(routed()) == 1 })
+	time.Sleep(100 * time.Millisecond) // requests already on their way to it finish
 	s1.Close()                         // the old container is gone; the new one is not up yet
 	time.Sleep(400 * time.Millisecond)
 	s1 = publish(t, cmd0, named("one-v2"))
@@ -553,7 +562,11 @@ func TestRequestsSeeNoErrorsWhileInstancesAreReplacedOrLost(t *testing.T) {
 		r := w.routesOf("api")
 		return len(r) == 1 && r[0] == first
 	})
-	time.Sleep(300 * time.Millisecond)
+	eventually(t, 5*time.Second, "the router to send everything to instance 0", func() bool {
+		r := routed()
+		return len(r) == 1 && r[0] == first
+	})
+	time.Sleep(100 * time.Millisecond)
 	s2.Close()
 	time.Sleep(400 * time.Millisecond)
 	s2 = publish(t, cmd1, named("two-v2"))
@@ -563,6 +576,10 @@ func TestRequestsSeeNoErrorsWhileInstancesAreReplacedOrLost(t *testing.T) {
 
 	// An instance that dies without warning: requests that cannot reach it go to the other (those that can be sent again).
 	l.posts.Store(false)
+	// The load sends one request at a time: two more answers mean the POST that may have been on its way is answered
+	// (a POST that reached a dying instance cannot be sent again, and its 502 is right).
+	sent := l.ok.Load() + l.bad.Load()
+	eventually(t, 5*time.Second, "the requests on their way to be answered", func() bool { return l.ok.Load()+l.bad.Load() >= sent+2 })
 	s1.Close()
 	time.Sleep(800 * time.Millisecond)
 	l.finish()
