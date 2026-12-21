@@ -126,6 +126,8 @@ Keep the ingest path (`/internal/edge/metrics`) off the internet: route it on th
 | **Deploy hook** | create a new hook, change the caller, revoke the old one (`transform deploy-hooks revoke`) | the old URL answers 404 immediately |
 | **A router's ingest token** | `transform-cp edges add NEWNAME`, set the printed token as `CP_EDGE_INGEST_TOKEN` on that router and restart it, then `transform-cp edges revoke OLDNAME` | none: the old token is refused at once, the new one works at once |
 | **The old shared ingest token** | see "Moving routers to their own tokens" below, then unset `CP_EDGE_INGEST_TOKEN` on the api | none once every router has its own |
+| **The edge key** (deployment protection) | `delete from platform_keys where name = 'edge'`, then restart the api replicas and the routers (the next to start makes a new one) | every protection cookie and shareable link stops working; visitors sign in or type the password again |
+| **A webhook's signing secret** | create a new webhook for the same address, change the receiver to accept it, delete the old one | the old secret signs nothing more |
 
 ## Setting up metrics and alerts
 Everything is in `deploy/observability/`: `prometheus.yml` (scrape jobs), `alerts.yml` (21 rules), and a

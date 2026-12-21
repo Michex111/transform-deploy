@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"sync"
 
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
@@ -27,10 +28,12 @@ import (
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/logstore"
 	"transform-deploy/control-plane/internal/metricstore"
+	"transform-deploy/control-plane/internal/protection"
 	"transform-deploy/control-plane/internal/requestlog"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
+	"transform-deploy/control-plane/internal/webhooks"
 )
 
 // Server implements apigen.StrictServerInterface.
@@ -72,6 +75,11 @@ type Server struct {
 	Logs *logstore.Store
 	// Billing applies plan changes; nil means billing.Manual.
 	Billing billing.Provider
+	// WebhookClient sends webhook deliveries; nil builds one from Cfg.Webhooks.
+	WebhookClient *http.Client
+
+	protMu   sync.Mutex
+	protKeys protection.Keys // the keys shared with the routers (protectionKeys)
 }
 
 // plans returns the entitlement checker.
@@ -94,6 +102,14 @@ func (s *Server) billing() billing.Provider {
 		return s.Billing
 	}
 	return billing.Manual{}
+}
+
+func (s *Server) webhookClient() *http.Client {
+	if s.WebhookClient != nil {
+		return s.WebhookClient
+	}
+	w := s.Cfg.Webhooks
+	return webhooks.NewClient(webhooks.ClientConfig{Timeout: w.Timeout, AllowPrivate: w.AllowPrivate, RootCAs: w.RootCAs})
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)
@@ -286,6 +302,22 @@ func (s *Server) audit(ctx context.Context, q *db.Queries, org uuid.UUID, p *aut
 		OrgID:       uuid.NullUUID{UUID: org, Valid: org != uuid.Nil}, // platform actions have no organization
 		ActorUserID: uuid.NullUUID{UUID: actor, Valid: true},
 		ActorKind:   kind, Action: action, TargetKind: targetKind, TargetID: targetID, Metadata: raw,
+	})
+}
+
+// auditSystem writes an audit entry for something the platform did by itself (a sandbox that expired, an alert that
+// fired, a service put to sleep): no person is the actor.
+func (s *Server) auditSystem(ctx context.Context, q *db.Queries, org uuid.UUID, action, targetKind, targetID string, meta map[string]any) error {
+	if meta == nil {
+		meta = map[string]any{}
+	}
+	raw, err := json.Marshal(meta)
+	if err != nil {
+		return err
+	}
+	return q.InsertAudit(ctx, db.InsertAuditParams{
+		OrgID:     uuid.NullUUID{UUID: org, Valid: org != uuid.Nil},
+		ActorKind: "system", Action: action, TargetKind: targetKind, TargetID: targetID, Metadata: raw,
 	})
 }
 

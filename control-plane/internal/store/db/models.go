@@ -64,6 +64,26 @@ type AuditLog struct {
 	CreatedAt   time.Time
 }
 
+type BillingAccount struct {
+	OrgID            uuid.UUID
+	BillingEmail     string
+	Interval         string
+	RenewsAt         *time.Time
+	Provider         string
+	ProviderCustomer *string
+	CardBrand        *string
+	CardLast4        *string
+	CardExpMonth     pgtype.Int4
+	CardExpYear      pgtype.Int4
+	SpendLimitCents  pgtype.Int4
+	SpendAlerts      []int32
+	PauseAtLimit     bool
+	SpendAlerted     []int32
+	PeriodStart      time.Time
+	PausedAt         *time.Time
+	UpdatedAt        time.Time
+}
+
 type Build struct {
 	ID                uuid.UUID
 	OrgID             uuid.UUID
@@ -336,6 +356,21 @@ type Invite struct {
 	Accepted   pgtype.Bool
 }
 
+type Invoice struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	Number      string
+	IssuedAt    time.Time
+	AmountCents int32
+	Status      string
+	PlanID      string
+	PlanName    string
+	Interval    string
+	PeriodStart time.Time
+	PeriodEnd   time.Time
+	BilledTo    string
+}
+
 type MailOutbox struct {
 	ID        int64
 	OrgID     uuid.NullUUID
@@ -381,6 +416,15 @@ type OrgKey struct {
 	CreatedAt time.Time
 }
 
+type OrgProtection struct {
+	OrgID          uuid.UUID
+	Mode           string
+	PasswordHash   *string
+	ShareableLinks bool
+	LinkKey        []byte
+	UpdatedAt      time.Time
+}
+
 type PersonalToken struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
@@ -394,16 +438,24 @@ type PersonalToken struct {
 }
 
 type Plan struct {
-	ID        string
-	Name      string
-	Rank      int32
-	Limits    []byte
-	CreatedAt time.Time
+	ID               string
+	Name             string
+	Rank             int32
+	Limits           []byte
+	CreatedAt        time.Time
+	PriceCents       int32
+	AnnualPriceCents int32
 }
 
 type PlatformAdmin struct {
 	UserID    uuid.UUID
 	GrantedBy uuid.NullUUID
+	CreatedAt time.Time
+}
+
+type PlatformKey struct {
+	Name      string
+	Key       []byte
 	CreatedAt time.Time
 }
 
@@ -426,6 +478,14 @@ type Project struct {
 	ConfigPath     string
 	CreatedAt      time.Time
 	ArchivedAt     *time.Time
+}
+
+type ProjectProtection struct {
+	ProjectID    uuid.UUID
+	OrgID        uuid.UUID
+	Mode         string
+	PasswordHash *string
+	UpdatedAt    time.Time
 }
 
 type Push struct {
@@ -565,6 +625,12 @@ type ShellTicket struct {
 	UsedAt       *time.Time
 }
 
+type UsageAlert struct {
+	OrgID uuid.UUID
+	What  string
+	Day   pgtype.Date
+}
+
 type User struct {
 	ID             uuid.UUID
 	IdentitySub    string
@@ -596,6 +662,35 @@ type Volume struct {
 	RemoveRequest *string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+}
+
+type Webhook struct {
+	ID         uuid.UUID
+	OrgID      uuid.UUID
+	Url        string
+	Events     []string
+	Enabled    bool
+	SecretEnc  []byte
+	SecretHint string
+	CreatedBy  uuid.NullUUID
+	CreatedAt  time.Time
+}
+
+type WebhookDelivery struct {
+	ID            uuid.UUID
+	WebhookID     uuid.UUID
+	OrgID         uuid.UUID
+	OutboxID      *int64
+	Event         string
+	Body          []byte
+	Attempts      int32
+	NextAttemptAt *time.Time
+	At            *time.Time
+	Status        pgtype.Int4
+	Ms            int32
+	Ok            bool
+	LastError     *string
+	CreatedAt     time.Time
 }
 
 type WebhookOutbox struct {

@@ -343,6 +343,18 @@ its limit with `409 plan_limit`. Instance sizes are `nano`, `small`, `medium` an
 with `CP_INSTANCE_TYPES`); the first catalogue's names (`free`, `starter`, `standard`, `pro`) are still read as aliases, so
 an older `transform.yaml` keeps working.
 
+**Billing** (`internal/billing`): prices are plan data (`plans.price_cents`, `annual_price_cents`; Pro $12, Scale $49 a month,
+two months free yearly). `CP_BILLING_PROVIDER=manual` (the default) applies a checkout at once and charges nothing: invoices are
+issued as *open* for the operator to collect by other means. `CP_BILLING_PROVIDER=external` sends the browser to
+`CP_BILLING_CHECKOUT_URL` and `CP_BILLING_PORTAL_URL` (templates filled with `{org}`, `{plan}`, `{interval}`, `{email}`, `{return}`)
+and applies the result from `POST /webhooks/billing`, signed with `CP_BILLING_WEBHOOK_SECRET` (`X-Transform-Billing-Signature:
+sha256=<hex HMAC>`; events `checkout.completed`, `subscription.canceled`, `card.updated`); no card data reaches the platform.
+Spend is usage beyond the plan priced by `CP_BILLING_RATES` (JSON: `requests_per_million_cents`, `egress_gb_cents`,
+`build_minute_cents`; none by default, so spend is zero). A spend limit sends its alerts and, when asked, pauses the team: its sites
+answer 503 until the limit is raised, removed, or a new month starts; billing itself stays writable. Invoice PDFs are rendered by the
+control plane (`CP_BILLING_ISSUER` is the name printed on them). Teams near a plan limit (80%) are told once a day (`usage.threshold`
+webhook and mail).
+
 The **timeline** (`service_events`, `internal/events`) records what happened to services, in the same
 transaction as the change. Today: deployments starting, succeeding, failing, being canceled or skipped,
 and plan changes. `GET /api/v1/orgs/{org}/events` lists it (filters: project, service environment,
@@ -382,6 +394,25 @@ two equal.
   (the timeline kinds webhooks share are copied by `events.Record`; owners of the other kinds call `webhooks.Emit`). Mail is written
   to `mail_outbox` the same way (`notify.Queue`) and sent every 30 s when `CP_SMTP_ADDR` (with `CP_SMTP_FROM`, and
   `CP_SMTP_USERNAME`/`CP_SMTP_PASSWORD` for authentication) is set; without it the outbox and the log are the record.
+- **Outgoing webhooks** (`internal/webhooks`, `handlers_webhooks.go`, `webhook_tasks.go`): up to 10 per team, https only. Every
+  5 s the `webhook-dispatch` task turns new outbox events into one delivery per enabled webhook that listens to the kind and
+  existed when it happened, and queues the mail members asked for (a failed deployment, a fired alert); then it sends what is
+  due, 8 at a time, each signed `X-Transform-Signature: sha256=<hex HMAC-SHA256 of the body>` under the webhook's
+  `whsec_` secret (sealed with the team's data key, so `CP_SECRETS_KEYS` is needed). A failure is retried after 1 m, 5 m,
+  30 m and 2 h, then given up; a test ping is sent once, at once. Deliveries dial the destination directly (not through
+  `HTTP(S)_PROXY`), follow no redirect, and refuse any address that is not public (loopback, private, link-local and cloud
+  metadata, CGNAT, multicast) after resolution, unless `CP_WEBHOOK_ALLOW_PRIVATE=true` for a platform whose receivers are
+  internal. `CP_WEBHOOK_TIMEOUT` bounds one delivery (10 s); `CP_WEBHOOK_CA_FILE` adds certificate authorities. Finished
+  deliveries are kept 30 days and dispatched outbox events 7 (`webhook-prune`).
+- **Deployment protection** (`internal/protection`, `handlers_protection.go`, the router's `ProtectionStage`): a team (owner) or a
+  project (admin) keeps non-production deployments to its members or behind a shared password; production is never
+  affected. Passwords are kept as argon2id hashes that the routers check. The routers and the api share a random key,
+  made once in `platform_keys`, that signs the visitor's cookie (12 hours, bound to the hostname and to the password or
+  link key that admitted them, so a new password or turning links off turns those visitors away). Members-only sends the
+  browser to `GET /protection/authorize` on the api (set `CP_EDGE_API_ORIGIN` on the routers to its public origin), which
+  checks the dashboard session and membership and sends it back with a two-minute token. Shareable links are minted by
+  `transform protection link <host>` (`createProtectionLink`, an operation the dashboard does not call) and last up to
+  30 days. The password form allows 10 tries a minute per client and hostname on each router.
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
 - **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 21 alert rules with their own

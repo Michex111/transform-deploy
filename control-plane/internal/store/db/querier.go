@@ -36,11 +36,17 @@ type Querier interface {
 	// A build is claimable when it is queued, or running under a worker that stopped
 	// heartbeating. A cancellation request wins over a claim.
 	ClaimBuild(ctx context.Context, arg ClaimBuildParams) (Build, error)
+	// Deliveries whose time has come. Each is leased (moved forward by the lease) so a crash in the middle of a send only
+	// delays it; recording the attempt replaces the lease.
+	ClaimDueWebhookDeliveries(ctx context.Context, arg ClaimDueWebhookDeliveriesParams) ([]WebhookDelivery, error)
+	// Events not yet turned into deliveries, oldest first. Locked until the caller's transaction ends.
+	ClaimWebhookOutbox(ctx context.Context, limit int32) ([]WebhookOutbox, error)
 	ClearDrainingOfDeployment(ctx context.Context, deploymentID uuid.UUID) error
 	ClearHostApps(ctx context.Context, hostID uuid.UUID) error
 	// A rollout that died with an instance out of rotation must not leave it there: only a deployment in
 	// progress has a reason to drain anything.
 	ClearStaleDraining(ctx context.Context) (int64, error)
+	ClearSubscription(ctx context.Context, orgID uuid.UUID) error
 	// Only the host the command belongs to can complete it, and only once.
 	CompleteCommand(ctx context.Context, arg CompleteCommandParams) (AgentCommand, error)
 	CountActiveServices(ctx context.Context, orgID uuid.UUID) (int64, error)
@@ -59,6 +65,7 @@ type Querier interface {
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
 	// Builds of the organization that a live worker is on, other than this one.
 	CountRunningOrgBuilds(ctx context.Context, arg CountRunningOrgBuildsParams) (int64, error)
+	CountWebhooks(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CreateEnvironment(ctx context.Context, arg CreateEnvironmentParams) (Environment, error)
 	CreateHost(ctx context.Context, arg CreateHostParams) (Host, error)
 	CreateInstallation(ctx context.Context, arg CreateInstallationParams) (GitInstallation, error)
@@ -79,11 +86,16 @@ type Querier interface {
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
 	DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) error
 	DeleteVolumeNow(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
+	DeleteWebhook(ctx context.Context, arg DeleteWebhookParams) (int64, error)
 	// Takes pending commands for sending. skip locked keeps two deliverers from sending one twice.
 	DeliverPending(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	// What deleting an account can do here (the login itself belongs to transform-identity): it can no longer sign in, and
 	// its sessions, tokens, GitHub link and memberships of shared teams are gone.
 	DisableUser(ctx context.Context, id uuid.UUID) error
+	// A team's billing row, made with its creator's address the first time it is needed.
+	EnsureBillingAccount(ctx context.Context, id uuid.UUID) (BillingAccount, error)
+	// The key named $1, made with $2 if there is none yet.
+	EnsurePlatformKey(ctx context.Context, arg EnsurePlatformKeyParams) ([]byte, error)
 	// Creates a bare account for a subject that has not signed in yet; never touches an existing one.
 	EnsureUserBySub(ctx context.Context, identitySub string) (User, error)
 	// What the control plane believes runs on the host (a port allocation is made at deploy time): one app
@@ -98,7 +110,10 @@ type Querier interface {
 	FinishBuildSucceeded(ctx context.Context, arg FinishBuildSucceededParams) (Build, error)
 	FinishDeployment(ctx context.Context, arg FinishDeploymentParams) (Deployment, error)
 	FinishDeploymentTarget(ctx context.Context, arg FinishDeploymentTargetParams) error
+	// Ends a delivery without an attempt (its webhook was turned off).
+	FinishWebhookDelivery(ctx context.Context, arg FinishWebhookDeliveryParams) error
 	GetAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
+	GetBillingAccount(ctx context.Context, orgID uuid.UUID) (BillingAccount, error)
 	GetBuild(ctx context.Context, id uuid.UUID) (Build, error)
 	GetBuildForOrg(ctx context.Context, arg GetBuildForOrgParams) (Build, error)
 	// Everything a worker needs to fetch a build's commit, and nothing a build may see.
@@ -123,10 +138,13 @@ type Querier interface {
 	GetHost(ctx context.Context, id uuid.UUID) (Host, error)
 	GetHostByAgentID(ctx context.Context, agentID string) (Host, error)
 	GetHostByName(ctx context.Context, name string) (Host, error)
+	// The service environment a hostname of the organization serves, and whether it is production.
+	GetHostTarget(ctx context.Context, arg GetHostTargetParams) (GetHostTargetRow, error)
 	GetInflightBuild(ctx context.Context, arg GetInflightBuildParams) (Build, error)
 	GetInstallation(ctx context.Context, arg GetInstallationParams) (GitInstallation, error)
 	GetInstallationByID(ctx context.Context, id uuid.UUID) (GitInstallation, error)
 	GetInstallationByProviderID(ctx context.Context, arg GetInstallationByProviderIDParams) (GitInstallation, error)
+	GetInvoice(ctx context.Context, arg GetInvoiceParams) (Invoice, error)
 	GetLiveVolume(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
 	GetMemberDetail(ctx context.Context, arg GetMemberDetailParams) (GetMemberDetailRow, error)
 	GetMemberRole(ctx context.Context, arg GetMemberRoleParams) (string, error)
@@ -137,6 +155,7 @@ type Querier interface {
 	GetOrgBySlug(ctx context.Context, slug string) (Org, error)
 	GetOrgKey(ctx context.Context, orgID uuid.UUID) (OrgKey, error)
 	GetOrgPlan(ctx context.Context, id uuid.UUID) (Plan, error)
+	GetOrgProtection(ctx context.Context, orgID uuid.UUID) (OrgProtection, error)
 	GetPersonalTokenByHash(ctx context.Context, tokenHash []byte) (GetPersonalTokenByHashRow, error)
 	GetPlan(ctx context.Context, id string) (Plan, error)
 	GetPlatformDomain(ctx context.Context, serviceEnvID uuid.UUID) (Domain, error)
@@ -149,6 +168,7 @@ type Querier interface {
 	GetProjectByRepo(ctx context.Context, arg GetProjectByRepoParams) (Project, error)
 	// Including archived projects: a repository belongs to one project for good, so re-importing revives it.
 	GetProjectByRepoAny(ctx context.Context, arg GetProjectByRepoAnyParams) (Project, error)
+	GetProjectProtection(ctx context.Context, projectID uuid.UUID) (ProjectProtection, error)
 	GetPush(ctx context.Context, id uuid.UUID) (Push, error)
 	GetPushForProject(ctx context.Context, arg GetPushForProjectParams) (Push, error)
 	GetServiceByName(ctx context.Context, arg GetServiceByNameParams) (Service, error)
@@ -162,6 +182,8 @@ type Querier interface {
 	GetUserByEmail(ctx context.Context, lower string) (User, error)
 	GetUserByGitHubID(ctx context.Context, githubUserID *int64) (User, error)
 	GetUserBySub(ctx context.Context, identitySub string) (User, error)
+	GetWebhook(ctx context.Context, arg GetWebhookParams) (Webhook, error)
+	GetWebhookByID(ctx context.Context, id uuid.UUID) (Webhook, error)
 	GrantPlatformAdmin(ctx context.Context, userID uuid.UUID) error
 	HasDeploymentEvent(ctx context.Context, arg HasDeploymentEventParams) (bool, error)
 	// A later push to the same branch has already begun resolving, so this one is stale.
@@ -187,6 +209,7 @@ type Querier interface {
 	InsertHostEvent(ctx context.Context, arg InsertHostEventParams) error
 	InsertHostMetrics(ctx context.Context, arg InsertHostMetricsParams) error
 	InsertInvite(ctx context.Context, arg InsertInviteParams) (Invite, error)
+	InsertInvoice(ctx context.Context, arg InsertInvoiceParams) (Invoice, error)
 	// An instance a deployment leaves running as it is. It is already succeeded, since nothing is sent to it.
 	InsertKeptDeploymentTarget(ctx context.Context, arg InsertKeptDeploymentTargetParams) (DeploymentTarget, error)
 	InsertMail(ctx context.Context, arg InsertMailParams) (int64, error)
@@ -200,6 +223,8 @@ type Querier interface {
 	InsertServiceEvent(ctx context.Context, arg InsertServiceEventParams) (ServiceEvent, error)
 	InsertShellTicket(ctx context.Context, arg InsertShellTicketParams) error
 	InsertVolume(ctx context.Context, arg InsertVolumeParams) (Volume, error)
+	InsertWebhook(ctx context.Context, arg InsertWebhookParams) (Webhook, error)
+	InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDeliveryParams) (WebhookDelivery, error)
 	InsertWebhookOutbox(ctx context.Context, arg InsertWebhookOutboxParams) error
 	InterruptAccepted(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	IsPlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
@@ -218,6 +243,7 @@ type Querier interface {
 	// The objects that hold a scope's rows of one table whose timestamps may fall in [from, to).
 	ListArchiveBatches(ctx context.Context, arg ListArchiveBatchesParams) ([]ArchiveBatch, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
+	ListBillingAccountsWithLimits(ctx context.Context) ([]ListBillingAccountsWithLimitsRow, error)
 	ListBuildLogs(ctx context.Context, arg ListBuildLogsParams) ([]ListBuildLogsRow, error)
 	ListCommandsForHost(ctx context.Context, arg ListCommandsForHostParams) ([]AgentCommand, error)
 	ListDecisionsForPushes(ctx context.Context, arg ListDecisionsForPushesParams) ([]ListDecisionsForPushesRow, error)
@@ -237,13 +263,18 @@ type Querier interface {
 	ListHostServiceEnvs(ctx context.Context, hostID uuid.UUID) ([]ListHostServiceEnvsRow, error)
 	ListHosts(ctx context.Context) ([]Host, error)
 	ListInstallations(ctx context.Context, orgID uuid.UUID) ([]GitInstallation, error)
+	ListInvoices(ctx context.Context, orgID uuid.UUID) ([]Invoice, error)
+	// The last attempted delivery of each of an organization's webhooks.
+	ListLastWebhookDeliveries(ctx context.Context, orgID uuid.UUID) ([]WebhookDelivery, error)
 	// For the janitor: of the given builds, the ones a live worker is running.
 	ListLiveBuilds(ctx context.Context, arg ListLiveBuildsParams) ([]uuid.UUID, error)
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
 	// Invitations to the person's e-mail address, to teams they are not in yet.
 	ListOpenInvitesForUser(ctx context.Context, id uuid.UUID) ([]ListOpenInvitesForUserRow, error)
+	ListOrgAdminsEmails(ctx context.Context, orgID uuid.UUID) ([]ListOrgAdminsEmailsRow, error)
 	ListOrgIDs(ctx context.Context) ([]uuid.UUID, error)
 	ListOrgKeys(ctx context.Context) ([]OrgKey, error)
+	ListOrgMemberEmails(ctx context.Context, orgID uuid.UUID) ([]ListOrgMemberEmailsRow, error)
 	// The organization's live service environments with the names a request-log summary shows ("api · production").
 	ListOrgServiceEnvLabels(ctx context.Context, orgID uuid.UUID) ([]ListOrgServiceEnvLabelsRow, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
@@ -251,6 +282,9 @@ type Querier interface {
 	ListPlans(ctx context.Context) ([]Plan, error)
 	ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]ListProjectRepoIDsRow, error)
 	ListProjects(ctx context.Context, arg ListProjectsParams) ([]Project, error)
+	// What the routers enforce for every service environment whose deployment protection is not off (production is
+	// skipped by the router, which knows which environment that is).
+	ListProtectionPolicies(ctx context.Context) ([]ListProtectionPoliciesRow, error)
 	ListPushes(ctx context.Context, arg ListPushesParams) ([]Push, error)
 	// What is running or about to run on each host, for placement: the runtime spec of the
 	// deployment in flight, else of the one that is live (null when neither is known yet).
@@ -276,25 +310,34 @@ type Querier interface {
 	ListSoleOwnedOrgsWithOthers(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// Deployments a job should be handling but may not be (a crashed replica, a lost job).
 	ListStuckDeployments(ctx context.Context, dollar_1 float64) ([]uuid.UUID, error)
+	// The enabled webhooks that listen to kind and existed when the event happened.
+	ListSubscribedWebhooks(ctx context.Context, arg ListSubscribedWebhooksParams) ([]Webhook, error)
 	ListTargetsOfDeployment(ctx context.Context, deploymentID uuid.UUID) ([]DeploymentTarget, error)
 	ListUnfinishedDeployments(ctx context.Context, serviceEnvID uuid.UUID) ([]Deployment, error)
 	ListUnsentMail(ctx context.Context, arg ListUnsentMailParams) ([]MailOutbox, error)
 	ListVolumesDue(ctx context.Context, deleteAfter *time.Time) ([]Volume, error)
 	ListVolumesOnHost(ctx context.Context, hostID uuid.UUID) ([]Volume, error)
+	ListWebhookDeliveries(ctx context.Context, arg ListWebhookDeliveriesParams) ([]WebhookDelivery, error)
+	ListWebhooks(ctx context.Context, orgID uuid.UUID) ([]Webhook, error)
 	// The host's current session, locked, so a replacement can tell who it replaced.
 	LockAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
 	LockHostPorts(ctx context.Context, dollar_1 string) error
 	LockLiveVolume(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
 	// Serialises role changes in one organization so the last owner cannot be removed concurrently.
 	LockOrgMembers(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
+	// Serializes creating webhooks in one organization, so the count limit holds.
+	LockOrgWebhooks(ctx context.Context, orgID uuid.UUID) error
 	LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
 	MarkCommandAccepted(ctx context.Context, arg MarkCommandAcceptedParams) (AgentCommand, error)
 	MarkHostOffline(ctx context.Context, id uuid.UUID) error
 	MarkHostOnline(ctx context.Context, arg MarkHostOnlineParams) error
 	MarkMailFailed(ctx context.Context, arg MarkMailFailedParams) error
 	MarkMailSent(ctx context.Context, id int64) error
+	MarkSpendAlerted(ctx context.Context, arg MarkSpendAlertedParams) error
+	MarkUsageAlerted(ctx context.Context, arg MarkUsageAlertedParams) (int64, error)
 	MarkVolumeRemoved(ctx context.Context, id uuid.UUID) error
 	MarkVolumeRemoving(ctx context.Context, arg MarkVolumeRemovingParams) error
+	MarkWebhookOutboxDispatched(ctx context.Context, ids []int64) error
 	// A deployment from a later push to this service environment is already waiting, running or live.
 	NewerPushDeploymentExists(ctx context.Context, arg NewerPushDeploymentExistsParams) (bool, error)
 	// Hosts marked online whose session row is gone (a replica died, or it was reaped).
@@ -303,8 +346,11 @@ type Querier interface {
 	OrphanServicesNotIn(ctx context.Context, arg OrphanServicesNotInParams) error
 	OtherActiveDeployment(ctx context.Context, arg OtherActiveDeploymentParams) (bool, error)
 	PruneHostMetrics(ctx context.Context, collectedAt time.Time) (int64, error)
+	PruneWebhookDeliveries(ctx context.Context, createdAt time.Time) (int64, error)
+	PruneWebhookOutbox(ctx context.Context, dispatchedAt *time.Time) (int64, error)
 	// Sessions whose replica stopped refreshing them (it crashed or lost the database).
 	ReapStaleSessions(ctx context.Context, heartbeatAt time.Time) ([]ReapStaleSessionsRow, error)
+	RecordWebhookAttempt(ctx context.Context, arg RecordWebhookAttemptParams) error
 	// On reconnect: whatever was sent but never accepted goes again (the agent drops what it
 	// was told once the stream ends), together with anything still pending.
 	Redeliver(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
@@ -324,7 +370,9 @@ type Querier interface {
 	ReviveProject(ctx context.Context, arg ReviveProjectParams) (Project, error)
 	RevokeDeployHook(ctx context.Context, arg RevokeDeployHookParams) (int64, error)
 	RevokeEdge(ctx context.Context, name string) (int64, error)
+	SetBillingEmail(ctx context.Context, arg SetBillingEmailParams) error
 	SetBuildLogKey(ctx context.Context, arg SetBuildLogKeyParams) error
+	SetCard(ctx context.Context, arg SetCardParams) error
 	SetCommandProgress(ctx context.Context, arg SetCommandProgressParams) (AgentCommand, error)
 	SetDefaultOrg(ctx context.Context, arg SetDefaultOrgParams) error
 	SetDeploymentProviderID(ctx context.Context, arg SetDeploymentProviderIDParams) error
@@ -339,19 +387,26 @@ type Querier interface {
 	SetNotificationPrefs(ctx context.Context, arg SetNotificationPrefsParams) error
 	SetOrgKey(ctx context.Context, arg SetOrgKeyParams) error
 	SetOrgPlan(ctx context.Context, arg SetOrgPlanParams) (Org, error)
+	SetPaused(ctx context.Context, arg SetPausedParams) error
 	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
 	SetPushStatus(ctx context.Context, arg SetPushStatusParams) error
 	SetServiceEnvBaseSpec(ctx context.Context, arg SetServiceEnvBaseSpecParams) error
 	// Deleting also ends a suspension: what comes back on restore is a service that runs.
 	SetServiceEnvDeleted(ctx context.Context, arg SetServiceEnvDeletedParams) (ServiceEnv, error)
 	SetServiceEnvSuspended(ctx context.Context, arg SetServiceEnvSuspendedParams) (ServiceEnv, error)
+	SetSpend(ctx context.Context, arg SetSpendParams) error
+	SetSubscription(ctx context.Context, arg SetSubscriptionParams) error
 	// Takes an instance out of the router's rotation (draining) or puts it back.
 	SetTargetDraining(ctx context.Context, arg SetTargetDrainingParams) error
 	SetVolumeUsage(ctx context.Context, arg SetVolumeUsageParams) error
 	StartDeployment(ctx context.Context, arg StartDeploymentParams) (Deployment, error)
+	StartSpendPeriod(ctx context.Context, arg StartSpendPeriodParams) error
 	// Instances wanted across the organization's active services that are neither suspended nor deleted (what
 	// max_instances caps); the platform's own counting for the Usage page.
 	SumOrgDesiredInstances(ctx context.Context, orgID uuid.UUID) (int64, error)
+	// What the organization used since a time, for spend: requests and bytes the edge served (from the hourly rollups where
+	// an hour has one, else from the raw points, so each hour is counted once) and build minutes.
+	SumOrgUsageSince(ctx context.Context, arg SumOrgUsageSinceParams) (SumOrgUsageSinceRow, error)
 	SupersedePendingDeployments(ctx context.Context, arg SupersedePendingDeploymentsParams) ([]uuid.UUID, error)
 	// A newer push has decided for this service environment, so deployments that older pushes
 	// still have waiting are obsolete, whatever the newer push decided.
@@ -373,10 +428,13 @@ type Querier interface {
 	UpdateEnvironment(ctx context.Context, arg UpdateEnvironmentParams) (Environment, error)
 	UpdateHostSettings(ctx context.Context, arg UpdateHostSettingsParams) (Host, error)
 	UpdateProjectRepo(ctx context.Context, arg UpdateProjectRepoParams) error
+	UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) (Webhook, error)
 	UpsertAgentSession(ctx context.Context, arg UpsertAgentSessionParams) error
 	UpsertArchiveBatch(ctx context.Context, arg UpsertArchiveBatchParams) error
 	UpsertDecision(ctx context.Context, arg UpsertDecisionParams) (uuid.UUID, error)
 	UpsertEnvVar(ctx context.Context, arg UpsertEnvVarParams) error
+	UpsertOrgProtection(ctx context.Context, arg UpsertOrgProtectionParams) (OrgProtection, error)
+	UpsertProjectProtection(ctx context.Context, arg UpsertProjectProtectionParams) (ProjectProtection, error)
 	UpsertService(ctx context.Context, arg UpsertServiceParams) (Service, error)
 	UpsertServiceEnv(ctx context.Context, arg UpsertServiceEnvParams) (ServiceEnv, error)
 	// The version counts edits. An empty set of overrides is kept (as {}) so the history of edits stays.

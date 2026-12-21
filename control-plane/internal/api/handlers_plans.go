@@ -111,19 +111,7 @@ func (s *Server) SetOrgPlan(ctx context.Context, req apigen.SetOrgPlanRequestObj
 			return nil, err
 		}
 	}
-	err = s.Store.WithTx(ctx, func(q *db.Queries) error {
-		if _, err := q.SetOrgPlan(ctx, db.SetOrgPlanParams{ID: org.ID, PlanID: target.ID}); err != nil {
-			return err
-		}
-		if _, err := events.Record(ctx, q, events.Event{
-			OrgID: org.ID, Kind: events.PlanChanged, Actor: eventActor(p),
-			Payload: map[string]any{"from": org.PlanID, "to": target.ID},
-		}); err != nil {
-			return err
-		}
-		return s.audit(ctx, q, org.ID, p, "org.plan_changed", "org", org.ID.String(),
-			map[string]any{"from": org.PlanID, "to": target.ID})
-	})
+	err = s.Store.WithTx(ctx, func(q *db.Queries) error { return s.applyPlan(ctx, q, org, target, p, nil) })
 	if err != nil {
 		return nil, err
 	}
@@ -202,4 +190,29 @@ func (s *Server) GetOrgUsage(ctx context.Context, req apigen.GetOrgUsageRequestO
 		Services: int(services), Instances: int(instances), Domains: int(domains), BuildsToday: int(builds),
 		ConcurrentBuilds: int(running), LargestDiskBytes: disk, AsOf: time.Now().UTC(),
 	}, nil
+}
+
+// applyPlan moves the organization to a plan, with the timeline event and the audit entry, in the caller's
+// transaction. actor nil is the platform itself (a payment provider's webhook); extra goes into the audit entry.
+func (s *Server) applyPlan(ctx context.Context, q *db.Queries, org db.Org, target entitlements.Plan, actor *auth.Principal, extra map[string]any) error {
+	if _, err := q.SetOrgPlan(ctx, db.SetOrgPlanParams{ID: org.ID, PlanID: target.ID}); err != nil {
+		return err
+	}
+	ev := events.System
+	if actor != nil {
+		ev = eventActor(actor)
+	}
+	if _, err := events.Record(ctx, q, events.Event{
+		OrgID: org.ID, Kind: events.PlanChanged, Actor: ev, Payload: map[string]any{"from": org.PlanID, "to": target.ID},
+	}); err != nil {
+		return err
+	}
+	meta := map[string]any{"from": org.PlanID, "to": target.ID}
+	for k, v := range extra {
+		meta[k] = v
+	}
+	if actor == nil {
+		return s.auditSystem(ctx, q, org.ID, "org.plan_changed", "org", org.ID.String(), meta)
+	}
+	return s.audit(ctx, q, org.ID, actor, "org.plan_changed", "org", org.ID.String(), meta)
 }

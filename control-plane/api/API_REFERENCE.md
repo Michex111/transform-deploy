@@ -39,7 +39,7 @@
 - [hosts](#hosts) (5)
 - [billing](#billing) (9)
 - [webhooks](#webhooks) (6)
-- [protection](#protection) (4)
+- [protection](#protection) (5)
 - [Control-plane work by area](#control-plane-work-by-area)
 - [Schemas](#schemas)
 
@@ -2930,7 +2930,7 @@ Plan, checkout, spend limit and invoices.
 
 ### `GET /api/v1/orgs/{org}/billing`
 
-**The plan, price, renewal, payment method and billing email (admin)** · operationId `getBilling` · **planned**
+**The plan, price, renewal, payment method and billing email (admin)** · operationId `getBilling` · live
 
 **Answer** `200`
 
@@ -2943,7 +2943,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/billing' \
 
 ### `PATCH /api/v1/orgs/{org}/billing`
 
-**Change the billing email (owner)** · operationId `updateBilling` · **planned**
+**Change the billing email (owner)** · operationId `updateBilling` · live
 
 **Body**
 
@@ -2962,7 +2962,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/billing' \
 
 ### `POST /api/v1/orgs/{org}/billing/checkout`
 
-**Start a paid plan (owner)** · operationId `startCheckout` · **planned**
+**Start a paid plan (owner)** · operationId `startCheckout` · live
 
 Answers the hosted checkout's `url`; the dashboard sends the browser there and card details never touch Transform. When checkout completes the provider's webhook changes the plan and the browser returns to `/{org}/settings/billing?checkout=success`. 409 when already on that plan.
 
@@ -2983,7 +2983,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/billing/checkout' \
 
 ### `POST /api/v1/orgs/{org}/billing/portal`
 
-**Open the provider's page for the card and invoices (owner)** · operationId `openBillingPortal` · **planned**
+**Open the provider's page for the card and invoices (owner)** · operationId `openBillingPortal` · live
 
 **Answer** `200`
 
@@ -2996,7 +2996,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/billing/portal' \
 
 ### `POST /api/v1/orgs/{org}/billing/cancel`
 
-**Go back to Hobby (owner)** · operationId `cancelSubscription` · **planned**
+**Go back to Hobby (owner)** · operationId `cancelSubscription` · live
 
 Takes effect now; nothing is refunded. Limits of Hobby apply at once, so what is over them stops being allowed rather than being deleted.
 
@@ -3011,7 +3011,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/billing/cancel' \
 
 ### `GET /api/v1/orgs/{org}/billing/spend`
 
-**Spend limit and alert thresholds (admin)** · operationId `getSpend` · **planned**
+**Spend limit and alert thresholds (admin)** · operationId `getSpend` · live
 
 **Answer** `200`
 
@@ -3024,7 +3024,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/billing/spend' \
 
 ### `PUT /api/v1/orgs/{org}/billing/spend`
 
-**Set the spend limit and alerts (owner)** · operationId `setSpend` · **planned**
+**Set the spend limit and alerts (owner)** · operationId `setSpend` · live
 
 402 on a plan with no paid usage (Hobby).
 
@@ -3045,7 +3045,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/billing/spend' \
 
 ### `GET /api/v1/orgs/{org}/invoices`
 
-**Invoices, newest first (admin)** · operationId `listInvoices` · **planned**
+**Invoices, newest first (admin)** · operationId `listInvoices` · live
 
 **Answer** `200`
 
@@ -3058,7 +3058,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/invoices' \
 
 ### `GET /api/v1/orgs/{org}/invoices/{invoice_id}/pdf`
 
-**An invoice as a PDF (admin)** · operationId `getInvoicePdf` · **planned**
+**An invoice as a PDF (admin)** · operationId `getInvoicePdf` · live
 
 **Answer** `200` the PDF
 
@@ -3073,7 +3073,7 @@ Signed HTTP callbacks for organization events.
 
 ### `GET /api/v1/orgs/{org}/webhooks`
 
-**Webhooks of the organization (admin)** · operationId `listWebhooks` · **planned**
+**Webhooks of the organization (admin)** · operationId `listWebhooks` · live
 
 **Answer** `200`
 
@@ -3086,7 +3086,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/webhooks' \
 
 ### `POST /api/v1/orgs/{org}/webhooks`
 
-**Create a webhook (admin)** · operationId `createWebhook` · **planned**
+**Create a webhook (admin)** · operationId `createWebhook` · live
 
 `url` must be https. Returns the signing secret once; each delivery carries `X-Transform-Signature: sha256=<hmac of the body>`. At most 10 per organization (409).
 
@@ -3107,7 +3107,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/webhooks' \
 
 ### `PATCH /api/v1/orgs/{org}/webhooks/{webhook_id}`
 
-**Turn a webhook on or off, or change what it listens to (admin)** · operationId `updateWebhook` · **planned**
+**Turn a webhook on or off, or change what it listens to (admin)** · operationId `updateWebhook` · live
 
 **Body**
 
@@ -3126,7 +3126,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/webhooks/<webhook_id>'
 
 ### `DELETE /api/v1/orgs/{org}/webhooks/{webhook_id}`
 
-**Delete a webhook (admin)** · operationId `deleteWebhook` · **planned**
+**Delete a webhook (admin)** · operationId `deleteWebhook` · live
 
 **Answer** `204` done
 
@@ -3137,7 +3137,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/webhooks/<webhook_id>
 
 ### `POST /api/v1/orgs/{org}/webhooks/{webhook_id}/test`
 
-**Send a ping and record the delivery (admin)** · operationId `testWebhook` · **planned**
+**Send a ping and record the delivery (admin)** · operationId `testWebhook` · live
 
 **Answer** `201`
 
@@ -3150,7 +3150,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/webhooks/<webhook_id>/t
 
 ### `GET /api/v1/orgs/{org}/webhooks/{webhook_id}/deliveries`
 
-**The last 10 deliveries (admin)** · operationId `listWebhookDeliveries` · **planned**
+**The last 10 deliveries (admin)** · operationId `listWebhookDeliveries` · live
 
 **Answer** `200`
 
@@ -3167,7 +3167,7 @@ Password or members-only access to non-production deployments.
 
 ### `GET /api/v1/orgs/{org}/protection`
 
-**Protection of non-production deployments (admin)** · operationId `getProtection` · **planned**
+**Protection of non-production deployments (admin)** · operationId `getProtection` · live
 
 **Answer** `200`
 
@@ -3180,7 +3180,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/protection' \
 
 ### `PUT /api/v1/orgs/{org}/protection`
 
-**Protect non-production deployments (owner)** · operationId `setProtection` · **planned**
+**Protect non-production deployments (owner)** · operationId `setProtection` · live
 
 `members` asks visitors to sign in as a member; `password` asks for a shared password (8 to 64 characters; send it when switching to `password` and when changing it). 402 on a plan without deployment protection.
 
@@ -3201,7 +3201,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/protection' \
 
 ### `GET /api/v1/orgs/{org}/projects/{project_id}/protection`
 
-**A project's protection, or that it follows the organization (admin)** · operationId `getProjectProtection` · **planned**
+**A project's protection, or that it follows the organization (admin)** · operationId `getProjectProtection` · live
 
 **Answer** `200`
 
@@ -3214,7 +3214,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/pr
 
 ### `PUT /api/v1/orgs/{org}/projects/{project_id}/protection`
 
-**Override protection for one project (admin)** · operationId `setProjectProtection` · **planned**
+**Override protection for one project (admin)** · operationId `setProjectProtection` · live
 
 `inherit` follows the organization.
 
@@ -3231,6 +3231,27 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/pr
   -H "Authorization: Bearer $TRANSFORM_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"mode":"inherit"}'
+```
+
+### `POST /api/v1/orgs/{org}/projects/{project_id}/protection/links`
+
+**A link that lets one person open a protected deployment without signing in (developer)** · operationId `createProtectionLink` · live
+
+Not called by the dashboard; the CLI's `transform protection link` mints links. `host` is one of the project's non-production hostnames. The link is good until `expires_at` (`hours`, 1 to 720, default 24). Turning shareable links off revokes every link; turning them back on does not bring old links back. 409 when the deployment is not protected or links are off; 402 on a plan without deployment protection.
+
+**Body**
+
+Schema: [ProtectionLinkInput](#schema-protectionlinkinput)
+
+**Answer** `201`
+
+Schema: [ProtectionLink](#schema-protectionlink)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/protection/links' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"host":"string"}'
 ```
 
 ## Control-plane work by area
@@ -5245,6 +5266,22 @@ Type: `deploy.started` \| `deploy.succeeded` \| `deploy.failed` \| `instance.res
 |---|---|---|---|
 | `mode` | `inherit` \| `off` \| `members` \| `password` | yes |  |
 | `password` | string |  |  |
+
+<a id="schema-protectionlinkinput"></a>
+### ProtectionLinkInput
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `host` | string | yes |  |
+| `hours` | integer |  |  |
+
+<a id="schema-protectionlink"></a>
+### ProtectionLink
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `url` | string | yes |  |
+| `expires_at` | string (date-time) | yes |  |
 
 <a id="schema-blobobject"></a>
 ### BlobObject

@@ -12,7 +12,7 @@ import (
 )
 
 const getOrgPlan = `-- name: GetOrgPlan :one
-select p.id, p.name, p.rank, p.limits, p.created_at from plans p join orgs o on o.plan_id = p.id where o.id = $1
+select p.id, p.name, p.rank, p.limits, p.created_at, p.price_cents, p.annual_price_cents from plans p join orgs o on o.plan_id = p.id where o.id = $1
 `
 
 func (q *Queries) GetOrgPlan(ctx context.Context, id uuid.UUID) (Plan, error) {
@@ -24,12 +24,14 @@ func (q *Queries) GetOrgPlan(ctx context.Context, id uuid.UUID) (Plan, error) {
 		&i.Rank,
 		&i.Limits,
 		&i.CreatedAt,
+		&i.PriceCents,
+		&i.AnnualPriceCents,
 	)
 	return i, err
 }
 
 const getPlan = `-- name: GetPlan :one
-select id, name, rank, limits, created_at from plans where id = $1
+select id, name, rank, limits, created_at, price_cents, annual_price_cents from plans where id = $1
 `
 
 func (q *Queries) GetPlan(ctx context.Context, id string) (Plan, error) {
@@ -41,12 +43,14 @@ func (q *Queries) GetPlan(ctx context.Context, id string) (Plan, error) {
 		&i.Rank,
 		&i.Limits,
 		&i.CreatedAt,
+		&i.PriceCents,
+		&i.AnnualPriceCents,
 	)
 	return i, err
 }
 
 const listPlans = `-- name: ListPlans :many
-select id, name, rank, limits, created_at from plans order by rank
+select id, name, rank, limits, created_at, price_cents, annual_price_cents from plans order by rank
 `
 
 func (q *Queries) ListPlans(ctx context.Context) ([]Plan, error) {
@@ -64,6 +68,8 @@ func (q *Queries) ListPlans(ctx context.Context) ([]Plan, error) {
 			&i.Rank,
 			&i.Limits,
 			&i.CreatedAt,
+			&i.PriceCents,
+			&i.AnnualPriceCents,
 		); err != nil {
 			return nil, err
 		}

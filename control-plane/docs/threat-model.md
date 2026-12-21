@@ -154,6 +154,43 @@ A shell is remote code execution as the service's user, by design. It is the mos
 - Reads are always scoped by organization (and service environment) in the SQL, never filtered after the fact; a grouping dimension is chosen from a fixed list, never interpolated from the request.
 - **Residual:** a compromised router can write records for any existing service environment (they show in that tenant's observability and analytics) until its token is revoked; the tenant's billing and limits do not depend on them.
 
+### 5.12b Billing
+- **Card data** never reaches the control plane or the dashboard: with an external provider the browser is sent to the provider's
+  hosted pages, and only the brand, last four digits and expiry come back.
+- **The provider's webhook** (`POST /webhooks/billing`) is believed only with a valid HMAC-SHA256 signature over the exact body
+  under `CP_BILLING_WEBHOOK_SECRET` (compared in constant time); without the secret nothing is accepted, and a bad signature counts
+  against the `auth_fail` limit. A valid event can move a team between plans: the secret is as sensitive as the provider's account.
+- **Who:** billing details and invoices are for admins, changing them (checkout, cancel, the spend limit) for owners.
+- *Residual:* with the manual provider, plans are changed by owners without payment; the operator must reconcile the open invoices.
+
+### 5.12c Outgoing webhooks
+- **Server-side request forgery.** A team chooses the address the control plane posts to. Registration takes https only and
+  refuses address literals and names (`localhost`, `*.internal`) on private networks; every delivery checks each address it
+  dials after resolution (so DNS rebinding cannot pass), dials directly rather than through a proxy that would hide the
+  destination, follows no redirect, reads at most 64 KiB of the answer and records only its status. `CP_WEBHOOK_ALLOW_PRIVATE`
+  turns the check off and is for platforms whose receivers are on their own network.
+- **Signing secrets** are random (`whsec_` and 32 characters), shown once, sealed with the team's data key and bound to the
+  webhook's id; the API shows the last four characters only. A receiver verifies the HMAC over the exact body; the body has
+  the delivery id and time so it can refuse replays.
+- **What leaves:** ids, names and short messages of the team's own events, never secrets. Addresses may carry a token in their
+  query, so the audit log and the operator log name the host only, and delivery errors never include the address.
+- **Load:** 10 webhooks a team, 8 deliveries in flight, 10 s each, five attempts in all.
+
+### 5.12d Deployment protection
+- **What it is:** access control for previews, not for production and not for data the service itself must protect. A
+  service that holds secrets still needs its own authentication.
+- **Forgery:** every token (cookie, members request and answer, link) is an HMAC under a key derived per purpose from the
+  platform's edge key and bound to one hostname and an expiry; a token for one host or purpose is refused for another.
+  The edge key is in the database: anyone who can read `platform_keys` can admit themselves to every protected preview.
+- **Passwords:** argon2id (19 MiB, 2 passes) at rest; checked by the routers, which limit guesses per client and hostname.
+  A cookie carries a tag of the hash that admitted it, so changing the password ends every session it opened.
+- **Members:** the api checks the dashboard session and the membership of the team named in the router's signed request,
+  then sends the browser only to the hostname that request named. Removing a member does not end a cookie already
+  given (at most 12 hours).
+- **Links:** bearer secrets; anyone holding one gets in until it expires. Turning links off revokes all of them, and turning
+  them back on uses a new key. The link parameter is removed by a redirect so it does not stay in the address bar.
+- **The service never sees** the protection cookie: the router removes it before forwarding.
+
 ### 5.13 Denial of service and abuse
 - **Request rates** (`internal/ratelimit`; per process, or shared by every api replica through Redis when `CP_REDIS_URL` is set): `anon` (sign-in, token endpoint, hooks; per address), `api` (per user), `heavy` (deploys, imports, shell tickets, settings, domains; per user), `auth_fail` (per address). A refused request is `429` with `Retry-After`, and counted in `cp_rate_limited_total{class}`.
 - **Quotas by plan:** services, instances, instance types, disk size, concurrent builds, **builds per day** and **custom domains**, with the platform-wide caps `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS`, and a build concurrency per organization so one tenant cannot hold every worker.

@@ -48,6 +48,7 @@ in a repository:
   deployment <id>          one deployment: where it ran and what happened
   cancel <deployment-id>   stop a deployment that has not finished
   pushes                   the push timeline, with what was decided for every service
+  protection link <host>   a link that lets one person open a protected preview without signing in (--hours, default 24)
 
 organization:
   plan                     what your organization's plan includes (--all compares plans)
@@ -155,6 +156,8 @@ func (e *Env) Run(args []string) int {
 		return e.sizeCmd(rest)
 	case "disk":
 		return e.diskCmd(rest)
+	case "protection":
+		return e.protectionCmd(rest)
 	default:
 		_, _ = fmt.Fprintf(stderr, "transform: unknown command %q\n\n%s", args[0], usage)
 		return ExitUsage

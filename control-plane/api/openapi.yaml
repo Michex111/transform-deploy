@@ -2971,8 +2971,7 @@ paths:
   /api/v1/orgs/{org}/billing:
     get:
       operationId: getBilling
-      tags: [billing, planned]
-      x-status: planned
+      tags: [billing]
       x-min-role: admin
       summary: The plan, price, renewal, payment method and billing email (admin)
       parameters:
@@ -2986,8 +2985,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     patch:
       operationId: updateBilling
-      tags: [billing, planned]
-      x-status: planned
+      tags: [billing]
       x-min-role: owner
       summary: Change the billing email (owner)
       parameters:
@@ -3007,8 +3005,7 @@ paths:
   /api/v1/orgs/{org}/billing/checkout:
     post:
       operationId: startCheckout
-      tags: [billing, planned]
-      x-status: planned
+      tags: [billing]
       x-min-role: owner
       summary: Start a paid plan (owner)
       description: |
@@ -3030,8 +3027,7 @@ paths:
   /api/v1/orgs/{org}/billing/portal:
     post:
       operationId: openBillingPortal
-      tags: [billing, planned]
-      x-status: planned
+      tags: [billing]
       x-min-role: owner
       summary: Open the provider's page for the card and invoices (owner)
       parameters:
@@ -3046,8 +3042,7 @@ paths:
   /api/v1/orgs/{org}/billing/cancel:
     post:
       operationId: cancelSubscription
-      tags: [billing, planned]
-      x-status: planned
+      tags: [billing]
       x-min-role: owner
       summary: Go back to Hobby (owner)
       description: |
@@ -3064,8 +3059,7 @@ paths:
   /api/v1/orgs/{org}/billing/spend:
     get:
       operationId: getSpend
-      tags: [billing, planned]
-      x-status: planned
+      tags: [billing]
       x-min-role: admin
       summary: Spend limit and alert thresholds (admin)
       parameters:
@@ -3079,8 +3073,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     put:
       operationId: setSpend
-      tags: [billing, planned]
-      x-status: planned
+      tags: [billing]
       x-min-role: owner
       summary: Set the spend limit and alerts (owner)
       description: |
@@ -3102,8 +3095,7 @@ paths:
   /api/v1/orgs/{org}/invoices:
     get:
       operationId: listInvoices
-      tags: [billing, planned]
-      x-status: planned
+      tags: [billing]
       x-min-role: admin
       summary: Invoices, newest first (admin)
       parameters:
@@ -3118,8 +3110,7 @@ paths:
   /api/v1/orgs/{org}/invoices/{invoice_id}/pdf:
     get:
       operationId: getInvoicePdf
-      tags: [billing, planned]
-      x-status: planned
+      tags: [billing]
       x-min-role: admin
       summary: An invoice as a PDF (admin)
       parameters:
@@ -3134,8 +3125,7 @@ paths:
   /api/v1/orgs/{org}/webhooks:
     get:
       operationId: listWebhooks
-      tags: [webhooks, planned]
-      x-status: planned
+      tags: [webhooks]
       x-min-role: admin
       summary: Webhooks of the organization (admin)
       parameters:
@@ -3149,8 +3139,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     post:
       operationId: createWebhook
-      tags: [webhooks, planned]
-      x-status: planned
+      tags: [webhooks]
       x-min-role: admin
       summary: Create a webhook (admin)
       description: |
@@ -3172,8 +3161,7 @@ paths:
   /api/v1/orgs/{org}/webhooks/{webhook_id}:
     patch:
       operationId: updateWebhook
-      tags: [webhooks, planned]
-      x-status: planned
+      tags: [webhooks]
       x-min-role: admin
       summary: Turn a webhook on or off, or change what it listens to (admin)
       parameters:
@@ -3196,8 +3184,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     delete:
       operationId: deleteWebhook
-      tags: [webhooks, planned]
-      x-status: planned
+      tags: [webhooks]
       x-min-role: admin
       summary: Delete a webhook (admin)
       parameters:
@@ -3212,8 +3199,7 @@ paths:
   /api/v1/orgs/{org}/webhooks/{webhook_id}/test:
     post:
       operationId: testWebhook
-      tags: [webhooks, planned]
-      x-status: planned
+      tags: [webhooks]
       x-min-role: admin
       summary: Send a ping and record the delivery (admin)
       parameters:
@@ -3232,8 +3218,7 @@ paths:
   /api/v1/orgs/{org}/webhooks/{webhook_id}/deliveries:
     get:
       operationId: listWebhookDeliveries
-      tags: [webhooks, planned]
-      x-status: planned
+      tags: [webhooks]
       x-min-role: admin
       summary: The last 10 deliveries (admin)
       parameters:
@@ -3252,8 +3237,7 @@ paths:
   /api/v1/orgs/{org}/protection:
     get:
       operationId: getProtection
-      tags: [protection, planned]
-      x-status: planned
+      tags: [protection]
       x-min-role: admin
       summary: Protection of non-production deployments (admin)
       parameters:
@@ -3267,8 +3251,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     put:
       operationId: setProtection
-      tags: [protection, planned]
-      x-status: planned
+      tags: [protection]
       x-min-role: owner
       summary: Protect non-production deployments (owner)
       description: |
@@ -3290,8 +3273,7 @@ paths:
   /api/v1/orgs/{org}/projects/{project_id}/protection:
     get:
       operationId: getProjectProtection
-      tags: [protection, planned]
-      x-status: planned
+      tags: [protection]
       x-min-role: admin
       summary: A project's protection, or that it follows the organization (admin)
       parameters:
@@ -3309,8 +3291,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     put:
       operationId: setProjectProtection
-      tags: [protection, planned]
-      x-status: planned
+      tags: [protection]
       x-min-role: admin
       summary: Override protection for one project (admin)
       description: |
@@ -3332,6 +3313,35 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ProjectProtection" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/protection/links:
+    post:
+      operationId: createProtectionLink
+      tags: [protection]
+      x-min-role: developer
+      summary: A link that lets one person open a protected deployment without signing in (developer)
+      description: |
+        Not called by the dashboard; the CLI's `transform protection link` mints links. `host` is one of the project's
+        non-production hostnames. The link is good until `expires_at` (`hours`, 1 to 720, default 24). Turning shareable
+        links off revokes every link; turning them back on does not bring old links back. 409 when the deployment is
+        not protected or links are off; 402 on a plan without deployment protection.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProtectionLinkInput" }
+      responses:
+        "201":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionLink" }
         default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/projects/{project_id}/delete:
     post:
@@ -7677,6 +7687,18 @@ components:
       properties:
         mode: { type: string, enum: [inherit, off, members, password] }
         password: { type: string, minLength: 8, maxLength: 64 }
+    ProtectionLinkInput:
+      type: object
+      required: [host]
+      properties:
+        host: { type: string, maxLength: 253 }
+        hours: { type: integer, minimum: 1, maximum: 720 }
+    ProtectionLink:
+      type: object
+      required: [url, expires_at]
+      properties:
+        url: { type: string }
+        expires_at: { type: string, format: date-time }
     BlobObject:
       type: object
       required:

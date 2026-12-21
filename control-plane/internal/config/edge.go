@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -62,6 +63,9 @@ type Edge struct {
 	// writes the client's country, autonomous system number and its name (CP_EDGE_GEO_COUNTRY_HEADER, ...). They are read
 	// only with CP_EDGE_TRUST_FORWARDED; without them every country is unknown.
 	GeoCountryHeader, GeoASNHeader, GeoASNameHeader string
+	// APIOrigin is the control plane's public origin (scheme://host), where the router sends visitors of a
+	// members-only deployment to sign in (CP_EDGE_API_ORIGIN). Without it members-only deployments cannot be opened.
+	APIOrigin string
 }
 
 // Enabled reports whether platform names are on.
@@ -96,6 +100,7 @@ func (r *reader) loadEdge() Edge {
 		GeoCountryHeader: r.str("CP_EDGE_GEO_COUNTRY_HEADER", ""),
 		GeoASNHeader:     r.str("CP_EDGE_GEO_ASN_HEADER", ""),
 		GeoASNameHeader:  r.str("CP_EDGE_GEO_AS_NAME_HEADER", ""),
+		APIOrigin:        strings.TrimRight(r.str("CP_EDGE_API_ORIGIN", ""), "/"),
 	}
 	if e.CNAMETarget == "" && e.Domain != "" {
 		e.CNAMETarget = "edge." + e.Domain
@@ -118,6 +123,11 @@ func (e Edge) validateDomain() []error {
 	if e.MetricsFlush > time.Minute {
 		// The control plane counts a router as alive for 90 seconds after its last report.
 		errs = append(errs, errors.New("CP_EDGE_METRICS_FLUSH must be at most 1m: the control plane counts a router that is silent for longer as gone"))
+	}
+	if e.APIOrigin != "" {
+		if u, err := url.Parse(e.APIOrigin); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || (u.Path != "" && u.Path != "/") {
+			errs = append(errs, errors.New("CP_EDGE_API_ORIGIN must be an origin like https://app.example.com"))
+		}
 	}
 	if e.Domain == "" {
 		return errs

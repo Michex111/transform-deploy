@@ -169,8 +169,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		x.Kind = "suspended"
 		w.Header().Set("Retry-After", "300")
 		msg := "this service is suspended"
-		if x.Route.OrgSuspended {
+		switch {
+		case x.Route.OrgSuspended:
 			msg = "this site is unavailable" // the platform, not the owner, stopped it
+		case x.Route.SpendPaused:
+			msg = "this site is paused: its team reached its spend limit"
 		}
 		http.Error(rec, msg, http.StatusServiceUnavailable)
 	default:

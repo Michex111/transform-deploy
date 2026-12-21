@@ -12,8 +12,9 @@ select dom.hostname,
        s.type      as service_type,
        t.host_ip   as upstream_ip,
        t.port      as upstream_port,
-       (se.suspended_at is not null or o.suspended_at is not null)::bool as suspended,
+       (se.suspended_at is not null or o.suspended_at is not null or ba.paused_at is not null)::bool as suspended,
        (o.suspended_at is not null)::bool as org_suspended,
+       (ba.paused_at is not null)::bool as spend_paused,
        coalesce((p.limits ->> 'edge_requests_per_sec')::integer, 0)::integer as org_rate,
        se.project_id,
        e.name      as environment_name,
@@ -25,12 +26,13 @@ join environments e on e.id = se.environment_id
 join projects pr on pr.id = se.project_id
 join orgs o on o.id = dom.org_id
 left join plans p on p.id = o.plan_id
+left join billing_accounts ba on ba.org_id = o.id
 join deployment_targets t on t.deployment_id = se.current_deployment_id
 where dom.verified_at is not null
   and se.deleted_at is null
   and se.current_deployment_id is not null
-  and (s.type = 'static' or se.suspended_at is not null or o.suspended_at is not null or (t.host_ip is not null and t.port is not null))
-  and (t.draining_at is null or se.suspended_at is not null or o.suspended_at is not null or s.type = 'static')
+  and (s.type = 'static' or se.suspended_at is not null or o.suspended_at is not null or ba.paused_at is not null or (t.host_ip is not null and t.port is not null))
+  and (t.draining_at is null or se.suspended_at is not null or o.suspended_at is not null or ba.paused_at is not null or s.type = 'static')
 order by dom.hostname, t.instance;
 
 -- name: GetPlatformDomain :one

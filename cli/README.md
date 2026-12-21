@@ -35,6 +35,7 @@ transform deploy api              # deploy only the api service; the others are 
 transform deploy --sha 3fa9c1e    # an older commit that is in the branch's history (not one from another branch)
 transform deploy-hooks create ci  # an address that deploys production when called; shown once, keep it secret
 transform deploy-hooks            # the hooks (never their addresses); revoke <name> --yes stops one for good
+transform protection link api-staging-acme.apps.example.com --hours 48  # lets one person open a protected preview
 transform deploys api             # recent deployments
 transform rollback api            # back to the last good build (--to <deployment id>)
 transform logs api -f             # running output; --build for the latest build's log

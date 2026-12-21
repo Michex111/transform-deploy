@@ -1096,6 +1096,23 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   `member.added`/`member.removed` emitted to the webhook outbox, CLI `login --token`. E-mail and Google sign-in methods are
   transform-identity's: listed from the account's e-mail and linked at the identity site.
 
+- **Phase 30: DONE.** `internal/billing` (`Provider` with `Manual` and `External`, webhook signatures, `Rates`, invoice PDF),
+  `handlers_billing.go` (9 operations), `POST /webhooks/billing`, migration 00031 (prices on plans, `billing_accounts`, `invoices`,
+  `usage_alerts`), tasks `billing-spend` (period, alerts, pause and lift) and `usage-threshold` (80% of services, domains, builds a
+  day), spend pause at the edge (`Route.SpendPaused`, 503).
+
+- **Phase 31: DONE.** Migration 00032 (`webhooks`, `webhook_deliveries`), `handlers_webhooks.go` (6 operations; secrets sealed
+  with the vault, 10 a team, 422 and 409 with the dashboard's sentences), `webhook_tasks.go` (`webhook-dispatch`: outbox to
+  deliveries and mail per preferences for `deploy.failed` and `alert.fired`, sends with backoff 1m/5m/30m/2h; `webhook-prune`),
+  `internal/webhooks/deliver.go` (envelope, HMAC, the public-address dial guard, no proxy or redirects), `CP_WEBHOOK_*`.
+
+- **Phase 32: DONE.** Migration 00033 (`platform_keys`, `org_protection`, `project_protection`, route notifications),
+  `internal/protection` (argon2id, purpose-bound HMAC tokens, `Policy.Admits`), `handlers_protection.go` (4 operations plus
+  `createProtectionLink`, and `GET /protection/authorize` for the members round trip), the router's `ProtectionSource` and
+  `ProtectionStage` (password form, members redirect and callback, links, cookie removed before the service),
+  `CP_EDGE_API_ORIGIN`, CLI `transform protection link`. D13 as built: the api mints links (the CLI asks it), because
+  only the api and the routers hold the key.
+
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
   `../cli` when touched; `cargo clippy --all-targets -- -D warnings && cargo test` in `../host-agent` when touched;

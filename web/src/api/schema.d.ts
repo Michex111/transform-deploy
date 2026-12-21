@@ -2194,6 +2194,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org}/projects/{project_id}/protection/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A link that lets one person open a protected deployment without signing in (developer)
+         * @description Not called by the dashboard; the CLI's `transform protection link` mints links. `host` is one of the project's
+         *     non-production hostnames. The link is good until `expires_at` (`hours`, 1 to 720, default 24). Turning shareable
+         *     links off revokes every link; turning them back on does not bring old links back. 409 when the deployment is
+         *     not protected or links are off; 402 on a plan without deployment protection.
+         */
+        post: operations["createProtectionLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org}/projects/{project_id}/delete": {
         parameters: {
             query?: never;
@@ -4679,6 +4702,15 @@ export interface components {
             /** @enum {string} */
             mode: "inherit" | "off" | "members" | "password";
             password?: string;
+        };
+        ProtectionLinkInput: {
+            host: string;
+            hours?: number;
+        };
+        ProtectionLink: {
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
         };
         BlobObject: {
             pathname: string;
@@ -8760,6 +8792,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectProtection"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createProtectionLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProtectionLinkInput"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectionLink"];
                 };
             };
             default: components["responses"]["Problem"];

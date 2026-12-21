@@ -18,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +31,7 @@ import (
 	pb "transform-deploy/control-plane/gen/deployer/v1"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/edge"
+	"transform-deploy/control-plane/internal/protection"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
 )
@@ -771,5 +773,67 @@ func TestAreaConfigurationIsLoadedWithTheRoutesAndAFailureKeepsTheOldTable(t *te
 	}
 	if e.srv.Loader.Table() != before {
 		t.Fatal("the table changed although an area could not be read")
+	}
+}
+
+// A team paused for reaching its spend limit has its sites answer 503 with why, until the pause is lifted.
+func TestAPausedTeamsSitesSayWhy(t *testing.T) {
+	w := newWorld(t, withEnv("CP_EDGE_DOMAIN", platformDomain))
+	h := w.addHost("host-1", capacity(8, 16384))
+	_, name := w.deployAPI(h, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(rw, "up") }))
+	e := w.startEdge()
+	e.waitServes(name, 200)
+	if _, err := w.app.Store.Pool.Exec(context.Background(), `insert into billing_accounts (org_id, paused_at) values ($1, now())`, w.org.ID); err != nil {
+		t.Fatal(err)
+	}
+	body := e.waitServes(name, 503)
+	if !strings.Contains(body, "reached its spend limit") {
+		t.Fatalf("%q", body)
+	}
+	if _, err := w.app.Store.Pool.Exec(context.Background(), `update billing_accounts set paused_at = null where org_id = $1`, w.org.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.waitServes(name, 200)
+}
+
+// A non-production deployment protected by its team's password asks for it at the router, which reads the policy from
+// the database like every other route change; the right password lets the visitor through to the service.
+func TestTheRouterAsksForAProtectedDeploymentsPassword(t *testing.T) {
+	w := newWorld(t, withEnv("CP_EDGE_DOMAIN", platformDomain))
+	h := w.addHost("host-1", capacity(8, 16384))
+	_, name := w.deployAPI(h, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(rw, "up") }))
+	e := w.startEdge()
+	e.waitServes(name, 200)
+	ctx := context.Background()
+	hash, err := protection.HashPassword("let me in please")
+	must(t, err)
+	// Production is never protected: moving the project's default branch makes this deployment a preview.
+	_, err = w.app.Store.Pool.Exec(ctx, `insert into org_protection (org_id, mode, password_hash, link_key) values ($1, 'password', $2, $3)`,
+		w.org.ID, hash, protection.NewLinkKey())
+	must(t, err)
+	e.waitReloaded(time.Now())
+	if resp, _ := e.get(name, "/"); resp.StatusCode != 200 {
+		t.Fatalf("production was protected: %d", resp.StatusCode)
+	}
+	_, err = w.app.Store.Pool.Exec(ctx, `update projects set default_branch = 'not-this-one' where org_id = $1`, w.org.ID)
+	must(t, err)
+	_, err = w.app.Store.Pool.Exec(ctx, `update org_protection set updated_at = now() where org_id = $1`, w.org.ID) // pokes the routers
+	must(t, err)
+	if body := e.waitServes(name, 401); !strings.Contains(body, "Password required") {
+		t.Fatalf("%q", body)
+	}
+	form := strings.NewReader(url.Values{"password": {"let me in please"}, "back": {"/"}}.Encode())
+	req, _ := http.NewRequestWithContext(ctx, "POST", e.url+protection.PathPrefix, form)
+	req.Host = name
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := (&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
+	must(t, err)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther || len(resp.Cookies()) != 1 {
+		t.Fatalf("password: %d %v", resp.StatusCode, resp.Header)
+	}
+	c := resp.Cookies()[0]
+	if got, body := e.get(name, "/", "Cookie", c.Name+"="+c.Value); got.StatusCode != 200 || body != "up" {
+		t.Fatalf("with the cookie: %d %q", got.StatusCode, body)
 	}
 }

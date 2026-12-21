@@ -31,6 +31,7 @@ import (
 	"transform-deploy/control-plane/internal/opsmetrics"
 	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/pki"
+	"transform-deploy/control-plane/internal/protection"
 	"transform-deploy/control-plane/internal/registry"
 	"transform-deploy/control-plane/internal/requestlog"
 	"transform-deploy/control-plane/internal/retention"
@@ -197,6 +198,12 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	}
 	app.Background = &background.Runner{Pool: st.Pool, Log: log}
 	apiServer.Background = app.Background
+	apiServer.Billing = cfg.Billing.ProviderImpl()
+	apiServer.RegisterBillingTasks(app.Background)
+	apiServer.RegisterWebhookTasks(app.Background)
+	// A payment provider says a checkout completed or a subscription ended; the body is signed (CP_BILLING_WEBHOOK_SECRET).
+	mux.HandleFunc("POST /webhooks/billing", apiServer.BillingWebhook)
+	mux.HandleFunc("GET "+protection.AuthorizePath, apiServer.ProtectionAuthorize)
 	app.RequestLog = requestlog.New(st.Pool)
 	apiServer.RequestLog = app.RequestLog
 	app.Background.Add(background.Task{Name: "request-log", Every: 15 * time.Minute, Run: func(ctx context.Context) error {
