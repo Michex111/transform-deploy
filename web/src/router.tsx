@@ -62,9 +62,10 @@ import { ProjectHooksPage } from "@/features/project/settings-hooks";
 import { ProjectsPage } from "@/features/projects/projects";
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
-const authSearch = (s: Record<string, unknown>): { return_to?: string } => {
+const authSearch = (s: Record<string, unknown>): { return_to?: string; github_error?: string } => {
   const r = str(s.return_to);
-  return r?.startsWith("/") ? { return_to: r } : {};
+  const g = str(s.github_error);
+  return { ...(r?.startsWith("/") && { return_to: r }), ...(g && /^[a-z_]{1,32}$/.test(g) && { github_error: g }) };
 };
 const logsSearch = (s: Record<string, unknown>): LogSearch => {
   const out: LogSearch = {};
@@ -113,13 +114,18 @@ const marketing = createRoute({ getParentRoute: () => root, id: "marketing", com
 const landing = createRoute({
   getParentRoute: () => marketing,
   path: "/",
-  beforeLoad: async ({ context }) => {
+  validateSearch: (s: Record<string, unknown>): { github_error?: string } => ({ ...(authSearch(s).github_error && { github_error: authSearch(s).github_error }) }),
+  beforeLoad: async ({ context, search }) => {
     try {
       const me = await context.qc.ensureQueryData(meQuery);
       const first = me.orgs.find((m) => m.org.slug === me.default_org)?.org.slug ?? me.orgs[0]?.org.slug;
       if (first) throw redirect({ to: "/$org", params: { org: first } });
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return; // signed out: show the home page
+      if (e instanceof ApiError && e.status === 401) {
+        // The control plane sends a failed GitHub sign-in back here with ?github_error=<code>; show it on the sign-in page.
+        if (search.github_error) throw redirect({ to: "/login", search: { github_error: search.github_error } });
+        return; // signed out: show the home page
+      }
       throw e;
     }
   },
