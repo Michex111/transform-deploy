@@ -17,8 +17,8 @@ export function CommandMenu({ open, onOpenChange, entries }: { open: boolean; on
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Content className="fixed left-1/2 top-[18vh] z-50 w-[min(480px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-lg bg-surface shadow-popover outline-none">
+        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/40" />
+        <Dialog.Content className="td-dialog fixed left-1/2 top-[18vh] z-50 w-[min(480px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-lg bg-surface shadow-popover outline-none">
           <VisuallyHidden.Root>
             <Dialog.Title>Find</Dialog.Title>
             <Dialog.Description>Jump to a page or project</Dialog.Description>

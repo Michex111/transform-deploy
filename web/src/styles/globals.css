@@ -50,5 +50,130 @@ html {
 }
 body { margin: 0; font-size: 14px; line-height: 20px; }
 .num { font-variant-numeric: tabular-nums; }
+* { scrollbar-width: thin; scrollbar-color: var(--ds-gray-500) transparent; }
 :focus-visible { outline: 2px solid var(--ds-blue-700); outline-offset: 2px; }
 input:focus-visible { outline: none; } /* fields draw their own focus ring on the wrapper */
+
+/*
+ * Overlay motion (PLAN §3.2). Radix keeps an element mounted while its closing animation runs, so each overlay has an
+ * enter animation on data-state=open and an exit on data-state=closed. Under prefers-reduced-motion there are none, and
+ * Radix unmounts at once.
+ */
+:root {
+  --td-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --td-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --td-ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes td-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes td-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes td-pop-in { from { opacity: 0; transform: translateY(-2px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes td-pop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-2px) scale(0.96); } }
+@keyframes td-zoom-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes td-zoom-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.98); } }
+@keyframes td-slide-in-right { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes td-slide-out-right { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes td-slide-in-left { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes td-slide-out-left { from { transform: none; } to { transform: translateX(-100%); } }
+
+.td-overlay[data-state="open"] { animation: td-fade-in 150ms var(--td-ease); }
+.td-overlay[data-state="closed"] { animation: td-fade-out 150ms var(--td-ease) forwards; }
+.td-pop { transform-origin: var(--radix-popper-transform-origin, top); }
+.td-pop[data-state="open"] { animation: td-pop-in 150ms var(--td-ease); }
+.td-pop[data-state="closed"] { animation: td-pop-out 100ms var(--td-ease) forwards; }
+.td-tip[data-state="delayed-open"], .td-tip[data-state="instant-open"] { animation: td-fade-in 100ms var(--td-ease); }
+.td-tip[data-state="closed"] { animation: td-fade-out 75ms var(--td-ease) forwards; }
+.td-dialog[data-state="open"] { animation: td-zoom-in 200ms var(--td-ease-out); }
+.td-dialog[data-state="closed"] { animation: td-zoom-out 150ms var(--td-ease) forwards; }
+.td-sheet[data-state="open"] { animation: td-slide-in-right 250ms var(--td-ease-sheet); }
+.td-sheet[data-state="closed"] { animation: td-slide-out-right 200ms var(--td-ease) forwards; }
+.td-sheet-left[data-state="open"] { animation: td-slide-in-left 250ms var(--td-ease-sheet); }
+.td-sheet-left[data-state="closed"] { animation: td-slide-out-left 200ms var(--td-ease) forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .td-overlay, .td-pop, .td-tip, .td-dialog, .td-sheet, .td-sheet-left { animation: none !important; }
+}
+
+/*
+ * Marketing pages (PLAN §3.3). Every animation here is CSS only and is switched off under prefers-reduced-motion, where the
+ * page shows its finished state (everything revealed, the wake visual awake, the terminal fully typed).
+ */
+:root { --mk-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+
+[data-reveal] { opacity: 0; transform: translateY(16px); transition: opacity 500ms var(--mk-ease), transform 500ms var(--mk-ease); transition-delay: var(--reveal-delay, 0ms); }
+[data-reveal][data-in="true"] { opacity: 1; transform: none; }
+
+/* Hero visual: a request wakes a sleeping server. Base state is "awake"; the loop only runs while on screen. */
+.wv-glow, .wv-led, .wv-chip { opacity: 1; }
+.wv-zzz, .wv-dot, .wv-ring { opacity: 0; }
+.wv-ring, .wv-chip, .wv-zzz { transform-box: fill-box; transform-origin: center; }
+@keyframes wv-glow { 0%, 48% { opacity: 0.15; } 53%, 86% { opacity: 1; } 96%, 100% { opacity: 0.15; } }
+@keyframes wv-dot { 0%, 49.9% { opacity: 0; transform: translateX(-190px); } 50% { opacity: 1; transform: translateX(-190px); } 55% { opacity: 1; transform: translateX(0); } 56%, 100% { opacity: 0; transform: translateX(0); } }
+@keyframes wv-ring { 0%, 54.9% { opacity: 0; transform: scale(1); } 55% { opacity: 0.6; transform: scale(1); } 67%, 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes wv-chip { 0%, 54.9% { opacity: 0; transform: scale(0.9); } 58%, 88% { opacity: 1; transform: none; } 94%, 100% { opacity: 0; transform: scale(0.98); } }
+@keyframes wv-zzz { 0% { opacity: 0; transform: translateY(0); } 8% { opacity: 0.9; } 20% { opacity: 0.9; } 24%, 25% { opacity: 0; transform: translateY(-22px); } 26% { opacity: 0; transform: translateY(0); } 33% { opacity: 0.9; } 44% { opacity: 0.9; } 48%, 100% { opacity: 0; transform: translateY(-22px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .wv[data-run="true"] .wv-glow, .wv[data-run="true"] .wv-led { animation: wv-glow 6s var(--td-ease-out) infinite; }
+  .wv[data-run="true"] .wv-dot { animation: wv-dot 6s linear infinite; }
+  .wv[data-run="true"] .wv-ring { animation: wv-ring 6s ease-out infinite; }
+  .wv[data-run="true"] .wv-chip { animation: wv-chip 6s var(--td-ease-out) infinite; }
+  .wv[data-run="true"] .wv-zzz { animation: wv-zzz 6s ease-in-out infinite; }
+}
+
+/* Logo marquee */
+@keyframes mk-marquee { to { transform: translateX(-50%); } }
+.mk-marquee { mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .mk-marquee-track { animation: mk-marquee 40s linear infinite; }
+  .mk-marquee:hover .mk-marquee-track { animation-play-state: paused; }
+}
+
+/* Wake timeline: dots fall in with a stagger, the line draws once */
+@keyframes mk-fall { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+@keyframes mk-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.mk-line { stroke-dasharray: 1; stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .tl[data-in="true"] .mk-dot { animation: mk-fall 400ms var(--mk-ease) backwards; animation-delay: var(--d, 0ms); }
+  .tl[data-in="true"] .mk-line { animation: mk-draw 1.2s ease-out backwards; }
+  .tl:not([data-in="true"]) .mk-dot { opacity: 0; }
+  .tl:not([data-in="true"]) .mk-line { stroke-dashoffset: 1; }
+}
+
+/* Comparison ticks draw in */
+@keyframes mk-tick { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.mk-tick { stroke-dasharray: 1; stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-in="true"] .mk-tick { animation: mk-tick 400ms ease-out backwards; animation-delay: var(--d, 0ms); }
+  [data-in="false"] .mk-tick { stroke-dashoffset: 1; }
+}
+
+/* Spotlight cards */
+.mk-card { position: relative; border-radius: 12px; box-shadow: 0 0 0 1px var(--ds-alpha-200); transition: box-shadow 150ms var(--td-ease); background: var(--ds-bg-100); }
+.mk-card:hover { box-shadow: 0 0 0 1px var(--ds-alpha-400); }
+.mk-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 150ms var(--td-ease); background: radial-gradient(400px at var(--x, 50%) var(--y, 50%), var(--ds-alpha-200), transparent 40%); }
+.mk-card:hover::before { opacity: 1; }
+
+/* Terminal caret and blink */
+@keyframes mk-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) { .mk-caret { animation: mk-blink 1s steps(1) infinite; } }
+
+/* Docs and changelog prose */
+.td-prose { font-size: 15px; line-height: 26px; color: var(--ds-gray-1000); }
+.td-prose > * + * { margin-top: 16px; }
+.td-prose h1 { font-size: 40px; line-height: 44px; letter-spacing: -2px; font-weight: 500; margin-bottom: 8px; }
+.td-prose h2 { font-size: 24px; line-height: 32px; letter-spacing: -0.96px; font-weight: 600; margin-top: 48px; scroll-margin-top: 88px; }
+.td-prose h3 { font-size: 18px; line-height: 28px; letter-spacing: -0.4px; font-weight: 600; margin-top: 32px; scroll-margin-top: 88px; }
+.td-prose p, .td-prose li { color: var(--ds-gray-1000); }
+.td-prose ul, .td-prose ol { padding-left: 22px; }
+.td-prose ul { list-style: disc; }
+.td-prose ol { list-style: decimal; }
+.td-prose li + li { margin-top: 6px; }
+.td-prose a { color: var(--ds-blue-900); text-decoration: none; }
+.td-prose a:hover { text-decoration: underline; }
+.td-prose code { font-family: var(--font-mono); font-size: 13px; background: var(--ds-alpha-100); border-radius: 4px; padding: 1px 5px; }
+.td-prose pre { background: var(--ds-bg-100); box-shadow: var(--ds-shadow-card); border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+.td-prose pre code { background: none; padding: 0; font-size: 13px; line-height: 20px; }
+.td-prose table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.td-prose th, .td-prose td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--ds-divider); }
+.td-prose th { color: var(--ds-gray-900); font-weight: 500; }
+.td-prose blockquote { border-left: 2px solid var(--ds-divider); padding-left: 16px; color: var(--ds-gray-900); }
+.td-prose hr { border: 0; border-top: 1px solid var(--ds-divider); }

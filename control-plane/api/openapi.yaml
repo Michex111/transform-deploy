@@ -28,6 +28,38 @@ tags:
   - name: builds
   - name: domains
     description: Hostnames services are served on
+  - name: events
+    description: The organization timeline, live and past
+  - name: planned
+    description: 'In the dashboard and mocked there; the Go server does not serve it yet. Excluded from code generation (see oapi-codegen.yaml). Remove this tag when it is built.'
+  - name: observability
+    description: 'Metric queries over the edge request log, notebooks and alerts'
+  - name: traces
+    description: 'OTLP traces and their search'
+  - name: firewall
+    description: 'Rules, IP blocks, bots and Attack Mode, staged and published'
+  - name: cdn
+    description: 'Cache purge, redirects and routing rules'
+  - name: analytics
+    description: 'Web Analytics from the request log'
+  - name: insights
+    description: 'Speed Insights (real-user web vitals)'
+  - name: storage
+    description: 'Blob stores, their connections and contents'
+  - name: sandboxes
+    description: 'Short-lived micro-VMs and their snapshots'
+  - name: drives
+    description: 'Every service disk in an organization'
+  - name: daemons
+    description: "A project's always-on services"
+  - name: platform
+    description: 'Plan limits and edge summaries shared by several pages'
+  - name: billing
+    description: 'Plan, checkout, spend limit and invoices'
+  - name: webhooks
+    description: 'Signed HTTP callbacks for organization events'
+  - name: protection
+    description: 'Password or members-only access to non-production deployments'
 paths:
   /api/v1/me:
     get:
@@ -40,6 +72,42 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateMe
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Choose your default team (any signed-in user)
+      description: |
+        Name, username and avatar belong to transform-identity; change them there.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteMe
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Delete your account (any signed-in user)
+      description: |
+        `confirm` is your username. 409 while you are the only owner of a team that has other members: hand it over or delete it first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmInput" }
+      responses:
+        "204": { description: done }
         default: { $ref: "#/components/responses/Problem" }
   /api/v1/session:
     delete:
@@ -65,6 +133,9 @@ paths:
       operationId: createOrg
       tags: [orgs]
       summary: Create an organization; you become its owner
+      description: |
+        The slug may not be one the dashboard uses for its own top-level pages: `login`, `signup`, `design`, `home`,
+        `pricing`, `changelog`, `help`, `docs`, `account`, `api`, `auth`, `assets`, `healthz`, `status`. Those are 422.
       requestBody:
         required: true
         content:
@@ -648,6 +719,30 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ServiceEnv" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/wake:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - $ref: "#/components/parameters/ServiceEnvId"
+    post:
+      operationId: wakeServiceEnv
+      tags: [deployments, planned]
+      x-status: planned
+      x-min-role: developer
+      summary: Wake a sleeping service now instead of on its next request (developer)
+      description: |
+        Starts the service and answers when it is ready to take requests. 409 when it is not asleep, and when it is suspended
+        or deleted (resume or restore it instead).
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [woke_in_ms]
+                properties:
+                  woke_in_ms: { type: integer, description: "How long the wake took, in milliseconds" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/service-envs/{service_env_id}/resume:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -1184,6 +1279,3146 @@ paths:
             text/event-stream:
               schema: { type: string, format: binary }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/usage:
+    get:
+      operationId: getOrgUsage
+      tags:
+      - orgs
+      - planned
+      summary: What the organization uses now, to compare with its plan's limits (viewer)
+      x-status: planned
+      x-min-role: viewer
+      description: Read by the Usage page's meters. Counts match what the plan limits cap.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgUsage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/platform-limits:
+    get:
+      operationId: getPlatformLimits
+      tags:
+      - platform
+      - planned
+      summary: What the plan includes of the platform areas (viewer)
+      x-status: planned
+      x-min-role: viewer
+      description: Counts of firewall rules, redirects, routing rules, notebooks, alerts, blob stores and running sandboxes, plus which time ranges and products the plan opens. These could become keys of `plan.limits`.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformLimitsResponse'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/edge/summary:
+    get:
+      operationId: getEdgeSummary
+      tags:
+      - platform
+      - planned
+      summary: What the edge routers saw for one service environment (viewer)
+      x-status: planned
+      x-min-role: viewer
+      description: Per-request records aggregated per minute and by dimension. Feeds Observability, Firewall traffic, CDN and Analytics. A bad group or `to <= from` is 400.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      - name: group
+        in: query
+        schema:
+          type: string
+          enum:
+          - route
+          - path
+          - host
+          - method
+          - status
+          - ip
+          - country
+          - as_name
+          - ua
+          - bot
+          - referrer
+          - router
+          - cache
+        description: Dimension to group by
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EdgeSummary'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/observability/summary:
+    get:
+      operationId: getObservabilitySummary
+      tags:
+      - observability
+      - planned
+      summary: The edge summary across the services in scope (viewer)
+      x-status: planned
+      x-min-role: viewer
+      description: With group=service each group has `ref` (the service environment id) and `project_id`, so a row can open that service.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      - name: group
+        in: query
+        schema:
+          type: string
+          enum:
+          - service
+          - route
+          - path
+          - host
+          - method
+          - status
+          - ip
+          - country
+          - as_name
+          - ua
+          - bot
+          - referrer
+          - router
+          - cache
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      - name: service_env
+        in: query
+        schema:
+          type: string
+        description: One service environment
+      - name: env
+        in: query
+        schema:
+          type: string
+        description: Every environment with this name
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EdgeSummary'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/observability/query:
+    post:
+      operationId: runObservabilityQuery
+      tags:
+      - observability
+      - planned
+      summary: Run a metric query (viewer)
+      x-status: planned
+      x-min-role: viewer
+      x-plan-limit: observability_plus
+      description: At most 50 rows, largest first. Ranges past 12 hours and custom queries need `observability_plus`; else 402 `plan_required`. A metric or aggregation that does not fit is 400.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QueryRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryResult'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/observability/notebooks:
+    get:
+      operationId: listNotebooks
+      tags:
+      - observability
+      - planned
+      summary: Saved queries (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notebook'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createNotebook
+      tags:
+      - observability
+      - planned
+      summary: Create a notebook (developer)
+      x-status: planned
+      x-min-role: developer
+      x-plan-limit: notebooks
+      description: 403 when the plan has none, 409 at the plan's count.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotebookInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notebook'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/observability/notebooks/{notebook_id}:
+    get:
+      operationId: getNotebook
+      tags:
+      - observability
+      - planned
+      summary: One notebook (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notebook'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: updateNotebook
+      tags:
+      - observability
+      - planned
+      summary: Replace a notebook's name and cells (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotebookInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notebook'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteNotebook
+      tags:
+      - observability
+      - planned
+      summary: Delete a notebook (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/observability/alerts:
+    get:
+      operationId: listAlerts
+      tags:
+      - observability
+      - planned
+      summary: Alert rules, evaluated at read time in the mock and every minute for real (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AlertRule'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createAlert
+      tags:
+      - observability
+      - planned
+      summary: Create an alert rule (developer)
+      x-status: planned
+      x-min-role: developer
+      x-plan-limit: alerts
+      description: When a rule goes from not firing to firing the control plane writes an `alert.fired` event (add it to EventKind and the notification kinds).
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRule'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/observability/alerts/{alert_id}:
+    patch:
+      operationId: updateAlert
+      tags:
+      - observability
+      - planned
+      summary: Turn a rule on or off (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: alert_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertPatch'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertRule'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteAlert
+      tags:
+      - observability
+      - planned
+      summary: Delete an alert rule (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: alert_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/traces:
+    get:
+      operationId: listTraces
+      tags:
+      - traces
+      - planned
+      summary: Spans or traces of a service environment (viewer)
+      x-status: planned
+      x-min-role: viewer
+      description: Facet counts for the filter panel come with every answer.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      - name: list
+        in: query
+        schema:
+          type: string
+          enum:
+          - spans
+          - traces
+        description: Default spans
+      - name: q
+        in: query
+        schema:
+          type: string
+        description: Filter text, `key:value` terms and free words
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 100
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TraceList'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/traces/{trace_id}:
+    get:
+      operationId: getTrace
+      tags:
+      - traces
+      - planned
+      summary: All spans of one trace (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: trace_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trace'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/tracing/config:
+    get:
+      operationId: getTracingConfig
+      tags:
+      - traces
+      - planned
+      summary: Where an app sends OTLP traces, and the token to use (developer)
+      x-status: planned
+      x-min-role: developer
+      description: Needs developer because the answer carries the exporter token.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TracingConfig'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config:
+    get:
+      operationId: getFirewallConfig
+      tags:
+      - firewall
+      - planned
+      summary: Live and draft configuration, and what differs (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FwState'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: putFirewallDraft
+      tags:
+      - firewall
+      - planned
+      summary: Replace the draft configuration (staged, not live) (developer)
+      x-status: planned
+      x-min-role: developer
+      x-plan-limit: firewall
+      description: Counts beyond the plan's rules, rate limits, IP blocks or bypasses are 409.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FwConfigInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FwState'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/publish:
+    post:
+      operationId: publishFirewall
+      tags:
+      - firewall
+      - planned
+      summary: Make the draft live (admin)
+      x-status: planned
+      x-min-role: admin
+      description: Writes a `publish` audit entry and one entry per change.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FwState'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/discard:
+    post:
+      operationId: discardFirewallDraft
+      tags:
+      - firewall
+      - planned
+      summary: Throw the draft away (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FwState'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/attack-mode:
+    put:
+      operationId: setAttackMode
+      tags:
+      - firewall
+      - planned
+      summary: Turn Attack Mode on or off (admin)
+      x-status: planned
+      x-min-role: admin
+      description: '`hours` must be 0, 1, 6 or 24 when enabling.'
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttackModeInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FwState'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/traffic:
+    get:
+      operationId: getFirewallTraffic
+      tags:
+      - firewall
+      - planned
+      summary: Requests by firewall decision, grouped by a dimension (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      - name: group
+        in: query
+        schema:
+          type: string
+        description: ip, country, ua, path, host, rule, as_name…; default ip
+      - name: action
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated decisions: allowed, denied, challenged, logged, rate_limited'
+      - name: filter
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated `dimension:value` pairs (ip, ua, path, host, as_name, country, rule); every one must match. The value is URL-encoded.'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FwTraffic'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/bots:
+    get:
+      operationId: getFirewallBots
+      tags:
+      - firewall
+      - planned
+      summary: Bot traffic, verified and unknown (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FwBots'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/audit:
+    get:
+      operationId: listFirewallAudit
+      tags:
+      - firewall
+      - planned
+      summary: Firewall changes (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum:
+          - rule
+          - ip_block
+          - bypass
+          - bots
+          - attack_mode
+          - publish
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FwAuditEntry'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions:
+    get:
+      operationId: listPersistentActions
+      tags:
+      - firewall
+      - planned
+      summary: IPs persistently denied or challenged (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      - name: type
+        in: query
+        schema:
+          type: string
+          enum:
+          - rate_limit
+          - rule
+      - name: action
+        in: query
+        schema:
+          type: string
+          enum:
+          - deny
+          - challenge
+      - name: q
+        in: query
+        schema:
+          type: string
+        description: IP or host contains
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PersistentAction'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions/{action_id}:
+    delete:
+      operationId: removePersistentAction
+      tags:
+      - firewall
+      - planned
+      summary: Stop a persistent action (admin)
+      x-status: planned
+      x-min-role: admin
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: action_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/summary:
+    get:
+      operationId: getCdnSummary
+      tags:
+      - cdn
+      - planned
+      summary: Edge routers, hosts, requests, caching and static assets (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CdnSummary'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purges:
+    get:
+      operationId: listPurges
+      tags:
+      - cdn
+      - planned
+      summary: Purge history (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Purge'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purge:
+    post:
+      operationId: purgeCache
+      tags:
+      - cdn
+      - planned
+      summary: Purge cached content (developer)
+      x-status: planned
+      x-min-role: developer
+      description: kind=all needs `layer` (edge or origin). Tags are case-sensitive, comma-free strings; paths start with /.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurgeInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Purge'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects:
+    get:
+      operationId: listRedirects
+      tags:
+      - cdn
+      - planned
+      summary: Redirects (viewer)
+      x-status: planned
+      x-min-role: viewer
+      x-plan-limit: redirects
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Redirect'
+                  limit:
+                    type: integer
+                    description: Plan's redirect count
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createRedirect
+      tags:
+      - cdn
+      - planned
+      summary: Add a redirect (developer)
+      x-status: planned
+      x-min-role: developer
+      x-plan-limit: redirects
+      description: 409 for a duplicate source or at the plan's limit.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedirectInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Redirect'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/import:
+    post:
+      operationId: importRedirects
+      tags:
+      - cdn
+      - planned
+      summary: Add many redirects (CSV import) (developer)
+      x-status: planned
+      x-min-role: developer
+      x-plan-limit: redirects
+      description: 'All or nothing: one bad row is 400 and nothing is added.'
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedirectImport'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Redirect'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id}:
+    put:
+      operationId: updateRedirect
+      tags:
+      - cdn
+      - planned
+      summary: Change a redirect (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: redirect_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedirectInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Redirect'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteRedirect
+      tags:
+      - cdn
+      - planned
+      summary: Delete a redirect (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: redirect_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes:
+    get:
+      operationId: listRoutingRules
+      tags:
+      - cdn
+      - planned
+      summary: Routing rules, in the order they run (viewer)
+      x-status: planned
+      x-min-role: viewer
+      x-plan-limit: routing_rules
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RoutingRule'
+                  limit:
+                    type: integer
+                    description: Plan's routing rule count
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createRoutingRule
+      tags:
+      - cdn
+      - planned
+      summary: Add a routing rule (developer)
+      x-status: planned
+      x-min-role: developer
+      x-plan-limit: routing_rules
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutingRuleInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingRule'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/order:
+    put:
+      operationId: reorderRoutingRules
+      tags:
+      - cdn
+      - planned
+      summary: Set the order rules run in (developer)
+      x-status: planned
+      x-min-role: developer
+      description: '`ids` must be every rule id exactly once.'
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteOrder'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RoutingRule'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id}:
+    put:
+      operationId: updateRoutingRule
+      tags:
+      - cdn
+      - planned
+      summary: Change a rule (also enables or disables it) (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: route_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutingRuleInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutingRule'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteRoutingRule
+      tags:
+      - cdn
+      - planned
+      summary: Delete a rule (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: route_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/history:
+    get:
+      operationId: listRoutingHistory
+      tags:
+      - cdn
+      - planned
+      summary: Who changed routing rules and when (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RoutingHistoryEntry'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config:
+    get:
+      operationId: getAnalyticsConfig
+      tags:
+      - analytics
+      - planned
+      summary: Whether Analytics is switched on (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebStatsConfig'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: putAnalyticsConfig
+      tags:
+      - analytics
+      - planned
+      summary: Switch Analytics on or off (admin)
+      x-status: planned
+      x-min-role: admin
+      x-plan-limit: analytics
+      description: 402 `plan_required` when the plan does not include it.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebStatsConfigInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebStatsConfig'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config:
+    get:
+      operationId: getInsightsConfig
+      tags:
+      - insights
+      - planned
+      summary: Whether Insights is switched on (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebStatsConfig'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: putInsightsConfig
+      tags:
+      - insights
+      - planned
+      summary: Switch Insights on or off (admin)
+      x-status: planned
+      x-min-role: admin
+      x-plan-limit: speed_insights
+      description: 402 `plan_required` when the plan does not include it.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebStatsConfigInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebStatsConfig'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics:
+    get:
+      operationId: getAnalytics
+      tags:
+      - analytics
+      - planned
+      summary: Visitors, page views, bounce rate and the cards under them (viewer)
+      x-status: planned
+      x-min-role: viewer
+      description: 'Computed from the edge request log: no script on the page. Bots are left out.'
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      - name: filter
+        in: query
+        schema:
+          type: string
+        description: Comma-separated `dimension:value` pairs; every one must match
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analytics'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/service-envs/{service_env_id}/insights:
+    get:
+      operationId: getInsights
+      tags:
+      - insights
+      - planned
+      summary: Real-user web vitals (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - $ref: '#/components/parameters/ServiceEnvId'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      - name: device
+        in: query
+        schema:
+          type: string
+          enum:
+          - desktop
+          - mobile
+      - name: metric
+        in: query
+        schema:
+          type: string
+          enum:
+          - res
+          - fcp
+          - lcp
+          - inp
+          - cls
+          - ttfb
+      - name: pct
+        in: query
+        schema:
+          type: integer
+          enum:
+          - 75
+          - 90
+          - 95
+          - 99
+      - name: nav
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - hard
+          - soft
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insights'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/me/tokens:
+    get:
+      operationId: listPersonalTokens
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Your personal access tokens (any signed-in user)
+      description: |
+        Never includes a token's value, only the last four characters.
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonalTokenList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createPersonalToken
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Create a personal access token (any signed-in user)
+      description: |
+        Returns the token once, in this response. Send it as `Authorization: Bearer <token>` or give it to `transform login --token`. `scope` is `full` (every team you belong to) or one team's slug.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonalTokenInput" }
+      responses:
+        "201":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonalTokenCreated" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/tokens/{token_id}:
+    delete:
+      operationId: deletePersonalToken
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Revoke a personal access token (any signed-in user)
+      description: |
+        It stops working at once and leaves the list.
+      parameters:
+      - name: token_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/invites:
+    get:
+      operationId: listMyInvites
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Invitations to join teams (any signed-in user)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InviteList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/invites/{invite_id}/accept:
+    post:
+      operationId: acceptInvite
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Accept an invitation (any signed-in user)
+      description: |
+        You become a member with the role in the invitation. Answers the updated `Me`.
+      parameters:
+      - name: invite_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/invites/{invite_id}/decline:
+    post:
+      operationId: declineInvite
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Decline an invitation (any signed-in user)
+      parameters:
+      - name: invite_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/identities:
+    get:
+      operationId: listIdentities
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Sign-in methods linked to your account (any signed-in user)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IdentityList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/identities/{provider}:
+    post:
+      operationId: linkIdentity
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Link a sign-in method (any signed-in user)
+      description: |
+        Answers `url` to send the browser to when the provider needs a consent screen; the identity appears after it returns. `url` is null when it was linked at once.
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IdentityLink" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: unlinkIdentity
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Unlink a sign-in method (any signed-in user)
+      description: |
+        409 when it is the last one: you would not be able to sign in.
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/me/notification-prefs:
+    get:
+      operationId: getNotificationPrefs
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Which events notify you, and where (any signed-in user)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPrefs" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setNotificationPrefs
+      tags: [account, planned]
+      x-status: planned
+      x-min-role: viewer
+      summary: Replace your notification preferences (any signed-in user)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationPrefs" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPrefs" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/billing:
+    get:
+      operationId: getBilling
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: The plan, price, renewal, payment method and billing email (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Billing" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateBilling
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Change the billing email (owner)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BillingPatch" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Billing" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/billing/checkout:
+    post:
+      operationId: startCheckout
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Start a paid plan (owner)
+      description: |
+        Answers the hosted checkout's `url`; the dashboard sends the browser there and card details never touch Transform. When checkout completes the provider's webhook changes the plan and the browser returns to `/{org}/settings/billing?checkout=success`. 409 when already on that plan.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckoutInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UrlResult" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/billing/portal:
+    post:
+      operationId: openBillingPortal
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Open the provider's page for the card and invoices (owner)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UrlResult" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/billing/cancel:
+    post:
+      operationId: cancelSubscription
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Go back to Hobby (owner)
+      description: |
+        Takes effect now; nothing is refunded. Limits of Hobby apply at once, so what is over them stops being allowed rather than being deleted.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Billing" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/billing/spend:
+    get:
+      operationId: getSpend
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Spend limit and alert thresholds (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SpendSettings" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setSpend
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Set the spend limit and alerts (owner)
+      description: |
+        402 on a plan with no paid usage (Hobby).
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SpendInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SpendSettings" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/invoices:
+    get:
+      operationId: listInvoices
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Invoices, newest first (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvoiceList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/invoices/{invoice_id}/pdf:
+    get:
+      operationId: getInvoicePdf
+      tags: [billing, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: An invoice as a PDF (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: invoice_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "200": { description: the PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/webhooks:
+    get:
+      operationId: listWebhooks
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Webhooks of the organization (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createWebhook
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Create a webhook (admin)
+      description: |
+        `url` must be https. Returns the signing secret once; each delivery carries `X-Transform-Signature: sha256=<hmac of the body>`. At most 10 per organization (409).
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookInput" }
+      responses:
+        "201":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookCreated" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/webhooks/{webhook_id}:
+    patch:
+      operationId: updateWebhook
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Turn a webhook on or off, or change what it listens to (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: webhook_id
+        in: path
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookPatch" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Webhook" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteWebhook
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Delete a webhook (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: webhook_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/webhooks/{webhook_id}/test:
+    post:
+      operationId: testWebhook
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Send a ping and record the delivery (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: webhook_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "201":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookDelivery" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/webhooks/{webhook_id}/deliveries:
+    get:
+      operationId: listWebhookDeliveries
+      tags: [webhooks, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: The last 10 deliveries (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: webhook_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookDeliveryList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/protection:
+    get:
+      operationId: getProtection
+      tags: [protection, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Protection of non-production deployments (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Protection" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setProtection
+      tags: [protection, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Protect non-production deployments (owner)
+      description: |
+        `members` asks visitors to sign in as a member; `password` asks for a shared password (8 to 64 characters; send it when switching to `password` and when changing it). 402 on a plan without deployment protection.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProtectionInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Protection" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/protection:
+    get:
+      operationId: getProjectProtection
+      tags: [protection, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: A project's protection, or that it follows the organization (admin)
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectProtection" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      operationId: setProjectProtection
+      tags: [protection, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Override protection for one project (admin)
+      description: |
+        `inherit` follows the organization.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectProtectionInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectProtection" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/delete:
+    post:
+      operationId: deleteProject
+      tags: [projects, planned]
+      x-status: planned
+      x-min-role: admin
+      summary: Delete a project and everything in it (admin)
+      description: |
+        Unlike archiving, this removes its services, deployments, builds, environment variables, domains and logs. `confirm` is the repository name after the slash. It cannot be undone.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmInput" }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/delete:
+    post:
+      operationId: deleteOrg
+      tags: [orgs, planned]
+      x-status: planned
+      x-min-role: owner
+      summary: Delete the organization and everything in it (owner)
+      description: |
+        `confirm` is the slug. It cannot be undone.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmInput" }
+      responses:
+        "204": { description: done }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/blob-regions:
+    get:
+      operationId: listBlobRegions
+      tags:
+      - storage
+      - planned
+      summary: Regions a blob store can live in (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BlobRegion'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores:
+    get:
+      operationId: listBlobStores
+      tags:
+      - storage
+      - planned
+      summary: Blob stores (of a project, when asked) (viewer)
+      x-status: planned
+      x-min-role: viewer
+      x-plan-limit: blob_stores
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: project
+        in: query
+        schema:
+          type: string
+        description: Only stores connected to this project
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BlobStore'
+                  limit:
+                    type: integer
+                    description: Plan's store count
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createBlobStore
+      tags:
+      - storage
+      - planned
+      summary: Create a blob store (developer)
+      x-status: planned
+      x-min-role: developer
+      x-plan-limit: blob_stores
+      description: 400 bad name, region or access; 409 the name is taken (any case) or the plan's count is reached. With `connect`, the store is also connected to the project in one step, and nothing is created if that fails.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobStoreInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobStore'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}:
+    get:
+      operationId: getBlobStore
+      tags:
+      - storage
+      - planned
+      summary: One store with its connections and usage (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobStore'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateBlobStore
+      tags:
+      - storage
+      - planned
+      summary: Rename a store or change who can read it (admin)
+      x-status: planned
+      x-min-role: admin
+      description: Send `name`, `access` or both. Switching to `public` makes every blob readable by anyone with its URL; switching to `private` makes reads need a token or a signed URL.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobStorePatch'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobStore'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteBlobStore
+      tags:
+      - storage
+      - planned
+      summary: Delete a store and its blobs (admin)
+      x-status: planned
+      x-min-role: admin
+      description: 400 unless both phrases match. Removes the variables from every connected project.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobStoreDelete'
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/rotate:
+    post:
+      operationId: rotateBlobCredentials
+      tags:
+      - storage
+      - planned
+      summary: Issue new tokens to every connection (admin)
+      x-status: planned
+      x-min-role: admin
+      description: The old token works until `old_token_valid_until` (0 to 30 days).
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobRotateInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobRotateResult'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/connections:
+    post:
+      operationId: connectBlobStore
+      tags:
+      - storage
+      - planned
+      summary: Connect a store to a project (developer)
+      x-status: planned
+      x-min-role: developer
+      description: |
+        Writes these variables into every service of the project that is in one of `environments` (all of them when omitted), in one change. 409 if any name is already set.
+        - `<PREFIX>_STORE_ID`, always.
+        - `<PREFIX>_READ_WRITE_TOKEN` or `<PREFIX>_READ_ONLY_TOKEN` (a secret), unless `token` is false. `token_kind` picks which; the default is `read_write`.
+        - `<PREFIX>_S3_ENDPOINT`, `<PREFIX>_ACCESS_KEY_ID` and `<PREFIX>_SECRET_ACCESS_KEY` (a secret) when `s3` is true. That creates an access key for the connection, so it needs the admin role.
+        Disconnecting revokes the token and key it created.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobConnectionInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobConnection'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id}:
+    patch:
+      operationId: renameBlobConnection
+      tags:
+      - storage
+      - planned
+      summary: Change a connection's prefix (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: connection_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - prefix
+              properties:
+                prefix:
+                  type: string
+                  pattern: ^[A-Z][A-Z0-9_]*$
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobConnection'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: disconnectBlobStore
+      tags:
+      - storage
+      - planned
+      summary: Disconnect a store from a project (developer)
+      x-status: planned
+      x-min-role: developer
+      description: Removes the variables it wrote.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: connection_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/credentials:
+    get:
+      operationId: listBlobCredentials
+      tags:
+      - storage
+      - planned
+      summary: S3 access keys and tokens of a store (viewer)
+      x-status: planned
+      x-min-role: viewer
+      description: Secrets are never returned here. Each entry has only a `hint` (the last 4 characters) so people can tell them apart.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobCredentials'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/access-keys:
+    post:
+      operationId: createBlobAccessKey
+      tags:
+      - storage
+      - planned
+      summary: Create an S3 access key (admin)
+      x-status: planned
+      x-min-role: admin
+      description: Returns the secret access key once, in this response. A store may have at most 5 active keys (409).
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobAccessKeyInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobAccessKeyCreated'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/access-keys/{key_id}:
+    delete:
+      operationId: revokeBlobAccessKey
+      tags:
+      - storage
+      - planned
+      summary: Revoke an S3 access key (admin)
+      x-status: planned
+      x-min-role: admin
+      description: The key stops working at once and stays in the list as `revoked`. 409 if it is already revoked.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: key_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/tokens:
+    post:
+      operationId: createBlobToken
+      tags:
+      - storage
+      - planned
+      summary: Create a store token (developer)
+      x-status: planned
+      x-min-role: developer
+      description: Returns the token once, in this response. `read_write` tokens can put and delete; `read_only` tokens can only list and read.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobTokenInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobTokenCreated'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/tokens/{token_id}:
+    delete:
+      operationId: revokeBlobToken
+      tags:
+      - storage
+      - planned
+      summary: Revoke a store token (developer)
+      x-status: planned
+      x-min-role: developer
+      description: Code that uses it gets 401 from then on. It stays in the list as `revoked`. 409 if it is already revoked.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: token_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/env-local:
+    post:
+      operationId: issueBlobEnvLocal
+      tags:
+      - storage
+      - planned
+      summary: Issue credentials for a local .env file (developer)
+      x-status: planned
+      x-min-role: developer
+      description: Creates a token named `.env.local` (and, when `s3` is true, an access key of the same name, which needs the admin role) and returns the variables ready to paste. The values are shown once; revoke them on the Keys page.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobEnvLocalInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobEnvLocal'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/blobs:
+    get:
+      operationId: listBlobs
+      tags:
+      - storage
+      - planned
+      summary: Blobs one level down (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: prefix
+        in: query
+        schema:
+          type: string
+      - name: q
+        in: query
+        schema:
+          type: string
+        description: Name or URL contains
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobListing'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: putBlob
+      tags:
+      - storage
+      - planned
+      summary: Add or replace a blob (developer)
+      x-status: planned
+      x-min-role: developer
+      description: The mock takes metadata only; the real route takes the bytes as a streaming PUT. 409 when the plan's storage is full.
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlobPutInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobObject'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteBlob
+      tags:
+      - storage
+      - planned
+      summary: Delete a blob, or a folder when the path ends in / (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pathname
+        in: query
+        schema:
+          type: string
+        required: true
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/stores/{store_id}/folders:
+    post:
+      operationId: createBlobFolder
+      tags:
+      - storage
+      - planned
+      summary: Make a folder (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: store_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - path
+              properties:
+                path:
+                  type: string
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobObject'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/blob-usage:
+    get:
+      operationId: getBlobUsage
+      tags:
+      - storage
+      - planned
+      summary: Operations and transfer over time, per store (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      - name: project
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlobUsage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/sandboxes:
+    get:
+      operationId: listSandboxes
+      tags:
+      - sandboxes
+      - planned
+      summary: Sandboxes and how many may run at once (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SandboxList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createSandbox
+      tags:
+      - sandboxes
+      - planned
+      summary: Start a sandbox (developer)
+      x-status: planned
+      x-min-role: developer
+      x-plan-limit: sandboxes
+      description: 'Defaults: Node.js 22, 2 vCPU, 4 GB, 30 minutes (or the snapshot''s size). 409 when a running sandbox has the name or the plan''s running limit is reached.'
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SandboxInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sandbox'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/sandboxes/{sandbox_id}:
+    get:
+      operationId: getSandbox
+      tags:
+      - sandboxes
+      - planned
+      summary: One sandbox; a running one past its timeout reads as stopped (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: sandbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sandbox'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteSandbox
+      tags:
+      - sandboxes
+      - planned
+      summary: Delete a sandbox, running or not (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: sandbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/sandboxes/{sandbox_id}/stop:
+    post:
+      operationId: stopSandbox
+      tags:
+      - sandboxes
+      - planned
+      summary: Stop a running sandbox (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: sandbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sandbox'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/sandboxes/{sandbox_id}/env:
+    put:
+      operationId: setSandboxEnv
+      tags: [sandboxes, planned]
+      x-status: planned
+      x-min-role: developer
+      summary: Replace a sandbox's environment variables (developer)
+      description: |
+        The list is the new whole set. A secret sent without a `value` keeps the value it has; a secret whose key is not in the list is removed.
+        Shells opened after this call see the change; a shell that is already open does not.
+        400 for a bad or duplicate key, a `TRANSFORM_` prefix, a value over 4096 characters, or more than 20 variables.
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: sandbox_id
+        in: path
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SandboxEnvPut" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sandbox" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/sandboxes/{sandbox_id}/extend:
+    post:
+      operationId: extendSandbox
+      tags: [sandboxes, planned]
+      x-status: planned
+      x-min-role: developer
+      summary: Add time to a running sandbox (developer)
+      description: |
+        Moves `expires_at` and `timeout_min` forward by `minutes`. 409 when the sandbox is stopped, or when the time left plus `minutes`
+        would pass the plan's `sandbox_max_min` (see `getPlatformLimits`).
+      parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: sandbox_id
+        in: path
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SandboxExtendInput" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sandbox" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/sandboxes/{sandbox_id}/snapshots:
+    post:
+      operationId: snapshotSandbox
+      tags:
+      - sandboxes
+      - planned
+      summary: Keep the sandbox's filesystem (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: sandbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SnapshotInput'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snapshot'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/sandboxes/{sandbox_id}/logs:
+    get:
+      operationId: getSandboxLogs
+      tags:
+      - sandboxes
+      - planned
+      summary: What happened in a sandbox (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: sandbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SandboxLogLine'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/sandboxes/{sandbox_id}/shell-tickets:
+    post:
+      operationId: createSandboxShellTicket
+      tags:
+      - sandboxes
+      - planned
+      summary: A one-use ticket (30 seconds) for a shell in a running sandbox (developer)
+      x-status: planned
+      x-min-role: developer
+      description: '`path` is `…/sandboxes/{id}/shell`, a WebSocket speaking `transform.shell.v1`. 409 when stopped.'
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: sandbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShellTicket'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/snapshots:
+    get:
+      operationId: listSnapshots
+      tags:
+      - sandboxes
+      - planned
+      summary: Snapshots (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Snapshot'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/snapshots/{snapshot_id}:
+    delete:
+      operationId: deleteSnapshot
+      tags:
+      - sandboxes
+      - planned
+      summary: Delete a snapshot (developer)
+      x-status: planned
+      x-min-role: developer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: snapshot_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: done
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/sandbox-usage:
+    get:
+      operationId: getSandboxUsage
+      tags:
+      - sandboxes
+      - planned
+      summary: Creations, running count and use per sandbox (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start, Unix seconds (default depends on the page)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SandboxUsage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/disks:
+    get:
+      operationId: listDisks
+      tags:
+      - drives
+      - planned
+      summary: Every service's disk in the organization (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriveList'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/orgs/{org}/projects/{project_id}/daemons:
+    get:
+      operationId: listDaemons
+      tags:
+      - daemons
+      - planned
+      summary: A project's container services that run all the time (viewer)
+      x-status: planned
+      x-min-role: viewer
+      parameters:
+      - $ref: '#/components/parameters/OrgSlug'
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: environment
+        in: query
+        schema:
+          type: string
+        description: Environment name
+      - name: from
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: Start of the window `restarts` counts, Unix seconds (default 12 hours before `to`)
+      - name: to
+        in: query
+        schema:
+          type: integer
+          format: int64
+        description: End, Unix seconds (default now); must be after from, else 400
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Daemon'
+        default:
+          $ref: '#/components/responses/Problem'
+
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, description: "transform-identity access token or API key" }
@@ -1364,6 +4599,10 @@ components:
           items: { $ref: "#/components/schemas/OrgMembership" }
         auth_method: { type: string, enum: [session, jwt, api_key] }
         is_platform_admin: { type: boolean }
+        default_org:
+          type: string
+          nullable: true
+          description: "Planned. Slug of the team the dashboard opens first; null opens the first team in the list."
         csrf_token:
           type: string
           description: Present for cookie sessions. Send it as X-CSRF-Token on unsafe requests.
@@ -1513,6 +4752,8 @@ components:
         host: { type: string, nullable: true, description: Name of the host it runs on }
         port: { type: integer, nullable: true, description: Host port of the running container }
         suspended: { type: boolean, description: "Stopped by a person: it answers 503 and takes no deployments until resumed" }
+        sleeping: { type: boolean, description: "Planned. Asleep: idle past `run.sleep.after`, nothing running, and the next request wakes it. Never true for a static service." }
+        slept_at: { type: string, format: date-time, nullable: true, description: "Planned. When it fell asleep; null while awake." }
         deleted: { type: boolean, description: "Deleted: not listed unless asked for, not deployed by pushes, can be restored" }
     ServiceEnvList:
       type: object
@@ -1918,7 +5159,7 @@ components:
       required: [key, kind, doc, value, from]
       properties:
         key: { type: string, example: run.command }
-        kind: { type: string, enum: [string, int, number] }
+        kind: { type: string, enum: [string, int, number, bool] }
         doc: { type: string }
         value: { type: string, description: "What is in force; empty when nothing sets it" }
         from: { type: string, enum: [override, transform.yaml, default] }
@@ -2028,6 +5269,19 @@ components:
         instances:
           type: array
           items: { $ref: "#/components/schemas/ServiceInstance" }
+        sleep:
+          $ref: "#/components/schemas/SleepState"
+    SleepState:
+      type: object
+      description: "Planned. How the service sleeps and wakes. Absent for a static service."
+      required: [enabled, after_min, sleeping, slept_at, wake_p50_ms, wakes_24h]
+      properties:
+        enabled: { type: boolean, description: "Whether it sleeps when idle (`run.sleep.enabled`). Always true on a plan without always-on." }
+        after_min: { type: integer, description: "Idle minutes before it sleeps (`run.sleep.after`)." }
+        sleeping: { type: boolean }
+        slept_at: { type: string, format: date-time, nullable: true }
+        wake_p50_ms: { type: integer, nullable: true, description: "Median time to wake over the last 24 hours, in milliseconds; null when it has not woken." }
+        wakes_24h: { type: integer, description: "How many times it woke in the last 24 hours." }
     ServiceInstance:
       type: object
       required: [instance, app, host, host_id, state, draining]
@@ -2040,8 +5294,9 @@ components:
         state:
           type: string
           description: |
-            running, draining (being replaced), stopped, unknown (the host has not reported it yet) or host_offline. It is what the host
-            last said: the containers it listed when it connected, and the readings it sends while they run.
+            running, draining (being replaced), stopped, sleeping (planned: paused until the next request), unknown (the host has not
+            reported it yet) or host_offline. It is what the host last said: the containers it listed when it connected, and the readings
+            it sends while they run.
         draining: { type: boolean }
         running_since: { type: string, format: date-time, nullable: true, description: When the release it runs was started. }
         restarts: { type: integer, nullable: true }
@@ -2050,7 +5305,7 @@ components:
     MetricSeriesName:
       type: string
       description: A series a query can ask for. The list grows with the platform.
-      enum: [cpu, memory, memory_limit, network_rx, network_tx, restarts, requests, status_2xx, status_3xx, status_4xx, status_5xx, latency_p50, latency_p95, latency_p99]
+      enum: [cpu, memory, memory_limit, network_rx, network_tx, restarts, requests, status_2xx, status_3xx, status_4xx, status_5xx, latency_p50, latency_p95, latency_p99, wake_p50, wake_p95, wakes]
     MetricSeries:
       type: object
       required: [name, unit, points]
@@ -2106,3 +5361,2750 @@ components:
           type: array
           items: { $ref: "#/components/schemas/AuditEntry" }
         next_cursor: { type: string, nullable: true }
+    Condition:
+      type: object
+      required:
+      - id
+      - attr
+      - op
+      - value
+      properties:
+        id:
+          type: string
+        attr:
+          type: string
+          description: Attribute id, e.g. path, method, ip, country, header
+        op:
+          type: string
+          description: eq, neq, in, nin, contains, ncontains, starts, ends, regex, exists
+        value:
+          type: string
+        key:
+          type: string
+          description: Header, query or cookie name, for attributes that take one
+    ConditionGroups:
+      type: array
+      items:
+        type: array
+        items:
+          $ref: '#/components/schemas/Condition'
+      description: Groups are ORed; the conditions inside a group are ANDed
+    ActionValue:
+      type: object
+      required:
+      - action
+      - params
+      properties:
+        action:
+          type: string
+          description: log, deny, challenge, bypass, rate_limit, redirect, rewrite, status, response_headers, request_headers, request_query
+        params:
+          type: object
+          additionalProperties:
+            type: string
+    OrgUsage:
+      type: object
+      required:
+      - services
+      - instances
+      - domains
+      - builds_today
+      - concurrent_builds
+      - largest_disk_bytes
+      - as_of
+      properties:
+        services:
+          type: integer
+          minimum: 0
+        instances:
+          type: integer
+          minimum: 0
+        domains:
+          type: integer
+          minimum: 0
+        builds_today:
+          type: integer
+          minimum: 0
+        concurrent_builds:
+          type: integer
+          minimum: 0
+        largest_disk_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        as_of:
+          type: string
+          format: date-time
+    PlatformLimits:
+      type: object
+      required:
+      - firewall
+      - routing_rules
+      - redirects
+      - notebooks
+      - alerts
+      - blob_stores
+      - sandboxes
+      - pro_ranges
+      - observability_plus
+      - analytics
+      - speed_insights
+      - always_on
+      - sleep_after_max_min
+      - deployment_protection
+      - sandbox_max_min
+      properties:
+        firewall:
+          type: object
+          required:
+          - rules
+          - rate_limits
+          - ip_blocks
+          - bypasses
+          properties:
+            rules:
+              type: integer
+            rate_limits:
+              type: integer
+            ip_blocks:
+              type: integer
+            bypasses:
+              type: integer
+        routing_rules:
+          type: integer
+        redirects:
+          type: integer
+        notebooks:
+          type: integer
+        alerts:
+          type: integer
+        blob_stores:
+          type: integer
+        sandboxes:
+          type: integer
+          description: Sandboxes that may run at once
+        pro_ranges:
+          type: boolean
+          description: Time ranges up to 24 hours
+        observability_plus:
+          type: boolean
+          description: Ranges up to 30 days and custom queries
+        analytics:
+          type: boolean
+        speed_insights:
+          type: boolean
+        always_on:
+          type: boolean
+          description: May turn `run.sleep.enabled` off, so services stay awake
+        sleep_after_max_min:
+          type: integer
+          description: The longest `run.sleep.after`, in minutes
+        deployment_protection:
+          type: boolean
+          description: May protect non-production deployments with a password or members-only access
+        sandbox_max_min:
+          type: integer
+          description: The longest a sandbox may run, in minutes, counting every extension
+    PlatformLimitsResponse:
+      type: object
+      required:
+      - plan
+      - limits
+      properties:
+        plan:
+          type: string
+        limits:
+          $ref: '#/components/schemas/PlatformLimits'
+    EdgeBucket:
+      type: object
+      required:
+      - t
+      - requests
+      - s2xx
+      - s3xx
+      - s4xx
+      - s5xx
+      - hit
+      - miss
+      - bypass
+      - bytes_out
+      - bytes_in
+      properties:
+        t:
+          type: integer
+          format: int64
+        requests:
+          type: integer
+          format: int64
+        s2xx:
+          type: integer
+          format: int64
+        s3xx:
+          type: integer
+          format: int64
+        s4xx:
+          type: integer
+          format: int64
+        s5xx:
+          type: integer
+          format: int64
+        hit:
+          type: integer
+          format: int64
+        miss:
+          type: integer
+          format: int64
+        bypass:
+          type: integer
+          format: int64
+        bytes_out:
+          type: integer
+          format: int64
+        bytes_in:
+          type: integer
+          format: int64
+    EdgeGroupRow:
+      type: object
+      required:
+      - key
+      - requests
+      - errors
+      - cached
+      - miss
+      - bypass
+      - bytes_out
+      - bytes_in
+      - p75_ms
+      - series
+      properties:
+        key:
+          type: string
+        ref:
+          type: string
+          description: 'For group=service: the service environment id'
+        project_id:
+          type: string
+        requests:
+          type: integer
+          format: int64
+        errors:
+          type: integer
+          format: int64
+        cached:
+          type: integer
+          format: int64
+        miss:
+          type: integer
+          format: int64
+        bypass:
+          type: integer
+          format: int64
+        bytes_out:
+          type: integer
+          format: int64
+        bytes_in:
+          type: integer
+          format: int64
+        p75_ms:
+          type: number
+        series:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Twelve counts across the range
+    EdgeSummary:
+      type: object
+      required:
+      - from
+      - to
+      - step
+      - total
+      - series
+      - group
+      - groups
+      properties:
+        from:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        to:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        step:
+          type: integer
+          description: Seconds per bucket
+        total:
+          type: integer
+          format: int64
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/EdgeBucket'
+        group:
+          type: string
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/EdgeGroupRow'
+        environments:
+          type: array
+          items:
+            type: string
+          description: 'Observability summary only: environment names in scope'
+    QuerySpec:
+      type: object
+      required:
+      - metric
+      - agg
+      - by
+      - filter
+      properties:
+        metric:
+          type: string
+          description: requests, errors (5xx), latency (ms), bytes_out, bytes_in, cache_hits
+        agg:
+          type: string
+          description: sum for counts and bytes; avg, min, max, p75, p95, p99 for latency
+        by:
+          type: array
+          items:
+            type: string
+          maxItems: 3
+          description: service, route, path, host, method, status, cache, country, as_name, ua, bot, referrer, router, ip
+        filter:
+          $ref: '#/components/schemas/ConditionGroups'
+        service_env:
+          type: string
+        env:
+          type: string
+    QueryRequest:
+      allOf:
+      - $ref: '#/components/schemas/QuerySpec'
+      - type: object
+        required:
+        - from
+        - to
+        properties:
+          from:
+            type: integer
+            format: int64
+            description: Unix time, seconds
+          to:
+            type: integer
+            format: int64
+            description: Unix time, seconds
+    QueryResult:
+      type: object
+      required:
+      - metric
+      - agg
+      - by
+      - from
+      - to
+      - step
+      - ts
+      - rows
+      properties:
+        metric:
+          type: string
+        agg:
+          type: string
+        by:
+          type: array
+          items:
+            type: string
+        from:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        to:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        step:
+          type: integer
+        ts:
+          type: array
+          items:
+            type: integer
+            format: int64
+        rows:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            - total
+            - values
+            properties:
+              key:
+                type: object
+                additionalProperties:
+                  type: string
+              total:
+                type: number
+              values:
+                type: array
+                items:
+                  type: number
+          maxItems: 50
+    NotebookCell:
+      type: object
+      required:
+      - id
+      - title
+      - query
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        query:
+          $ref: '#/components/schemas/QuerySpec'
+    Notebook:
+      type: object
+      required:
+      - id
+      - name
+      - created_by
+      - created_at
+      - updated_at
+      - cells
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        created_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        cells:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotebookCell'
+    NotebookInput:
+      type: object
+      required:
+      - name
+      - cells
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        cells:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotebookCell'
+    AlertRule:
+      type: object
+      required:
+      - id
+      - name
+      - query
+      - window_min
+      - op
+      - threshold
+      - enabled
+      - state
+      - created_at
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        query:
+          $ref: '#/components/schemas/QuerySpec'
+        window_min:
+          type: integer
+        op:
+          type: string
+          enum:
+          - gt
+          - lt
+        threshold:
+          type: number
+        enabled:
+          type: boolean
+        state:
+          type: string
+          enum:
+          - ok
+          - firing
+          - disabled
+        value:
+          type: number
+          description: The number over the window when last checked
+        last_fired_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    AlertInput:
+      type: object
+      required:
+      - name
+      - query
+      - window_min
+      - op
+      - threshold
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        query:
+          $ref: '#/components/schemas/QuerySpec'
+        window_min:
+          type: integer
+          minimum: 1
+          maximum: 1440
+        op:
+          type: string
+          enum:
+          - gt
+          - lt
+        threshold:
+          type: number
+    Span:
+      type: object
+      required:
+      - trace_id
+      - span_id
+      - parent_id
+      - name
+      - service
+      - kind
+      - status
+      - start
+      - duration_ms
+      - attributes
+      properties:
+        trace_id:
+          type: string
+        span_id:
+          type: string
+        parent_id:
+          type: string
+          nullable: true
+        name:
+          type: string
+        service:
+          type: string
+        kind:
+          type: string
+          enum:
+          - server
+          - client
+          - internal
+          - producer
+          - consumer
+        status:
+          type: string
+          enum:
+          - ok
+          - error
+        start:
+          type: integer
+          format: int64
+          description: Unix time, milliseconds
+        duration_ms:
+          type: number
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+    TraceRow:
+      type: object
+      required:
+      - trace_id
+      - start
+      - method
+      - route
+      - path
+      - status_code
+      - duration_ms
+      - span_count
+      - error
+      properties:
+        trace_id:
+          type: string
+        start:
+          type: integer
+          format: int64
+        method:
+          type: string
+        route:
+          type: string
+        path:
+          type: string
+        status_code:
+          type: integer
+        duration_ms:
+          type: number
+        span_count:
+          type: integer
+        error:
+          type: boolean
+    TraceFacets:
+      type: object
+      required:
+      - status
+      - kind
+      - service
+      - span
+      - method
+      - route
+      - path
+      properties:
+        status:
+          type: object
+          additionalProperties:
+            type: integer
+        kind:
+          type: object
+          additionalProperties:
+            type: integer
+        service:
+          type: object
+          additionalProperties:
+            type: integer
+        span:
+          type: object
+          additionalProperties:
+            type: integer
+        method:
+          type: object
+          additionalProperties:
+            type: integer
+        route:
+          type: object
+          additionalProperties:
+            type: integer
+        path:
+          type: object
+          additionalProperties:
+            type: integer
+      description: Counts per value, for the filter panel
+    TraceList:
+      type: object
+      required:
+      - list
+      - total
+      - items
+      - facets
+      properties:
+        list:
+          type: string
+          enum:
+          - spans
+          - traces
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/Span'
+            - $ref: '#/components/schemas/TraceRow'
+        facets:
+          $ref: '#/components/schemas/TraceFacets'
+    Trace:
+      type: object
+      required:
+      - trace_id
+      - spans
+      properties:
+        trace_id:
+          type: string
+        spans:
+          type: array
+          items:
+            $ref: '#/components/schemas/Span'
+    TracingConfig:
+      type: object
+      required:
+      - endpoint
+      - protocol
+      - token
+      properties:
+        endpoint:
+          type: string
+          description: OTLP/HTTP endpoint
+        protocol:
+          type: string
+        token:
+          type: string
+          description: Bearer token for the exporter
+    IpEntry:
+      type: object
+      required:
+      - id
+      - ip
+      - host
+      - note
+      properties:
+        id:
+          type: string
+        ip:
+          type: string
+          description: Address or CIDR
+        host:
+          type: string
+          description: '* or a host pattern'
+        note:
+          type: string
+    BotSettings:
+      type: object
+      required:
+      - protection
+      - ai
+      properties:
+        protection:
+          type: string
+          enum:
+          - 'off'
+          - log
+          - challenge
+        ai:
+          type: string
+          enum:
+          - allow
+          - log
+          - deny
+    FwRule:
+      type: object
+      required:
+      - id
+      - name
+      - description
+      - conditions
+      - action
+      - enabled
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        conditions:
+          $ref: '#/components/schemas/ConditionGroups'
+        action:
+          $ref: '#/components/schemas/ActionValue'
+        enabled:
+          type: boolean
+    FwConfig:
+      type: object
+      required:
+      - rules
+      - ip_blocks
+      - bypasses
+      - bots
+      - known_bad_bots
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/FwRule'
+        ip_blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/IpEntry'
+        bypasses:
+          type: array
+          items:
+            $ref: '#/components/schemas/IpEntry'
+        bots:
+          $ref: '#/components/schemas/BotSettings'
+        known_bad_bots:
+          type: string
+          enum:
+          - 'off'
+          - log
+          - deny
+    FwChange:
+      type: object
+      required:
+      - id
+      - text
+      - at
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        at:
+          type: string
+          format: date-time
+    FwState:
+      type: object
+      required:
+      - live
+      - draft
+      - changes
+      - attack
+      properties:
+        live:
+          $ref: '#/components/schemas/FwConfig'
+        draft:
+          $ref: '#/components/schemas/FwConfig'
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/FwChange'
+          description: What differs between draft and live, newest first
+        attack:
+          type: object
+          required:
+          - enabled
+          - until
+          properties:
+            enabled:
+              type: boolean
+            until:
+              type: string
+              format: date-time
+              nullable: true
+    FwConfigInput:
+      type: object
+      required:
+      - config
+      properties:
+        config:
+          $ref: '#/components/schemas/FwConfig'
+    AttackModeInput:
+      type: object
+      required:
+      - enabled
+      properties:
+        enabled:
+          type: boolean
+        hours:
+          type: integer
+          minimum: 0
+          description: Duration; 0 or absent means until turned off
+    FwTraffic:
+      type: object
+      required:
+      - from
+      - to
+      - step
+      - series
+      - totals
+      - group
+      - groups
+      properties:
+        from:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        to:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        step:
+          type: integer
+        series:
+          type: array
+          items:
+            type: object
+            required:
+            - t
+            - allowed
+            - denied
+            - challenged
+            - logged
+            - rate_limited
+            properties:
+              t:
+                type: integer
+                format: int64
+              allowed:
+                type: integer
+                format: int64
+              denied:
+                type: integer
+                format: int64
+              challenged:
+                type: integer
+                format: int64
+              logged:
+                type: integer
+                format: int64
+              rate_limited:
+                type: integer
+                format: int64
+        totals:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+          description: 'Keyed by decision: allowed, denied, challenged, logged, rate_limited'
+        group:
+          type: string
+        groups:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            - count
+            - series
+            properties:
+              key:
+                type: string
+              count:
+                type: integer
+                format: int64
+              series:
+                type: array
+                items:
+                  type: integer
+                  format: int64
+    FwBots:
+      type: object
+      required:
+      - total
+      - bot_requests
+      - series
+      - verified
+      - unknown
+      properties:
+        total:
+          type: integer
+          format: int64
+        bot_requests:
+          type: integer
+          format: int64
+        series:
+          type: array
+          items:
+            type: object
+            required:
+            - t
+            - requests
+            - bots
+            properties:
+              t:
+                type: integer
+                format: int64
+              requests:
+                type: integer
+                format: int64
+              bots:
+                type: integer
+                format: int64
+        verified:
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - category
+            - count
+            - series
+            properties:
+              name:
+                type: string
+              category:
+                type: string
+              count:
+                type: integer
+                format: int64
+              series:
+                type: array
+                items:
+                  type: integer
+                  format: int64
+        unknown:
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - category
+            - count
+            - series
+            properties:
+              name:
+                type: string
+              category:
+                type: string
+              count:
+                type: integer
+                format: int64
+              series:
+                type: array
+                items:
+                  type: integer
+                  format: int64
+    FwAuditEntry:
+      type: object
+      required:
+      - id
+      - at
+      - actor
+      - kind
+      - text
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+        kind:
+          type: string
+          enum:
+          - rule
+          - ip_block
+          - bypass
+          - bots
+          - attack_mode
+          - publish
+        text:
+          type: string
+    PersistentAction:
+      type: object
+      required:
+      - id
+      - type
+      - action
+      - host
+      - ip
+      - start
+      - end
+      - requests
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+          - rate_limit
+          - rule
+        action:
+          type: string
+          enum:
+          - deny
+          - challenge
+        host:
+          type: string
+        ip:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        requests:
+          type: integer
+          format: int64
+    Redirect:
+      type: object
+      required:
+      - id
+      - source
+      - destination
+      - status
+      - case_sensitive
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+        destination:
+          type: string
+        status:
+          type: integer
+          enum:
+          - 301
+          - 302
+          - 307
+          - 308
+        case_sensitive:
+          type: boolean
+    RedirectInput:
+      type: object
+      required:
+      - source
+      - destination
+      properties:
+        source:
+          type: string
+        destination:
+          type: string
+        status:
+          type: integer
+          enum:
+          - 301
+          - 302
+          - 307
+          - 308
+        case_sensitive:
+          type: boolean
+    RoutingRule:
+      type: object
+      required:
+      - id
+      - name
+      - description
+      - enabled
+      - conditions
+      - case_sensitive
+      - actions
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        enabled:
+          type: boolean
+        conditions:
+          $ref: '#/components/schemas/ConditionGroups'
+        case_sensitive:
+          type: boolean
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActionValue'
+    RoutingRuleInput:
+      type: object
+      required:
+      - name
+      - conditions
+      - actions
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        enabled:
+          type: boolean
+        conditions:
+          $ref: '#/components/schemas/ConditionGroups'
+        case_sensitive:
+          type: boolean
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActionValue'
+          minItems: 1
+    RoutingHistoryEntry:
+      type: object
+      required:
+      - id
+      - at
+      - actor
+      - text
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+        text:
+          type: string
+    Purge:
+      type: object
+      required:
+      - id
+      - at
+      - actor
+      - kind
+      - targets
+      - layer
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+        kind:
+          type: string
+          enum:
+          - tag
+          - path
+          - all
+        targets:
+          type: array
+          items:
+            type: string
+        layer:
+          type: string
+          enum:
+          - edge
+          - origin
+    PurgeInput:
+      type: object
+      required:
+      - kind
+      properties:
+        kind:
+          type: string
+          enum:
+          - tag
+          - path
+          - all
+        tags:
+          type: array
+          items:
+            type: string
+          description: For kind=tag
+        paths:
+          type: array
+          items:
+            type: string
+          description: 'For kind=path: path prefixes'
+        layer:
+          type: string
+          enum:
+          - edge
+          - origin
+          description: 'Required for kind=all: the edge cache or the static origin'
+    RedirectImport:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RedirectInput'
+          minItems: 1
+    RouteOrder:
+      type: object
+      required:
+      - ids
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+          description: Every rule id, in the new order
+    AlertPatch:
+      type: object
+      required:
+      - enabled
+      properties:
+        enabled:
+          type: boolean
+    CdnShare:
+      type: object
+      required:
+      - name
+      - requests
+      - share
+      properties:
+        name:
+          type: string
+        requests:
+          type: integer
+          format: int64
+        share:
+          type: number
+          description: 0 to 1
+    CdnSummary:
+      type: object
+      required:
+      - from
+      - to
+      - routers
+      - hosts
+      - requests
+      - caching
+      - static
+      properties:
+        from:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        to:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        routers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CdnShare'
+        hosts:
+          type: array
+          items:
+            $ref: '#/components/schemas/CdnShare'
+        requests:
+          type: object
+          required:
+          - total
+          - error_rate
+          - ttfb_p90
+          - series
+          - errors
+          - ttfb
+          properties:
+            total:
+              type: integer
+              format: int64
+            error_rate:
+              type: number
+            ttfb_p90:
+              type: number
+            series:
+              type: array
+              items:
+                type: integer
+                format: int64
+            errors:
+              type: array
+              items:
+                type: integer
+                format: int64
+            ttfb:
+              type: array
+              items:
+                type: number
+        caching:
+          type: object
+          required:
+          - hit_rate
+          - hits
+          - misses
+          - bypasses
+          - hit_series
+          - miss_series
+          - bypass_series
+          properties:
+            hit_rate:
+              type: number
+            hits:
+              type: integer
+              format: int64
+            misses:
+              type: integer
+              format: int64
+            bypasses:
+              type: integer
+              format: int64
+            hit_series:
+              type: array
+              items:
+                type: integer
+                format: int64
+            miss_series:
+              type: array
+              items:
+                type: integer
+                format: int64
+            bypass_series:
+              type: array
+              items:
+                type: integer
+                format: int64
+        static:
+          type: object
+          required:
+          - requests
+          - bytes
+          - series
+          - top
+          properties:
+            requests:
+              type: integer
+              format: int64
+            bytes:
+              type: integer
+              format: int64
+            series:
+              type: array
+              items:
+                type: integer
+                format: int64
+            top:
+              type: array
+              items:
+                type: object
+                required:
+                - path
+                - requests
+                - bytes
+                properties:
+                  path:
+                    type: string
+                  requests:
+                    type: integer
+                    format: int64
+                  bytes:
+                    type: integer
+                    format: int64
+    WebStatsConfig:
+      type: object
+      required:
+      - enabled
+      - since
+      properties:
+        enabled:
+          type: boolean
+        since:
+          type: string
+          format: date-time
+          nullable: true
+    WebStatsConfigInput:
+      type: object
+      required:
+      - enabled
+      properties:
+        enabled:
+          type: boolean
+    KpiTotals:
+      type: object
+      required:
+      - visitors
+      - page_views
+      - bounce_rate
+      properties:
+        visitors:
+          type: integer
+          format: int64
+        page_views:
+          type: integer
+          format: int64
+        bounce_rate:
+          type: number
+          description: 0 to 1
+    Analytics:
+      type: object
+      required:
+      - from
+      - to
+      - totals
+      - previous
+      - series
+      - rows
+      properties:
+        from:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        to:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        totals:
+          $ref: '#/components/schemas/KpiTotals'
+        previous:
+          $ref: '#/components/schemas/KpiTotals'
+        series:
+          type: array
+          items:
+            allOf:
+            - type: object
+              required:
+              - t
+              properties:
+                t:
+                  type: integer
+                  format: int64
+            - $ref: '#/components/schemas/KpiTotals'
+        rows:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              required:
+              - key
+              - visitors
+              properties:
+                key:
+                  type: string
+                visitors:
+                  type: integer
+                  format: int64
+          description: 'Keyed by dimension: page, route, hostname, referrer, utm_source, utm_medium, utm_campaign, utm_term, utm_content, country, device, browser, os. A UTM dimension lists only visits that carried the parameter.'
+    InsightsMetric:
+      type: object
+      required:
+      - id
+      - value
+      - score
+      - dist
+      properties:
+        id:
+          type: string
+          enum:
+          - res
+          - fcp
+          - lcp
+          - inp
+          - cls
+          - ttfb
+        value:
+          type: number
+        score:
+          type: number
+        dist:
+          type: object
+          required:
+          - good
+          - ni
+          - poor
+          properties:
+            good:
+              type: number
+            ni:
+              type: number
+            poor:
+              type: number
+    InsightsRow:
+      type: object
+      required:
+      - key
+      - value
+      - score
+      - samples
+      properties:
+        key:
+          type: string
+        value:
+          type: number
+        score:
+          type: number
+        samples:
+          type: integer
+          format: int64
+    Insights:
+      type: object
+      required:
+      - from
+      - to
+      - device
+      - metric
+      - pct
+      - samples
+      - metrics
+      - series
+      - routes
+      - paths
+      - countries
+      properties:
+        from:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        to:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        device:
+          type: string
+          enum:
+          - desktop
+          - mobile
+        metric:
+          type: string
+          enum:
+          - res
+          - fcp
+          - lcp
+          - inp
+          - cls
+          - ttfb
+        pct:
+          type: integer
+          enum:
+          - 75
+          - 90
+          - 95
+          - 99
+        samples:
+          type: integer
+          format: int64
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/InsightsMetric'
+        series:
+          type: array
+          items:
+            type: object
+            required:
+            - t
+            - value
+            properties:
+              t:
+                type: integer
+                format: int64
+              value:
+                type: number
+                nullable: true
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/InsightsRow'
+        paths:
+          type: array
+          items:
+            $ref: '#/components/schemas/InsightsRow'
+        countries:
+          type: array
+          items:
+            $ref: '#/components/schemas/InsightsRow'
+    BlobRegion:
+      type: object
+      required:
+      - id
+      - label
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+    BlobLimits:
+      type: object
+      required:
+      - storage_bytes
+      - simple_ops
+      - advanced_ops
+      - transfer_bytes
+      properties:
+        storage_bytes:
+          type: integer
+          format: int64
+        simple_ops:
+          type: integer
+          format: int64
+        advanced_ops:
+          type: integer
+          format: int64
+        transfer_bytes:
+          type: integer
+          format: int64
+    BlobConnection:
+      type: object
+      required:
+      - id
+      - project_id
+      - project_name
+      - prefix
+      - environments
+      - token_kind
+      - s3
+      - vars
+      properties:
+        id:
+          type: string
+        project_id:
+          type: string
+        project_name:
+          type: string
+        prefix:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+        environments:
+          type: array
+          items:
+            type: string
+          description: The environments of the project whose services received the variables
+        token_kind:
+          type: string
+          enum:
+          - read_write
+          - read_only
+          nullable: true
+          description: Which token the connection wrote; null when it wrote none
+        s3:
+          type: boolean
+          description: Whether the S3 variables were written too
+        vars:
+          type: array
+          items:
+            type: string
+          description: Names of the variables written to the project's services
+    BlobStore:
+      type: object
+      required:
+      - id
+      - name
+      - region
+      - s3_endpoint
+      - access
+      - created_at
+      - token_rotated_at
+      - size
+      - objects
+      - simple_ops
+      - advanced_ops
+      - transfer_bytes
+      - limits
+      - connections
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        region:
+          type: string
+        s3_endpoint:
+          type: string
+          description: The S3-compatible endpoint; the bucket is the store's id
+        access:
+          type: string
+          enum:
+          - private
+          - public
+        created_at:
+          type: string
+          format: date-time
+        token_rotated_at:
+          type: string
+          format: date-time
+          nullable: true
+        size:
+          type: integer
+          format: int64
+        objects:
+          type: integer
+          format: int64
+        simple_ops:
+          type: integer
+          format: int64
+        advanced_ops:
+          type: integer
+          format: int64
+        transfer_bytes:
+          type: integer
+          format: int64
+        limits:
+          $ref: '#/components/schemas/BlobLimits'
+        connections:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlobConnection'
+    BlobStoreInput:
+      type: object
+      required:
+      - name
+      - region
+      - access
+      properties:
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
+        region:
+          type: string
+        access:
+          type: string
+          enum:
+          - private
+          - public
+        connect:
+          $ref: '#/components/schemas/BlobConnectionInput'
+    BlobStoreDelete:
+      type: object
+      required:
+      - confirm
+      properties:
+        confirm:
+          type: array
+          items:
+            type: string
+          description: The store's name, then the phrase "delete my blob"
+    BlobRotateInput:
+      type: object
+      properties:
+        delay_days:
+          type: integer
+          minimum: 0
+          maximum: 30
+    BlobRotateResult:
+      type: object
+      required:
+      - rotated_at
+      - old_token_valid_until
+      properties:
+        rotated_at:
+          type: string
+          format: date-time
+        old_token_valid_until:
+          type: string
+          format: date-time
+          nullable: true
+    BlobConnectionInput:
+      type: object
+      required:
+      - project_id
+      - prefix
+      properties:
+        project_id:
+          type: string
+        prefix:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+        token:
+          type: boolean
+          description: Write a token variable (default true)
+        token_kind:
+          type: string
+          enum:
+          - read_write
+          - read_only
+          description: Default read_write
+        s3:
+          type: boolean
+          description: Also write the S3 variables (default false; needs the admin role)
+        environments:
+          type: array
+          items:
+            type: string
+          description: Names of the project's environments to write to; all of them when omitted. Must not be empty when given.
+    BlobStorePatch:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
+        access:
+          type: string
+          enum:
+          - private
+          - public
+    BlobAccessKey:
+      type: object
+      required:
+      - id
+      - name
+      - access_key_id
+      - secret_hint
+      - created_at
+      - last_used_at
+      - status
+      - connection_id
+      - project_name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        access_key_id:
+          type: string
+          description: Public, 20 characters, starts with TKIA
+        secret_hint:
+          type: string
+          description: The last 4 characters of the secret access key
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          enum:
+          - active
+          - revoked
+        connection_id:
+          type: string
+          nullable: true
+          description: The connection that created it, if any
+        project_name:
+          type: string
+          nullable: true
+    BlobAccessKeyInput:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          maxLength: 64
+    BlobAccessKeyCreated:
+      type: object
+      required:
+      - key
+      - secret_access_key
+      properties:
+        key:
+          $ref: '#/components/schemas/BlobAccessKey'
+        secret_access_key:
+          type: string
+          description: 40 characters. Shown once.
+    BlobToken:
+      type: object
+      required:
+      - id
+      - name
+      - kind
+      - hint
+      - created_at
+      - expires_at
+      - last_used_at
+      - status
+      - connection_id
+      - project_name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - read_write
+          - read_only
+        hint:
+          type: string
+          description: The last 4 characters of the token
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          enum:
+          - active
+          - revoked
+        connection_id:
+          type: string
+          nullable: true
+        project_name:
+          type: string
+          nullable: true
+    BlobTokenInput:
+      type: object
+      required:
+      - kind
+      properties:
+        kind:
+          type: string
+          enum:
+          - read_write
+          - read_only
+        name:
+          type: string
+          maxLength: 64
+        expires_in_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+          nullable: true
+          description: Omit or null for a token that does not expire
+    BlobTokenCreated:
+      type: object
+      required:
+      - token
+      - value
+      properties:
+        token:
+          $ref: '#/components/schemas/BlobToken'
+        value:
+          type: string
+          description: The whole token, `trf_blob_rw_...` or `trf_blob_ro_...`. Shown once.
+    BlobCredentials:
+      type: object
+      required:
+      - access_keys
+      - tokens
+      properties:
+        access_keys:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlobAccessKey'
+        tokens:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlobToken'
+    BlobEnvLocalInput:
+      type: object
+      required:
+      - prefix
+      - token_kind
+      properties:
+        prefix:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+        token_kind:
+          type: string
+          enum:
+          - read_write
+          - read_only
+        s3:
+          type: boolean
+          description: Include S3 credentials (admin only)
+    BlobEnvLocal:
+      type: object
+      required:
+      - vars
+      - content
+      properties:
+        vars:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            - value
+            - secret
+            properties:
+              key:
+                type: string
+              value:
+                type: string
+              secret:
+                type: boolean
+        content:
+          type: string
+          description: The same variables as a ready-to-paste .env file
+    ConfirmInput:
+      type: object
+      required: [confirm]
+      properties:
+        confirm: { type: string, description: "What must be typed to confirm: a slug, a username or a name, as the operation says" }
+    MeInput:
+      type: object
+      properties:
+        default_org: { type: string, nullable: true, description: "Slug of the team to open first" }
+    PersonalToken:
+      type: object
+      required: [id, name, scope, hint, created_at, last_used_at, expires_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        scope: { type: string, description: "full, or one team's slug" }
+        hint: { type: string, description: The last 4 characters of the token }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        expires_at: { type: string, format: date-time, nullable: true }
+    PersonalTokenList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PersonalToken" } }
+    PersonalTokenInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 64 }
+        scope: { type: string, description: "full (the default) or a team slug" }
+        expires_in_days: { type: integer, minimum: 1, maximum: 365, nullable: true, description: Omit or null for a token that does not expire }
+    PersonalTokenCreated:
+      type: object
+      required: [token, value]
+      properties:
+        token: { $ref: "#/components/schemas/PersonalToken" }
+        value: { type: string, description: "trf_pat_ followed by 32 characters. Shown once." }
+    Invite:
+      type: object
+      required: [id, org, role, invited_by, created_at]
+      properties:
+        id: { type: string }
+        org:
+          type: object
+          required: [slug, name]
+          properties:
+            slug: { type: string }
+            name: { type: string }
+        role: { type: string, enum: [viewer, developer, admin, owner] }
+        invited_by: { type: string, description: Display name of the person who invited you }
+        created_at: { type: string, format: date-time }
+    InviteList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Invite" } }
+    Identity:
+      type: object
+      required: [provider, label, linked_at]
+      properties:
+        provider: { type: string, enum: [github, google, email] }
+        label: { type: string, description: "The login or address at that provider" }
+        linked_at: { type: string, format: date-time }
+    IdentityList:
+      type: object
+      required: [items, available]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Identity" } }
+        available: { type: array, items: { type: string, enum: [github, google, email] }, description: Providers that are not linked yet }
+    IdentityLink:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, nullable: true }
+    NotificationChannels:
+      type: object
+      required: [in_app, email]
+      properties:
+        in_app: { type: boolean }
+        email: { type: boolean }
+    NotificationPrefs:
+      type: object
+      required: [prefs]
+      properties:
+        prefs:
+          type: object
+          required: [deploy_failed, alert_fired, usage_80, invite]
+          properties:
+            deploy_failed: { $ref: "#/components/schemas/NotificationChannels" }
+            alert_fired: { $ref: "#/components/schemas/NotificationChannels" }
+            usage_80: { $ref: "#/components/schemas/NotificationChannels" }
+            invite: { $ref: "#/components/schemas/NotificationChannels" }
+    PaymentMethod:
+      type: object
+      required: [brand, last4, exp_month, exp_year]
+      properties:
+        brand: { type: string }
+        last4: { type: string }
+        exp_month: { type: integer }
+        exp_year: { type: integer }
+    CatalogPlan:
+      type: object
+      required: [plan, name, price_cents, annual_price_cents]
+      properties:
+        plan: { type: string, description: The plan id }
+        name: { type: string }
+        price_cents: { type: integer, description: Per team per month }
+        annual_price_cents: { type: integer, description: Per team per month when paid yearly }
+    Billing:
+      type: object
+      required: [plan, plan_name, price_cents, interval, renews_at, billing_email, catalog]
+      properties:
+        plan: { type: string }
+        plan_name: { type: string }
+        price_cents: { type: integer }
+        interval: { type: string, enum: [month, year] }
+        renews_at: { type: string, format: date-time, nullable: true }
+        billing_email: { type: string }
+        payment_method: { $ref: "#/components/schemas/PaymentMethod" }
+        catalog: { type: array, items: { $ref: "#/components/schemas/CatalogPlan" } }
+    BillingPatch:
+      type: object
+      required: [billing_email]
+      properties:
+        billing_email: { type: string, format: email }
+    CheckoutInput:
+      type: object
+      required: [plan, interval]
+      properties:
+        plan: { type: string, description: A paid plan id }
+        interval: { type: string, enum: [month, year] }
+    UrlResult:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string }
+    SpendSettings:
+      type: object
+      required: [limit_cents, alerts, pause_at_limit, spent_cents]
+      properties:
+        limit_cents: { type: integer, nullable: true, description: "Monthly cap on usage beyond the plan; null for no limit" }
+        alerts: { type: array, items: { type: integer, enum: [50, 75, 100] }, description: Percentages of the limit that send a notification }
+        pause_at_limit: { type: boolean, description: Pause projects when the limit is reached }
+        spent_cents: { type: integer, description: Usage beyond the plan so far this month }
+    SpendInput:
+      type: object
+      required: [limit_cents, alerts, pause_at_limit]
+      properties:
+        limit_cents: { type: integer, minimum: 100, nullable: true }
+        alerts: { type: array, items: { type: integer, enum: [50, 75, 100] } }
+        pause_at_limit: { type: boolean }
+    Invoice:
+      type: object
+      required: [id, number, date, amount_cents, status, pdf_url]
+      properties:
+        id: { type: string }
+        number: { type: string }
+        date: { type: string, format: date-time }
+        amount_cents: { type: integer }
+        status: { type: string, enum: [paid, open, void] }
+        pdf_url: { type: string }
+    InvoiceList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Invoice" } }
+    WebhookEventKind:
+      type: string
+      enum: [deploy.started, deploy.succeeded, deploy.failed, instance.restarted, service.sleeping, service.woke, alert.fired, alert.resolved, usage.threshold, member.added, member.removed]
+    WebhookDelivery:
+      type: object
+      required: [id, event, status, ms, at, ok]
+      properties:
+        id: { type: string }
+        event: { type: string, description: "A WebhookEventKind, or ping" }
+        status: { type: integer, nullable: true, description: The HTTP status the endpoint answered; null when it did not answer }
+        ms: { type: integer }
+        at: { type: string, format: date-time }
+        ok: { type: boolean }
+    WebhookDeliveryList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WebhookDelivery" } }
+    Webhook:
+      type: object
+      required: [id, url, events, enabled, created_at, secret_hint]
+      properties:
+        id: { type: string }
+        url: { type: string }
+        events: { type: array, items: { $ref: "#/components/schemas/WebhookEventKind" } }
+        enabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+        secret_hint: { type: string, description: The last 4 characters of the signing secret }
+        last_delivery: { $ref: "#/components/schemas/WebhookDelivery" }
+    WebhookList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Webhook" } }
+    WebhookInput:
+      type: object
+      required: [url, events]
+      properties:
+        url: { type: string, format: uri }
+        events: { type: array, minItems: 1, items: { $ref: "#/components/schemas/WebhookEventKind" } }
+    WebhookPatch:
+      type: object
+      minProperties: 1
+      properties:
+        enabled: { type: boolean }
+        events: { type: array, minItems: 1, items: { $ref: "#/components/schemas/WebhookEventKind" } }
+    WebhookCreated:
+      type: object
+      required: [webhook, secret]
+      properties:
+        webhook: { $ref: "#/components/schemas/Webhook" }
+        secret: { type: string, description: "whsec_ followed by 32 characters. Shown once." }
+    Protection:
+      type: object
+      required: [mode, password_set, shareable_links]
+      properties:
+        mode: { type: string, enum: [off, members, password] }
+        password_set: { type: boolean }
+        shareable_links: { type: boolean, description: Members may create links that let one person in without signing in }
+    ProtectionInput:
+      type: object
+      required: [mode, shareable_links]
+      properties:
+        mode: { type: string, enum: [off, members, password] }
+        password: { type: string, minLength: 8, maxLength: 64 }
+        shareable_links: { type: boolean }
+    ProjectProtection:
+      type: object
+      required: [mode, password_set]
+      properties:
+        mode: { type: string, enum: [inherit, off, members, password] }
+        password_set: { type: boolean }
+    ProjectProtectionInput:
+      type: object
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [inherit, off, members, password] }
+        password: { type: string, minLength: 8, maxLength: 64 }
+    BlobObject:
+      type: object
+      required:
+      - pathname
+      - size
+      - content_type
+      - uploaded_at
+      - url
+      properties:
+        pathname:
+          type: string
+        size:
+          type: integer
+          format: int64
+        content_type:
+          type: string
+        uploaded_at:
+          type: string
+          format: date-time
+        url:
+          type: string
+    BlobListing:
+      type: object
+      required:
+      - prefix
+      - folders
+      - items
+      properties:
+        prefix:
+          type: string
+        folders:
+          type: array
+          items:
+            type: string
+          description: One level down, each ending in /
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlobObject'
+    BlobPutInput:
+      type: object
+      required:
+      - pathname
+      - size
+      properties:
+        pathname:
+          type: string
+        size:
+          type: integer
+          format: int64
+        content_type:
+          type: string
+    BlobUsage:
+      type: object
+      required:
+      - series
+      - stores
+      properties:
+        series:
+          type: array
+          items:
+            type: object
+            required:
+            - t
+            - simple
+            - advanced
+            - transfer_in
+            - transfer_out
+            properties:
+              t:
+                type: integer
+                format: int64
+              simple:
+                type: integer
+                format: int64
+              advanced:
+                type: integer
+                format: int64
+              transfer_in:
+                type: integer
+                format: int64
+              transfer_out:
+                type: integer
+                format: int64
+        stores:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - size
+            - simple
+            - advanced
+            - transfer_in
+            - transfer_out
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              size:
+                type: integer
+                format: int64
+              simple:
+                type: integer
+                format: int64
+              advanced:
+                type: integer
+                format: int64
+              transfer_in:
+                type: integer
+                format: int64
+              transfer_out:
+                type: integer
+                format: int64
+              series:
+                type: array
+                items:
+                  type: integer
+                  format: int64
+    Sandbox:
+      type: object
+      required:
+      - id
+      - name
+      - runtime
+      - vcpu
+      - memory_gb
+      - timeout_min
+      - status
+      - stopped_reason
+      - created_at
+      - created_by
+      - expires_at
+      - stopped_at
+      - repo_url
+      - ref
+      - snapshot_id
+      - ports
+      - env
+      properties:
+        env:
+          type: array
+          description: Variables set in every shell. A secret's value is never returned.
+          items:
+            $ref: '#/components/schemas/SandboxEnvVar'
+        id:
+          type: string
+        name:
+          type: string
+        runtime:
+          type: string
+          description: node22, python312 or ubuntu
+        vcpu:
+          type: integer
+          description: 1, 2, 4 or 8
+        memory_gb:
+          type: integer
+          description: 1, 2, 4, 8 or 16; at least 1 per vCPU
+        timeout_min:
+          type: integer
+          description: 5, 15, 30, 60, 180 or 300 when created; grows by what `extendSandbox` adds, up to the plan's `sandbox_max_min`
+        status:
+          type: string
+          enum:
+          - running
+          - stopped
+        stopped_reason:
+          type: string
+          enum:
+          - requested
+          - timeout
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        stopped_at:
+          type: string
+          format: date-time
+          nullable: true
+        repo_url:
+          type: string
+          nullable: true
+        ref:
+          type: string
+          nullable: true
+        snapshot_id:
+          type: string
+          nullable: true
+        ports:
+          type: array
+          items:
+            type: object
+            required:
+            - port
+            - url
+            properties:
+              port:
+                type: integer
+              url:
+                type: string
+    SandboxInput:
+      type: object
+      properties:
+        name:
+          type: string
+        runtime:
+          type: string
+        vcpu:
+          type: integer
+        memory_gb:
+          type: integer
+        timeout_min:
+          type: integer
+        repo_url:
+          type: string
+        ref:
+          type: string
+        ports:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 65535
+          maxItems: 4
+        snapshot_id:
+          type: string
+        env:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/SandboxEnvInput'
+    SandboxEnvVar:
+      type: object
+      required: [key, secret]
+      properties:
+        key: { type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]*$', maxLength: 128 }
+        value: { type: string, description: Omitted when `secret` is true }
+        secret: { type: boolean }
+    SandboxEnvInput:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]*$', maxLength: 128, description: Not TRANSFORM_-prefixed; each key once }
+        value: { type: string, maxLength: 4096, description: 'Leave out for a secret that already exists to keep its value' }
+        secret: { type: boolean, default: false }
+    SandboxEnvPut:
+      type: object
+      required: [env]
+      properties:
+        env:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/SandboxEnvInput'
+    SandboxExtendInput:
+      type: object
+      required: [minutes]
+      properties:
+        minutes: { type: integer, enum: [15, 30, 60], description: Added to the time left }
+    SandboxList:
+      type: object
+      required:
+      - items
+      - limit
+      - running
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Sandbox'
+        limit:
+          type: integer
+          description: Running at once, from the plan
+        running:
+          type: integer
+    Snapshot:
+      type: object
+      required:
+      - id
+      - name
+      - sandbox_id
+      - sandbox_name
+      - size_bytes
+      - created_at
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        sandbox_id:
+          type: string
+        sandbox_name:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+    SnapshotInput:
+      type: object
+      properties:
+        name:
+          type: string
+    SandboxLogLine:
+      type: object
+      required:
+      - t
+      - stream
+      - text
+      properties:
+        t:
+          type: string
+          format: date-time
+        stream:
+          type: string
+          enum:
+          - stdout
+          - stderr
+        text:
+          type: string
+    SandboxUsage:
+      type: object
+      required:
+      - from
+      - to
+      - series
+      - sandboxes
+      properties:
+        from:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        to:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        series:
+          type: array
+          items:
+            type: object
+            required:
+            - t
+            - created
+            - running
+            properties:
+              t:
+                type: integer
+                format: int64
+              created:
+                type: integer
+              running:
+                type: integer
+        sandboxes:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - status
+            - cpu_seconds
+            - memory_gb
+            - transfer_in
+            - transfer_out
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              status:
+                type: string
+                enum:
+                - running
+                - stopped
+              cpu_seconds:
+                type: integer
+                format: int64
+              memory_gb:
+                type: integer
+              transfer_in:
+                type: integer
+                format: int64
+              transfer_out:
+                type: integer
+                format: int64
+    DriveRow:
+      allOf:
+      - $ref: '#/components/schemas/DiskState'
+      - type: object
+        required:
+        - service_env_id
+        - project_id
+        - project_name
+        - service_name
+        - environment_name
+        properties:
+          service_env_id:
+            type: string
+          project_id:
+            type: string
+          project_name:
+            type: string
+          service_name:
+            type: string
+          environment_name:
+            type: string
+    DriveList:
+      type: object
+      required:
+      - items
+      - provisioned_bytes
+      - used_bytes
+      - limit_gb
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriveRow'
+        provisioned_bytes:
+          type: integer
+          format: int64
+        used_bytes:
+          type: integer
+          format: int64
+        limit_gb:
+          type: integer
+          description: The plan's cap for one disk
+    Daemon:
+      type: object
+      required:
+      - service_env_id
+      - service_name
+      - environment_name
+      - state
+      - instances_running
+      - instances_desired
+      - instance_type
+      - running_since
+      - last_deploy_at
+      - last_deploy_sha
+      - restarts
+      properties:
+        service_env_id:
+          type: string
+        service_name:
+          type: string
+        environment_name:
+          type: string
+        state:
+          type: string
+          enum:
+          - running
+          - degraded
+          - stopped
+          - building
+        instances_running:
+          type: integer
+        instances_desired:
+          type: integer
+        instance_type:
+          type: string
+          nullable: true
+        running_since:
+          type: string
+          format: date-time
+          nullable: true
+        last_deploy_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_deploy_sha:
+          type: string
+          nullable: true
+        restarts:
+          type: integer

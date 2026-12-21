@@ -1,8 +1,8 @@
-import type { InputHTMLAttributes, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /** 36px field on the card surface with a ring edge; focus turns the ring blue. `left`/`right` sit inside the field. */
-export function Input({ className, left, right, wrapperClassName, ...p }: InputHTMLAttributes<HTMLInputElement> & { left?: ReactNode; right?: ReactNode; wrapperClassName?: string }) {
+export function Input({ className, left, right, wrapperClassName, ...p }: ComponentProps<"input"> & { left?: ReactNode; right?: ReactNode; wrapperClassName?: string }) {
   return (
     <label
       className={cn(
