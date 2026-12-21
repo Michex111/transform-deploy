@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -29,6 +30,7 @@ import (
 	pb "transform-deploy/control-plane/gen/deployer/v1"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/edge"
+	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
 )
 
@@ -723,4 +725,51 @@ func adminGet(url string) (*http.Response, error) {
 		return nil, err
 	}
 	return http.DefaultClient.Do(req) //nolint:gosec // a local test address
+}
+
+// testSource is a platform area's configuration for the loader: one part per service environment, or a failure.
+type testSource struct {
+	mu    sync.Mutex
+	parts map[uuid.UUID]any
+	fail  bool
+}
+
+func (s *testSource) Name() string { return "test" }
+func (s *testSource) Load(context.Context, *store.Store) (map[uuid.UUID]any, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.fail {
+		return nil, errors.New("cannot read")
+	}
+	return s.parts, nil
+}
+
+// An area's configuration is loaded with the routes and reaches the service's hostnames with who they are; when one
+// area cannot be read, the router keeps the whole table it had rather than serving without it.
+func TestAreaConfigurationIsLoadedWithTheRoutesAndAFailureKeepsTheOldTable(t *testing.T) {
+	w := newWorld(t, withEnv("CP_EDGE_DOMAIN", platformDomain))
+	h := w.addHost("host-1", capacity(8, 16384))
+	_, name := w.deployAPI(h, http.NotFoundHandler())
+	se := w.serviceEnv("api")
+	src := &testSource{parts: map[uuid.UUID]any{se.ID: "v1", uuid.New(): "nobody's"}}
+	e := w.startEdge(func(_ *config.EdgeRole, srv *edge.Server) { srv.Loader.Sources = []edge.ConfigSource{src} })
+	var rt *edge.Route
+	eventually(t, 10*time.Second, "the route to load", func() bool {
+		r, ok := e.srv.Loader.Table().Lookup(name)
+		rt = r
+		return ok
+	})
+	if rt.Env.Part("test") != "v1" || rt.Environment != "production" || !rt.IsDefault || rt.ProjectID != se.ProjectID {
+		t.Fatalf("%+v", rt)
+	}
+	before := e.srv.Loader.Table()
+	src.mu.Lock()
+	src.fail = true
+	src.mu.Unlock()
+	if err := e.srv.Loader.Reload(context.Background()); err == nil {
+		t.Fatal("a failing area did not fail the reload")
+	}
+	if e.srv.Loader.Table() != before {
+		t.Fatal("the table changed although an area could not be read")
+	}
 }

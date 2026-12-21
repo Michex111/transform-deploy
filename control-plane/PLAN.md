@@ -1035,6 +1035,11 @@ CLI test that names an old plan or instance type.
 of `tests/integration/api`; a `StartApp` option to run background tasks.
 
 #### Phase 27: Edge skeleton, rules engine and request log (migration 00029)
+**Phase 27 status: DONE.** `internal/rules` (27a); the request log from router to summary (27b: `requestlog.Record`,
+`Telemetry.AddRecord`, `POST /internal/edge/requests`, `edge_requests` by day with weighted thinning and plan retention,
+`getEdgeSummary`, `getObservabilitySummary`); the stage skeleton (27c: `edge.Exchange`, `Stage`, the fixed order in
+`internal/edge/stages.go`, `Route.{ProjectID, Environment, IsDefault, Env}`, `Loader.Sources` with the old table kept on
+any failure, `SystemHosts`, `Exchange.SetResponseHeader`). Geo: trusted headers only; bots: embedded table.
 `edge.Route` gains project, environment, default-environment flag and a versioned `Env` config; the loader takes a list of
 config loaders and keeps the old table on any error. `Handler.ServeHTTP` becomes a fixed order of nil-able stages, each
 implemented by one phase in its own file: system hosts, firewall, protection, reserved `/_transform/` paths, redirects,

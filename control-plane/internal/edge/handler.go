@@ -42,6 +42,17 @@ type Handler struct {
 	// RequestLog, when true, reports every request served for a tenant to the control plane's request log (through
 	// Telemetry); off, only the counters are reported.
 	RequestLog bool
+
+	// The platform areas' stages, in the order of stages.go; nil turns one off.
+	SystemHosts SystemHosts
+	Reserved    Stage
+	Firewall    Stage
+	Protection  Stage
+	Beacons     Stage
+	Redirects   Stage
+	Routing     Stage
+	Cache       Stage
+	Sleep       Stage
 }
 
 // Metrics are the router's counters.
@@ -91,11 +102,16 @@ type recorder struct {
 	// start is when the request arrived and first when the response began (time to first byte).
 	start time.Time
 	first time.Duration
+	// extra are headers a stage set for the response, whoever writes it (the service's response included).
+	extra http.Header
 }
 
 func (r *recorder) began() {
 	if r.first == 0 && !r.start.IsZero() {
 		r.first = max(time.Since(r.start), time.Nanosecond)
+	}
+	for k, v := range r.extra {
+		r.Header()[k] = v
 	}
 }
 
@@ -131,52 +147,93 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		body = &countingBody{ReadCloser: r.Body}
 		r.Body = body
 	}
-
-	kind, route, upstream := "unknown", (*Route)(nil), ""
-	if host, ok := NormalizeHost(r.Host); ok {
+	x := &Exchange{W: rec, R: r, ID: id, Start: start, Kind: "unknown", rec: rec}
+	upstream := ""
+	host, hostOK := NormalizeHost(r.Host)
+	var system http.Handler
+	if hostOK && h.SystemHosts != nil {
+		system = h.SystemHosts(host)
+	}
+	if system == nil && hostOK {
 		if rt, found := h.Table().Lookup(host); found {
-			route = rt
+			x.Route = rt
 		}
 	}
 	switch {
-	case route == nil:
+	case system != nil:
+		x.Kind = "system"
+		system.ServeHTTP(rec, r)
+	case x.Route == nil:
 		http.Error(rec, "no site is served at this address", http.StatusNotFound)
-	case route.Suspended:
-		kind = "suspended"
+	case x.Route.Suspended:
+		x.Kind = "suspended"
 		w.Header().Set("Retry-After", "300")
 		msg := "this service is suspended"
-		if route.OrgSuspended {
+		if x.Route.OrgSuspended {
 			msg = "this site is unavailable" // the platform, not the owner, stopped it
 		}
 		http.Error(rec, msg, http.StatusServiceUnavailable)
-	case h.refused(rec, r, route):
-		kind = "limited"
-	case route.Static:
-		kind = "static"
-		h.serveSite(rec, r, route)
 	default:
-		kind, upstream = "container", route.Upstream
-		h.proxy(rec, r, route, id)
+		x.Facts = h.facts(r)
+		upstream = h.serve(x)
 	}
 	if rec.status == 0 {
 		rec.status = http.StatusOK
 	}
 	elapsed := time.Since(start)
 	if h.Metrics != nil {
-		h.Metrics.requests.WithLabelValues(kind, strconv.Itoa(rec.status/100)+"xx").Inc()
-		h.Metrics.duration.WithLabelValues(kind).Observe(elapsed.Seconds())
+		h.Metrics.requests.WithLabelValues(x.Kind, strconv.Itoa(rec.status/100)+"xx").Inc()
+		h.Metrics.duration.WithLabelValues(x.Kind).Observe(elapsed.Seconds())
 	}
-	if h.Telemetry != nil && route != nil && (kind == "container" || kind == "static" || kind == "limited") {
+	if h.Telemetry != nil && x.Route != nil && counted(x.Kind) {
 		in := r.ContentLength
 		if body != nil {
 			in = max(in, body.n)
 		}
-		h.Telemetry.Record(route.ServiceEnvID, rec.status, in, rec.bytes, elapsed)
+		h.Telemetry.Record(x.Route.ServiceEnvID, rec.status, in, rec.bytes, elapsed)
 		if h.RequestLog {
-			h.Telemetry.AddRecord(h.record(r, rec, route, start, elapsed, in))
+			h.Telemetry.AddRecord(h.recordOf(x, elapsed, in))
 		}
 	}
-	h.access(r, rec, route, id, kind, upstream, elapsed)
+	h.access(r, rec, x.Route, id, x.Kind, upstream, elapsed)
+}
+
+// serve runs a routed request through the stages (stages.go) and returns the upstream that answered, if any.
+func (h *Handler) serve(x *Exchange) (upstream string) {
+	rt, r := x.Route, x.R
+	answered := func(kind string) bool {
+		if x.Kind == "unknown" {
+			x.Kind = kind
+		}
+		return true
+	}
+	switch {
+	case h.stage(h.Reserved, x):
+		answered("reserved")
+	case h.stage(h.Firewall, x):
+		answered("firewall")
+	case h.refused(x.W, r, rt):
+		x.Kind = "limited"
+	case h.stage(h.Protection, x):
+		answered("protection")
+	case h.stage(h.Beacons, x):
+		answered("beacon")
+	case h.stage(h.Redirects, x):
+		answered("redirect")
+	case h.stage(h.Routing, x):
+		answered("routing")
+	case h.stage(h.Cache, x):
+		answered("cache")
+	case h.stage(h.Sleep, x):
+		answered("sleeping")
+	case rt.Static:
+		x.Kind = "static"
+		h.serveSite(x.W, r, rt)
+	default:
+		x.Kind, upstream = "container", rt.Upstream
+		h.proxy(x.W, r, rt, x.ID)
+	}
+	return upstream
 }
 
 // refused answers 429 and says so when a limit refuses the request.
@@ -318,8 +375,7 @@ func (c *countingBody) Read(p []byte) (int, error) {
 
 // record is what the request log keeps of one request. Of the query string only the five utm_* parameters are kept;
 // no header but the user agent and the referrer, no cookie, no body.
-func (h *Handler) record(r *http.Request, rec *recorder, rt *Route, start time.Time, elapsed time.Duration, in int64) requestlog.Record {
-	f := h.facts(r)
+func (h *Handler) record(r *http.Request, rec *recorder, rt *Route, start time.Time, elapsed time.Duration, in int64, f Facts) requestlog.Record {
 	q := r.URL.Query()
 	host, _ := NormalizeHost(r.Host)
 	route := r.URL.Path

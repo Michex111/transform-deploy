@@ -32,8 +32,47 @@ type Route struct {
 	// Upstreams is every instance of a container service that takes requests, in instance order. A
 	// service with one instance has one. Instances being replaced are not in it.
 	Upstreams []string
+	// ProjectID, Environment and IsDefault say which deployment this is: the environment's name, and whether it is the
+	// one on the project's default branch (production).
+	ProjectID   uuid.UUID
+	Environment string
+	IsDefault   bool
+	// Env is what the platform areas configured for the service environment (firewall, redirects, protection, ...),
+	// shared by all its hostnames. Nil means nothing is configured.
+	Env *EnvConfig
 	// rr is the round-robin position; it is a pointer so a Route can be copied.
 	rr *atomic.Uint64
+}
+
+// EnvConfig is what the platform areas configured for one service environment, loaded with the routes so that a
+// change takes effect without a deployment. Each area (a ConfigSource) owns one part, by name.
+type EnvConfig struct {
+	ServiceEnvID uuid.UUID
+	parts        map[string]any
+}
+
+// NewEnvConfig makes a configuration with the given parts (tests build routes with it).
+func NewEnvConfig(serviceEnv uuid.UUID, parts map[string]any) *EnvConfig {
+	if parts == nil {
+		parts = map[string]any{}
+	}
+	return &EnvConfig{ServiceEnvID: serviceEnv, parts: parts}
+}
+
+// Part returns an area's configuration, or nil.
+func (c *EnvConfig) Part(name string) any {
+	if c == nil {
+		return nil
+	}
+	return c.parts[name]
+}
+
+// ConfigSource loads one area's configuration for every service environment that has one. A source keeps compiled
+// state (regular expressions, address sets) across reloads itself, keyed by a version it stores, because a reload
+// happens whenever any tenant changes anything.
+type ConfigSource interface {
+	Name() string
+	Load(ctx context.Context, st *store.Store) (map[uuid.UUID]any, error)
 }
 
 // candidates is the upstreams in the order a request should try them: round-robin, so that
@@ -117,6 +156,8 @@ type Loader struct {
 	Every       time.Duration
 	// Debounce merges a burst of notifications into one reload.
 	Debounce time.Duration
+	// Sources are the platform areas whose configuration is loaded with the routes.
+	Sources []ConfigSource
 
 	table  atomic.Pointer[Table]
 	loaded atomic.Int64 // unix nanos of the last good load
@@ -156,7 +197,7 @@ func (l *Loader) Reload(ctx context.Context) error {
 		rt := &Route{
 			Host: r.Hostname, Custom: r.Kind == "custom", OrgID: r.OrgID, ServiceEnvID: r.ServiceEnvID,
 			Org: r.OrgSlug, Service: r.ServiceName, Static: r.ServiceType == "static", rr: new(atomic.Uint64),
-			OrgRate: int(max(r.OrgRate, 0)),
+			OrgRate: int(max(r.OrgRate, 0)), ProjectID: r.ProjectID, Environment: r.EnvironmentName, IsDefault: r.IsDefault,
 		}
 		switch {
 		case r.Suspended:
@@ -171,6 +212,26 @@ func (l *Loader) Reload(ctx context.Context) error {
 			rt.Upstreams = []string{rt.Upstream}
 		}
 		t.routes[r.Hostname] = rt
+	}
+	// Every area's configuration is loaded with the routes; if one cannot be read, the old table stays whole rather
+	// than serving routes without, say, their firewall.
+	envs := map[uuid.UUID]*EnvConfig{}
+	for _, rt := range t.routes {
+		if envs[rt.ServiceEnvID] == nil {
+			envs[rt.ServiceEnvID] = NewEnvConfig(rt.ServiceEnvID, nil)
+		}
+		rt.Env = envs[rt.ServiceEnvID]
+	}
+	for _, src := range l.Sources {
+		parts, err := src.Load(ctx, l.Store)
+		if err != nil {
+			return fmt.Errorf("load %s: %w", src.Name(), err)
+		}
+		for id, part := range parts {
+			if e := envs[id]; e != nil {
+				e.parts[src.Name()] = part
+			}
+		}
 	}
 	l.table.Store(t)
 	l.loaded.Store(time.Now().UnixNano())

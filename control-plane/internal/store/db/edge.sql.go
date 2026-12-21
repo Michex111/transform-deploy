@@ -248,10 +248,15 @@ select dom.hostname,
        t.port      as upstream_port,
        (se.suspended_at is not null or o.suspended_at is not null)::bool as suspended,
        (o.suspended_at is not null)::bool as org_suspended,
-       coalesce((p.limits ->> 'edge_requests_per_sec')::integer, 0)::integer as org_rate
+       coalesce((p.limits ->> 'edge_requests_per_sec')::integer, 0)::integer as org_rate,
+       se.project_id,
+       e.name      as environment_name,
+       (e.branch = pr.default_branch)::boolean as is_default
 from domains dom
 join service_envs se on se.id = dom.service_env_id
 join services s on s.id = se.service_id
+join environments e on e.id = se.environment_id
+join projects pr on pr.id = se.project_id
 join orgs o on o.id = dom.org_id
 left join plans p on p.id = o.plan_id
 join deployment_targets t on t.deployment_id = se.current_deployment_id
@@ -264,18 +269,21 @@ order by dom.hostname, t.instance
 `
 
 type ListRoutesRow struct {
-	Hostname     string
-	Kind         string
-	OrgID        uuid.UUID
-	ServiceEnvID uuid.UUID
-	OrgSlug      string
-	ServiceName  string
-	ServiceType  string
-	UpstreamIp   *netip.Addr
-	UpstreamPort pgtype.Int4
-	Suspended    bool
-	OrgSuspended bool
-	OrgRate      int32
+	Hostname        string
+	Kind            string
+	OrgID           uuid.UUID
+	ServiceEnvID    uuid.UUID
+	OrgSlug         string
+	ServiceName     string
+	ServiceType     string
+	UpstreamIp      *netip.Addr
+	UpstreamPort    pgtype.Int4
+	Suspended       bool
+	OrgSuspended    bool
+	OrgRate         int32
+	ProjectID       uuid.UUID
+	EnvironmentName string
+	IsDefault       bool
 }
 
 // Every hostname the router answers, with where it goes. A name routes only while its service
@@ -304,6 +312,9 @@ func (q *Queries) ListRoutes(ctx context.Context) ([]ListRoutesRow, error) {
 			&i.Suspended,
 			&i.OrgSuspended,
 			&i.OrgRate,
+			&i.ProjectID,
+			&i.EnvironmentName,
+			&i.IsDefault,
 		); err != nil {
 			return nil, err
 		}
