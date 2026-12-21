@@ -95,6 +95,20 @@ export function useCountTo(target: number, ms = 400): number {
   return shown;
 }
 
+/**
+ * Steps through `steps` ([name, ms] pairs) in a loop while `run` is true; returns the current step's name. When `run` is
+ * false (off screen, reduced motion, jsdom) it returns `still`, the finished state.
+ */
+export function usePhaseLoop<P extends string>(steps: readonly (readonly [P, number])[], run: boolean, still: P): P {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (!run) return;
+    const t = setTimeout(() => setI((x) => (x + 1) % steps.length), steps[i]![1]);
+    return () => clearTimeout(t);
+  }, [i, run, steps]);
+  return run ? steps[i]![0] : still;
+}
+
 /** Pointer-follow spotlight for cards: writes --x / --y (px) on the element. */
 export function spotlight(e: { currentTarget: HTMLElement; clientX: number; clientY: number }) {
   const r = e.currentTarget.getBoundingClientRect();

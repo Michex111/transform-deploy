@@ -655,7 +655,20 @@ Seeded, not measured: the "38 ms" median wake (`WAKE_MS` in `hero.tsx`) must com
 Deviations from the plan: framework names are plain wordmarks, not logos; the docs REST API page is a short guide that points at
 `control-plane/api/API_REFERENCE.md` (173 KB) instead of embedding it; the OG image is an SVG (`public/og.svg`), because there is no PNG
 tooling here; the closing CTA copies `transform deploy` (the CLI is a Go binary, not an npm package).
-Not built: annual-price toggle persistence, a Guides section beyond the docs pages, the "Recently shipped" row on the home page.
+Not built: annual-price toggle persistence, a Guides section beyond the docs pages. (The "Recently shipped" row came with the home redesign below.)
+
+Home redesign (after Phase 43), measured against vercel.com's home page: the hero fills the first screen (grid backdrop, headline words
+rising out of a blur, the rotator on the right at 1280px and up, the framework wall at its foot) and its one animation is now the wake core
+in `hero.tsx`: a dim server box with a faint bloom; a request runs down a wire, the bloom flares, a ripple goes out, a lit edge circles the
+box and the status reads "Woke in 38 ms"; the response leaves on the right; 7.4s loop, only while on screen. Each proof is a headline and
+lead over a wide visual on a soft glow, with a side column holding one number and a "Features" list of docs links: proof 1 is a live service
+page in miniature (status that sleeps and wakes, the response-time chart, a request log that streams), proof 2 runs the push through the
+terminal and out on wires to three service cards (api builds and goes ready, web and docs say why they skipped; a replay button), proof 3
+is the comparison table with the Hobby column lit. New: "Recently shipped", a bento of the five newest changelog entries
+(`shipped.tsx`), each card with a small visual for its tag and a link to `/changelog#<id>`. "Everything you need" is a hairline grid, and
+the closing call to action sits under a horizon that lights up. Scripted animation uses `motion` (added to the home chunk only: word
+reveal, the status and log swaps, the number ticker); the rest is CSS in `marketing/home.css`, loaded with the home route. All of it stops
+under `prefers-reduced-motion` and in jsdom, where every visual shows its finished frame. The "38 ms" is still the seeded `WAKE_MS`.
 
 Phase 29 was the audit. `tests/sweep/routes.test.tsx` opens every route the router knows (about 100, taken from the router itself, so new pages
 are covered the day they are added) and fails on a page with no `<h1>`, on "undefined", "NaN", "[object Object]", and on the error or not-found

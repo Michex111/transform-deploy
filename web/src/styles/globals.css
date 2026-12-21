@@ -102,23 +102,6 @@ input:focus-visible { outline: none; } /* fields draw their own focus ring on th
 [data-reveal] { opacity: 0; transform: translateY(16px); transition: opacity 500ms var(--mk-ease), transform 500ms var(--mk-ease); transition-delay: var(--reveal-delay, 0ms); }
 [data-reveal][data-in="true"] { opacity: 1; transform: none; }
 
-/* Hero visual: a request wakes a sleeping server. Base state is "awake"; the loop only runs while on screen. */
-.wv-glow, .wv-led, .wv-chip { opacity: 1; }
-.wv-zzz, .wv-dot, .wv-ring { opacity: 0; }
-.wv-ring, .wv-chip, .wv-zzz { transform-box: fill-box; transform-origin: center; }
-@keyframes wv-glow { 0%, 48% { opacity: 0.15; } 53%, 86% { opacity: 1; } 96%, 100% { opacity: 0.15; } }
-@keyframes wv-dot { 0%, 49.9% { opacity: 0; transform: translateX(-190px); } 50% { opacity: 1; transform: translateX(-190px); } 55% { opacity: 1; transform: translateX(0); } 56%, 100% { opacity: 0; transform: translateX(0); } }
-@keyframes wv-ring { 0%, 54.9% { opacity: 0; transform: scale(1); } 55% { opacity: 0.6; transform: scale(1); } 67%, 100% { opacity: 0; transform: scale(1.6); } }
-@keyframes wv-chip { 0%, 54.9% { opacity: 0; transform: scale(0.9); } 58%, 88% { opacity: 1; transform: none; } 94%, 100% { opacity: 0; transform: scale(0.98); } }
-@keyframes wv-zzz { 0% { opacity: 0; transform: translateY(0); } 8% { opacity: 0.9; } 20% { opacity: 0.9; } 24%, 25% { opacity: 0; transform: translateY(-22px); } 26% { opacity: 0; transform: translateY(0); } 33% { opacity: 0.9; } 44% { opacity: 0.9; } 48%, 100% { opacity: 0; transform: translateY(-22px); } }
-@media (prefers-reduced-motion: no-preference) {
-  .wv[data-run="true"] .wv-glow, .wv[data-run="true"] .wv-led { animation: wv-glow 6s var(--td-ease-out) infinite; }
-  .wv[data-run="true"] .wv-dot { animation: wv-dot 6s linear infinite; }
-  .wv[data-run="true"] .wv-ring { animation: wv-ring 6s ease-out infinite; }
-  .wv[data-run="true"] .wv-chip { animation: wv-chip 6s var(--td-ease-out) infinite; }
-  .wv[data-run="true"] .wv-zzz { animation: wv-zzz 6s ease-in-out infinite; }
-}
-
 /* Logo marquee */
 @keyframes mk-marquee { to { transform: translateX(-50%); } }
 .mk-marquee { mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }

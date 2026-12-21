@@ -17,7 +17,7 @@ export function ChangelogPage() {
       <p className="mt-4 max-w-xl text-lg text-muted">New features and fixes, newest first.</p>
       <ol className="mt-16 space-y-16">
         {entries.map((e, i) => (
-          <li key={e.id}>
+          <li key={e.id} id={e.id} className="scroll-mt-24">
             <Reveal delay={stagger(Math.min(i, 3))} as="article" className="grid gap-4 md:grid-cols-[200px_1fr] md:gap-12">
               <div className="text-sm text-muted"><time dateTime={e.date}>{fmt(e.date)}</time></div>
               <div className="max-w-[720px]">

@@ -47,6 +47,18 @@ describe("the public site", () => {
     expect(screen.getAllByRole("link", { name: "Go to dashboard" }).length).toBeGreaterThan(0);
   });
 
+  it("shows the newest changelog entries as Recently shipped, each linking to its entry", async () => {
+    open("/home", false);
+    const h = await screen.findByRole("heading", { level: 2, name: "Recently shipped" });
+    const section = h.closest("section")!;
+    const newest = CHANGELOG.slice(0, 5);
+    for (const e of newest) {
+      const card = within(section).getByRole("link", { name: new RegExp(e.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) });
+      expect(card).toHaveAttribute("href", `/changelog#${e.id}`);
+    }
+    expect(within(section).getByRole("link", { name: /Read the changelog/ })).toHaveAttribute("href", "/changelog");
+  });
+
   it("has every section of the pitch, each linking into the docs", async () => {
     open("/home", false);
     await screen.findByRole("heading", { level: 1 });
