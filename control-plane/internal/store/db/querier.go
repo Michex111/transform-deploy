@@ -92,8 +92,10 @@ type Querier interface {
 	// What deleting an account can do here (the login itself belongs to transform-identity): it can no longer sign in, and
 	// its sessions, tokens, GitHub link and memberships of shared teams are gone.
 	DisableUser(ctx context.Context, id uuid.UUID) error
+	DiscardFirewallDraft(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
 	// A team's billing row, made with its creator's address the first time it is needed.
 	EnsureBillingAccount(ctx context.Context, id uuid.UUID) (BillingAccount, error)
+	EnsureFirewallConfig(ctx context.Context, arg EnsureFirewallConfigParams) (FirewallConfig, error)
 	// The key named $1, made with $2 if there is none yet.
 	EnsurePlatformKey(ctx context.Context, arg EnsurePlatformKeyParams) ([]byte, error)
 	// Creates a bare account for a subject that has not signed in yet; never touches an existing one.
@@ -135,6 +137,7 @@ type Querier interface {
 	// What a changed environment should redeploy: the newest deployment that is running or ran.
 	GetEnvChangeBase(ctx context.Context, serviceEnvID uuid.UUID) (Deployment, error)
 	GetEnvironment(ctx context.Context, arg GetEnvironmentParams) (Environment, error)
+	GetFirewallConfig(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
 	GetHost(ctx context.Context, id uuid.UUID) (Host, error)
 	GetHostByAgentID(ctx context.Context, agentID string) (Host, error)
 	GetHostByName(ctx context.Context, name string) (Host, error)
@@ -204,6 +207,7 @@ type Querier interface {
 	InsertDeploymentEventOnce(ctx context.Context, arg InsertDeploymentEventOnceParams) error
 	InsertDeploymentTarget(ctx context.Context, arg InsertDeploymentTargetParams) (DeploymentTarget, error)
 	InsertEdge(ctx context.Context, arg InsertEdgeParams) (Edge, error)
+	InsertFirewallAudit(ctx context.Context, arg InsertFirewallAuditParams) error
 	// $2 is a JSON array of {app, container_id, image, state}.
 	InsertHostApps(ctx context.Context, arg InsertHostAppsParams) error
 	InsertHostEvent(ctx context.Context, arg InsertHostEventParams) error
@@ -214,6 +218,7 @@ type Querier interface {
 	InsertKeptDeploymentTarget(ctx context.Context, arg InsertKeptDeploymentTargetParams) (DeploymentTarget, error)
 	InsertMail(ctx context.Context, arg InsertMailParams) (int64, error)
 	InsertOrgKey(ctx context.Context, arg InsertOrgKeyParams) (OrgKey, error)
+	InsertPersistent(ctx context.Context, arg InsertPersistentParams) error
 	InsertPersonalToken(ctx context.Context, arg InsertPersonalTokenParams) (PersonalToken, error)
 	// Takes the name unless somebody else already holds it (then it returns no row).
 	InsertPlatformDomain(ctx context.Context, arg InsertPlatformDomainParams) (Domain, error)
@@ -240,6 +245,7 @@ type Querier interface {
 	LeaveSharedOrgs(ctx context.Context, userID uuid.UUID) error
 	LinkGitHubAccount(ctx context.Context, arg LinkGitHubAccountParams) (int64, error)
 	LinkedGitHub(ctx context.Context, id uuid.UUID) (LinkedGitHubRow, error)
+	ListActivePersistent(ctx context.Context) ([]FirewallPersistent, error)
 	// The objects that hold a scope's rows of one table whose timestamps may fall in [from, to).
 	ListArchiveBatches(ctx context.Context, arg ListArchiveBatchesParams) ([]ArchiveBatch, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
@@ -257,6 +263,7 @@ type Querier interface {
 	ListEnvVars(ctx context.Context, arg ListEnvVarsParams) ([]EnvVar, error)
 	ListEnvironments(ctx context.Context, arg ListEnvironmentsParams) ([]Environment, error)
 	ListEnvironmentsForBranch(ctx context.Context, arg ListEnvironmentsForBranchParams) ([]Environment, error)
+	ListFirewallAudit(ctx context.Context, arg ListFirewallAuditParams) ([]FirewallAudit, error)
 	ListHostApps(ctx context.Context, hostID uuid.UUID) ([]HostApp, error)
 	ListHostEvents(ctx context.Context, arg ListHostEventsParams) ([]HostEvent, error)
 	// The service environments that hold a port on a host, with their organizations.
@@ -268,6 +275,8 @@ type Querier interface {
 	ListLastWebhookDeliveries(ctx context.Context, orgID uuid.UUID) ([]WebhookDelivery, error)
 	// For the janitor: of the given builds, the ones a live worker is running.
 	ListLiveBuilds(ctx context.Context, arg ListLiveBuildsParams) ([]uuid.UUID, error)
+	// What the routers enforce: every service environment with a firewall (live configuration and Attack Mode).
+	ListLiveFirewalls(ctx context.Context) ([]ListLiveFirewallsRow, error)
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
 	// Invitations to the person's e-mail address, to teams they are not in yet.
 	ListOpenInvitesForUser(ctx context.Context, id uuid.UUID) ([]ListOpenInvitesForUserRow, error)
@@ -278,6 +287,7 @@ type Querier interface {
 	// The organization's live service environments with the names a request-log summary shows ("api · production").
 	ListOrgServiceEnvLabels(ctx context.Context, orgID uuid.UUID) ([]ListOrgServiceEnvLabelsRow, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
+	ListPersistent(ctx context.Context, arg ListPersistentParams) ([]ListPersistentRow, error)
 	ListPersonalTokens(ctx context.Context, userID uuid.UUID) ([]ListPersonalTokensRow, error)
 	ListPlans(ctx context.Context) ([]Plan, error)
 	ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]ListProjectRepoIDsRow, error)
@@ -321,6 +331,7 @@ type Querier interface {
 	ListWebhooks(ctx context.Context, orgID uuid.UUID) ([]Webhook, error)
 	// The host's current session, locked, so a replacement can tell who it replaced.
 	LockAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
+	LockFirewallConfig(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
 	LockHostPorts(ctx context.Context, dollar_1 string) error
 	LockLiveVolume(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
 	// Serialises role changes in one organization so the last owner cannot be removed concurrently.
@@ -345,9 +356,12 @@ type Querier interface {
 	OrgSuspension(ctx context.Context, id uuid.UUID) (OrgSuspensionRow, error)
 	OrphanServicesNotIn(ctx context.Context, arg OrphanServicesNotInParams) error
 	OtherActiveDeployment(ctx context.Context, arg OtherActiveDeploymentParams) (bool, error)
+	PersistentExists(ctx context.Context, arg PersistentExistsParams) (int64, error)
+	PruneFirewall(ctx context.Context, endsAt time.Time) error
 	PruneHostMetrics(ctx context.Context, collectedAt time.Time) (int64, error)
 	PruneWebhookDeliveries(ctx context.Context, createdAt time.Time) (int64, error)
 	PruneWebhookOutbox(ctx context.Context, dispatchedAt *time.Time) (int64, error)
+	PublishFirewall(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
 	// Sessions whose replica stopped refreshing them (it crashed or lost the database).
 	ReapStaleSessions(ctx context.Context, heartbeatAt time.Time) ([]ReapStaleSessionsRow, error)
 	RecordWebhookAttempt(ctx context.Context, arg RecordWebhookAttemptParams) error
@@ -357,6 +371,7 @@ type Querier interface {
 	// Back to the queue after an infrastructure failure, so the retry can claim it.
 	ReleaseBuild(ctx context.Context, arg ReleaseBuildParams) error
 	RemoveMember(ctx context.Context, arg RemoveMemberParams) (int64, error)
+	RemovePersistent(ctx context.Context, arg RemovePersistentParams) (int64, error)
 	// A queued build is canceled at once; a running one is told to stop by its worker.
 	RequestBuildCancel(ctx context.Context, arg RequestBuildCancelParams) (Build, error)
 	RequestDeploymentCancel(ctx context.Context, arg RequestDeploymentCancelParams) (Deployment, error)
@@ -370,6 +385,7 @@ type Querier interface {
 	ReviveProject(ctx context.Context, arg ReviveProjectParams) (Project, error)
 	RevokeDeployHook(ctx context.Context, arg RevokeDeployHookParams) (int64, error)
 	RevokeEdge(ctx context.Context, name string) (int64, error)
+	SetAttackMode(ctx context.Context, arg SetAttackModeParams) (FirewallConfig, error)
 	SetBillingEmail(ctx context.Context, arg SetBillingEmailParams) error
 	SetBuildLogKey(ctx context.Context, arg SetBuildLogKeyParams) error
 	SetCard(ctx context.Context, arg SetCardParams) error
@@ -377,6 +393,7 @@ type Querier interface {
 	SetDefaultOrg(ctx context.Context, arg SetDefaultOrgParams) error
 	SetDeploymentProviderID(ctx context.Context, arg SetDeploymentProviderIDParams) error
 	SetDeploymentTargetStatus(ctx context.Context, arg SetDeploymentTargetStatusParams) error
+	SetFirewallDraft(ctx context.Context, arg SetFirewallDraftParams) (FirewallConfig, error)
 	// Issuing a new certificate revokes the old one: only the pinned fingerprint is accepted.
 	SetHostCert(ctx context.Context, arg SetHostCertParams) (Host, error)
 	// Disabled hosts are refused at connect time; enabling returns them to pending until they connect.

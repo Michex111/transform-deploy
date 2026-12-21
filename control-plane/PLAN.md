@@ -1113,6 +1113,13 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   `CP_EDGE_API_ORIGIN`, CLI `transform protection link`. D13 as built: the api mints links (the CLI asks it), because
   only the api and the routers hold the key.
 
+- **Phase 33: DONE.** Migration 00034 (`firewall_configs`, `firewall_audit`, `firewall_persistent`, route notifications),
+  `internal/firewall` (checks and change sentences ported from the dashboard, the decision engine in Execution Order),
+  `handlers_firewall.go` (10 operations), `requestlog.FirewallTraffic` and `FirewallBots`, the router's `FirewallSource`,
+  `FirewallStage` and `ChallengeStage` (browser check with a proof of work, tested by running its script in Node),
+  persistent actions reported by routers and enforced by all, system bypasses that skip the per-client limit, and
+  limit refusals recorded as `rate_limited` by "System Rules".
+
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
   `../cli` when touched; `cargo clippy --all-targets -- -D warnings && cargo test` in `../host-agent` when touched;

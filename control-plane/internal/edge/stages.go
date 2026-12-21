@@ -44,6 +44,9 @@ type Exchange struct {
 	FirewallAction, FirewallRule string
 	// RoutePattern names the route the request matched, when a stage knows better than the router's guess.
 	RoutePattern string
+	// SkipClientLimit is set by a system bypass: the request is not counted against the per-client rate limit (the
+	// organization's plan rate still applies).
+	SkipClientLimit bool
 
 	rec *recorder
 }

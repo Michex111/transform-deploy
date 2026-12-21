@@ -58,7 +58,7 @@ func New(cfg *config.EdgeRole, log *slog.Logger, st *store.Store) (*Server, erro
 func (s *Server) build() {
 	e := s.Cfg.Edge
 	s.Loader = &Loader{Pool: s.Store.Pool, Store: s.Store, Log: s.Log, SitesPrefix: s.Cfg.SitesPrefix, Every: e.ReloadEvery,
-		Sources: []ConfigSource{ProtectionSource{APIOrigin: e.APIOrigin}}}
+		Sources: []ConfigSource{ProtectionSource{APIOrigin: e.APIOrigin}, &FirewallSource{}}}
 	br := &Breakers{}
 	m := NewMetrics(s.Metrics)
 	s.Loader.OnLoad(func(t *Table) {
@@ -74,6 +74,8 @@ func (s *Server) build() {
 	s.Handler = &Handler{
 		Table: s.Loader.Table, Log: s.Log, Sites: s.Sites, Breakers: br, Metrics: m,
 		TrustForwarded: e.TrustForwarded,
+		Reserved:       &ChallengeStage{},
+		Firewall:       &FirewallStage{},
 		Protection:     &ProtectionStage{},
 		Transport: &http.Transport{
 			DialContext:           (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
@@ -96,6 +98,8 @@ func (s *Server) build() {
 	s.Handler.Limits = &Limits{ClientPerSec: e.ClientPerSec, TrustForwarded: e.TrustForwarded}
 	if tel := s.Handler.Telemetry; tel != nil {
 		s.Handler.Limits.Live = tel.Live // a router that reports learns how many others there are
+		fw := s.Handler.Firewall.(*FirewallStage)
+		fw.Live, fw.Report = tel.Live, tel.PostPersistent
 	}
 }
 

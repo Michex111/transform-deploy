@@ -1617,7 +1617,7 @@ Rules, IP blocks, bots and Attack Mode, staged and published.
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config`
 
-**Live and draft configuration, and what differs (viewer)** · operationId `getFirewallConfig` · **planned**
+**Live and draft configuration, and what differs (viewer)** · operationId `getFirewallConfig` · live
 
 **Answer** `200`
 
@@ -1630,7 +1630,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config`
 
-**Replace the draft configuration (staged, not live) (developer)** · operationId `putFirewallDraft` · **planned** · plan limit `firewall`
+**Replace the draft configuration (staged, not live) (developer)** · operationId `putFirewallDraft` · live · plan limit `firewall`
 
 Counts beyond the plan's rules, rate limits, IP blocks or bypasses are 409.
 
@@ -1651,7 +1651,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/publish`
 
-**Make the draft live (admin)** · operationId `publishFirewall` · **planned**
+**Make the draft live (admin)** · operationId `publishFirewall` · live
 
 Writes a `publish` audit entry and one entry per change.
 
@@ -1666,7 +1666,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/discard`
 
-**Throw the draft away (developer)** · operationId `discardFirewallDraft` · **planned**
+**Throw the draft away (developer)** · operationId `discardFirewallDraft` · live
 
 **Answer** `200`
 
@@ -1679,7 +1679,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/attack-mode`
 
-**Turn Attack Mode on or off (admin)** · operationId `setAttackMode` · **planned**
+**Turn Attack Mode on or off (admin)** · operationId `setAttackMode` · live
 
 `hours` must be 0, 1, 6 or 24 when enabling.
 
@@ -1700,7 +1700,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/traffic`
 
-**Requests by firewall decision, grouped by a dimension (viewer)** · operationId `getFirewallTraffic` · **planned**
+**Requests by firewall decision, grouped by a dimension (viewer)** · operationId `getFirewallTraffic` · live
 
 **Query**
 
@@ -1723,7 +1723,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/bots`
 
-**Bot traffic, verified and unknown (viewer)** · operationId `getFirewallBots` · **planned**
+**Bot traffic, verified and unknown (viewer)** · operationId `getFirewallBots` · live
 
 **Query**
 
@@ -1743,7 +1743,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/audit`
 
-**Firewall changes (viewer)** · operationId `listFirewallAudit` · **planned**
+**Firewall changes (viewer)** · operationId `listFirewallAudit` · live
 
 **Query**
 
@@ -1766,7 +1766,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions`
 
-**IPs persistently denied or challenged (viewer)** · operationId `listPersistentActions` · **planned**
+**IPs persistently denied or challenged (viewer)** · operationId `listPersistentActions` · live
 
 **Query**
 
@@ -1791,7 +1791,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions/{action_id}`
 
-**Stop a persistent action (developer)** · operationId `removePersistentAction` · **planned**
+**Stop a persistent action (developer)** · operationId `removePersistentAction` · live
 
 **Answer** `204` done
 

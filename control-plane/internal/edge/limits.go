@@ -36,7 +36,7 @@ type Limits struct {
 
 // Allow decides whether a request to rt from the client is let through. When it is not, scope says
 // which limit refused it ("organization" or "client") and retry how long to wait.
-func (l *Limits) Allow(rt *Route, r *http.Request) (ok bool, retry time.Duration, scope string) {
+func (l *Limits) Allow(rt *Route, r *http.Request, skipClient bool) (ok bool, retry time.Duration, scope string) {
 	if l == nil {
 		return true, 0, ""
 	}
@@ -46,7 +46,7 @@ func (l *Limits) Allow(rt *Route, r *http.Request) (ok bool, retry time.Duration
 			return false, retry, "organization"
 		}
 	}
-	if l.ClientPerSec > 0 {
+	if l.ClientPerSec > 0 && !skipClient {
 		if cl := l.clientLimiter(); cl != nil {
 			if ok, retry := cl.Take(clip(rt.Host, 253) + "|" + l.clientIP(r)); !ok {
 				return false, retry, "client"

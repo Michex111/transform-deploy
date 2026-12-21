@@ -837,3 +837,27 @@ func TestTheRouterAsksForAProtectedDeploymentsPassword(t *testing.T) {
 		t.Fatalf("with the cookie: %d %q", got.StatusCode, body)
 	}
 }
+
+// A published firewall reaches the router like a route change: a rule that denies a user agent is enforced at once.
+func TestTheRouterEnforcesAPublishedFirewall(t *testing.T) {
+	w := newWorld(t, withEnv("CP_EDGE_DOMAIN", platformDomain))
+	h := w.addHost("host-1", capacity(8, 16384))
+	_, name := w.deployAPI(h, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(rw, "up") }))
+	e := w.startEdge()
+	e.waitServes(name, 200)
+	ctx := context.Background()
+	var se uuid.UUID
+	must(t, w.app.Store.Pool.QueryRow(ctx, `select service_env_id from domains where hostname = $1`, name).Scan(&se))
+	live := `{"rules":[{"id":"r1","name":"No scrapers","description":"","enabled":true,
+		"conditions":[[{"id":"c","attr":"ua","op":"contains","value":"scraper"}]],"action":{"action":"deny","params":{}}}],
+		"ip_blocks":[],"bypasses":[],"bots":{"protection":"off","ai":"allow"},"known_bad_bots":"off"}`
+	_, err := w.app.Store.Pool.Exec(ctx, `insert into firewall_configs (service_env_id, org_id, live, draft) values ($1, $2, $3, $3)`, se, w.org.ID, live)
+	must(t, err)
+	eventually(t, 10*time.Second, "the firewall to apply", func() bool {
+		resp, _ := e.get(name, "/", "User-Agent", "a scraper")
+		return resp.StatusCode == http.StatusForbidden
+	})
+	if resp, body := e.get(name, "/", "User-Agent", "Mozilla/5.0"); resp.StatusCode != 200 || body != "up" {
+		t.Fatalf("a browser was refused: %d %q", resp.StatusCode, body)
+	}
+}

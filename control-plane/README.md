@@ -413,6 +413,16 @@ two equal.
   checks the dashboard session and membership and sends it back with a two-minute token. Shareable links are minted by
   `transform protection link <host>` (`createProtectionLink`, an operation the dashboard does not call) and last up to
   30 days. The password form allows 10 tries a minute per client and hostname on each router.
+- **Firewall** (`internal/firewall`, `handlers_firewall.go`, the router's `FirewallStage`): each service environment has a live
+  configuration and a draft that developers edit and admins publish (each change goes into the firewall's audit log in the
+  dashboard's sentences). Routers decide in the dashboard's Execution Order: system bypasses (which also skip the per-client
+  limit), Attack Mode, IP blocks (IPv4, as the dashboard), persistent actions, custom rules top to bottom, bot management,
+  the Known Bad Bots ruleset. A challenge is a browser check: a page whose script (no outside code) finds a 16-bit SHA-256
+  proof of work, after which a cookie signed with the edge key lets that client through for an hour; clients without
+  JavaScript stay challenged. Rate limits count in fixed windows on each router, the limit split between the live routers;
+  one that keeps a client out reports it (`POST /internal/edge/firewall`), and every router enforces it until it ends or
+  is removed in the dashboard. Traffic and bots are read from the request log. Audit entries and persistent actions are
+  kept 90 days (`firewall-prune`).
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
 - **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 21 alert rules with their own

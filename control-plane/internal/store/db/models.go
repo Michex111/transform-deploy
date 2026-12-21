@@ -291,6 +291,43 @@ type Environment struct {
 	AutoDeploy   bool
 }
 
+type FirewallAudit struct {
+	ID           uuid.UUID
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	At           time.Time
+	Actor        string
+	Kind         string
+	Text         string
+}
+
+type FirewallConfig struct {
+	ServiceEnvID  uuid.UUID
+	OrgID         uuid.UUID
+	Live          []byte
+	Draft         []byte
+	DraftAt       time.Time
+	Version       int64
+	AttackEnabled bool
+	AttackUntil   *time.Time
+	UpdatedAt     time.Time
+}
+
+type FirewallPersistent struct {
+	ID           uuid.UUID
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	Type         string
+	Action       string
+	RuleID       string
+	RuleName     string
+	Host         string
+	Ip           netip.Addr
+	StartedAt    time.Time
+	EndsAt       time.Time
+	RemovedAt    *time.Time
+}
+
 type GitInstallation struct {
 	ID             uuid.UUID
 	OrgID          uuid.UUID

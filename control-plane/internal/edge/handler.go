@@ -215,7 +215,7 @@ func (h *Handler) serve(x *Exchange) (upstream string) {
 		answered("reserved")
 	case h.stage(h.Firewall, x):
 		answered("firewall")
-	case h.refused(x.W, r, rt):
+	case h.refused(x):
 		x.Kind = "limited"
 	case h.stage(h.Protection, x):
 		answered("protection")
@@ -240,12 +240,15 @@ func (h *Handler) serve(x *Exchange) (upstream string) {
 }
 
 // refused answers 429 and says so when a limit refuses the request.
-func (h *Handler) refused(w http.ResponseWriter, r *http.Request, rt *Route) bool {
-	ok, retry, scope := h.Limits.Allow(rt, r)
+func (h *Handler) refused(x *Exchange) bool {
+	ok, retry, scope := h.Limits.Allow(x.Route, x.R, x.SkipClientLimit)
 	if ok {
 		return false
 	}
-	refuse(w, retry, scope)
+	if x.FirewallAction == "" || x.FirewallAction == "allowed" {
+		x.FirewallAction, x.FirewallRule = "rate_limited", "System Rules"
+	}
+	refuse(x.W, retry, scope)
 	return true
 }
 

@@ -1844,9 +1844,7 @@ paths:
       operationId: getFirewallConfig
       tags:
       - firewall
-      - planned
       summary: Live and draft configuration, and what differs (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -1864,9 +1862,7 @@ paths:
       operationId: putFirewallDraft
       tags:
       - firewall
-      - planned
       summary: Replace the draft configuration (staged, not live) (developer)
-      x-status: planned
       x-min-role: developer
       x-plan-limit: firewall
       description: Counts beyond the plan's rules, rate limits, IP blocks or bypasses are 409.
@@ -1893,9 +1889,7 @@ paths:
       operationId: publishFirewall
       tags:
       - firewall
-      - planned
       summary: Make the draft live (admin)
-      x-status: planned
       x-min-role: admin
       description: Writes a `publish` audit entry and one entry per change.
       parameters:
@@ -1915,9 +1909,7 @@ paths:
       operationId: discardFirewallDraft
       tags:
       - firewall
-      - planned
       summary: Throw the draft away (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -1936,9 +1928,7 @@ paths:
       operationId: setAttackMode
       tags:
       - firewall
-      - planned
       summary: Turn Attack Mode on or off (admin)
-      x-status: planned
       x-min-role: admin
       description: '`hours` must be 0, 1, 6 or 24 when enabling.'
       parameters:
@@ -1964,9 +1954,7 @@ paths:
       operationId: getFirewallTraffic
       tags:
       - firewall
-      - planned
       summary: Requests by firewall decision, grouped by a dimension (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2012,9 +2000,7 @@ paths:
       operationId: getFirewallBots
       tags:
       - firewall
-      - planned
       summary: Bot traffic, verified and unknown (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2045,9 +2031,7 @@ paths:
       operationId: listFirewallAudit
       tags:
       - firewall
-      - planned
       summary: Firewall changes (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2096,9 +2080,7 @@ paths:
       operationId: listPersistentActions
       tags:
       - firewall
-      - planned
       summary: IPs persistently denied or challenged (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2155,9 +2137,7 @@ paths:
       operationId: removePersistentAction
       tags:
       - firewall
-      - planned
       summary: Stop a persistent action (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'

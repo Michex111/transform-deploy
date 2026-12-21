@@ -134,6 +134,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	// Routers report here with a token of their own (see `transform-cp edges`); keep the path off the internet.
 	mux.HandleFunc("POST /internal/edge/metrics", apiServer.EdgeMetrics)
 	mux.HandleFunc("POST /internal/edge/requests", apiServer.EdgeRequests)
+	mux.HandleFunc("POST /internal/edge/firewall", apiServer.EdgeFirewall)
 	app.API = apiServer
 	app.Events = &events.Bus{Pool: st.Pool, Log: log}
 	apiServer.Events = app.Events
@@ -201,6 +202,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	apiServer.Billing = cfg.Billing.ProviderImpl()
 	apiServer.RegisterBillingTasks(app.Background)
 	apiServer.RegisterWebhookTasks(app.Background)
+	apiServer.RegisterFirewallTasks(app.Background)
 	// A payment provider says a checkout completed or a subscription ended; the body is signed (CP_BILLING_WEBHOOK_SECRET).
 	mux.HandleFunc("POST /webhooks/billing", apiServer.BillingWebhook)
 	mux.HandleFunc("GET "+protection.AuthorizePath, apiServer.ProtectionAuthorize)

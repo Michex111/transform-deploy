@@ -191,6 +191,17 @@ A shell is remote code execution as the service's user, by design. It is the mos
   them back on uses a new key. The link parameter is removed by a redirect so it does not stay in the address bar.
 - **The service never sees** the protection cookie: the router removes it before forwarding.
 
+### 5.12e Tenant firewall
+- **Rules are tenants' code paths at the router:** conditions are compiled with RE2 (linear time) and checked when saved;
+  a configuration has at most 500 rules and 5,000 address entries, and the plan's own caps.
+- **The browser check** stops simple automation, not a determined attacker with a headless browser; it is 16 bits of work
+  per hour per client and hostname. Its cookie is bound to the client address and hostname and signed with the edge key.
+- **Rate-limit state** is per router and in memory: a restart forgets counters, and a client spread across routers may
+  get each router's share. Persistent actions are kept in the database and apply on every router.
+- **Reports from routers** (`POST /internal/edge/firewall`) need a router token and are checked (type, action, at most 7
+  days, the service environment must exist); a router can still keep a client out of a tenant's site, as it already can
+  by refusing to serve it.
+
 ### 5.13 Denial of service and abuse
 - **Request rates** (`internal/ratelimit`; per process, or shared by every api replica through Redis when `CP_REDIS_URL` is set): `anon` (sign-in, token endpoint, hooks; per address), `api` (per user), `heavy` (deploys, imports, shell tickets, settings, domains; per user), `auth_fail` (per address). A refused request is `429` with `Retry-After`, and counted in `cp_rate_limited_total{class}`.
 - **Quotas by plan:** services, instances, instance types, disk size, concurrent builds, **builds per day** and **custom domains**, with the platform-wide caps `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS`, and a build concurrency per organization so one tenant cannot hold every worker.
