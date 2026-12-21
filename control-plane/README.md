@@ -358,6 +358,14 @@ two equal.
   audit log for `CP_AUDIT_RETENTION` (400 days), hosts' events for `CP_HOST_EVENT_RETENTION` (90 days). Older rows are written to object
   storage (`archive/<org>/<table>/...`, gzipped JSON lines) and then deleted, hourly; with no object storage nothing is deleted unless
   `CP_RETENTION_WITHOUT_ARCHIVE=true`. `transform-cp archive get --table T --org SLUG --from DATE` reads them back.
+- **Background tasks** (`internal/background`): the platform areas' periodic work (alert checks, webhook deliveries,
+  idle services going to sleep, expired sandboxes, usage roll-ups) runs as plain loops, one per task, each under a Postgres
+  advisory lock so one api replica runs a task at a time. They need no job queue (River runs only with GitHub configured).
+  Tests call `App.Background.RunOnce(name)` instead of waiting for a ticker.
+- **Webhook outbox and mail:** events that webhooks may deliver are written to `webhook_outbox` in the transaction of the change
+  (the timeline kinds webhooks share are copied by `events.Record`; owners of the other kinds call `webhooks.Emit`). Mail is written
+  to `mail_outbox` the same way (`notify.Queue`) and sent every 30 s when `CP_SMTP_ADDR` (with `CP_SMTP_FROM`, and
+  `CP_SMTP_USERNAME`/`CP_SMTP_PASSWORD` for authentication) is set; without it the outbox and the log are the record.
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
 - **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 21 alert rules with their own

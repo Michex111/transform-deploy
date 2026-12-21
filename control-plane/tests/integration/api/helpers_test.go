@@ -1,7 +1,6 @@
 package api_test
 
 import (
-	"context"
 	"encoding/base64"
 	"net/url"
 	"strings"
@@ -64,26 +63,7 @@ func addMember(t *testing.T, by *actor, slug string, who *actor, role string) {
 // directly, since creating projects arrives with the GitHub integration.
 func seedProject(t *testing.T, app *support.App, orgSlug, fullName string, repoID int64) (orgID, projectID uuid.UUID) {
 	t.Helper()
-	ctx := context.Background()
-	must := func(err error) {
-		t.Helper()
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	must(app.Store.Pool.QueryRow(ctx, `select id from orgs where slug = $1`, orgSlug).Scan(&orgID))
-	var inst uuid.UUID
-	must(app.Store.Pool.QueryRow(ctx,
-		`insert into git_installations (org_id, provider, installation_id, account_login) values ($1,'github',$2,'acct') returning id`,
-		orgID, repoID+1_000_000).Scan(&inst))
-	must(app.Store.Pool.QueryRow(ctx,
-		`insert into projects (org_id, installation_id, repo_id, full_name) values ($1,$2,$3,$4) returning id`,
-		orgID, inst, repoID, fullName).Scan(&projectID))
-	_, err := app.Store.Pool.Exec(ctx, `insert into environments (org_id, project_id, name, branch) values ($1,$2,'production','main')`, orgID, projectID)
-	must(err)
-	_, err = app.Store.Pool.Exec(ctx, `insert into services (org_id, project_id, name, type) values ($1,$2,'api','container')`, orgID, projectID)
-	must(err)
-	return orgID, projectID
+	return support.SeedProject(t, app, orgSlug, fullName, repoID)
 }
 
 func mustURL(t *testing.T, s string) *url.URL {

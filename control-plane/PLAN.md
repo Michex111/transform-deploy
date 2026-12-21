@@ -1026,6 +1026,10 @@ slug union and 422; `getPlatformLimits` and `getOrgUsage` (new queries for insta
 CLI test that names an old plan or instance type.
 
 #### Phase 26: Background runner, outbox, mail, seeders (migration 00028)
+**Phase 26 status: DONE.** `internal/background` (advisory-locked loops, `RunOnce`/`RunAll`, `support.WithBackground`),
+`webhook_outbox` with `webhooks.Emit` and the copy of shared timeline kinds in `events.Record`, `mail_outbox` with
+`notify.Queue` and an SMTP `Sender` task (`CP_SMTP_*`), and `tests/support/seed.go`. The system-actor audit helper and the
+409 helper are written with their first caller (kept out until then so nothing unused ships).
 `internal/background` (D8) with `RunOnce`; the webhook outbox and `webhooks.Emit` (D7); `notify.Mailer` and `mail_outbox`
 (D9); a system-actor audit helper; `tests/support/seed.go` (`SeedOrg`, `SetPlan`, `SeedProject`, `SeedServiceEnv`) moved out
 of `tests/integration/api`; a `StartApp` option to run background tasks.

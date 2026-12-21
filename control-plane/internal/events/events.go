@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"transform-deploy/control-plane/internal/store/db"
+	"transform-deploy/control-plane/internal/webhooks"
 )
 
 // Kind names what happened. Kinds are dotted, lower case: <subject>.<what happened>.
@@ -163,6 +164,19 @@ func Record(ctx context.Context, w Writer, e Event) (int64, error) {
 	})
 	if err != nil {
 		return 0, err
+	}
+	// The kinds webhooks share with the timeline go to the outbox in the same transaction. A Writer that cannot (a test
+	// double) records the timeline alone.
+	if ow, ok := w.(webhooks.Writer); ok && webhooks.FromTimeline(string(e.Kind)) {
+		var pid uuid.UUID
+		if row.ProjectID.Valid {
+			pid = row.ProjectID.UUID
+		}
+		if err := webhooks.Emit(ctx, ow, webhooks.Event{
+			OrgID: e.OrgID, Kind: webhooks.Kind(e.Kind), ProjectID: pid, ServiceEnvID: e.ServiceEnvID, Payload: payload,
+		}); err != nil {
+			return 0, err
+		}
 	}
 	return row.ID, nil
 }

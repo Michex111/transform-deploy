@@ -59,6 +59,7 @@ type Config struct {
 	Edge                Edge
 	Blob                Blob
 	Limits              Limits
+	Mail                Mail
 	// InstanceTypes is the catalog of service sizes (CP_INSTANCE_TYPES, a JSON array; built-in if unset).
 	InstanceTypes        *compute.Catalog
 	LoginStateCookieName string
@@ -162,6 +163,7 @@ func Load(get Getenv) (*Config, error) {
 	c.Deploy = r.loadDeploy()
 	c.Edge = r.loadEdge()
 	c.Limits = r.loadLimits()
+	c.Mail = r.loadMail()
 	c.InstanceTypes = r.loadInstanceTypes()
 	pub := r.str("CP_PUBLIC_URL", "")
 	lvl := r.str("CP_LOG_LEVEL", "info")
@@ -232,6 +234,7 @@ func Load(get Getenv) (*Config, error) {
 	errs = append(errs, c.Registry.validate(c.AllowInsecureHTTP, false)...)
 	errs = append(errs, c.Blob.validate()...)
 	errs = append(errs, c.Deploy.validate()...)
+	errs = append(errs, c.Mail.validate()...)
 	errs = append(errs, c.Edge.validateDomain()...)
 	if c.MirrorDir == "" {
 		if c.Env == "production" && c.GitHub.Enabled() {

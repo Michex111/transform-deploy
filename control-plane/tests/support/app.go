@@ -57,6 +57,13 @@ type AppOption func(env map[string]string)
 // WithEnv sets an extra CP_* variable.
 func WithEnv(k, v string) AppOption { return func(env map[string]string) { env[k] = v } }
 
+// WithBackground starts the periodic tasks (internal/background) as App.Run does. Without it a test drives them with
+// app.App.Background.RunOnce, which is the usual way: no test should wait for a ticker.
+func WithBackground() AppOption { return WithEnv(backgroundKey, "1") }
+
+// backgroundKey is not a CP_* setting: StartApp reads it and config ignores it.
+const backgroundKey = "TEST_BACKGROUND"
+
 // WithDatabase points the app at an existing database (to run several replicas).
 func WithDatabase(dsn string) AppOption { return WithEnv("CP_DATABASE_URL", dsn) }
 
@@ -155,6 +162,11 @@ func StartApp(t testing.TB, opts ...AppOption) *App {
 		defer scancel()
 		_ = app.StopGateway(sctx)
 	})
+	if env[backgroundKey] == "1" {
+		bctx, bcancel := context.WithCancel(context.Background())
+		t.Cleanup(bcancel)
+		app.Background.Start(bctx)
+	}
 	return &App{T: t, URL: publicURL, IDP: idp, Store: st, Cfg: cfg, DSN: dsn, App: app, Logs: logs, Server: srv}
 }
 

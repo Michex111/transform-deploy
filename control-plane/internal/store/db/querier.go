@@ -177,6 +177,7 @@ type Querier interface {
 	InsertHostMetrics(ctx context.Context, arg InsertHostMetricsParams) error
 	// An instance a deployment leaves running as it is. It is already succeeded, since nothing is sent to it.
 	InsertKeptDeploymentTarget(ctx context.Context, arg InsertKeptDeploymentTargetParams) (DeploymentTarget, error)
+	InsertMail(ctx context.Context, arg InsertMailParams) (int64, error)
 	InsertOrgKey(ctx context.Context, arg InsertOrgKeyParams) (OrgKey, error)
 	// Takes the name unless somebody else already holds it (then it returns no row).
 	InsertPlatformDomain(ctx context.Context, arg InsertPlatformDomainParams) (Domain, error)
@@ -186,6 +187,7 @@ type Querier interface {
 	InsertServiceEvent(ctx context.Context, arg InsertServiceEventParams) (ServiceEvent, error)
 	InsertShellTicket(ctx context.Context, arg InsertShellTicketParams) error
 	InsertVolume(ctx context.Context, arg InsertVolumeParams) (Volume, error)
+	InsertWebhookOutbox(ctx context.Context, arg InsertWebhookOutboxParams) error
 	InterruptAccepted(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	IsPlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
 	KeepVolume(ctx context.Context, serviceEnvID uuid.UUID) error
@@ -254,6 +256,7 @@ type Querier interface {
 	ListStuckDeployments(ctx context.Context, dollar_1 float64) ([]uuid.UUID, error)
 	ListTargetsOfDeployment(ctx context.Context, deploymentID uuid.UUID) ([]DeploymentTarget, error)
 	ListUnfinishedDeployments(ctx context.Context, serviceEnvID uuid.UUID) ([]Deployment, error)
+	ListUnsentMail(ctx context.Context, arg ListUnsentMailParams) ([]MailOutbox, error)
 	ListVolumesDue(ctx context.Context, deleteAfter *time.Time) ([]Volume, error)
 	ListVolumesOnHost(ctx context.Context, hostID uuid.UUID) ([]Volume, error)
 	// The host's current session, locked, so a replacement can tell who it replaced.
@@ -266,6 +269,8 @@ type Querier interface {
 	MarkCommandAccepted(ctx context.Context, arg MarkCommandAcceptedParams) (AgentCommand, error)
 	MarkHostOffline(ctx context.Context, id uuid.UUID) error
 	MarkHostOnline(ctx context.Context, arg MarkHostOnlineParams) error
+	MarkMailFailed(ctx context.Context, arg MarkMailFailedParams) error
+	MarkMailSent(ctx context.Context, id int64) error
 	MarkVolumeRemoved(ctx context.Context, id uuid.UUID) error
 	MarkVolumeRemoving(ctx context.Context, arg MarkVolumeRemovingParams) error
 	// A deployment from a later push to this service environment is already waiting, running or live.

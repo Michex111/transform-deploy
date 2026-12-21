@@ -285,6 +285,19 @@ type HostMetric struct {
 	Payload     []byte
 }
 
+type MailOutbox struct {
+	ID        int64
+	OrgID     uuid.NullUUID
+	Kind      string
+	ToAddr    string
+	Subject   string
+	Body      string
+	CreatedAt time.Time
+	SentAt    *time.Time
+	Attempts  int32
+	LastError *string
+}
+
 type Member struct {
 	OrgID     uuid.UUID
 	UserID    uuid.UUID
@@ -512,4 +525,15 @@ type Volume struct {
 	RemoveRequest *string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+}
+
+type WebhookOutbox struct {
+	ID           int64
+	OrgID        uuid.UUID
+	Kind         string
+	ProjectID    uuid.NullUUID
+	ServiceEnvID uuid.NullUUID
+	Payload      []byte
+	CreatedAt    time.Time
+	DispatchedAt *time.Time
 }

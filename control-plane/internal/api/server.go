@@ -16,6 +16,7 @@ import (
 	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/background"
 	"transform-deploy/control-plane/internal/billing"
 	"transform-deploy/control-plane/internal/blob"
 	"transform-deploy/control-plane/internal/compute"
@@ -44,6 +45,8 @@ type Server struct {
 	Gateway *agentgw.Gateway
 	// Blob holds archived build logs; nil when no object storage is configured.
 	Blob blob.Store
+	// Background runs the platform areas' periodic tasks; handlers register theirs at start-up.
+	Background *background.Runner
 	// Vault seals environment variables; nil when CP_SECRETS_KEYS is not set.
 	Vault *secrets.Vault
 	// Deploys plans deployments; nil unless GitHub, the gateway and the queue are configured.

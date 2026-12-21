@@ -15,6 +15,7 @@ import (
 	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/api"
 	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/background"
 	"transform-deploy/control-plane/internal/blob"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/deploy"
@@ -26,6 +27,7 @@ import (
 	"transform-deploy/control-plane/internal/jobs"
 	"transform-deploy/control-plane/internal/logstore"
 	"transform-deploy/control-plane/internal/metricstore"
+	"transform-deploy/control-plane/internal/notify"
 	"transform-deploy/control-plane/internal/opsmetrics"
 	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/pki"
@@ -64,6 +66,9 @@ type App struct {
 	Events *events.Bus
 	// Retention archives and deletes expired timeline, audit and host events.
 	Retention *retention.Runner
+	// Background runs the periodic tasks of the platform areas (internal/background). Run starts it; tests call
+	// RunOnce or RunAll instead.
+	Background *background.Runner
 
 	stopEvents context.CancelFunc
 	rates      *api.Rates
@@ -185,6 +190,12 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		Metrics:        retention.NewMetrics(app.Metrics.Registry, time.Now()),
 		AuditRetention: cfg.Limits.AuditRetention, HostEventRetention: cfg.Limits.HostEventRetention,
 		WithoutArchive: cfg.Limits.RetentionWithoutArchive,
+	}
+	app.Background = &background.Runner{Pool: st.Pool, Log: log}
+	apiServer.Background = app.Background
+	if cfg.Mail.Enabled() {
+		sender := &notify.Sender{Q: st.Queries, Mail: cfg.Mail, Log: log}
+		app.Background.Add(background.Task{Name: "mail", Every: 30 * time.Second, Run: sender.RunOnce})
 	}
 	apiHandler, err := apiServer.Handler()
 	if err != nil {
@@ -398,6 +409,7 @@ func (a *App) Run(ctx context.Context) error {
 	}
 	go a.pruneLoop(ctx)
 	go a.retentionLoop(ctx)
+	a.Background.Start(ctx)
 	a.StartEvents(ctx)
 	errc := make(chan error, len(servers))
 	for _, s := range servers {
