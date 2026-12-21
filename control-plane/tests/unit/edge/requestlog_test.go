@@ -19,7 +19,7 @@ import (
 )
 
 func TestTheClientIsTheConnectionUnlessABalancerWeTrustSaysOtherwise(t *testing.T) {
-	r := httptest.NewRequest("GET", "http://x/", nil)
+	r := httptest.NewRequestWithContext(context.Background(), "GET", "http://x/", nil)
 	r.RemoteAddr = "203.0.113.7:4000"
 	r.Header.Set("X-Forwarded-For", "1.2.3.4, 198.51.100.9")
 	if got := edge.ClientIP(r, false); got.String() != "203.0.113.7" {
@@ -37,7 +37,7 @@ func TestTheClientIsTheConnectionUnlessABalancerWeTrustSaysOtherwise(t *testing.
 
 func TestLocationHeadersAreReadOnlyWhenWellFormed(t *testing.T) {
 	g := edge.HeaderGeo{Country: "X-Country", ASN: "X-ASN", ASName: "X-AS-Name"}
-	r := httptest.NewRequest("GET", "http://x/", nil)
+	r := httptest.NewRequestWithContext(context.Background(), "GET", "http://x/", nil)
 	r.Header.Set("X-Country", "de")
 	r.Header.Set("X-ASN", "AS3320")
 	r.Header.Set("X-AS-Name", "Deutsche Telekom AG")
@@ -74,7 +74,7 @@ func TestBotsAreNamedByUserAgentAndVerifiedByAddress(t *testing.T) {
 
 func TestRoutePatternsHideIdentifiers(t *testing.T) {
 	for in, want := range map[string]string{
-		"/v1/orders/8812":                                "/v1/orders/:id",
+		"/v1/orders/8812": "/v1/orders/:id",
 		"/v1/users/3f2a9c1e-1b2c-4d3e-8f90-1234567890ab": "/v1/users/:id",
 		"/files/0123456789abcdef0123":                    "/files/:id",
 		"/blog/launch":                                   "/blog/launch",
@@ -201,7 +201,7 @@ func TestRecordsThatCouldNotBeReportedAreKeptUpToABound(t *testing.T) {
 	cp := &collector{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if fail && r.URL.Path == "/internal/edge/requests" {
-			http.Error(w, "down", 503)
+			http.Error(w, "down", http.StatusServiceUnavailable)
 			return
 		}
 		cp.ServeHTTP(w, r)
