@@ -80,6 +80,7 @@ type Server struct {
 
 	protMu   sync.Mutex
 	protKeys protection.Keys // the keys shared with the routers (protectionKeys)
+	traceKey []byte          // the key ingest tokens are made with (tracingKey)
 }
 
 // plans returns the entitlement checker.

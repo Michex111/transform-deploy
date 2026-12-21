@@ -438,6 +438,12 @@ two equal.
   Plus a team runs the read-only default (by service, no filter) over 12 hours at most. The `alerts` task checks every
   alert each minute over its window: turning firing records `alert.fired` (timeline, webhooks and the mail members asked
   for) and turning back records `alert.resolved` for webhooks. Regular expressions in filters are PostgreSQL's here.
+- **Traces** (`internal/traces`, `handlers_traces.go`): apps export spans over OTLP/HTTP (protobuf or JSON, gzip allowed) to
+  `POST /otlp/v1/traces` with the service environment's token from its tracing config (`otlp_` + its id + a MAC under the
+  platform's tracing key, so nothing is stored to check it). `CP_OTLP_ENDPOINT` changes the address apps are told, for a
+  platform that fronts it elsewhere. Spans are kept in `spans` for the plan's metrics retention (`spans-prune`); newer
+  HTTP attribute names are copied to the ones the Traces page reads. The page's search grammar and facets are the
+  dashboard's; a list reads the window's newest 20,000 spans.
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
 - **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 21 alert rules with their own

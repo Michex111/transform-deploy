@@ -63,6 +63,8 @@ type Config struct {
 	RequestLog          RequestLog
 	Billing             Billing
 	Webhooks            Webhooks
+	// OTLPEndpoint is where apps are told to send traces (CP_OTLP_ENDPOINT); empty is this server's /otlp/v1/traces.
+	OTLPEndpoint string
 	// InstanceTypes is the catalog of service sizes (CP_INSTANCE_TYPES, a JSON array; built-in if unset).
 	InstanceTypes        *compute.Catalog
 	LoginStateCookieName string
@@ -170,6 +172,7 @@ func Load(get Getenv) (*Config, error) {
 	c.RequestLog = r.loadRequestLog()
 	c.Billing = r.loadBilling()
 	c.Webhooks = r.loadWebhooks()
+	c.OTLPEndpoint = r.str("CP_OTLP_ENDPOINT", "")
 	c.InstanceTypes = r.loadInstanceTypes()
 	pub := r.str("CP_PUBLIC_URL", "")
 	lvl := r.str("CP_LOG_LEVEL", "info")

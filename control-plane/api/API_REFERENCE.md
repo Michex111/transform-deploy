@@ -1551,7 +1551,7 @@ OTLP traces and their search.
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/traces`
 
-**Spans or traces of a service environment (viewer)** · operationId `listTraces` · **planned**
+**Spans or traces of a service environment (viewer)** · operationId `listTraces` · live
 
 Facet counts for the filter panel come with every answer.
 
@@ -1583,7 +1583,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/traces/{trace_id}`
 
-**All spans of one trace (viewer)** · operationId `getTrace` · **planned**
+**All spans of one trace (viewer)** · operationId `getTrace` · live
 
 **Answer** `200`
 
@@ -1596,7 +1596,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/tracing/config`
 
-**Where an app sends OTLP traces, and the token to use (viewer)** · operationId `getTracingConfig` · **planned**
+**Where an app sends OTLP traces, and the token to use (viewer)** · operationId `getTracingConfig` · live
 
 Every member can read it; the token only lets an app send spans to this service environment.
 

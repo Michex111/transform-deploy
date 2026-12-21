@@ -1129,6 +1129,10 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   as parameterised SQL over fixed expressions), `handlers_observability.go` (10 operations; plan gates as the read-only
   Query page draws them), the `alerts` task (alert.fired through events.Record, alert.resolved through the outbox).
 
+- **Phase 36: DONE.** Migration 00037 (`spans`), `internal/traces` (stateless ingest tokens, OTLP protobuf and JSON with
+  hex ids, the search grammar), `POST /otlp/v1/traces`, `handlers_traces.go` (3 operations), `spans-prune`,
+  `CP_OTLP_ENDPOINT`; tested by exporting with the OpenTelemetry SDK's HTTP exporter.
+
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
   `../cli` when touched; `cargo clippy --all-targets -- -D warnings && cargo test` in `../host-agent` when touched;

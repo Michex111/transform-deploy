@@ -737,6 +737,22 @@ type ShellTicket struct {
 	UsedAt       *time.Time
 }
 
+type Span struct {
+	OrgID        uuid.UUID
+	ServiceEnvID uuid.UUID
+	TraceID      string
+	SpanID       string
+	ParentID     *string
+	Name         string
+	Service      string
+	Kind         string
+	Status       string
+	StartMs      int64
+	DurationMs   float64
+	Attributes   []byte
+	ReceivedAt   time.Time
+}
+
 type UsageAlert struct {
 	OrgID uuid.UUID
 	What  string

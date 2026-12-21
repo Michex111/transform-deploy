@@ -210,6 +210,12 @@ A shell is remote code execution as the service's user, by design. It is the mos
   resolution, no proxy, and the visitor's cookies and `Authorization` are not forwarded.
 - **Memory:** the cache is bounded in bytes and least recently used entries go first; one entry is at most 4 MiB.
 
+### 5.12g Trace ingest
+- **Tokens** only let an app add spans to one service environment; they are readable by every member (the tracing page
+  shows them) and cannot be revoked one by one: deleting `platform_keys` row `tracing` and restarting the api replicas
+  makes new tokens for everyone. A wrong token counts against the `auth_fail` limit.
+- **Size:** 8 MiB on the wire, 32 MiB expanded, 10,000 spans, 64 attributes of at most 1 KiB each per span.
+
 ### 5.13 Denial of service and abuse
 - **Request rates** (`internal/ratelimit`; per process, or shared by every api replica through Redis when `CP_REDIS_URL` is set): `anon` (sign-in, token endpoint, hooks; per address), `api` (per user), `heavy` (deploys, imports, shell tickets, settings, domains; per user), `auth_fail` (per address). A refused request is `429` with `Retry-After`, and counted in `cp_rate_limited_total{class}`.
 - **Quotas by plan:** services, instances, instance types, disk size, concurrent builds, **builds per day** and **custom domains**, with the platform-wide caps `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS`, and a build concurrency per organization so one tenant cannot hold every worker.

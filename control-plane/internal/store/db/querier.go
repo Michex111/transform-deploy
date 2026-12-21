@@ -390,6 +390,8 @@ type Querier interface {
 	PruneCdn(ctx context.Context, before time.Time) error
 	PruneFirewall(ctx context.Context, endsAt time.Time) error
 	PruneHostMetrics(ctx context.Context, collectedAt time.Time) (int64, error)
+	// Spans older than their organization's metrics retention (7 days when the plan names none).
+	PruneSpans(ctx context.Context) (int64, error)
 	PruneWebhookDeliveries(ctx context.Context, createdAt time.Time) (int64, error)
 	PruneWebhookOutbox(ctx context.Context, dispatchedAt *time.Time) (int64, error)
 	PublishFirewall(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
@@ -397,6 +399,8 @@ type Querier interface {
 	PurgesSince(ctx context.Context, seq int64) ([]PurgesSinceRow, error)
 	// Sessions whose replica stopped refreshing them (it crashed or lost the database).
 	ReapStaleSessions(ctx context.Context, heartbeatAt time.Time) ([]ReapStaleSessionsRow, error)
+	// The newest spans of a window (the list filters them further).
+	RecentSpans(ctx context.Context, arg RecentSpansParams) ([]Span, error)
 	RecordAlertCheck(ctx context.Context, arg RecordAlertCheckParams) (Alert, error)
 	RecordWebhookAttempt(ctx context.Context, arg RecordWebhookAttemptParams) error
 	// On reconnect: whatever was sent but never accepted goes again (the agent drops what it
@@ -477,6 +481,9 @@ type Querier interface {
 	// Written at most once a minute per token.
 	TouchPersonalToken(ctx context.Context, id uuid.UUID) error
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
+	// The root spans of some traces (no parent, or a parent that is not in the trace).
+	TraceRoots(ctx context.Context, arg TraceRootsParams) ([]Span, error)
+	TraceSpans(ctx context.Context, arg TraceSpansParams) ([]Span, error)
 	UnlinkGitHub(ctx context.Context, id uuid.UUID) (int64, error)
 	UpdateEnvironment(ctx context.Context, arg UpdateEnvironmentParams) (Environment, error)
 	UpdateHostSettings(ctx context.Context, arg UpdateHostSettingsParams) (Host, error)

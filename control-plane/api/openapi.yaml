@@ -1687,9 +1687,7 @@ paths:
       operationId: listTraces
       tags:
       - traces
-      - planned
       summary: Spans or traces of a service environment (viewer)
-      x-status: planned
       x-min-role: viewer
       description: Facet counts for the filter panel come with every answer.
       parameters:
@@ -1776,9 +1774,7 @@ paths:
       operationId: getTrace
       tags:
       - traces
-      - planned
       summary: All spans of one trace (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -1802,9 +1798,7 @@ paths:
       operationId: getTracingConfig
       tags:
       - traces
-      - planned
       summary: Where an app sends OTLP traces, and the token to use (viewer)
-      x-status: planned
       x-min-role: viewer
       description: Every member can read it; the token only lets an app send spans to this service environment.
       parameters:
