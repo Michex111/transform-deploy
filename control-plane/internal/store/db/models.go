@@ -39,6 +39,22 @@ type AgentSession struct {
 	AgentVersion string
 }
 
+type Alert struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	Name          string
+	Query         []byte
+	WindowMin     int32
+	Op            string
+	Threshold     float64
+	Enabled       bool
+	State         string
+	Value         pgtype.Float8
+	LastFiredAt   *time.Time
+	LastCheckedAt *time.Time
+	CreatedAt     time.Time
+}
+
 type ArchiveBatch struct {
 	ID        int64
 	Scope     string
@@ -475,6 +491,16 @@ type Member struct {
 	UserID    uuid.UUID
 	Role      string
 	CreatedAt time.Time
+}
+
+type Notebook struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	Name      string
+	CreatedBy string
+	Cells     []byte
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type NotificationPref struct {

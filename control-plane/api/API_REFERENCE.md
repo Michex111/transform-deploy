@@ -1379,7 +1379,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/observability/summary' \
 
 ### `POST /api/v1/orgs/{org}/observability/query`
 
-**Run a metric query (viewer)** · operationId `runObservabilityQuery` · **planned** · plan limit `observability_plus`
+**Run a metric query (viewer)** · operationId `runObservabilityQuery` · live · plan limit `observability_plus`
 
 At most 50 rows, largest first. Ranges past 12 hours and custom queries need `observability_plus`; else 402 `plan_required`. A metric or aggregation that does not fit is 400.
 
@@ -1400,7 +1400,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/observability/query' \
 
 ### `GET /api/v1/orgs/{org}/observability/notebooks`
 
-**Saved queries (viewer)** · operationId `listNotebooks` · **planned**
+**Saved queries (viewer)** · operationId `listNotebooks` · live
 
 **Answer** `200`
 
@@ -1415,7 +1415,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/observability/notebooks'
 
 ### `POST /api/v1/orgs/{org}/observability/notebooks`
 
-**Create a notebook (developer)** · operationId `createNotebook` · **planned** · plan limit `notebooks`
+**Create a notebook (developer)** · operationId `createNotebook` · live · plan limit `notebooks`
 
 403 when the plan has none, 409 at the plan's count.
 
@@ -1436,7 +1436,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/observability/notebooks
 
 ### `GET /api/v1/orgs/{org}/observability/notebooks/{notebook_id}`
 
-**One notebook (viewer)** · operationId `getNotebook` · **planned**
+**One notebook (viewer)** · operationId `getNotebook` · live
 
 **Answer** `200`
 
@@ -1449,7 +1449,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/observability/notebooks/
 
 ### `PUT /api/v1/orgs/{org}/observability/notebooks/{notebook_id}`
 
-**Replace a notebook's name and cells (developer)** · operationId `updateNotebook` · **planned**
+**Replace a notebook's name and cells (developer)** · operationId `updateNotebook` · live
 
 **Body**
 
@@ -1468,7 +1468,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/observability/notebooks/
 
 ### `DELETE /api/v1/orgs/{org}/observability/notebooks/{notebook_id}`
 
-**Delete a notebook (developer)** · operationId `deleteNotebook` · **planned**
+**Delete a notebook (developer)** · operationId `deleteNotebook` · live
 
 **Answer** `204` done
 
@@ -1479,7 +1479,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/observability/noteboo
 
 ### `GET /api/v1/orgs/{org}/observability/alerts`
 
-**Alert rules, evaluated at read time in the mock and every minute for real (viewer)** · operationId `listAlerts` · **planned**
+**Alert rules, evaluated at read time in the mock and every minute for real (viewer)** · operationId `listAlerts` · live
 
 **Answer** `200`
 
@@ -1494,7 +1494,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/observability/alerts' \
 
 ### `POST /api/v1/orgs/{org}/observability/alerts`
 
-**Create an alert rule (developer)** · operationId `createAlert` · **planned** · plan limit `alerts`
+**Create an alert rule (developer)** · operationId `createAlert` · live · plan limit `alerts`
 
 When a rule goes from not firing to firing the control plane writes an `alert.fired` event (add it to EventKind and the notification kinds).
 
@@ -1515,7 +1515,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/observability/alerts' \
 
 ### `PATCH /api/v1/orgs/{org}/observability/alerts/{alert_id}`
 
-**Turn a rule on or off (developer)** · operationId `updateAlert` · **planned**
+**Turn a rule on or off (developer)** · operationId `updateAlert` · live
 
 **Body**
 
@@ -1534,7 +1534,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/observability/alerts/<
 
 ### `DELETE /api/v1/orgs/{org}/observability/alerts/{alert_id}`
 
-**Delete an alert rule (developer)** · operationId `deleteAlert` · **planned**
+**Delete an alert rule (developer)** · operationId `deleteAlert` · live
 
 **Answer** `204` done
 

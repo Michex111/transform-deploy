@@ -432,6 +432,12 @@ two equal.
   cookie or a `Vary` other than `Accept-Encoding`, at most 4 MiB. `Cache-Tag` names tags to purge by and is not sent on.
   Purges (tags, path prefixes, everything) are rows that every router applies on its next reload; the static origin is
   object storage, so purging it empties what routers kept of the site. The overview is read from the request log.
+- **Observability queries, notebooks and alerts** (`requestlog.Run`, `handlers_observability.go`): the Query page's metrics
+  (requests, 5xx, response time, bytes in and out, cache hits) with their aggregations, broken down by up to three
+  dimensions and filtered by the shared condition language, over the request log, at most 50 rows. Without Observability
+  Plus a team runs the read-only default (by service, no filter) over 12 hours at most. The `alerts` task checks every
+  alert each minute over its window: turning firing records `alert.fired` (timeline, webhooks and the mail members asked
+  for) and turning back records `alert.resolved` for webhooks. Regular expressions in filters are PostgreSQL's here.
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
 - **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 21 alert rules with their own

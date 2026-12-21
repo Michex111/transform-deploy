@@ -1125,6 +1125,10 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   `handlers_cdn.go` (14 operations), `requestlog.CdnSummary`, the router's `CdnSource` (purges applied in order, once),
   `RedirectStage`, `RoutingStage` (guarded external rewrites) and `CacheStage`, `CP_EDGE_CACHE_MB`.
 
+- **Phase 35: DONE.** Migration 00036 (`notebooks`, `alerts`), `requestlog.Run` (metrics, aggregations, breakdowns, filters
+  as parameterised SQL over fixed expressions), `handlers_observability.go` (10 operations; plan gates as the read-only
+  Query page draws them), the `alerts` task (alert.fired through events.Record, alert.resolved through the outbox).
+
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
   `../cli` when touched; `cargo clippy --all-targets -- -D warnings && cargo test` in `../host-agent` when touched;
