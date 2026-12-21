@@ -30,6 +30,18 @@ describe("signed out", () => {
     expect(screen.getByRole("button", { name: /Continue with Transform ID/ })).toBeInTheDocument();
   });
 
+  it("shows why a GitHub sign-in failed when the control plane sends the browser back to /", async () => {
+    const router = open("/?github_error=github_taken");
+    expect(await screen.findByRole("heading", { name: "Log in to Transform" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/login");
+    expect(screen.getByRole("alert")).toHaveTextContent("already linked to another Transform user");
+  });
+
+  it("falls back to a generic message for an unknown GitHub error code", async () => {
+    open("/login?github_error=whatever");
+    expect(await screen.findByRole("alert")).toHaveTextContent("GitHub sign-in didn't complete");
+  });
+
   it("links sign in and sign up to each other", async () => {
     open("/login");
     await userEvent.click(await screen.findByRole("link", { name: "Sign up" }));
