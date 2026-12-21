@@ -280,3 +280,57 @@ func TestAHostThatCannotRunACommandIsNotGivenOne(t *testing.T) {
 	capable.succeed(cmd)
 	w.waitStatus(waiting.ID, "succeeded")
 }
+
+// Sleep settings are read by the edge and the control plane, so changing them deploys nothing; what a plan does not
+// include is refused with the dashboard's words.
+func TestSleepSettingsApplyWithoutADeploymentWithinThePlan(t *testing.T) {
+	w := newWorld(t)
+	h := w.addHost("host-1", capacity(8, 16384))
+	w.apiRunning(h)
+	path := w.settingsPath("api")
+	st := getSettings(t, w, path)
+	if v, from := st.get("run.sleep.enabled"); v != "true" || from != "default" {
+		t.Fatalf("enabled: %q %q", v, from)
+	}
+	if v, from := st.get("run.sleep.after"); v != "15" || from != "default" {
+		t.Fatalf("after: %q %q", v, from)
+	}
+	pushes := w.count(`select count(*) from pushes`)
+	deployments := w.count(`select count(*) from deployments`)
+	patch := func(set map[string]string) (int, string) {
+		r := w.dev.Do("PATCH", path, map[string]any{"set": set})
+		return r.Status, r.Body
+	}
+	// Hobby: always asleep when idle, and at most 15 minutes.
+	if st, body := patch(map[string]string{"run.sleep.enabled": "false"}); st != 402 || !strings.Contains(body, "Always-on is part of Pro.") || !strings.Contains(body, `"required_plan":"team"`) {
+		t.Fatalf("off on hobby: %d %s", st, body)
+	}
+	if st, body := patch(map[string]string{"run.sleep.after": "30"}); st != 402 || !strings.Contains(body, "at most 15 minutes") {
+		t.Fatalf("30 on hobby: %d %s", st, body)
+	}
+	if st, body := patch(map[string]string{"run.sleep.after": "20"}); st != 422 {
+		t.Fatalf("a wait that is not a choice: %d %s", st, body)
+	}
+	st2, body := patch(map[string]string{"run.sleep.after": "5"})
+	if st2 != 200 || !strings.Contains(body, `"push_id":null`) {
+		t.Fatalf("5 on hobby: %d %s", st2, body)
+	}
+	// Pro may keep it awake.
+	w.setPlan("team")
+	if st, body := patch(map[string]string{"run.sleep.enabled": "false", "run.sleep.after": "60"}); st != 200 {
+		t.Fatalf("off on team: %d %s", st, body)
+	}
+	if n := w.count(`select count(*) from pushes`); n != pushes {
+		t.Fatalf("a sleep setting made a push (%d, was %d)", n, pushes)
+	}
+	if n := w.count(`select count(*) from deployments`); n != deployments {
+		t.Fatalf("a sleep setting made a deployment (%d, was %d)", n, deployments)
+	}
+	if v, from := getSettings(t, w, path).get("run.sleep.enabled"); v != "false" || from != "override" {
+		t.Fatalf("enabled after: %q %q", v, from)
+	}
+	// Anything else still deploys.
+	if st, body := patch(map[string]string{"run.sleep.after": "10", "run.command": "serve --fast"}); st != 200 || strings.Contains(body, `"push_id":null`) {
+		t.Fatalf("a mixed change: %d %s", st, body)
+	}
+}

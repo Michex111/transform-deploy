@@ -90,7 +90,7 @@ async fn managed_apps(agent: &Agent) -> Vec<ManagedApp> {
 
 async fn hello(agent: &Agent) -> AgentMessage {
     let mut capabilities: Vec<String> =
-        ["container", "logs", "static_site", "metrics", "command", "container_events", "volumes"].map(String::from).to_vec();
+        ["container", "logs", "static_site", "metrics", "command", "container_events", "volumes", "sleep"].map(String::from).to_vec();
     if agent.cfg.log_lines_per_sec > 0 {
         capabilities.push("log_ship".into());
     }

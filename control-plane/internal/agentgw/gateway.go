@@ -240,6 +240,12 @@ func commandKind(m *pb.ControlMessage) (string, bool) {
 		return "deploy_static_site", true
 	case *pb.ControlMessage_RemoveVolume:
 		return "remove_volume", true
+	case *pb.ControlMessage_SleepContainer:
+		return "sleep_container", true
+	case *pb.ControlMessage_WakeContainer:
+		return "wake_container", true
+	case *pb.ControlMessage_SnapshotContainer:
+		return "snapshot_container", true
 	}
 	return "", false
 }

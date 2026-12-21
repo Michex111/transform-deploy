@@ -36,6 +36,8 @@ type peerRequest struct {
 	TTY     bool     `json:"tty,omitempty"`
 	Cols    uint32   `json:"cols,omitempty"`
 	Rows    uint32   `json:"rows,omitempty"`
+	Env     []string `json:"env,omitempty"`
+	Workdir string   `json:"workdir,omitempty"`
 	ExecID  string   `json:"exec_id,omitempty"`
 	Data    []byte   `json:"data,omitempty"`
 	EOF     bool     `json:"eof,omitempty"`

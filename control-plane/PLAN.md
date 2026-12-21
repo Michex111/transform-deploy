@@ -1054,6 +1054,13 @@ a configurable window, down-samples older ones with a weight, and expires them b
 sums `w`. `getEdgeSummary` and `getObservabilitySummary` prove the store end to end.
 
 #### Phase 28: Core, proto and agent baseline (parallel with 27)
+**Phase 28 status: DONE.** `core/spec`: `run.sleep.{enabled,after}` (kind `bool` added), with `Default` and `Live` on
+`Setting`, `NeedsDeploy`, `SleepConfig`; kept out of the runtime spec and release key (tested). The control plane deploys
+nothing for a sleep-only change and refuses what the plan lacks with the dashboard's sentences; the CLI says the change took
+effect. Proto: `SleepContainer` 21, `WakeContainer` 22, `SnapshotContainer` 23, `WakeResult` 6, `SnapshotResult` 7,
+`ExecStart.env` 6 and `workdir` 7; the gateway accepts and keeps them and forwards the exec fields across replicas;
+capabilities may number 32. The agent pauses and resumes containers (`sleep` capability, tested against Docker) and answers
+`snapshot_container` UNIMPLEMENTED until Phase 40, which also adds the sandbox app-name prefix with its callers.
 `core/spec`: `run.sleep.enabled` (new kind `bool`) and `run.sleep.after`, with defaults, applied live, kept out of the
 release key. `proto/deployer.proto`, once: `SleepContainer = 21`, `WakeContainer = 22`, `SnapshotContainer = 23` in the
 command payload, `CommandResult.detail` `wake = 6`, `snapshot = 7`, `ExecStart.env = 6`, `workdir = 7`, capabilities

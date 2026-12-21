@@ -135,6 +135,8 @@ var typeNames = map[string]reflect.Type{
 	"Run":       reflect.TypeOf(Run{}),
 	"Health":    reflect.TypeOf(Health{}),
 	"Resources": reflect.TypeOf(Resources{}),
+	"Disk":      reflect.TypeOf(Disk{}),
+	"Sleep":     reflect.TypeOf(Sleep{}),
 }
 
 // YAMLKeys lists the keys a type accepts, for "unknown key" hints and for the

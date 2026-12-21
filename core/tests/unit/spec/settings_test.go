@@ -188,7 +188,7 @@ func TestDescribeSaysWhereEachValueComesFrom(t *testing.T) {
 	}
 	// Every setting has a key, text for people and a kind the command line can show.
 	for _, s := range spec.Settings() {
-		if s.Key == "" || s.Doc == "" || (s.Kind != "string" && s.Kind != "int" && s.Kind != "number") || s.For == nil || s.Get == nil || s.Set == nil {
+		if s.Key == "" || s.Doc == "" || (s.Kind != "string" && s.Kind != "int" && s.Kind != "number" && s.Kind != "bool") || s.For == nil || s.Get == nil || s.Set == nil {
 			t.Errorf("incomplete: %+v", s)
 		}
 	}

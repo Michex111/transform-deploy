@@ -756,3 +756,55 @@ async fn shipped_logs_are_masked_and_resume_after_an_agent_restart_without_a_gap
     assert!(after.iter().all(|l| !l.line.contains("hunter2")), "a secret was shipped after the restart");
     std::fs::remove_dir_all(state_dir).ok();
 }
+
+// ---------------------------------------------------------------- sleep and wake
+
+fn container_state(name: &str) -> String {
+    let out = std::process::Command::new("docker").args(["inspect", "-f", "{{.State.Status}}", name]).output().unwrap();
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+/// A sleeping service is frozen, not stopped: it keeps its port and memory, and waking it resumes the same process.
+#[tokio::test]
+#[ignore = "needs Docker and network; set DOCKER_TESTS=1"]
+async fn a_service_sleeps_frozen_and_wakes_where_it_was() {
+    if !enabled() {
+        return;
+    }
+    let mut env = Env::start("sleep").await;
+    let port = free_port();
+    // AGENT_IT_NGINX points at a mirror where Docker Hub's pull limit is in the way.
+    let image = std::env::var("AGENT_IT_NGINX").unwrap_or_else(|_| "nginx:alpine".into());
+    let d = env.deployed("d1", env.deploy(&image, port, Some(http_check("/", 20)))).await;
+    let name = format!("transform-{}", env.app);
+    let app = env.app.clone();
+
+    let slept = run(&mut env.cp, "s1", In::SleepContainer(SleepContainer { app: app.clone() })).await;
+    assert!(matches!(slept.payload, Some(Out::Result(_))), "{slept:?}");
+    assert_eq!(container_state(&name), "paused");
+    // Asleep again is fine.
+    assert!(matches!(run(&mut env.cp, "s2", In::SleepContainer(SleepContainer { app: app.clone() })).await.payload, Some(Out::Result(_))));
+    assert_eq!(env.status("st1").await.state, "paused");
+
+    let woke = run(&mut env.cp, "w1", In::WakeContainer(WakeContainer { app: app.clone() })).await;
+    match woke.payload {
+        Some(Out::Result(CommandResult { detail: Some(Detail::Wake(w)), .. })) => assert!(w.wake_ms >= 1, "{w:?}"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(container_state(&name), "running");
+    let st = env.status("st2").await;
+    assert_eq!(st.container_id, d.container_id, "waking must resume the same container, not start a new one");
+    let body = reqwest::get(format!("http://127.0.0.1:{port}/")).await.unwrap();
+    assert!(body.status().is_success());
+    // Waking what is awake says so.
+    match run(&mut env.cp, "w2", In::WakeContainer(WakeContainer { app: app.clone() })).await.payload {
+        Some(Out::Result(CommandResult { detail: Some(Detail::Wake(w)), summary })) => assert_eq!((w.wake_ms, summary.as_str()), (0, "was not asleep")),
+        other => panic!("{other:?}"),
+    }
+    // What is not ours, or not there, is refused.
+    let missing = run(&mut env.cp, "w3", In::WakeContainer(WakeContainer { app: "agent-it-nobody".into() })).await;
+    assert!(matches!(missing.payload, Some(Out::Error(ref e)) if code(e) == ErrorCode::NotFound), "{missing:?}");
+    // A snapshot is not built yet: answered as such, not as a bad request.
+    let snap = run(&mut env.cp, "x1", In::SnapshotContainer(SnapshotContainer { app, ..Default::default() })).await;
+    assert!(matches!(snap.payload, Some(Out::Error(ref e)) if code(e) == ErrorCode::Unimplemented), "{snap:?}");
+}

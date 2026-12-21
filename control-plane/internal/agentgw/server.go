@@ -178,7 +178,7 @@ func (g *Gateway) attach(ctx context.Context, sess *session, hello *pb.Hello) er
 
 	caps := make([]string, 0, len(hello.GetCapabilities()))
 	for _, c := range hello.GetCapabilities() {
-		if len(caps) < 16 {
+		if len(caps) < maxCapabilities {
 			caps = append(caps, clip(c, 32))
 		}
 	}
@@ -261,3 +261,6 @@ func (g *Gateway) applyHostReport(ctx context.Context, host uuid.UUID, h *pb.Hos
 		g.Log.ErrorContext(ctx, "agent gateway: store the host description", "host_id", host.String(), "err", err)
 	}
 }
+
+// maxCapabilities bounds what one agent may claim; there are 12 kinds today.
+const maxCapabilities = 32

@@ -37,7 +37,7 @@ func (g *Gateway) peerServeExec(w http.ResponseWriter, r *http.Request, req peer
 		http.Error(w, "host not connected here", http.StatusNotFound)
 		return
 	}
-	es, err := s.openExec(r.Context(), &pb.ExecStart{App: req.App, Command: req.Command, Tty: req.TTY, Cols: req.Cols, Rows: req.Rows})
+	es, err := s.openExec(r.Context(), &pb.ExecStart{App: req.App, Command: req.Command, Tty: req.TTY, Cols: req.Cols, Rows: req.Rows, Env: req.Env, Workdir: req.Workdir})
 	if err != nil {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
@@ -131,7 +131,8 @@ func (g *Gateway) peerExecResize(w http.ResponseWriter, r *http.Request, req pee
 func (g *Gateway) peerExecOpen(ctx context.Context, replica string, hostID uuid.UUID, req *pb.ExecStart) (*ExecSession, error) {
 	pctx, cancel := context.WithCancel(ctx)
 	hreq, err := g.peerNew(pctx, replica, "/internal/v1/exec", peerRequest{
-		HostID: hostID, App: req.GetApp(), Command: req.GetCommand(), TTY: req.GetTty(), Cols: req.GetCols(), Rows: req.GetRows()})
+		HostID: hostID, App: req.GetApp(), Command: req.GetCommand(), TTY: req.GetTty(), Cols: req.GetCols(), Rows: req.GetRows(),
+		Env: req.GetEnv(), Workdir: req.GetWorkdir()})
 	if err != nil {
 		cancel()
 		return nil, err

@@ -142,3 +142,14 @@ func TestSettingsErrorsAreSaidBeforeAndAfterTheServer(t *testing.T) {
 		}
 	}
 }
+
+// Sleep settings take effect at once on a deployed service; the command says so instead of waiting for a deployment.
+func TestSleepSettingsTakeEffectWithoutADeployment(t *testing.T) {
+	r, cp := shop(t)
+	cp.JSON("PATCH "+settingsPath, 200, map[string]any{"push_id": nil, "settings": settingsBody(1, map[string]string{"run.sleep.after": "30"})})
+	_, _, _ = r.Run("link")
+	code, out, e := r.Run("settings", "api", "set", "run.sleep.after=30", "run.sleep.enabled=false")
+	if code != 0 || !strings.Contains(out, "These take effect now, without a deployment.") || strings.Contains(out, "Nothing is deployed yet") {
+		t.Fatalf("%d %s %s", code, out, e)
+	}
+}

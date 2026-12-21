@@ -365,3 +365,49 @@ func TestANewConnectionReplacesTheOldOne(t *testing.T) {
 		t.Fatal("the new connection did not get the new command")
 	}
 }
+
+// Sleep, wake and snapshot are outbox commands like the others, and what the agent answers about them is kept.
+func TestSleepWakeAndSnapshotGoThroughTheOutboxAndKeepTheirResults(t *testing.T) {
+	r := newRig(t)
+	h := r.enroll("web-1")
+	a := r.connect(h)
+
+	sleep := r.submit(h, &pb.ControlMessage{Payload: &pb.ControlMessage_SleepContainer{SleepContainer: &pb.SleepContainer{App: "s-abc"}}})
+	if c := a.Command(5 * time.Second); c.GetSleepContainer().GetApp() != "s-abc" {
+		t.Fatalf("%v", c)
+	}
+	a.Reply(sleep, &pb.CommandResult{Summary: "asleep"})
+	if c := r.waitStatus(sleep, "succeeded"); r.command(sleep).Kind != "sleep_container" {
+		t.Fatalf("%s", c.Kind)
+	}
+
+	wake := r.submit(h, &pb.ControlMessage{Payload: &pb.ControlMessage_WakeContainer{WakeContainer: &pb.WakeContainer{App: "s-abc"}}})
+	a.Command(5 * time.Second)
+	a.Reply(wake, &pb.CommandResult{Summary: "awake", Detail: &pb.CommandResult_Wake{Wake: &pb.WakeResult{WakeMs: 42}}})
+	done := r.waitStatus(wake, "succeeded")
+	var res struct {
+		Wake struct {
+			WakeMs int `json:"wake_ms"`
+		}
+	}
+	if err := json.Unmarshal(done.Result, &res); err != nil || res.Wake.WakeMs != 42 {
+		t.Fatalf("%s %v", done.Result, err)
+	}
+
+	snap := r.submit(h, &pb.ControlMessage{Payload: &pb.ControlMessage_SnapshotContainer{SnapshotContainer: &pb.SnapshotContainer{App: "x-abc", Image: "registry/org/snap:1", RegistryAuth: "c2VjcmV0"}}})
+	a.Command(5 * time.Second)
+	a.Reply(snap, &pb.CommandResult{Detail: &pb.CommandResult_Snapshot{Snapshot: &pb.SnapshotResult{SizeBytes: 1 << 20, Digest: "sha256:abc"}}})
+	done = r.waitStatus(snap, "succeeded")
+	var sres struct {
+		Snapshot struct {
+			SizeBytes int64 `json:"size_bytes"`
+			Digest    string
+		}
+	}
+	if err := json.Unmarshal(done.Result, &sres); err != nil || sres.Snapshot.SizeBytes != 1<<20 || sres.Snapshot.Digest != "sha256:abc" {
+		t.Fatalf("%s %v", done.Result, err)
+	}
+	if len(done.Payload) != 0 {
+		t.Fatal("a snapshot's registry credential outlived its command")
+	}
+}

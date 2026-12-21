@@ -6,6 +6,7 @@ import (
 	"math"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -180,6 +181,9 @@ func (v *validator) container(at func(...any) []any, label func(...string) strin
 	if d := r.Disk; d != nil {
 		v.disk(at, label, d, r.Instances)
 	}
+	if sl := r.Sleep; sl != nil && sl.After != 0 && !slices.Contains(SleepAfterChoices, sl.After) {
+		v.errf(at("run", "sleep", "after"), label("run", "sleep", "after"), "a service sleeps after 5, 10, 15, 30 or 60 minutes, not %d", sl.After)
+	}
 	if r.Command != "" {
 		if _, err := SplitCommand(r.Command); err != nil {
 			v.errf(at("run", "command"), label("run", "command"), "%v", err)
@@ -274,7 +278,7 @@ func (v *validator) static(at func(...any) []any, label func(...string) string, 
 
 func runIsZero(r Run) bool {
 	return r.Port == 0 && r.Command == "" && r.Health == nil && r.Resources == (Resources{}) && len(r.Secrets) == 0 &&
-		r.InstanceType == "" && r.Instances == 0 && r.Disk == nil
+		r.InstanceType == "" && r.Instances == 0 && r.Disk == nil && r.Sleep == nil
 }
 
 // Disk limits.

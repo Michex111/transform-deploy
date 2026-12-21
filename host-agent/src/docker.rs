@@ -368,6 +368,26 @@ impl Engine {
             .collect())
     }
 
+    /// Freezes a container with its memory (a sleeping service). Pausing one that is already paused is fine.
+    pub async fn pause(&self, name: &str) -> Result<(), DockerError> {
+        let c = self.inspect(name).await?;
+        if c.state == "paused" {
+            return Ok(());
+        }
+        self.docker.pause_container(name).await?;
+        Ok(())
+    }
+
+    /// Resumes a paused container. Returns false when it was not paused (nothing to do).
+    pub async fn unpause(&self, name: &str) -> Result<bool, DockerError> {
+        let c = self.inspect(name).await?;
+        if c.state != "paused" {
+            return Ok(false);
+        }
+        self.docker.unpause_container(name).await?;
+        Ok(true)
+    }
+
     pub async fn stop(&self, name: &str, remove: bool) -> Result<(), DockerError> {
         self.inspect(name).await?; // maps 404 to NotFound
         match self.docker.stop_container(name, None::<StopContainerOptions>).await {

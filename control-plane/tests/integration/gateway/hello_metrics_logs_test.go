@@ -101,7 +101,7 @@ func TestHelloClaimsAreBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := r.app.Store.GetHost(context.Background(), h.Host.ID)
-	if len(got.AgentVersion) > 64 || len(got.Hostname) > 253 || len(got.Capabilities) > 16 {
+	if len(got.AgentVersion) > 64 || len(got.Hostname) > 253 || len(got.Capabilities) > 32 {
 		t.Fatalf("unbounded: %d %d %d", len(got.AgentVersion), len(got.Hostname), len(got.Capabilities))
 	}
 	stored, _ := r.app.Store.ListHostApps(context.Background(), h.Host.ID)

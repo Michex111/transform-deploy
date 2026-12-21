@@ -282,6 +282,10 @@ func resultJSON(r *pb.CommandResult) []byte {
 		}
 	case *pb.CommandResult_StaticSite:
 		out["static_site"] = map[string]uint32{"uploaded": d.StaticSite.GetUploaded(), "deleted": d.StaticSite.GetDeleted(), "unchanged": d.StaticSite.GetUnchanged()}
+	case *pb.CommandResult_Wake:
+		out["wake"] = map[string]uint32{"wake_ms": d.Wake.GetWakeMs()}
+	case *pb.CommandResult_Snapshot:
+		out["snapshot"] = map[string]any{"size_bytes": d.Snapshot.GetSizeBytes(), "digest": clip(d.Snapshot.GetDigest(), 100)}
 	}
 	b, _ := json.Marshal(out)
 	return b

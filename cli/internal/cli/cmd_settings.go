@@ -112,8 +112,11 @@ func (e *Env) patchSettings(ctx context.Context, s *session, c *common, se Servi
 		_, _ = fmt.Fprintf(e.Stdout, "Updated %s of %s (%s).\n", strings.Join(names, ", "), se.ServiceName, se.EnvironmentName)
 	}
 	if resp.PushID == nil {
+		keys := append(keysOfSet(set), unset...)
 		if c.json {
 			printJSON(e.Stdout, map[string]any{"settings": resp.Settings, "ok": true})
+		} else if !spec.NeedsDeploy(keys) {
+			_, _ = fmt.Fprintln(e.Stdout, "These take effect now, without a deployment.")
 		} else {
 			_, _ = fmt.Fprintln(e.Stdout, "Nothing is deployed yet, so these apply to its first deployment.")
 		}
@@ -151,4 +154,12 @@ func (e *Env) printSettings(se ServiceEnv, st ServiceSettings) {
 	if len(st.Overrides) == 0 {
 		_, _ = fmt.Fprintln(e.Stdout, "\nNothing is overridden. Change one with: transform settings "+se.ServiceName+" set KEY=VALUE")
 	}
+}
+
+func keysOfSet(m map[string]string) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
 }

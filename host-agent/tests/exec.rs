@@ -57,7 +57,7 @@ impl Rig {
     }
 
     async fn exec(&self, id: &str, command: &[&str], tty: bool) {
-        let start = ExecStart { app: self.app.clone(), command: command.iter().map(ToString::to_string).collect(), tty, cols: 80, rows: 24 };
+        let start = ExecStart { app: self.app.clone(), command: command.iter().map(ToString::to_string).collect(), tty, cols: 80, rows: 24, ..Default::default() };
         self.cp.send(ControlMessage { request_id: id.into(), payload: Some(In::ExecStart(start)) }).await;
     }
 

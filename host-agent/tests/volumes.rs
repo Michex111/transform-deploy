@@ -93,7 +93,7 @@ impl Rig {
 
     /// Runs a command in the container and returns what it printed and its status.
     async fn sh(&mut self, id: &str, script: &str) -> (String, i32) {
-        let start = ExecStart { app: self.app.clone(), command: vec!["sh".into(), "-c".into(), script.into()], tty: false, cols: 0, rows: 0 };
+        let start = ExecStart { app: self.app.clone(), command: vec!["sh".into(), "-c".into(), script.into()], tty: false, cols: 0, rows: 0, ..Default::default() };
         self.cp.send(ControlMessage { request_id: id.into(), payload: Some(In::ExecStart(start)) }).await;
         let mut out = String::new();
         loop {
