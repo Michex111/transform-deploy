@@ -2911,7 +2911,7 @@ export interface components {
             /** @enum {string} */
             auth_method: "session" | "jwt" | "api_key";
             is_platform_admin: boolean;
-            /** @description Planned. Slug of the team the dashboard opens first; null opens the first team in the list. */
+            /** @description Slug of the team the dashboard opens first; null opens the first team in the list. */
             default_org?: string | null;
             /** @description Present for cookie sessions. Send it as X-CSRF-Token on unsafe requests. */
             csrf_token?: string;
@@ -3036,11 +3036,11 @@ export interface components {
             port?: number | null;
             /** @description Stopped by a person: it answers 503 and takes no deployments until resumed */
             suspended?: boolean;
-            /** @description Planned. Asleep: idle past `run.sleep.after`, nothing running, and the next request wakes it. Never true for a static service. */
+            /** @description Asleep: idle past `run.sleep.after`, nothing running, and the next request wakes it. Never true for a static service. */
             sleeping?: boolean;
             /**
              * Format: date-time
-             * @description Planned. When it fell asleep; null while awake.
+             * @description When it fell asleep; null while awake.
              */
             slept_at?: string | null;
             /** @description Deleted: not listed unless asked for, not deployed by pushes, can be restored */
@@ -3538,7 +3538,7 @@ export interface components {
             instances: components["schemas"]["ServiceInstance"][];
             sleep?: components["schemas"]["SleepState"];
         };
-        /** @description Planned. How the service sleeps and wakes. Absent for a static service. */
+        /** @description How the service sleeps and wakes. Absent for a static service. */
         SleepState: {
             /** @description Whether it sleeps when idle (`run.sleep.enabled`). Always true on a plan without always-on. */
             enabled: boolean;
@@ -3561,7 +3561,7 @@ export interface components {
             host_id: string;
             port?: number | null;
             /**
-             * @description running, draining (being replaced), stopped, sleeping (planned: paused until the next request), unknown (the host has not
+             * @description running, draining (being replaced), stopped, sleeping (paused until the next request), unknown (the host has not
              *     reported it yet) or host_offline. It is what the host last said: the containers it listed when it connected, and the readings
              *     it sends while they run.
              */

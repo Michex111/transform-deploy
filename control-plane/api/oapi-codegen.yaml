@@ -10,5 +10,4 @@ compatibility:
   always-prefix-enum-values: true
 output-options:
   skip-prune: true
-# Every operation is generated. Operations the dashboard calls that this server does not serve yet still carry the
-# tag `planned` and `x-status: planned`; their handlers answer 501 until written (internal/api/stubs_*.go).
+# Every operation is generated and served (tests/unit/api/contract_test.go keeps it so).

@@ -97,7 +97,7 @@ const lines = [];
 const w = (...a) => lines.push(...a);
 w("# Transform control plane: API reference", "",
   "> Generated from [`openapi.yaml`](openapi.yaml) by `npm run docs:api` in `web/`. Do not edit by hand; change the spec and regenerate.", "",
-  "`openapi.yaml` is the source of truth for every request the dashboard makes. An operation marked **planned** is called by the dashboard and answered by its mock backend (`web/src/api/mock/`), but the Go server does not serve it yet. Build it to this contract, then remove its `planned` tag so code generation includes it. `web/tests/contract/openapi.test.ts` fails if the mock and the spec drift apart.", "",
+  "`openapi.yaml` is the source of truth for every request the dashboard makes. The control plane serves every operation here, each with the role it declares (`control-plane/tests/unit/api/contract_test.go`, and the RBAC matrix in `control-plane/tests/integration/api`). `web/tests/contract/openapi.test.ts` fails if the dashboard's mock backend (`web/src/api/mock/`) and the spec drift apart.", "",
   "## Conventions", "",
   "- **Base path** `/api/v1`. **Auth** `Authorization: Bearer <token>`, `X-API-Key`, or the `cp_session` cookie (unsafe methods by cookie also send `X-CSRF-Token` from `GET /api/v1/me`).",
   "- **Errors** are RFC 9457 `application/problem+json` (`type, title, status, detail, code, request_id`). An organization you are not in is **404**, never 403.",
@@ -107,14 +107,13 @@ w("# Transform control plane: API reference", "",
   "- **Lists** answer `{ \"items\": [...] }`, with `next_cursor` where paged.",
   "- **Request bodies** are JSON. Unknown fields are ignored; a missing or invalid one is **400** with `errors[{field, message}]`.", "");
 
-const tags = [...new Set(ops.flatMap((o) => o.op.tags.filter((t) => t !== "planned")))].sort((a, b) => (TAG_ORDER.indexOf(a) + 1 || 99) - (TAG_ORDER.indexOf(b) + 1 || 99));
+const tags = [...new Set(ops.flatMap((o) => o.op.tags))].sort((a, b) => (TAG_ORDER.indexOf(a) + 1 || 99) - (TAG_ORDER.indexOf(b) + 1 || 99));
 w("## Contents", "", ...tags.map((t) => `- [${t}](#${t}) (${ops.filter((o) => o.op.tags.includes(t)).length})`), "- [Control-plane work by area](#control-plane-work-by-area)", "- [Schemas](#schemas)", "");
 for (const t of tags) {
   const tagInfo = spec.tags.find((x) => x.name === t);
   w(`## ${t}`, "", ...(tagInfo?.description ? [`${tagInfo.description}.`, ""] : []), ...(USED_BY[t] ? [`**Used by:** ${USED_BY[t]}.`, ""] : []));
   for (const o of ops.filter((x) => x.op.tags.includes(t))) {
-    const planned = o.op["x-status"] === "planned";
-    w(`### \`${o.method} ${o.path}\``, "", `**${o.op.summary}** · operationId \`${o.op.operationId}\` · ${planned ? "**planned**" : "live"}${o.op["x-plan-limit"] ? ` · plan limit \`${o.op["x-plan-limit"]}\`` : ""}`, "");
+    w(`### \`${o.method} ${o.path}\``, "", `**${o.op.summary}** · operationId \`${o.op.operationId}\` · role \`${o.op["x-min-role"]}\`${o.op["x-plan-limit"] ? ` · plan limit \`${o.op["x-plan-limit"]}\`` : ""}`, "");
     if (o.op.description) w(o.op.description.trim().replace(/\n+/g, " "), "");
     const params = [...(o.item.parameters ?? []), ...(o.op.parameters ?? [])].map((p) => (p.$ref ? spec.components.parameters[refName(p.$ref)] : p)).filter((p) => p.in === "query");
     if (params.length) w("**Query**", "", "| Name | Type | Required | Notes |", "|---|---|---|---|", ...params.map((p) => `| \`${p.name}\` | ${typeOf(p.schema)} | ${p.required ? "yes" : ""} | ${esc(p.description)} |`), "");

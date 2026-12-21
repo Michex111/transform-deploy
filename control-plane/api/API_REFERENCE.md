@@ -2,7 +2,7 @@
 
 > Generated from [`openapi.yaml`](openapi.yaml) by `npm run docs:api` in `web/`. Do not edit by hand; change the spec and regenerate.
 
-`openapi.yaml` is the source of truth for every request the dashboard makes. An operation marked **planned** is called by the dashboard and answered by its mock backend (`web/src/api/mock/`), but the Go server does not serve it yet. Build it to this contract, then remove its `planned` tag so code generation includes it. `web/tests/contract/openapi.test.ts` fails if the mock and the spec drift apart.
+`openapi.yaml` is the source of truth for every request the dashboard makes. The control plane serves every operation here, each with the role it declares (`control-plane/tests/unit/api/contract_test.go`, and the RBAC matrix in `control-plane/tests/integration/api`). `web/tests/contract/openapi.test.ts` fails if the dashboard's mock backend (`web/src/api/mock/`) and the spec drift apart.
 
 ## Conventions
 
@@ -49,7 +49,7 @@
 
 ### `GET /api/v1/me`
 
-**The signed-in user, their organizations and the CSRF token** · operationId `getMe` · live
+**The signed-in user, their organizations and the CSRF token** · operationId `getMe` · role `user`
 
 **Answer** `200`
 
@@ -62,7 +62,7 @@ curl -X GET 'https://transform.example/api/v1/me' \
 
 ### `PATCH /api/v1/me`
 
-**Choose your default team (any signed-in user)** · operationId `updateMe` · live
+**Choose your default team (any signed-in user)** · operationId `updateMe` · role `user`
 
 Name, username and avatar belong to transform-identity; change them there.
 
@@ -83,7 +83,7 @@ curl -X PATCH 'https://transform.example/api/v1/me' \
 
 ### `DELETE /api/v1/me`
 
-**Delete your account (any signed-in user)** · operationId `deleteMe` · live
+**Delete your account (any signed-in user)** · operationId `deleteMe` · role `user`
 
 `confirm` is your username. 409 while you are the only owner of a team that has other members: hand it over or delete it first.
 
@@ -102,7 +102,7 @@ curl -X DELETE 'https://transform.example/api/v1/me' \
 
 ### `DELETE /api/v1/session`
 
-**Sign out (ends the cookie session)** · operationId `deleteSession` · live
+**Sign out (ends the cookie session)** · operationId `deleteSession` · role `user`
 
 **Answer** `204` signed out
 
@@ -113,7 +113,7 @@ curl -X DELETE 'https://transform.example/api/v1/session' \
 
 ### `GET /api/v1/me/tokens`
 
-**Your personal access tokens (any signed-in user)** · operationId `listPersonalTokens` · live
+**Your personal access tokens (any signed-in user)** · operationId `listPersonalTokens` · role `user`
 
 Never includes a token's value, only the last four characters.
 
@@ -128,7 +128,7 @@ curl -X GET 'https://transform.example/api/v1/me/tokens' \
 
 ### `POST /api/v1/me/tokens`
 
-**Create a personal access token (any signed-in user)** · operationId `createPersonalToken` · live
+**Create a personal access token (any signed-in user)** · operationId `createPersonalToken` · role `user`
 
 Returns the token once, in this response. Send it as `Authorization: Bearer <token>` or give it to `transform login --token`. `scope` is `full` (every team you belong to) or one team's slug.
 
@@ -149,7 +149,7 @@ curl -X POST 'https://transform.example/api/v1/me/tokens' \
 
 ### `DELETE /api/v1/me/tokens/{token_id}`
 
-**Revoke a personal access token (any signed-in user)** · operationId `deletePersonalToken` · live
+**Revoke a personal access token (any signed-in user)** · operationId `deletePersonalToken` · role `user`
 
 It stops working at once and leaves the list.
 
@@ -162,7 +162,7 @@ curl -X DELETE 'https://transform.example/api/v1/me/tokens/<token_id>' \
 
 ### `GET /api/v1/me/invites`
 
-**Invitations to join teams (any signed-in user)** · operationId `listMyInvites` · live
+**Invitations to join teams (any signed-in user)** · operationId `listMyInvites` · role `user`
 
 **Answer** `200`
 
@@ -175,7 +175,7 @@ curl -X GET 'https://transform.example/api/v1/me/invites' \
 
 ### `POST /api/v1/invites/{invite_id}/accept`
 
-**Accept an invitation (any signed-in user)** · operationId `acceptInvite` · live
+**Accept an invitation (any signed-in user)** · operationId `acceptInvite` · role `user`
 
 You become a member with the role in the invitation. Answers the updated `Me`.
 
@@ -190,7 +190,7 @@ curl -X POST 'https://transform.example/api/v1/invites/<invite_id>/accept' \
 
 ### `POST /api/v1/invites/{invite_id}/decline`
 
-**Decline an invitation (any signed-in user)** · operationId `declineInvite` · live
+**Decline an invitation (any signed-in user)** · operationId `declineInvite` · role `user`
 
 **Answer** `204` done
 
@@ -201,7 +201,7 @@ curl -X POST 'https://transform.example/api/v1/invites/<invite_id>/decline' \
 
 ### `GET /api/v1/me/identities`
 
-**Sign-in methods linked to your account (any signed-in user)** · operationId `listIdentities` · live
+**Sign-in methods linked to your account (any signed-in user)** · operationId `listIdentities` · role `user`
 
 **Answer** `200`
 
@@ -214,7 +214,7 @@ curl -X GET 'https://transform.example/api/v1/me/identities' \
 
 ### `POST /api/v1/me/identities/{provider}`
 
-**Link a sign-in method (any signed-in user)** · operationId `linkIdentity` · live
+**Link a sign-in method (any signed-in user)** · operationId `linkIdentity` · role `user`
 
 Answers `url` to send the browser to when the provider needs a consent screen; the identity appears after it returns. `url` is null when it was linked at once.
 
@@ -229,7 +229,7 @@ curl -X POST 'https://transform.example/api/v1/me/identities/<provider>' \
 
 ### `DELETE /api/v1/me/identities/{provider}`
 
-**Unlink a sign-in method (any signed-in user)** · operationId `unlinkIdentity` · live
+**Unlink a sign-in method (any signed-in user)** · operationId `unlinkIdentity` · role `user`
 
 409 when it is the last one: you would not be able to sign in.
 
@@ -242,7 +242,7 @@ curl -X DELETE 'https://transform.example/api/v1/me/identities/<provider>' \
 
 ### `GET /api/v1/me/notification-prefs`
 
-**Which events notify you, and where (any signed-in user)** · operationId `getNotificationPrefs` · live
+**Which events notify you, and where (any signed-in user)** · operationId `getNotificationPrefs` · role `user`
 
 **Answer** `200`
 
@@ -255,7 +255,7 @@ curl -X GET 'https://transform.example/api/v1/me/notification-prefs' \
 
 ### `PUT /api/v1/me/notification-prefs`
 
-**Replace your notification preferences (any signed-in user)** · operationId `setNotificationPrefs` · live
+**Replace your notification preferences (any signed-in user)** · operationId `setNotificationPrefs` · role `user`
 
 **Body**
 
@@ -278,7 +278,7 @@ curl -X PUT 'https://transform.example/api/v1/me/notification-prefs' \
 
 ### `GET /api/v1/orgs`
 
-**Organizations you belong to** · operationId `listOrgs` · live
+**Organizations you belong to** · operationId `listOrgs` · role `user`
 
 **Answer** `200`
 
@@ -291,7 +291,7 @@ curl -X GET 'https://transform.example/api/v1/orgs' \
 
 ### `POST /api/v1/orgs`
 
-**Create an organization; you become its owner** · operationId `createOrg` · live
+**Create an organization; you become its owner** · operationId `createOrg` · role `user`
 
 The slug may not be one the dashboard uses for its own top-level pages: `login`, `signup`, `design`, `home`, `pricing`, `changelog`, `help`, `docs`, `account`, `api`, `auth`, `assets`, `healthz`, `status`. Those are 422.
 
@@ -312,7 +312,7 @@ curl -X POST 'https://transform.example/api/v1/orgs' \
 
 ### `GET /api/v1/orgs/{org}`
 
-**One organization (viewer)** · operationId `getOrg` · live
+**One organization (viewer)** · operationId `getOrg` · role `viewer`
 
 **Answer** `200`
 
@@ -325,7 +325,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme' \
 
 ### `POST /api/v1/orgs/{org}/suspend`
 
-**Suspend an organization (platform admin; audited). Its sites answer 503, nothing in it can be changed or started, its containers keep running.** · operationId `suspendOrg` · live
+**Suspend an organization (platform admin; audited). Its sites answer 503, nothing in it can be changed or started, its containers keep running.** · operationId `suspendOrg` · role `platform_admin`
 
 **Body**
 
@@ -344,7 +344,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/suspend' \
 
 ### `POST /api/v1/orgs/{org}/resume`
 
-**Lift an organization's suspension (platform admin; audited)** · operationId `resumeOrg` · live
+**Lift an organization's suspension (platform admin; audited)** · operationId `resumeOrg` · role `platform_admin`
 
 **Answer** `200`
 
@@ -357,7 +357,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/resume' \
 
 ### `GET /api/v1/orgs/{org}/audit`
 
-**Audit log, newest first (admin)** · operationId `listAudit` · live
+**Audit log, newest first (admin)** · operationId `listAudit` · role `admin`
 
 **Query**
 
@@ -377,7 +377,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/audit' \
 
 ### `GET /api/v1/orgs/{org}/plan`
 
-**The organization's plan with its limits, feature flags and the instance types it may use (viewer)** · operationId `getOrgPlan` · live
+**The organization's plan with its limits, feature flags and the instance types it may use (viewer)** · operationId `getOrgPlan` · role `viewer`
 
 **Answer** `200`
 
@@ -390,7 +390,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/plan' \
 
 ### `PUT /api/v1/orgs/{org}/plan`
 
-**Move an organization to another plan (platform admin; audited)** · operationId `setOrgPlan` · live
+**Move an organization to another plan (platform admin; audited)** · operationId `setOrgPlan` · role `platform_admin`
 
 **Body**
 
@@ -409,7 +409,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/plan' \
 
 ### `GET /api/v1/plans`
 
-**Every plan, smallest first, so a client can show what an upgrade would add (any signed-in user)** · operationId `listPlans` · live
+**Every plan, smallest first, so a client can show what an upgrade would add (any signed-in user)** · operationId `listPlans` · role `user`
 
 **Answer** `200`
 
@@ -422,7 +422,7 @@ curl -X GET 'https://transform.example/api/v1/plans' \
 
 ### `GET /api/v1/orgs/{org}/usage`
 
-**What the organization uses now, to compare with its plan's limits (viewer)** · operationId `getOrgUsage` · live
+**What the organization uses now, to compare with its plan's limits (viewer)** · operationId `getOrgUsage` · role `viewer`
 
 Read by the Usage page's meters. Counts match what the plan limits cap.
 
@@ -437,7 +437,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/usage' \
 
 ### `POST /api/v1/orgs/{org}/delete`
 
-**Delete the organization and everything in it (owner)** · operationId `deleteOrg` · live
+**Delete the organization and everything in it (owner)** · operationId `deleteOrg` · role `owner`
 
 `confirm` is the slug. It cannot be undone.
 
@@ -460,7 +460,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/delete' \
 
 ### `GET /api/v1/orgs/{org}/members`
 
-**Members (viewer). Email addresses are shown to admins and owners only.** · operationId `listMembers` · live
+**Members (viewer). Email addresses are shown to admins and owners only.** · operationId `listMembers` · role `viewer`
 
 **Answer** `200`
 
@@ -473,7 +473,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/members' \
 
 ### `POST /api/v1/orgs/{org}/members`
 
-**Add a person who has already signed in once (admin). Only owners can add owners.** · operationId `addMember` · live
+**Add a person who has already signed in once (admin). Only owners can add owners.** · operationId `addMember` · role `admin`
 
 **Body**
 
@@ -492,7 +492,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/members' \
 
 ### `PATCH /api/v1/orgs/{org}/members/{user_id}`
 
-**Change a member's role (admin). Only owners can change or grant ownership; the last owner cannot be demoted.** · operationId `updateMember` · live
+**Change a member's role (admin). Only owners can change or grant ownership; the last owner cannot be demoted.** · operationId `updateMember` · role `admin`
 
 **Body**
 
@@ -511,7 +511,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/members/<user_id>' \
 
 ### `DELETE /api/v1/orgs/{org}/members/{user_id}`
 
-**Remove a member (admin), or leave yourself. The last owner cannot be removed.** · operationId `removeMember` · live
+**Remove a member (admin), or leave yourself. The last owner cannot be removed.** · operationId `removeMember` · role `admin`
 
 **Answer** `204` removed
 
@@ -526,7 +526,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/members/<user_id>' \
 
 ### `GET /api/v1/orgs/{org}/github/installations`
 
-**GitHub App installations connected to the organization (admin)** · operationId `listGitHubInstallations` · live
+**GitHub App installations connected to the organization (admin)** · operationId `listGitHubInstallations` · role `admin`
 
 `connect_path` is where a browser goes to install the GitHub App for this organization (it needs a signed-in session).
 
@@ -541,7 +541,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/github/installations' \
 
 ### `GET /api/v1/orgs/{org}/github/installations/{installation_id}/repos`
 
-**Repositories an installation can access, and whether each is already a project (admin)** · operationId `listGitHubRepos` · live
+**Repositories an installation can access, and whether each is already a project (admin)** · operationId `listGitHubRepos` · role `admin`
 
 **Answer** `200`
 
@@ -558,7 +558,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/github/installations/<in
 
 ### `GET /api/v1/orgs/{org}/projects`
 
-**Projects (viewer)** · operationId `listProjects` · live
+**Projects (viewer)** · operationId `listProjects` · role `viewer`
 
 **Query**
 
@@ -578,7 +578,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/projects' \
 
 ### `POST /api/v1/orgs/{org}/projects`
 
-**Import a repository as a project (admin)** · operationId `importProject` · live
+**Import a repository as a project (admin)** · operationId `importProject` · role `admin`
 
 Creates the project with a `production` environment on the repository's default branch, and resolves the branch's current head so the first deploy needs no push.
 
@@ -599,7 +599,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/projects' \
 
 ### `GET /api/v1/orgs/{org}/projects/{project_id}`
 
-**A project with its environments and services (viewer)** · operationId `getProject` · live
+**A project with its environments and services (viewer)** · operationId `getProject` · role `viewer`
 
 **Answer** `200`
 
@@ -612,7 +612,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/projects/<project_id>' \
 
 ### `DELETE /api/v1/orgs/{org}/projects/{project_id}`
 
-**Archive a project (admin). Pushes stop being processed; running services are left alone.** · operationId `archiveProject` · live
+**Archive a project (admin). Pushes stop being processed; running services are left alone.** · operationId `archiveProject` · role `admin`
 
 **Answer** `204` archived
 
@@ -623,7 +623,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/projects/<project_id>
 
 ### `POST /api/v1/orgs/{org}/projects/{project_id}/environments`
 
-**Add an environment that deploys a branch (admin)** · operationId `createEnvironment` · live
+**Add an environment that deploys a branch (admin)** · operationId `createEnvironment` · role `admin`
 
 **Body**
 
@@ -642,7 +642,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/e
 
 ### `GET /api/v1/orgs/{org}/projects/{project_id}/pushes`
 
-**The push timeline, newest first, with what was decided for every service (viewer)** · operationId `listPushes` · live
+**The push timeline, newest first, with what was decided for every service (viewer)** · operationId `listPushes` · role `viewer`
 
 **Query**
 
@@ -662,7 +662,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/pu
 
 ### `PATCH /api/v1/orgs/{org}/projects/{project_id}/environments/{environment_id}`
 
-**Rename an environment, point it at another branch, hold its pushes back (auto_deploy false) or change where its services may run (admin). Send only what changes.** · operationId `updateEnvironment` · live
+**Rename an environment, point it at another branch, hold its pushes back (auto_deploy false) or change where its services may run (admin). Send only what changes.** · operationId `updateEnvironment` · role `admin`
 
 **Body**
 
@@ -681,7 +681,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/
 
 ### `DELETE /api/v1/orgs/{org}/projects/{project_id}/environments/{environment_id}`
 
-**Delete an environment that has nothing running (admin); delete or suspend its services first** · operationId `deleteEnvironment` · live
+**Delete an environment that has nothing running (admin); delete or suspend its services first** · operationId `deleteEnvironment` · role `admin`
 
 **Answer** `204` deleted
 
@@ -692,7 +692,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/projects/<project_id>
 
 ### `POST /api/v1/orgs/{org}/projects/{project_id}/delete`
 
-**Delete a project and everything in it (admin)** · operationId `deleteProject` · live
+**Delete a project and everything in it (admin)** · operationId `deleteProject` · role `admin`
 
 Unlike archiving, this removes its services, deployments, builds, environment variables, domains and logs. `confirm` is the repository name after the slash. It cannot be undone.
 
@@ -717,7 +717,7 @@ Deployments, environment variables and secrets.
 
 ### `GET /api/v1/orgs/{org}/projects/{project_id}/deploy-hooks`
 
-**The project's deploy hooks, without their addresses (developer)** · operationId `listDeployHooks` · live
+**The project's deploy hooks, without their addresses (developer)** · operationId `listDeployHooks` · role `developer`
 
 **Answer** `200`
 
@@ -730,7 +730,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/de
 
 ### `POST /api/v1/orgs/{org}/projects/{project_id}/deploy-hooks`
 
-**Make a hook that deploys an environment when its address is called (admin). The address is returned once.** · operationId `createDeployHook` · live
+**Make a hook that deploys an environment when its address is called (admin). The address is returned once.** · operationId `createDeployHook` · role `admin`
 
 **Body**
 
@@ -749,7 +749,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/d
 
 ### `DELETE /api/v1/orgs/{org}/projects/{project_id}/deploy-hooks/{hook_id}`
 
-**Stop a hook from working; its address answers 404 from now on (admin)** · operationId `revokeDeployHook` · live
+**Stop a hook from working; its address answers 404 from now on (admin)** · operationId `revokeDeployHook` · role `admin`
 
 **Answer** `204` revoked
 
@@ -760,7 +760,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/projects/<project_id>
 
 ### `GET /api/v1/orgs/{org}/projects/{project_id}/service-envs`
 
-**Every service in every environment of the project, and what each runs (viewer)** · operationId `listServiceEnvs` · live
+**Every service in every environment of the project, and what each runs (viewer)** · operationId `listServiceEnvs` · role `viewer`
 
 **Query**
 
@@ -779,7 +779,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/se
 
 ### `POST /api/v1/orgs/{org}/projects/{project_id}/deploy`
 
-**Resolve the head of an environment's branch as if it had just been pushed (developer). With force, services are redeployed even if nothing changed.** · operationId `deployProject` · live
+**Resolve the head of an environment's branch as if it had just been pushed (developer). With force, services are redeployed even if nothing changed.** · operationId `deployProject` · role `developer`
 
 **Body**
 
@@ -798,7 +798,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/d
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}`
 
-**One service in one environment (viewer)** · operationId `getServiceEnv` · live
+**One service in one environment (viewer)** · operationId `getServiceEnv` · role `viewer`
 
 **Answer** `200`
 
@@ -811,7 +811,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}`
 
-**Stop a service in this environment and take it out of use; pushes no longer deploy it. History is kept and it can be restored (admin)** · operationId `deleteServiceEnv` · live
+**Stop a service in this environment and take it out of use; pushes no longer deploy it. History is kept and it can be restored (admin)** · operationId `deleteServiceEnv` · role `admin`
 
 **Answer** `200`
 
@@ -824,7 +824,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/service-envs/<service
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/suspend`
 
-**Stop the service; its addresses answer 503 and deployments wait until it is resumed (developer)** · operationId `suspendServiceEnv` · live
+**Stop the service; its addresses answer 503 and deployments wait until it is resumed (developer)** · operationId `suspendServiceEnv` · role `developer`
 
 **Answer** `200`
 
@@ -837,7 +837,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/wake`
 
-**Wake a sleeping service now instead of on its next request (developer)** · operationId `wakeServiceEnv` · live
+**Wake a sleeping service now instead of on its next request (developer)** · operationId `wakeServiceEnv` · role `developer`
 
 Starts the service and answers when it is ready to take requests. 409 when it is not asleep, and when it is suspended or deleted (resume or restore it instead).
 
@@ -854,7 +854,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/resume`
 
-**Start a suspended service again with the release that was running (developer)** · operationId `resumeServiceEnv` · live
+**Start a suspended service again with the release that was running (developer)** · operationId `resumeServiceEnv` · role `developer`
 
 **Answer** `200`
 
@@ -867,7 +867,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/restore`
 
-**Bring a deleted service back with the release that was running (admin)** · operationId `restoreServiceEnv` · live
+**Bring a deleted service back with the release that was running (admin)** · operationId `restoreServiceEnv` · role `admin`
 
 **Answer** `200`
 
@@ -880,7 +880,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/deployments`
 
-**Deployments of a service environment, newest first (viewer)** · operationId `listDeployments` · live
+**Deployments of a service environment, newest first (viewer)** · operationId `listDeployments` · role `viewer`
 
 **Query**
 
@@ -899,7 +899,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/deployments`
 
-**Deploy a build that already exists (developer). Without build_id it redeploys what is running; with one it rolls to that build.** · operationId `createDeployment` · live
+**Deploy a build that already exists (developer). Without build_id it redeploys what is running; with one it rolls to that build.** · operationId `createDeployment` · role `developer`
 
 **Body**
 
@@ -918,7 +918,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/logs`
 
-**What the service's container wrote (viewer). Secret values are masked by the host agent. One JSON object per line; with follow the response stays open until the client leaves or the logs end.** · operationId `getServiceEnvLogs` · live
+**What the service's container wrote (viewer). Secret values are masked by the host agent. One JSON object per line; with follow the response stays open until the client leaves or the logs end.** · operationId `getServiceEnvLogs` · role `viewer`
 
 Hosts that ship their logs (capability `log_ship`) have them stored: history outlives the container, can be searched (`q`, a case-insensitive substring) and is kept as long as the plan's `log_retention_days`. Lines arrive within a few seconds of being written. Other hosts are read live from the container, where only `tail`, `follow` and `since` apply. Each stored line has `id`, `ts`, `stream` (stdout, stderr or system), `instance` and `data` (the line and its newline). A stored response without `follow` ends with a line `{"done":true,"ok":true,"next":"CURSOR"}` when more lines match: send `cursor=CURSOR` for the next page. `search` is `substring`.
 
@@ -947,7 +947,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/metrics`
 
-**What the service uses and serves over time (viewer)** · operationId `getServiceEnvMetrics` · live
+**What the service uses and serves over time (viewer)** · operationId `getServiceEnvMetrics` · role `viewer`
 
 Named series over a time range. Resource series (`cpu`, `memory`, `memory_limit`, `network_rx`, `network_tx`, `restarts`) come from the host's agent every few seconds and are summed over the instances unless `instance` picks one. Request series (`requests`, `status_*`, `latency_*`) come from the router. The range is read from the finest data that still exists for its start (what was measured for a day, a point a minute for a week, a point an hour beyond), no further back than the plan's `metrics_retention_days`. A point is `[unix seconds, value]`, with `null` where nothing was measured. The step is raised to what the data has and to at most 1000 points a series; the answer says what it used.
 
@@ -972,7 +972,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/instances`
 
-**How many copies of the service run, their size, and where each one is (viewer)** · operationId `getServiceEnvInstances` · live
+**How many copies of the service run, their size, and where each one is (viewer)** · operationId `getServiceEnvInstances` · role `viewer`
 
 The live release's instances, with the host each runs on and its state as the host last reported it, and the deployment that is changing them, if one is. To change the number or the size, set `run.instances` or `run.instance_type` in the service's settings.
 
@@ -987,7 +987,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/connect`
 
-**How to reach a service and how to work with it (viewer)** · operationId `getServiceEnvConnect` · live
+**How to reach a service and how to work with it (viewer)** · operationId `getServiceEnvConnect` · role `viewer`
 
 The address the service answers on, its custom domains with the DNS records still to create, the port and protocol it listens on, the deploy hooks that start a deploy of its environment (developers see them; their addresses are shown only when a hook is created), and commands to copy. Addresses between services are not offered: the hosts do not share a private network yet.
 
@@ -1002,7 +1002,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/disk`
 
-**The persistent disk of a service (viewer)** · operationId `getServiceEnvDisk` · live
+**The persistent disk of a service (viewer)** · operationId `getServiceEnvDisk` · role `viewer`
 
 Whether the service has a disk, how big it is, how much it holds, which host it lives on, and when its data is deleted if it was detached. A disk is attached, resized and detached through the settings (`run.disk.mount_path` and `run.disk.size`) or `transform.yaml`.
 
@@ -1017,7 +1017,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/disk`
 
-**Delete the data of a detached disk now (admin)** · operationId `deleteServiceEnvDisk` · live
+**Delete the data of a detached disk now (admin)** · operationId `deleteServiceEnvDisk` · role `admin`
 
 Without waiting for the retention period. Refused while the service is configured to have a disk: detach it first. The data is deleted from its host as soon as nothing is using it; it cannot be brought back.
 
@@ -1032,7 +1032,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/service-envs/<service
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/shell-tickets`
 
-**Ask to open a shell in a running instance (developer; the plan must include shells)** · operationId `createShellTicket` · live
+**Ask to open a shell in a running instance (developer; the plan must include shells)** · operationId `createShellTicket` · role `developer`
 
 Returns a ticket that is good for one connection in the next 30 seconds, from the same credential that asked for it. Connect with `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/shell?ticket=...` as a WebSocket (subprotocol `transform.shell.v1`). The first message the client sends is text JSON `{"type":"start","command":[...],"tty":true,"cols":80,"rows":24}` (an empty command opens the container's own shell). After that: binary frames are standard input; text JSON `{"type":"resize","cols":..,"rows":..}` and `{"type":"eof"}`. The server sends binary frames whose first byte says the stream (1 standard output, 2 standard error) and the rest is the output, and text JSON `{"type":"started"}`, then `{"type":"exit","code":N}` or `{"type":"error","code":"...","message":"..."}` as the last message. What is typed and printed is not stored or logged; opening and closing are recorded with who, which instance and for how long.
 
@@ -1053,7 +1053,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/env`
 
-**Environment variables. Secret values are never returned (viewer).** · operationId `getEnv` · live
+**Environment variables. Secret values are never returned (viewer).** · operationId `getEnv` · role `viewer`
 
 **Answer** `200`
 
@@ -1066,7 +1066,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `PATCH /api/v1/orgs/{org}/service-envs/{service_env_id}/env`
 
-**Set and remove up to 200 variables in one step: one new version, and one redeploy of a running service with the new values (developer)** · operationId `updateEnv` · live
+**Set and remove up to 200 variables in one step: one new version, and one redeploy of a running service with the new values (developer)** · operationId `updateEnv` · role `developer`
 
 **Body**
 
@@ -1085,7 +1085,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/service-envs/<service_
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/settings`
 
-**The settings of a service environment, each with where its value comes from (viewer)** · operationId `getServiceSettings` · live
+**The settings of a service environment, each with where its value comes from (viewer)** · operationId `getServiceSettings` · role `viewer`
 
 **Answer** `200`
 
@@ -1098,7 +1098,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `PATCH /api/v1/orgs/{org}/service-envs/{service_env_id}/settings`
 
-**Override or restore settings for one service environment (developer). transform.yaml stays the base. A service that has been deployed is re-resolved at the head of its branch so the change takes effect; the response names that push.** · operationId `updateServiceSettings` · live
+**Override or restore settings for one service environment (developer). transform.yaml stays the base. A service that has been deployed is re-resolved at the head of its branch so the change takes effect; the response names that push.** · operationId `updateServiceSettings` · role `developer`
 
 **Body**
 
@@ -1117,7 +1117,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/service-envs/<service_
 
 ### `GET /api/v1/orgs/{org}/deployments/{deployment_id}`
 
-**A deployment with where it ran and what happened (viewer)** · operationId `getDeployment` · live
+**A deployment with where it ran and what happened (viewer)** · operationId `getDeployment` · role `viewer`
 
 **Answer** `200`
 
@@ -1130,7 +1130,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/deployments/<deployment_
 
 ### `POST /api/v1/orgs/{org}/deployments/{deployment_id}/cancel`
 
-**Cancel a deployment that has not finished (developer)** · operationId `cancelDeployment` · live
+**Cancel a deployment that has not finished (developer)** · operationId `cancelDeployment` · role `developer`
 
 **Answer** `200`
 
@@ -1147,7 +1147,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/deployments/<deployment
 
 ### `GET /api/v1/orgs/{org}/services/{service_id}/builds`
 
-**A service's builds, newest first (viewer)** · operationId `listServiceBuilds` · live
+**A service's builds, newest first (viewer)** · operationId `listServiceBuilds` · role `viewer`
 
 **Query**
 
@@ -1166,7 +1166,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/services/<service_id>/bu
 
 ### `GET /api/v1/orgs/{org}/builds/{build_id}`
 
-**One build (viewer)** · operationId `getBuild` · live
+**One build (viewer)** · operationId `getBuild` · role `viewer`
 
 **Answer** `200`
 
@@ -1179,7 +1179,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/builds/<build_id>' \
 
 ### `POST /api/v1/orgs/{org}/builds/{build_id}/cancel`
 
-**Stop a queued or running build (developer)** · operationId `cancelBuild` · live
+**Stop a queued or running build (developer)** · operationId `cancelBuild` · role `developer`
 
 **Answer** `200`
 
@@ -1192,7 +1192,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/builds/<build_id>/cance
 
 ### `GET /api/v1/orgs/{org}/builds/{build_id}/logs`
 
-**The build log (viewer). With `Accept - text/event-stream` it follows the build live, as server-sent events; otherwise it returns what exists as one JSON object per line.** · operationId `getBuildLogs` · live
+**The build log (viewer). With `Accept - text/event-stream` it follows the build live, as server-sent events; otherwise it returns what exists as one JSON object per line.** · operationId `getBuildLogs` · role `viewer`
 
 **Query**
 
@@ -1216,7 +1216,7 @@ Hostnames services are served on.
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/domains`
 
-**The hostnames a service environment is served on (viewer)** · operationId `listDomains` · live
+**The hostnames a service environment is served on (viewer)** · operationId `listDomains` · role `viewer`
 
 **Answer** `200`
 
@@ -1229,7 +1229,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/domains`
 
-**Claim a hostname of your own (admin). It serves nothing until its DNS TXT record is verified.** · operationId `createDomain` · live
+**Claim a hostname of your own (admin). It serves nothing until its DNS TXT record is verified.** · operationId `createDomain` · role `admin`
 
 **Body**
 
@@ -1248,7 +1248,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `DELETE /api/v1/orgs/{org}/domains/{domain_id}`
 
-**Stop serving a hostname of your own (admin). The platform's name for the service cannot be removed.** · operationId `deleteDomain` · live
+**Stop serving a hostname of your own (admin). The platform's name for the service cannot be removed.** · operationId `deleteDomain` · role `admin`
 
 **Answer** `204` removed
 
@@ -1259,7 +1259,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/domains/<domain_id>' 
 
 ### `POST /api/v1/orgs/{org}/domains/{domain_id}/verify`
 
-**Check the DNS TXT record and start serving the hostname if it is right (admin)** · operationId `verifyDomain` · live
+**Check the DNS TXT record and start serving the hostname if it is right (admin)** · operationId `verifyDomain` · role `admin`
 
 **Answer** `200`
 
@@ -1278,7 +1278,7 @@ The organization timeline, live and past.
 
 ### `GET /api/v1/orgs/{org}/events`
 
-**What happened to the organization's services, newest first (viewer). With `Accept - text/event-stream` it follows the timeline live instead: events come as server-sent events whose id is the event id, and a client that reconnects with `Last-Event-ID` (or `after`) continues without gaps or repeats.** · operationId `listEvents` · live
+**What happened to the organization's services, newest first (viewer). With `Accept - text/event-stream` it follows the timeline live instead: events come as server-sent events whose id is the event id, and a client that reconnects with `Last-Event-ID` (or `after`) continues without gaps or repeats.** · operationId `listEvents` · role `viewer`
 
 **Query**
 
@@ -1308,7 +1308,7 @@ Plan limits and edge summaries shared by several pages.
 
 ### `GET /api/v1/orgs/{org}/platform-limits`
 
-**What the plan includes of the platform areas (viewer)** · operationId `getPlatformLimits` · live
+**What the plan includes of the platform areas (viewer)** · operationId `getPlatformLimits` · role `viewer`
 
 Counts of firewall rules, redirects, routing rules, notebooks, alerts, blob stores and running sandboxes, plus which time ranges and products the plan opens. These could become keys of `plan.limits`.
 
@@ -1323,7 +1323,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/platform-limits' \
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/edge/summary`
 
-**What the edge routers saw for one service environment (viewer)** · operationId `getEdgeSummary` · live
+**What the edge routers saw for one service environment (viewer)** · operationId `getEdgeSummary` · role `viewer`
 
 Per-request records aggregated per minute and by dimension. Feeds Observability, Firewall traffic, CDN and Analytics. A bad group or `to <= from` is 400.
 
@@ -1353,7 +1353,7 @@ Metric queries over the edge request log, notebooks and alerts.
 
 ### `GET /api/v1/orgs/{org}/observability/summary`
 
-**The edge summary across the services in scope (viewer)** · operationId `getObservabilitySummary` · live
+**The edge summary across the services in scope (viewer)** · operationId `getObservabilitySummary` · role `viewer`
 
 With group=service each group has `ref` (the service environment id) and `project_id`, so a row can open that service.
 
@@ -1379,7 +1379,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/observability/summary' \
 
 ### `POST /api/v1/orgs/{org}/observability/query`
 
-**Run a metric query (viewer)** · operationId `runObservabilityQuery` · live · plan limit `observability_plus`
+**Run a metric query (viewer)** · operationId `runObservabilityQuery` · role `viewer` · plan limit `observability_plus`
 
 At most 50 rows, largest first. Ranges past 12 hours and custom queries need `observability_plus`; else 402 `plan_required`. A metric or aggregation that does not fit is 400.
 
@@ -1400,7 +1400,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/observability/query' \
 
 ### `GET /api/v1/orgs/{org}/observability/notebooks`
 
-**Saved queries (viewer)** · operationId `listNotebooks` · live
+**Saved queries (viewer)** · operationId `listNotebooks` · role `viewer`
 
 **Answer** `200`
 
@@ -1415,7 +1415,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/observability/notebooks'
 
 ### `POST /api/v1/orgs/{org}/observability/notebooks`
 
-**Create a notebook (developer)** · operationId `createNotebook` · live · plan limit `notebooks`
+**Create a notebook (developer)** · operationId `createNotebook` · role `developer` · plan limit `notebooks`
 
 403 when the plan has none, 409 at the plan's count.
 
@@ -1436,7 +1436,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/observability/notebooks
 
 ### `GET /api/v1/orgs/{org}/observability/notebooks/{notebook_id}`
 
-**One notebook (viewer)** · operationId `getNotebook` · live
+**One notebook (viewer)** · operationId `getNotebook` · role `viewer`
 
 **Answer** `200`
 
@@ -1449,7 +1449,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/observability/notebooks/
 
 ### `PUT /api/v1/orgs/{org}/observability/notebooks/{notebook_id}`
 
-**Replace a notebook's name and cells (developer)** · operationId `updateNotebook` · live
+**Replace a notebook's name and cells (developer)** · operationId `updateNotebook` · role `developer`
 
 **Body**
 
@@ -1468,7 +1468,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/observability/notebooks/
 
 ### `DELETE /api/v1/orgs/{org}/observability/notebooks/{notebook_id}`
 
-**Delete a notebook (developer)** · operationId `deleteNotebook` · live
+**Delete a notebook (developer)** · operationId `deleteNotebook` · role `developer`
 
 **Answer** `204` done
 
@@ -1479,7 +1479,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/observability/noteboo
 
 ### `GET /api/v1/orgs/{org}/observability/alerts`
 
-**Alert rules, evaluated at read time in the mock and every minute for real (viewer)** · operationId `listAlerts` · live
+**Alert rules, evaluated at read time in the mock and every minute for real (viewer)** · operationId `listAlerts` · role `viewer`
 
 **Answer** `200`
 
@@ -1494,7 +1494,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/observability/alerts' \
 
 ### `POST /api/v1/orgs/{org}/observability/alerts`
 
-**Create an alert rule (developer)** · operationId `createAlert` · live · plan limit `alerts`
+**Create an alert rule (developer)** · operationId `createAlert` · role `developer` · plan limit `alerts`
 
 When a rule goes from not firing to firing the control plane writes an `alert.fired` event (add it to EventKind and the notification kinds).
 
@@ -1515,7 +1515,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/observability/alerts' \
 
 ### `PATCH /api/v1/orgs/{org}/observability/alerts/{alert_id}`
 
-**Turn a rule on or off (developer)** · operationId `updateAlert` · live
+**Turn a rule on or off (developer)** · operationId `updateAlert` · role `developer`
 
 **Body**
 
@@ -1534,7 +1534,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/observability/alerts/<
 
 ### `DELETE /api/v1/orgs/{org}/observability/alerts/{alert_id}`
 
-**Delete an alert rule (developer)** · operationId `deleteAlert` · live
+**Delete an alert rule (developer)** · operationId `deleteAlert` · role `developer`
 
 **Answer** `204` done
 
@@ -1551,7 +1551,7 @@ OTLP traces and their search.
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/traces`
 
-**Spans or traces of a service environment (viewer)** · operationId `listTraces` · live
+**Spans or traces of a service environment (viewer)** · operationId `listTraces` · role `viewer`
 
 Facet counts for the filter panel come with every answer.
 
@@ -1583,7 +1583,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/traces/{trace_id}`
 
-**All spans of one trace (viewer)** · operationId `getTrace` · live
+**All spans of one trace (viewer)** · operationId `getTrace` · role `viewer`
 
 **Answer** `200`
 
@@ -1596,7 +1596,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/tracing/config`
 
-**Where an app sends OTLP traces, and the token to use (viewer)** · operationId `getTracingConfig` · live
+**Where an app sends OTLP traces, and the token to use (viewer)** · operationId `getTracingConfig` · role `viewer`
 
 Every member can read it; the token only lets an app send spans to this service environment.
 
@@ -1617,7 +1617,7 @@ Rules, IP blocks, bots and Attack Mode, staged and published.
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config`
 
-**Live and draft configuration, and what differs (viewer)** · operationId `getFirewallConfig` · live
+**Live and draft configuration, and what differs (viewer)** · operationId `getFirewallConfig` · role `viewer`
 
 **Answer** `200`
 
@@ -1630,7 +1630,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config`
 
-**Replace the draft configuration (staged, not live) (developer)** · operationId `putFirewallDraft` · live · plan limit `firewall`
+**Replace the draft configuration (staged, not live) (developer)** · operationId `putFirewallDraft` · role `developer` · plan limit `firewall`
 
 Counts beyond the plan's rules, rate limits, IP blocks or bypasses are 409.
 
@@ -1651,7 +1651,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/publish`
 
-**Make the draft live (admin)** · operationId `publishFirewall` · live
+**Make the draft live (admin)** · operationId `publishFirewall` · role `admin`
 
 Writes a `publish` audit entry and one entry per change.
 
@@ -1666,7 +1666,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/discard`
 
-**Throw the draft away (developer)** · operationId `discardFirewallDraft` · live
+**Throw the draft away (developer)** · operationId `discardFirewallDraft` · role `developer`
 
 **Answer** `200`
 
@@ -1679,7 +1679,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/attack-mode`
 
-**Turn Attack Mode on or off (admin)** · operationId `setAttackMode` · live
+**Turn Attack Mode on or off (admin)** · operationId `setAttackMode` · role `admin`
 
 `hours` must be 0, 1, 6 or 24 when enabling.
 
@@ -1700,7 +1700,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/traffic`
 
-**Requests by firewall decision, grouped by a dimension (viewer)** · operationId `getFirewallTraffic` · live
+**Requests by firewall decision, grouped by a dimension (viewer)** · operationId `getFirewallTraffic` · role `viewer`
 
 **Query**
 
@@ -1723,7 +1723,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/bots`
 
-**Bot traffic, verified and unknown (viewer)** · operationId `getFirewallBots` · live
+**Bot traffic, verified and unknown (viewer)** · operationId `getFirewallBots` · role `viewer`
 
 **Query**
 
@@ -1743,7 +1743,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/audit`
 
-**Firewall changes (viewer)** · operationId `listFirewallAudit` · live
+**Firewall changes (viewer)** · operationId `listFirewallAudit` · role `viewer`
 
 **Query**
 
@@ -1766,7 +1766,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions`
 
-**IPs persistently denied or challenged (viewer)** · operationId `listPersistentActions` · live
+**IPs persistently denied or challenged (viewer)** · operationId `listPersistentActions` · role `viewer`
 
 **Query**
 
@@ -1791,7 +1791,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions/{action_id}`
 
-**Stop a persistent action (developer)** · operationId `removePersistentAction` · live
+**Stop a persistent action (developer)** · operationId `removePersistentAction` · role `developer`
 
 **Answer** `204` done
 
@@ -1808,7 +1808,7 @@ Cache purge, redirects and routing rules.
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/summary`
 
-**Edge routers, hosts, requests, caching and static assets (viewer)** · operationId `getCdnSummary` · live
+**Edge routers, hosts, requests, caching and static assets (viewer)** · operationId `getCdnSummary` · role `viewer`
 
 **Query**
 
@@ -1828,7 +1828,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purges`
 
-**Purge history (viewer)** · operationId `listPurges` · live
+**Purge history (viewer)** · operationId `listPurges` · role `viewer`
 
 **Answer** `200`
 
@@ -1843,7 +1843,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purge`
 
-**Purge cached content (developer)** · operationId `purgeCache` · live
+**Purge cached content (developer)** · operationId `purgeCache` · role `developer`
 
 kind=all needs `layer` (edge or origin). Tags are case-sensitive, comma-free strings; paths start with /.
 
@@ -1864,7 +1864,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects`
 
-**Redirects (viewer)** · operationId `listRedirects` · live · plan limit `redirects`
+**Redirects (viewer)** · operationId `listRedirects` · role `viewer` · plan limit `redirects`
 
 **Answer** `200`
 
@@ -1880,7 +1880,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects`
 
-**Add a redirect (developer)** · operationId `createRedirect` · live · plan limit `redirects`
+**Add a redirect (developer)** · operationId `createRedirect` · role `developer` · plan limit `redirects`
 
 409 for a duplicate source or at the plan's limit.
 
@@ -1901,7 +1901,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/import`
 
-**Add many redirects (CSV import) (developer)** · operationId `importRedirects` · live · plan limit `redirects`
+**Add many redirects (CSV import) (developer)** · operationId `importRedirects` · role `developer` · plan limit `redirects`
 
 All or nothing: one bad row is 400 and nothing is added.
 
@@ -1925,7 +1925,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id}`
 
-**Change a redirect (developer)** · operationId `updateRedirect` · live
+**Change a redirect (developer)** · operationId `updateRedirect` · role `developer`
 
 **Body**
 
@@ -1944,7 +1944,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id}`
 
-**Delete a redirect (developer)** · operationId `deleteRedirect` · live
+**Delete a redirect (developer)** · operationId `deleteRedirect` · role `developer`
 
 **Answer** `204` done
 
@@ -1955,7 +1955,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/service-envs/<service
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes`
 
-**Routing rules, in the order they run (viewer)** · operationId `listRoutingRules` · live · plan limit `routing_rules`
+**Routing rules, in the order they run (viewer)** · operationId `listRoutingRules` · role `viewer` · plan limit `routing_rules`
 
 **Answer** `200`
 
@@ -1971,7 +1971,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes`
 
-**Add a routing rule (developer)** · operationId `createRoutingRule` · live · plan limit `routing_rules`
+**Add a routing rule (developer)** · operationId `createRoutingRule` · role `developer` · plan limit `routing_rules`
 
 **Body**
 
@@ -1990,7 +1990,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/order`
 
-**Set the order rules run in (developer)** · operationId `reorderRoutingRules` · live
+**Set the order rules run in (developer)** · operationId `reorderRoutingRules` · role `developer`
 
 `ids` must be every rule id exactly once.
 
@@ -2013,7 +2013,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id}`
 
-**Change a rule (also enables or disables it) (developer)** · operationId `updateRoutingRule` · live
+**Change a rule (also enables or disables it) (developer)** · operationId `updateRoutingRule` · role `developer`
 
 **Body**
 
@@ -2032,7 +2032,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id}`
 
-**Delete a rule (developer)** · operationId `deleteRoutingRule` · live
+**Delete a rule (developer)** · operationId `deleteRoutingRule` · role `developer`
 
 **Answer** `204` done
 
@@ -2043,7 +2043,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/service-envs/<service
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/history`
 
-**Who changed routing rules and when (viewer)** · operationId `listRoutingHistory` · live
+**Who changed routing rules and when (viewer)** · operationId `listRoutingHistory` · role `viewer`
 
 **Answer** `200`
 
@@ -2064,7 +2064,7 @@ Web Analytics from the request log.
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config`
 
-**Whether Analytics is switched on (viewer)** · operationId `getAnalyticsConfig` · live
+**Whether Analytics is switched on (viewer)** · operationId `getAnalyticsConfig` · role `viewer`
 
 **Answer** `200`
 
@@ -2077,7 +2077,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config`
 
-**Switch Analytics on or off (admin)** · operationId `putAnalyticsConfig` · live · plan limit `analytics`
+**Switch Analytics on or off (admin)** · operationId `putAnalyticsConfig` · role `admin` · plan limit `analytics`
 
 402 `plan_required` when the plan does not include it.
 
@@ -2098,7 +2098,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics`
 
-**Visitors, page views, bounce rate and the cards under them (viewer)** · operationId `getAnalytics` · live
+**Visitors, page views, bounce rate and the cards under them (viewer)** · operationId `getAnalytics` · role `viewer`
 
 Computed from the edge request log: no script on the page. Bots are left out.
 
@@ -2127,7 +2127,7 @@ Speed Insights (real-user web vitals).
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config`
 
-**Whether Insights is switched on (viewer)** · operationId `getInsightsConfig` · live
+**Whether Insights is switched on (viewer)** · operationId `getInsightsConfig` · role `viewer`
 
 **Answer** `200`
 
@@ -2140,7 +2140,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config`
 
-**Switch Insights on or off (admin)** · operationId `putInsightsConfig` · live · plan limit `speed_insights`
+**Switch Insights on or off (admin)** · operationId `putInsightsConfig` · role `admin` · plan limit `speed_insights`
 
 402 `plan_required` when the plan does not include it.
 
@@ -2161,7 +2161,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/insights`
 
-**Real-user web vitals (viewer)** · operationId `getInsights` · live
+**Real-user web vitals (viewer)** · operationId `getInsights` · role `viewer`
 
 **Query**
 
@@ -2191,7 +2191,7 @@ Blob stores, their connections and contents.
 
 ### `GET /api/v1/orgs/{org}/blob-regions`
 
-**Regions a blob store can live in (viewer)** · operationId `listBlobRegions` · live
+**Regions a blob store can live in (viewer)** · operationId `listBlobRegions` · role `viewer`
 
 **Answer** `200`
 
@@ -2206,7 +2206,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/blob-regions' \
 
 ### `GET /api/v1/orgs/{org}/stores`
 
-**Blob stores (of a project, when asked) (viewer)** · operationId `listBlobStores` · live · plan limit `blob_stores`
+**Blob stores (of a project, when asked) (viewer)** · operationId `listBlobStores` · role `viewer` · plan limit `blob_stores`
 
 **Query**
 
@@ -2228,7 +2228,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/stores' \
 
 ### `POST /api/v1/orgs/{org}/stores`
 
-**Create a blob store (developer)** · operationId `createBlobStore` · live · plan limit `blob_stores`
+**Create a blob store (developer)** · operationId `createBlobStore` · role `developer` · plan limit `blob_stores`
 
 400 bad name, region or access; 409 the name is taken (any case) or the plan's count is reached. With `connect`, the store is also connected to the project in one step, and nothing is created if that fails.
 
@@ -2249,7 +2249,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores' \
 
 ### `GET /api/v1/orgs/{org}/stores/{store_id}`
 
-**One store with its connections and usage (viewer)** · operationId `getBlobStore` · live
+**One store with its connections and usage (viewer)** · operationId `getBlobStore` · role `viewer`
 
 **Answer** `200`
 
@@ -2262,7 +2262,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/stores/<store_id>' \
 
 ### `PATCH /api/v1/orgs/{org}/stores/{store_id}`
 
-**Rename a store or change who can read it (admin)** · operationId `updateBlobStore` · live
+**Rename a store or change who can read it (admin)** · operationId `updateBlobStore` · role `admin`
 
 Send `name`, `access` or both. Switching to `public` makes every blob readable by anyone with its URL; switching to `private` makes reads need a token or a signed URL.
 
@@ -2283,7 +2283,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/stores/<store_id>' \
 
 ### `DELETE /api/v1/orgs/{org}/stores/{store_id}`
 
-**Delete a store and its blobs (admin)** · operationId `deleteBlobStore` · live
+**Delete a store and its blobs (admin)** · operationId `deleteBlobStore` · role `admin`
 
 400 unless both phrases match. Removes the variables from every connected project.
 
@@ -2302,7 +2302,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>' \
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/rotate`
 
-**Issue new tokens to every connection (admin)** · operationId `rotateBlobCredentials` · live
+**Issue new tokens to every connection (admin)** · operationId `rotateBlobCredentials` · role `admin`
 
 The old token works until `old_token_valid_until` (0 to 30 days).
 
@@ -2323,7 +2323,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/rotat
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/connections`
 
-**Connect a store to a project (developer)** · operationId `connectBlobStore` · live
+**Connect a store to a project (developer)** · operationId `connectBlobStore` · role `developer`
 
 Writes these variables into every service of the project that is in one of `environments` (all of them when omitted), in one change. 409 if any name is already set. - `<PREFIX>_STORE_ID`, always. - `<PREFIX>_READ_WRITE_TOKEN` or `<PREFIX>_READ_ONLY_TOKEN` (a secret), unless `token` is false. `token_kind` picks which; the default is `read_write`. - `<PREFIX>_S3_ENDPOINT`, `<PREFIX>_ACCESS_KEY_ID` and `<PREFIX>_SECRET_ACCESS_KEY` (a secret) when `s3` is true. That creates an access key for the connection, so it needs the admin role. Disconnecting revokes the token and key it created.
 
@@ -2344,7 +2344,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/conne
 
 ### `PATCH /api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id}`
 
-**Change a connection's prefix (developer)** · operationId `renameBlobConnection` · live
+**Change a connection's prefix (developer)** · operationId `renameBlobConnection` · role `developer`
 
 **Body**
 
@@ -2365,7 +2365,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/conn
 
 ### `DELETE /api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id}`
 
-**Disconnect a store from a project (developer)** · operationId `disconnectBlobStore` · live
+**Disconnect a store from a project (developer)** · operationId `disconnectBlobStore` · role `developer`
 
 Removes the variables it wrote.
 
@@ -2378,7 +2378,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/con
 
 ### `GET /api/v1/orgs/{org}/stores/{store_id}/credentials`
 
-**S3 access keys and tokens of a store (viewer)** · operationId `listBlobCredentials` · live
+**S3 access keys and tokens of a store (viewer)** · operationId `listBlobCredentials` · role `viewer`
 
 Secrets are never returned here. Each entry has only a `hint` (the last 4 characters) so people can tell them apart.
 
@@ -2393,7 +2393,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/creden
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/access-keys`
 
-**Create an S3 access key (admin)** · operationId `createBlobAccessKey` · live
+**Create an S3 access key (admin)** · operationId `createBlobAccessKey` · role `admin`
 
 Returns the secret access key once, in this response. A store may have at most 5 active keys (409).
 
@@ -2414,7 +2414,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/acces
 
 ### `DELETE /api/v1/orgs/{org}/stores/{store_id}/access-keys/{key_id}`
 
-**Revoke an S3 access key (admin)** · operationId `revokeBlobAccessKey` · live
+**Revoke an S3 access key (admin)** · operationId `revokeBlobAccessKey` · role `admin`
 
 The key stops working at once and stays in the list as `revoked`. 409 if it is already revoked.
 
@@ -2427,7 +2427,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/acc
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/tokens`
 
-**Create a store token (developer)** · operationId `createBlobToken` · live
+**Create a store token (developer)** · operationId `createBlobToken` · role `developer`
 
 Returns the token once, in this response. `read_write` tokens can put and delete; `read_only` tokens can only list and read.
 
@@ -2448,7 +2448,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/token
 
 ### `DELETE /api/v1/orgs/{org}/stores/{store_id}/tokens/{token_id}`
 
-**Revoke a store token (developer)** · operationId `revokeBlobToken` · live
+**Revoke a store token (developer)** · operationId `revokeBlobToken` · role `developer`
 
 Code that uses it gets 401 from then on. It stays in the list as `revoked`. 409 if it is already revoked.
 
@@ -2461,7 +2461,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/tok
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/env-local`
 
-**Issue credentials for a local .env file (developer)** · operationId `issueBlobEnvLocal` · live
+**Issue credentials for a local .env file (developer)** · operationId `issueBlobEnvLocal` · role `developer`
 
 Creates a token named `.env.local` (and, when `s3` is true, an access key of the same name, which needs the admin role) and returns the variables ready to paste. The values are shown once; revoke them on the Keys page.
 
@@ -2482,7 +2482,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/env-l
 
 ### `GET /api/v1/orgs/{org}/stores/{store_id}/blobs`
 
-**Blobs one level down (viewer)** · operationId `listBlobs` · live
+**Blobs one level down (viewer)** · operationId `listBlobs` · role `viewer`
 
 **Query**
 
@@ -2502,7 +2502,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/blobs'
 
 ### `PUT /api/v1/orgs/{org}/stores/{store_id}/blobs`
 
-**Add or replace a blob (developer)** · operationId `putBlob` · live
+**Add or replace a blob (developer)** · operationId `putBlob` · role `developer`
 
 Two forms. `application/octet-stream`: the body is the file, streamed, named by the `pathname` query parameter, typed by `content_type` (default: guessed from the name). `application/json`: records an object from its metadata (`BlobPutInput`) without bytes. Either replaces an object at the same path. 409 when the plan's storage is full.
 
@@ -2530,7 +2530,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/blobs'
 
 ### `DELETE /api/v1/orgs/{org}/stores/{store_id}/blobs`
 
-**Delete a blob, or a folder when the path ends in / (developer)** · operationId `deleteBlob` · live
+**Delete a blob, or a folder when the path ends in / (developer)** · operationId `deleteBlob` · role `developer`
 
 **Query**
 
@@ -2547,7 +2547,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/blo
 
 ### `POST /api/v1/orgs/{org}/stores/{store_id}/folders`
 
-**Make a folder (developer)** · operationId `createBlobFolder` · live
+**Make a folder (developer)** · operationId `createBlobFolder` · role `developer`
 
 **Body**
 
@@ -2568,7 +2568,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/folde
 
 ### `GET /api/v1/orgs/{org}/blob-usage`
 
-**Operations and transfer over time, per store (viewer)** · operationId `getBlobUsage` · live
+**Operations and transfer over time, per store (viewer)** · operationId `getBlobUsage` · role `viewer`
 
 **Query**
 
@@ -2595,7 +2595,7 @@ Short-lived micro-VMs and their snapshots.
 
 ### `GET /api/v1/orgs/{org}/sandboxes`
 
-**Sandboxes and how many may run at once (viewer)** · operationId `listSandboxes` · live
+**Sandboxes and how many may run at once (viewer)** · operationId `listSandboxes` · role `viewer`
 
 **Answer** `200`
 
@@ -2608,7 +2608,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/sandboxes' \
 
 ### `POST /api/v1/orgs/{org}/sandboxes`
 
-**Start a sandbox (developer)** · operationId `createSandbox` · live · plan limit `sandboxes`
+**Start a sandbox (developer)** · operationId `createSandbox` · role `developer` · plan limit `sandboxes`
 
 Defaults: Node.js 22, 2 vCPU, 4 GB, 30 minutes (or the snapshot's size). 409 when a running sandbox has the name or the plan's running limit is reached.
 
@@ -2629,7 +2629,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes' \
 
 ### `GET /api/v1/orgs/{org}/sandboxes/{sandbox_id}`
 
-**One sandbox; a running one past its timeout reads as stopped (viewer)** · operationId `getSandbox` · live
+**One sandbox; a running one past its timeout reads as stopped (viewer)** · operationId `getSandbox` · role `viewer`
 
 **Answer** `200`
 
@@ -2642,7 +2642,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>' 
 
 ### `DELETE /api/v1/orgs/{org}/sandboxes/{sandbox_id}`
 
-**Delete a sandbox, running or not (developer)** · operationId `deleteSandbox` · live
+**Delete a sandbox, running or not (developer)** · operationId `deleteSandbox` · role `developer`
 
 **Answer** `204` done
 
@@ -2653,7 +2653,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id
 
 ### `POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/stop`
 
-**Stop a running sandbox (developer)** · operationId `stopSandbox` · live
+**Stop a running sandbox (developer)** · operationId `stopSandbox` · role `developer`
 
 **Answer** `200`
 
@@ -2666,7 +2666,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/
 
 ### `PUT /api/v1/orgs/{org}/sandboxes/{sandbox_id}/env`
 
-**Replace a sandbox's environment variables (developer)** · operationId `setSandboxEnv` · live
+**Replace a sandbox's environment variables (developer)** · operationId `setSandboxEnv` · role `developer`
 
 The list is the new whole set. A secret sent without a `value` keeps the value it has; a secret whose key is not in the list is removed. Shells opened after this call see the change; a shell that is already open does not. 400 for a bad or duplicate key, a `TRANSFORM_` prefix, a value over 4096 characters, or more than 20 variables.
 
@@ -2687,7 +2687,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/e
 
 ### `POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/extend`
 
-**Add time to a running sandbox (developer)** · operationId `extendSandbox` · live
+**Add time to a running sandbox (developer)** · operationId `extendSandbox` · role `developer`
 
 Moves `expires_at` and `timeout_min` forward by `minutes`. 409 when the sandbox is stopped, or when the time left plus `minutes` would pass the plan's `sandbox_max_min` (see `getPlatformLimits`).
 
@@ -2708,7 +2708,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/
 
 ### `POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/snapshots`
 
-**Keep the sandbox's filesystem (developer)** · operationId `snapshotSandbox` · live
+**Keep the sandbox's filesystem (developer)** · operationId `snapshotSandbox` · role `developer`
 
 **Body**
 
@@ -2727,7 +2727,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/
 
 ### `GET /api/v1/orgs/{org}/sandboxes/{sandbox_id}/logs`
 
-**What happened in a sandbox (viewer)** · operationId `getSandboxLogs` · live
+**What happened in a sandbox (viewer)** · operationId `getSandboxLogs` · role `viewer`
 
 **Answer** `200`
 
@@ -2742,7 +2742,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/l
 
 ### `POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/shell-tickets`
 
-**A one-use ticket (30 seconds) for a shell in a running sandbox (developer)** · operationId `createSandboxShellTicket` · live
+**A one-use ticket (30 seconds) for a shell in a running sandbox (developer)** · operationId `createSandboxShellTicket` · role `developer`
 
 `path` is `…/sandboxes/{id}/shell`, a WebSocket speaking `transform.shell.v1`. 409 when stopped.
 
@@ -2757,7 +2757,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/sandboxes/<sandbox_id>/
 
 ### `GET /api/v1/orgs/{org}/snapshots`
 
-**Snapshots (viewer)** · operationId `listSnapshots` · live
+**Snapshots (viewer)** · operationId `listSnapshots` · role `viewer`
 
 **Answer** `200`
 
@@ -2772,7 +2772,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/snapshots' \
 
 ### `DELETE /api/v1/orgs/{org}/snapshots/{snapshot_id}`
 
-**Delete a snapshot (developer)** · operationId `deleteSnapshot` · live
+**Delete a snapshot (developer)** · operationId `deleteSnapshot` · role `developer`
 
 **Answer** `204` done
 
@@ -2783,7 +2783,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/snapshots/<snapshot_i
 
 ### `GET /api/v1/orgs/{org}/sandbox-usage`
 
-**Creations, running count and use per sandbox (viewer)** · operationId `getSandboxUsage` · live
+**Creations, running count and use per sandbox (viewer)** · operationId `getSandboxUsage` · role `viewer`
 
 **Query**
 
@@ -2809,7 +2809,7 @@ Every service disk in an organization.
 
 ### `GET /api/v1/orgs/{org}/disks`
 
-**Every service's disk in the organization (viewer)** · operationId `listDisks` · live
+**Every service's disk in the organization (viewer)** · operationId `listDisks` · role `viewer`
 
 **Answer** `200`
 
@@ -2828,7 +2828,7 @@ A project's always-on services.
 
 ### `GET /api/v1/orgs/{org}/projects/{project_id}/daemons`
 
-**A project's container services that run all the time (viewer)** · operationId `listDaemons` · live
+**A project's container services that run all the time (viewer)** · operationId `listDaemons` · role `viewer`
 
 **Query**
 
@@ -2855,7 +2855,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/da
 
 ### `GET /api/v1/hosts`
 
-**Deploy hosts (platform admin)** · operationId `listHosts` · live
+**Deploy hosts (platform admin)** · operationId `listHosts` · role `platform_admin`
 
 **Answer** `200`
 
@@ -2868,7 +2868,7 @@ curl -X GET 'https://transform.example/api/v1/hosts' \
 
 ### `GET /api/v1/hosts/{host_id}`
 
-**A host with what it runs, its latest metrics and recent events (platform admin)** · operationId `getHost` · live
+**A host with what it runs, its latest metrics and recent events (platform admin)** · operationId `getHost` · role `platform_admin`
 
 **Answer** `200`
 
@@ -2881,7 +2881,7 @@ curl -X GET 'https://transform.example/api/v1/hosts/<host_id>' \
 
 ### `PATCH /api/v1/hosts/{host_id}/settings`
 
-**Set the labels placement matches on, and the capacity placement plans with (platform admin)** · operationId `updateHost` · live
+**Set the labels placement matches on, and the capacity placement plans with (platform admin)** · operationId `updateHost` · role `platform_admin`
 
 **Body**
 
@@ -2900,7 +2900,7 @@ curl -X PATCH 'https://transform.example/api/v1/hosts/<host_id>/settings' \
 
 ### `POST /api/v1/hosts/{host_id}/disable`
 
-**Refuse the host and drop its connection (platform admin)** · operationId `disableHost` · live
+**Refuse the host and drop its connection (platform admin)** · operationId `disableHost` · role `platform_admin`
 
 **Answer** `200`
 
@@ -2913,7 +2913,7 @@ curl -X POST 'https://transform.example/api/v1/hosts/<host_id>/disable' \
 
 ### `POST /api/v1/hosts/{host_id}/enable`
 
-**Let a disabled host connect again (platform admin)** · operationId `enableHost` · live
+**Let a disabled host connect again (platform admin)** · operationId `enableHost` · role `platform_admin`
 
 **Answer** `200`
 
@@ -2930,7 +2930,7 @@ Plan, checkout, spend limit and invoices.
 
 ### `GET /api/v1/orgs/{org}/billing`
 
-**The plan, price, renewal, payment method and billing email (admin)** · operationId `getBilling` · live
+**The plan, price, renewal, payment method and billing email (admin)** · operationId `getBilling` · role `admin`
 
 **Answer** `200`
 
@@ -2943,7 +2943,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/billing' \
 
 ### `PATCH /api/v1/orgs/{org}/billing`
 
-**Change the billing email (owner)** · operationId `updateBilling` · live
+**Change the billing email (owner)** · operationId `updateBilling` · role `owner`
 
 **Body**
 
@@ -2962,7 +2962,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/billing' \
 
 ### `POST /api/v1/orgs/{org}/billing/checkout`
 
-**Start a paid plan (owner)** · operationId `startCheckout` · live
+**Start a paid plan (owner)** · operationId `startCheckout` · role `owner`
 
 Answers the hosted checkout's `url`; the dashboard sends the browser there and card details never touch Transform. When checkout completes the provider's webhook changes the plan and the browser returns to `/{org}/settings/billing?checkout=success`. 409 when already on that plan.
 
@@ -2983,7 +2983,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/billing/checkout' \
 
 ### `POST /api/v1/orgs/{org}/billing/portal`
 
-**Open the provider's page for the card and invoices (owner)** · operationId `openBillingPortal` · live
+**Open the provider's page for the card and invoices (owner)** · operationId `openBillingPortal` · role `owner`
 
 **Answer** `200`
 
@@ -2996,7 +2996,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/billing/portal' \
 
 ### `POST /api/v1/orgs/{org}/billing/cancel`
 
-**Go back to Hobby (owner)** · operationId `cancelSubscription` · live
+**Go back to Hobby (owner)** · operationId `cancelSubscription` · role `owner`
 
 Takes effect now; nothing is refunded. Limits of Hobby apply at once, so what is over them stops being allowed rather than being deleted.
 
@@ -3011,7 +3011,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/billing/cancel' \
 
 ### `GET /api/v1/orgs/{org}/billing/spend`
 
-**Spend limit and alert thresholds (admin)** · operationId `getSpend` · live
+**Spend limit and alert thresholds (admin)** · operationId `getSpend` · role `admin`
 
 **Answer** `200`
 
@@ -3024,7 +3024,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/billing/spend' \
 
 ### `PUT /api/v1/orgs/{org}/billing/spend`
 
-**Set the spend limit and alerts (owner)** · operationId `setSpend` · live
+**Set the spend limit and alerts (owner)** · operationId `setSpend` · role `owner`
 
 402 on a plan with no paid usage (Hobby).
 
@@ -3045,7 +3045,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/billing/spend' \
 
 ### `GET /api/v1/orgs/{org}/invoices`
 
-**Invoices, newest first (admin)** · operationId `listInvoices` · live
+**Invoices, newest first (admin)** · operationId `listInvoices` · role `admin`
 
 **Answer** `200`
 
@@ -3058,7 +3058,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/invoices' \
 
 ### `GET /api/v1/orgs/{org}/invoices/{invoice_id}/pdf`
 
-**An invoice as a PDF (admin)** · operationId `getInvoicePdf` · live
+**An invoice as a PDF (admin)** · operationId `getInvoicePdf` · role `admin`
 
 **Answer** `200` the PDF
 
@@ -3073,7 +3073,7 @@ Signed HTTP callbacks for organization events.
 
 ### `GET /api/v1/orgs/{org}/webhooks`
 
-**Webhooks of the organization (admin)** · operationId `listWebhooks` · live
+**Webhooks of the organization (admin)** · operationId `listWebhooks` · role `admin`
 
 **Answer** `200`
 
@@ -3086,7 +3086,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/webhooks' \
 
 ### `POST /api/v1/orgs/{org}/webhooks`
 
-**Create a webhook (admin)** · operationId `createWebhook` · live
+**Create a webhook (admin)** · operationId `createWebhook` · role `admin`
 
 `url` must be https. Returns the signing secret once; each delivery carries `X-Transform-Signature: sha256=<hmac of the body>`. At most 10 per organization (409).
 
@@ -3107,7 +3107,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/webhooks' \
 
 ### `PATCH /api/v1/orgs/{org}/webhooks/{webhook_id}`
 
-**Turn a webhook on or off, or change what it listens to (admin)** · operationId `updateWebhook` · live
+**Turn a webhook on or off, or change what it listens to (admin)** · operationId `updateWebhook` · role `admin`
 
 **Body**
 
@@ -3126,7 +3126,7 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/webhooks/<webhook_id>'
 
 ### `DELETE /api/v1/orgs/{org}/webhooks/{webhook_id}`
 
-**Delete a webhook (admin)** · operationId `deleteWebhook` · live
+**Delete a webhook (admin)** · operationId `deleteWebhook` · role `admin`
 
 **Answer** `204` done
 
@@ -3137,7 +3137,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/webhooks/<webhook_id>
 
 ### `POST /api/v1/orgs/{org}/webhooks/{webhook_id}/test`
 
-**Send a ping and record the delivery (admin)** · operationId `testWebhook` · live
+**Send a ping and record the delivery (admin)** · operationId `testWebhook` · role `admin`
 
 **Answer** `201`
 
@@ -3150,7 +3150,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/webhooks/<webhook_id>/t
 
 ### `GET /api/v1/orgs/{org}/webhooks/{webhook_id}/deliveries`
 
-**The last 10 deliveries (admin)** · operationId `listWebhookDeliveries` · live
+**The last 10 deliveries (admin)** · operationId `listWebhookDeliveries` · role `admin`
 
 **Answer** `200`
 
@@ -3167,7 +3167,7 @@ Password or members-only access to non-production deployments.
 
 ### `GET /api/v1/orgs/{org}/protection`
 
-**Protection of non-production deployments (admin)** · operationId `getProtection` · live
+**Protection of non-production deployments (admin)** · operationId `getProtection` · role `admin`
 
 **Answer** `200`
 
@@ -3180,7 +3180,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/protection' \
 
 ### `PUT /api/v1/orgs/{org}/protection`
 
-**Protect non-production deployments (owner)** · operationId `setProtection` · live
+**Protect non-production deployments (owner)** · operationId `setProtection` · role `owner`
 
 `members` asks visitors to sign in as a member; `password` asks for a shared password (8 to 64 characters; send it when switching to `password` and when changing it). 402 on a plan without deployment protection.
 
@@ -3201,7 +3201,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/protection' \
 
 ### `GET /api/v1/orgs/{org}/projects/{project_id}/protection`
 
-**A project's protection, or that it follows the organization (admin)** · operationId `getProjectProtection` · live
+**A project's protection, or that it follows the organization (admin)** · operationId `getProjectProtection` · role `admin`
 
 **Answer** `200`
 
@@ -3214,7 +3214,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/pr
 
 ### `PUT /api/v1/orgs/{org}/projects/{project_id}/protection`
 
-**Override protection for one project (admin)** · operationId `setProjectProtection` · live
+**Override protection for one project (admin)** · operationId `setProjectProtection` · role `admin`
 
 `inherit` follows the organization.
 
@@ -3235,7 +3235,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/pr
 
 ### `POST /api/v1/orgs/{org}/projects/{project_id}/protection/links`
 
-**A link that lets one person open a protected deployment without signing in (developer)** · operationId `createProtectionLink` · live
+**A link that lets one person open a protected deployment without signing in (developer)** · operationId `createProtectionLink` · role `developer`
 
 Not called by the dashboard; the CLI's `transform protection link` mints links. `host` is one of the project's non-production hostnames. The link is good until `expires_at` (`hours`, 1 to 720, default 24). Turning shareable links off revokes every link; turning them back on does not bring old links back. 409 when the deployment is not protected or links are off; 402 on a plan without deployment protection.
 
@@ -3406,7 +3406,7 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `orgs` | [OrgMembership](#schema-orgmembership)[] | yes |  |
 | `auth_method` | `session` \| `jwt` \| `api_key` | yes |  |
 | `is_platform_admin` | boolean | yes |  |
-| `default_org` | string, nullable |  | Planned. Slug of the team the dashboard opens first; null opens the first team in the list. |
+| `default_org` | string, nullable |  | Slug of the team the dashboard opens first; null opens the first team in the list. |
 | `csrf_token` | string |  | Present for cookie sessions. Send it as X-CSRF-Token on unsafe requests. |
 
 <a id="schema-createorgrequest"></a>
@@ -3556,8 +3556,8 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `host` | string, nullable |  | Name of the host it runs on |
 | `port` | integer, nullable |  | Host port of the running container |
 | `suspended` | boolean |  | Stopped by a person: it answers 503 and takes no deployments until resumed |
-| `sleeping` | boolean |  | Planned. Asleep: idle past `run.sleep.after`, nothing running, and the next request wakes it. Never true for a static service. |
-| `slept_at` | string (date-time), nullable |  | Planned. When it fell asleep; null while awake. |
+| `sleeping` | boolean |  | Asleep: idle past `run.sleep.after`, nothing running, and the next request wakes it. Never true for a static service. |
+| `slept_at` | string (date-time), nullable |  | When it fell asleep; null while awake. |
 | `deleted` | boolean |  | Deleted: not listed unless asked for, not deployed by pushes, can be restored |
 
 <a id="schema-serviceenvlist"></a>
@@ -4072,7 +4072,7 @@ What to publish in DNS for an unverified custom hostname.
 <a id="schema-sleepstate"></a>
 ### SleepState
 
-Planned. How the service sleeps and wakes. Absent for a static service.
+How the service sleeps and wakes. Absent for a static service.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -4093,7 +4093,7 @@ Planned. How the service sleeps and wakes. Absent for a static service.
 | `host` | string | yes |  |
 | `host_id` | string (uuid) | yes |  |
 | `port` | integer, nullable |  |  |
-| `state` | string | yes | running, draining (being replaced), stopped, sleeping (planned: paused until the next request), unknown (the host has not reported it yet) or host_offline. It is what the host last said: the containers it listed when it connected, and the readings it sends while they run.  |
+| `state` | string | yes | running, draining (being replaced), stopped, sleeping (paused until the next request), unknown (the host has not reported it yet) or host_offline. It is what the host last said: the containers it listed when it connected, and the readings it sends while they run.  |
 | `draining` | boolean | yes |  |
 | `running_since` | string (date-time), nullable |  | When the release it runs was started. |
 | `restarts` | integer, nullable |  |  |

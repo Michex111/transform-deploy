@@ -5,10 +5,10 @@ import { mockRoutes } from "@/api/mock/router";
 import "@/api/mock";
 
 /**
- * The API contract: `control-plane/api/openapi.yaml` is the source of truth for every request the dashboard makes.
- * The mock backend is what the dashboard runs against today, so the two must agree: a route the mock serves has an
- * operation in the spec, and an operation marked `x-status: planned` is one the mock serves (so nothing is invented
- * on paper only).
+ * The API contract: `control-plane/api/openapi.yaml` is the source of truth for every request the dashboard makes, and
+ * the control plane serves every operation in it (its own tests hold it to that and to each operation's role). The mock
+ * backend stands in for the control plane in development and tests, so the two must agree: every route the mock serves
+ * is an operation of the spec, and every operation is served, with the role it needs declared.
  */
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 type Schema = Record<string, unknown>;
@@ -39,12 +39,9 @@ describe("openapi.yaml", () => {
     expect([...mockKeys].filter((k) => !specKeys.has(k)).sort()).toEqual([]);
   });
 
-  it("marks as planned only what the mock backend serves, and tags them so code generation skips them", () => {
-    // The marks are the control plane's progress ledger: they shrink as operations are served, so only their consistency is checked.
-    const planned = ops.filter((o) => o.op["x-status"] === "planned");
-    expect(planned.filter((o) => !mockKeys.has(key(o.method, o.path))).map((o) => `${o.method} ${o.path}`)).toEqual([]);
-    expect(planned.filter((o) => !o.op.tags?.includes("planned")).map((o) => o.op.operationId)).toEqual([]);
-    expect(ops.filter((o) => o.op.tags?.includes("planned") && o.op["x-status"] !== "planned").map((o) => o.op.operationId)).toEqual([]);
+  it("marks nothing as planned: the control plane serves every operation", () => {
+    expect(ops.filter((o) => o.op["x-status"] !== undefined || o.op.tags?.includes("planned")).map((o) => o.op.operationId)).toEqual([]);
+    expect(spec.tags.map((t) => t.name)).not.toContain("planned");
   });
 
   it("gives each operation a unique camelCase id, a summary, a tag, and an error response", () => {
@@ -61,9 +58,11 @@ describe("openapi.yaml", () => {
     expect([...new Set(ops.flatMap((o) => o.op.tags ?? []))].filter((t) => !declared.has(t))).toEqual([]);
   });
 
-  it("names the role a planned operation needs", () => {
-    const roles = new Set(["viewer", "developer", "admin", "owner"]);
-    expect(ops.filter((o) => o.op["x-status"] === "planned" && !roles.has(o.op["x-min-role"] ?? "")).map((o) => o.op.operationId)).toEqual([]);
+  it("names the role every operation needs", () => {
+    const orgRoles = new Set(["viewer", "developer", "admin", "owner", "platform_admin"]);
+    const outside = new Set(["user", "platform_admin"]);
+    const wrong = ops.filter((o) => !(o.path.startsWith("/api/v1/orgs/{org}") ? orgRoles : outside).has(o.op["x-min-role"] ?? ""));
+    expect(wrong.map((o) => `${o.op.operationId}: ${o.op["x-min-role"] ?? "none"}`)).toEqual([]);
   });
 
   it("declares every path parameter", () => {

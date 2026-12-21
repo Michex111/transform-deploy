@@ -22,10 +22,10 @@ Errors are JSON problem documents with a status, a short title and a detail line
 
 ## Roles and plans
 
-Each endpoint lists the lowest role that can call it, and the plan limit it depends on. A call that needs a higher plan returns 403 with the name of the limit.
+Each endpoint lists the lowest role that can call it, and the plan limit it depends on. A call that needs a higher plan returns 402 `plan_required` with the plan that has it and the name of the limit; a role too low returns 403 `insufficient_role`.
 
 ## Areas
 
 Organizations and members, projects and services, deployments, environment variables, domains, observability, traces, firewall, CDN, web analytics, Speed Insights, storage, sandboxes, drives and daemons, notifications, billing, webhooks and account.
 
-Some endpoints are marked `x-status: planned`: the dashboard calls them and the mock backend answers, but the control plane does not serve them yet.
+The control plane serves every endpoint of the contract, and each declares the least role that may call it (`x-min-role`: an organization's `viewer`, `developer`, `admin` or `owner`; `user` for anyone signed in; `platform_admin`).

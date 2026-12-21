@@ -30,8 +30,6 @@ tags:
     description: Hostnames services are served on
   - name: events
     description: The organization timeline, live and past
-  - name: planned
-    description: 'In the dashboard and mocked there; the Go server answers it 501 until its handler is written (internal/api/stubs_*.go). Remove this tag and x-status together when it is built.'
   - name: observability
     description: 'Metric queries over the edge request log, notebooks and alerts'
   - name: traces
@@ -64,6 +62,7 @@ paths:
   /api/v1/me:
     get:
       operationId: getMe
+      x-min-role: user
       tags: [account]
       summary: The signed-in user, their organizations and the CSRF token
       responses:
@@ -76,7 +75,7 @@ paths:
     patch:
       operationId: updateMe
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Choose your default team (any signed-in user)
       description: |
         Name, username and avatar belong to transform-identity; change them there.
@@ -95,7 +94,7 @@ paths:
     delete:
       operationId: deleteMe
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Delete your account (any signed-in user)
       description: |
         `confirm` is your username. 409 while you are the only owner of a team that has other members: hand it over or delete it first.
@@ -110,6 +109,7 @@ paths:
   /api/v1/session:
     delete:
       operationId: deleteSession
+      x-min-role: user
       tags: [account]
       summary: Sign out (ends the cookie session)
       responses:
@@ -118,6 +118,7 @@ paths:
   /api/v1/orgs:
     get:
       operationId: listOrgs
+      x-min-role: user
       tags: [orgs]
       summary: Organizations you belong to
       responses:
@@ -129,6 +130,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     post:
       operationId: createOrg
+      x-min-role: user
       tags: [orgs]
       summary: Create an organization; you become its owner
       description: |
@@ -151,6 +153,7 @@ paths:
       - $ref: "#/components/parameters/OrgSlug"
     get:
       operationId: getOrg
+      x-min-role: viewer
       tags: [orgs]
       summary: One organization (viewer)
       responses:
@@ -165,6 +168,7 @@ paths:
       - $ref: "#/components/parameters/OrgSlug"
     post:
       operationId: suspendOrg
+      x-min-role: platform_admin
       tags: [orgs]
       summary: Suspend an organization (platform admin; audited). Its sites answer 503, nothing in it can be changed or started, its containers keep running.
       requestBody:
@@ -184,6 +188,7 @@ paths:
       - $ref: "#/components/parameters/OrgSlug"
     post:
       operationId: resumeOrg
+      x-min-role: platform_admin
       tags: [orgs]
       summary: Lift an organization's suspension (platform admin; audited)
       responses:
@@ -198,6 +203,7 @@ paths:
       - $ref: "#/components/parameters/OrgSlug"
     get:
       operationId: listMembers
+      x-min-role: viewer
       tags: [members]
       summary: Members (viewer). Email addresses are shown to admins and owners only.
       responses:
@@ -209,6 +215,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     post:
       operationId: addMember
+      x-min-role: admin
       tags: [members]
       summary: Add a person who has already signed in once (admin). Only owners can add owners.
       requestBody:
@@ -232,6 +239,7 @@ paths:
         schema: { type: string, format: uuid }
     patch:
       operationId: updateMember
+      x-min-role: admin
       tags: [members]
       summary: Change a member's role (admin). Only owners can change or grant ownership; the last owner cannot be demoted.
       requestBody:
@@ -248,6 +256,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     delete:
       operationId: removeMember
+      x-min-role: admin
       tags: [members]
       summary: Remove a member (admin), or leave yourself. The last owner cannot be removed.
       responses:
@@ -258,6 +267,7 @@ paths:
       - $ref: "#/components/parameters/OrgSlug"
     get:
       operationId: listGitHubInstallations
+      x-min-role: admin
       tags: [github]
       summary: GitHub App installations connected to the organization (admin)
       description: |
@@ -279,6 +289,7 @@ paths:
         schema: { type: string, format: uuid }
     get:
       operationId: listGitHubRepos
+      x-min-role: admin
       tags: [github]
       summary: Repositories an installation can access, and whether each is already a project (admin)
       responses:
@@ -293,6 +304,7 @@ paths:
       - $ref: "#/components/parameters/OrgSlug"
     post:
       operationId: importProject
+      x-min-role: admin
       tags: [projects]
       summary: Import a repository as a project (admin)
       description: |
@@ -312,6 +324,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     get:
       operationId: listProjects
+      x-min-role: viewer
       tags: [projects]
       summary: Projects (viewer)
       parameters:
@@ -333,6 +346,7 @@ paths:
         schema: { type: string, format: uuid }
     get:
       operationId: getProject
+      x-min-role: viewer
       tags: [projects]
       summary: A project with its environments and services (viewer)
       responses:
@@ -344,6 +358,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     delete:
       operationId: archiveProject
+      x-min-role: admin
       tags: [projects]
       summary: Archive a project (admin). Pushes stop being processed; running services are left alone.
       responses:
@@ -358,6 +373,7 @@ paths:
         schema: { type: string, format: uuid }
     post:
       operationId: createEnvironment
+      x-min-role: admin
       tags: [projects]
       summary: Add an environment that deploys a branch (admin)
       requestBody:
@@ -381,6 +397,7 @@ paths:
         schema: { type: string, format: uuid }
     get:
       operationId: listDeployHooks
+      x-min-role: developer
       tags: [deployments]
       summary: The project's deploy hooks, without their addresses (developer)
       responses:
@@ -392,6 +409,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     post:
       operationId: createDeployHook
+      x-min-role: admin
       tags: [deployments]
       summary: Make a hook that deploys an environment when its address is called (admin). The address is returned once.
       requestBody:
@@ -419,6 +437,7 @@ paths:
         schema: { type: string, format: uuid }
     delete:
       operationId: revokeDeployHook
+      x-min-role: admin
       tags: [deployments]
       summary: Stop a hook from working; its address answers 404 from now on (admin)
       responses:
@@ -433,6 +452,7 @@ paths:
         schema: { type: string, format: uuid }
     get:
       operationId: listPushes
+      x-min-role: viewer
       tags: [projects]
       summary: The push timeline, newest first, with what was decided for every service (viewer)
       parameters:
@@ -448,6 +468,7 @@ paths:
   /api/v1/hosts:
     get:
       operationId: listHosts
+      x-min-role: platform_admin
       tags: [hosts]
       summary: Deploy hosts (platform admin)
       responses:
@@ -462,6 +483,7 @@ paths:
       - $ref: "#/components/parameters/HostId"
     get:
       operationId: getHost
+      x-min-role: platform_admin
       tags: [hosts]
       summary: A host with what it runs, its latest metrics and recent events (platform admin)
       responses:
@@ -476,6 +498,7 @@ paths:
       - $ref: "#/components/parameters/HostId"
     patch:
       operationId: updateHost
+      x-min-role: platform_admin
       tags: [hosts]
       summary: Set the labels placement matches on, and the capacity placement plans with (platform admin)
       requestBody:
@@ -495,6 +518,7 @@ paths:
       - $ref: "#/components/parameters/HostId"
     post:
       operationId: disableHost
+      x-min-role: platform_admin
       tags: [hosts]
       summary: Refuse the host and drop its connection (platform admin)
       responses:
@@ -509,6 +533,7 @@ paths:
       - $ref: "#/components/parameters/HostId"
     post:
       operationId: enableHost
+      x-min-role: platform_admin
       tags: [hosts]
       summary: Let a disabled host connect again (platform admin)
       responses:
@@ -527,6 +552,7 @@ paths:
         schema: { type: string, format: uuid }
     get:
       operationId: listServiceBuilds
+      x-min-role: viewer
       tags: [builds]
       summary: A service's builds, newest first (viewer)
       parameters:
@@ -544,6 +570,7 @@ paths:
       - $ref: "#/components/parameters/BuildId"
     get:
       operationId: getBuild
+      x-min-role: viewer
       tags: [builds]
       summary: One build (viewer)
       responses:
@@ -559,6 +586,7 @@ paths:
       - $ref: "#/components/parameters/BuildId"
     post:
       operationId: cancelBuild
+      x-min-role: developer
       tags: [builds]
       summary: Stop a queued or running build (developer)
       responses:
@@ -574,6 +602,7 @@ paths:
       - $ref: "#/components/parameters/BuildId"
     get:
       operationId: getBuildLogs
+      x-min-role: viewer
       tags: [builds]
       summary: The build log (viewer). With `Accept - text/event-stream` it follows the build live, as server-sent events; otherwise it returns what exists as one JSON object per line.
       parameters:
@@ -603,6 +632,7 @@ paths:
         schema: { type: string, format: uuid }
     get:
       operationId: listServiceEnvs
+      x-min-role: viewer
       tags: [deployments]
       summary: Every service in every environment of the project, and what each runs (viewer)
       parameters:
@@ -626,6 +656,7 @@ paths:
         schema: { type: string, format: uuid }
     post:
       operationId: deployProject
+      x-min-role: developer
       tags: [deployments]
       summary: Resolve the head of an environment's branch as if it had just been pushed (developer). With force, services are redeployed even if nothing changed.
       requestBody:
@@ -653,6 +684,7 @@ paths:
         schema: { type: string, format: uuid }
     patch:
       operationId: updateEnvironment
+      x-min-role: admin
       tags: [projects]
       summary: >-
         Rename an environment, point it at another branch, hold its pushes back (auto_deploy false) or change where its
@@ -671,6 +703,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     delete:
       operationId: deleteEnvironment
+      x-min-role: admin
       tags: [projects]
       summary: Delete an environment that has nothing running (admin); delete or suspend its services first
       responses:
@@ -682,6 +715,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     get:
       operationId: getServiceEnv
+      x-min-role: viewer
       tags: [deployments]
       summary: One service in one environment (viewer)
       responses:
@@ -693,6 +727,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     delete:
       operationId: deleteServiceEnv
+      x-min-role: admin
       tags: [deployments]
       summary: Stop a service in this environment and take it out of use; pushes no longer deploy it. History is kept and it can be restored (admin)
       responses:
@@ -708,6 +743,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     post:
       operationId: suspendServiceEnv
+      x-min-role: developer
       tags: [deployments]
       summary: Stop the service; its addresses answer 503 and deployments wait until it is resumed (developer)
       responses:
@@ -746,6 +782,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     post:
       operationId: resumeServiceEnv
+      x-min-role: developer
       tags: [deployments]
       summary: Start a suspended service again with the release that was running (developer)
       responses:
@@ -761,6 +798,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     post:
       operationId: restoreServiceEnv
+      x-min-role: admin
       tags: [deployments]
       summary: Bring a deleted service back with the release that was running (admin)
       responses:
@@ -776,6 +814,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     get:
       operationId: listDeployments
+      x-min-role: viewer
       tags: [deployments]
       summary: Deployments of a service environment, newest first (viewer)
       parameters:
@@ -789,6 +828,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     post:
       operationId: createDeployment
+      x-min-role: developer
       tags: [deployments]
       summary: Deploy a build that already exists (developer). Without build_id it redeploys what is running; with one it rolls to that build.
       requestBody:
@@ -809,6 +849,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     get:
       operationId: getServiceEnvLogs
+      x-min-role: viewer
       tags: [deployments]
       summary: What the service's container wrote (viewer). Secret values are masked by the host agent. One JSON object per line; with follow the response stays open until the client leaves or the logs end.
       description: |
@@ -877,6 +918,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     get:
       operationId: getServiceEnvMetrics
+      x-min-role: viewer
       tags: [deployments]
       summary: What the service uses and serves over time (viewer)
       description: |
@@ -926,6 +968,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     get:
       operationId: getServiceEnvInstances
+      x-min-role: viewer
       tags: [deployments]
       summary: How many copies of the service run, their size, and where each one is (viewer)
       description: |
@@ -946,6 +989,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     get:
       operationId: getServiceEnvConnect
+      x-min-role: viewer
       tags: [deployments]
       summary: How to reach a service and how to work with it (viewer)
       description: |
@@ -967,6 +1011,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     get:
       operationId: getServiceEnvDisk
+      x-min-role: viewer
       tags: [deployments]
       summary: The persistent disk of a service (viewer)
       description: |
@@ -982,6 +1027,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     delete:
       operationId: deleteServiceEnvDisk
+      x-min-role: admin
       tags: [deployments]
       summary: Delete the data of a detached disk now (admin)
       description: |
@@ -1001,6 +1047,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     post:
       operationId: createShellTicket
+      x-min-role: developer
       tags: [deployments]
       summary: Ask to open a shell in a running instance (developer; the plan must include shells)
       description: |
@@ -1032,6 +1079,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     get:
       operationId: getEnv
+      x-min-role: viewer
       tags: [deployments]
       summary: Environment variables. Secret values are never returned (viewer).
       responses:
@@ -1043,6 +1091,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     patch:
       operationId: updateEnv
+      x-min-role: developer
       tags: [deployments]
       summary: "Set and remove up to 200 variables in one step: one new version, and one redeploy of a running service with the new values (developer)"
       requestBody:
@@ -1063,6 +1112,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     get:
       operationId: getServiceSettings
+      x-min-role: viewer
       tags: [deployments]
       summary: The settings of a service environment, each with where its value comes from (viewer)
       responses:
@@ -1074,6 +1124,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     patch:
       operationId: updateServiceSettings
+      x-min-role: developer
       tags: [deployments]
       summary: >-
         Override or restore settings for one service environment (developer). transform.yaml stays the base. A service that
@@ -1096,6 +1147,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     get:
       operationId: listDomains
+      x-min-role: viewer
       tags: [domains]
       summary: The hostnames a service environment is served on (viewer)
       responses:
@@ -1107,6 +1159,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     post:
       operationId: createDomain
+      x-min-role: admin
       tags: [domains]
       summary: Claim a hostname of your own (admin). It serves nothing until its DNS TXT record is verified.
       requestBody:
@@ -1127,6 +1180,7 @@ paths:
       - $ref: "#/components/parameters/DomainId"
     delete:
       operationId: deleteDomain
+      x-min-role: admin
       tags: [domains]
       summary: Stop serving a hostname of your own (admin). The platform's name for the service cannot be removed.
       responses:
@@ -1138,6 +1192,7 @@ paths:
       - $ref: "#/components/parameters/DomainId"
     post:
       operationId: verifyDomain
+      x-min-role: admin
       tags: [domains]
       summary: Check the DNS TXT record and start serving the hostname if it is right (admin)
       responses:
@@ -1153,6 +1208,7 @@ paths:
       - $ref: "#/components/parameters/DeploymentId"
     get:
       operationId: getDeployment
+      x-min-role: viewer
       tags: [deployments]
       summary: A deployment with where it ran and what happened (viewer)
       responses:
@@ -1168,6 +1224,7 @@ paths:
       - $ref: "#/components/parameters/DeploymentId"
     post:
       operationId: cancelDeployment
+      x-min-role: developer
       tags: [deployments]
       summary: Cancel a deployment that has not finished (developer)
       responses:
@@ -1182,6 +1239,7 @@ paths:
       - $ref: "#/components/parameters/OrgSlug"
     get:
       operationId: listAudit
+      x-min-role: admin
       tags: [orgs]
       summary: Audit log, newest first (admin)
       parameters:
@@ -1199,6 +1257,7 @@ paths:
       - $ref: "#/components/parameters/OrgSlug"
     get:
       operationId: getOrgPlan
+      x-min-role: viewer
       tags: [orgs]
       summary: The organization's plan with its limits, feature flags and the instance types it may use (viewer)
       responses:
@@ -1210,6 +1269,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
     put:
       operationId: setOrgPlan
+      x-min-role: platform_admin
       tags: [orgs]
       summary: Move an organization to another plan (platform admin; audited)
       requestBody:
@@ -1227,6 +1287,7 @@ paths:
   /api/v1/plans:
     get:
       operationId: listPlans
+      x-min-role: user
       tags: [orgs]
       summary: Every plan, smallest first, so a client can show what an upgrade would add (any signed-in user)
       responses:
@@ -1241,6 +1302,7 @@ paths:
       - $ref: "#/components/parameters/OrgSlug"
     get:
       operationId: listEvents
+      x-min-role: viewer
       tags: [events]
       summary: >-
         What happened to the organization's services, newest first (viewer). With `Accept - text/event-stream` it
@@ -2710,7 +2772,7 @@ paths:
     get:
       operationId: listPersonalTokens
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Your personal access tokens (any signed-in user)
       description: |
         Never includes a token's value, only the last four characters.
@@ -2724,7 +2786,7 @@ paths:
     post:
       operationId: createPersonalToken
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Create a personal access token (any signed-in user)
       description: |
         Returns the token once, in this response. Send it as `Authorization: Bearer <token>` or give it to `transform login --token`. `scope` is `full` (every team you belong to) or one team's slug.
@@ -2744,7 +2806,7 @@ paths:
     delete:
       operationId: deletePersonalToken
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Revoke a personal access token (any signed-in user)
       description: |
         It stops working at once and leaves the list.
@@ -2760,7 +2822,7 @@ paths:
     get:
       operationId: listMyInvites
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Invitations to join teams (any signed-in user)
       responses:
         "200":
@@ -2773,7 +2835,7 @@ paths:
     post:
       operationId: acceptInvite
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Accept an invitation (any signed-in user)
       description: |
         You become a member with the role in the invitation. Answers the updated `Me`.
@@ -2793,7 +2855,7 @@ paths:
     post:
       operationId: declineInvite
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Decline an invitation (any signed-in user)
       parameters:
       - name: invite_id
@@ -2807,7 +2869,7 @@ paths:
     get:
       operationId: listIdentities
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Sign-in methods linked to your account (any signed-in user)
       responses:
         "200":
@@ -2820,7 +2882,7 @@ paths:
     post:
       operationId: linkIdentity
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Link a sign-in method (any signed-in user)
       description: |
         Answers `url` to send the browser to when the provider needs a consent screen; the identity appears after it returns. `url` is null when it was linked at once.
@@ -2839,7 +2901,7 @@ paths:
     delete:
       operationId: unlinkIdentity
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Unlink a sign-in method (any signed-in user)
       description: |
         409 when it is the last one: you would not be able to sign in.
@@ -2855,7 +2917,7 @@ paths:
     get:
       operationId: getNotificationPrefs
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Which events notify you, and where (any signed-in user)
       responses:
         "200":
@@ -2867,7 +2929,7 @@ paths:
     put:
       operationId: setNotificationPrefs
       tags: [account]
-      x-min-role: viewer
+      x-min-role: user
       summary: Replace your notification preferences (any signed-in user)
       requestBody:
         required: true
@@ -4484,7 +4546,7 @@ components:
         default_org:
           type: string
           nullable: true
-          description: "Planned. Slug of the team the dashboard opens first; null opens the first team in the list."
+          description: "Slug of the team the dashboard opens first; null opens the first team in the list."
         csrf_token:
           type: string
           description: Present for cookie sessions. Send it as X-CSRF-Token on unsafe requests.
@@ -4634,8 +4696,8 @@ components:
         host: { type: string, nullable: true, description: Name of the host it runs on }
         port: { type: integer, nullable: true, description: Host port of the running container }
         suspended: { type: boolean, description: "Stopped by a person: it answers 503 and takes no deployments until resumed" }
-        sleeping: { type: boolean, description: "Planned. Asleep: idle past `run.sleep.after`, nothing running, and the next request wakes it. Never true for a static service." }
-        slept_at: { type: string, format: date-time, nullable: true, description: "Planned. When it fell asleep; null while awake." }
+        sleeping: { type: boolean, description: "Asleep: idle past `run.sleep.after`, nothing running, and the next request wakes it. Never true for a static service." }
+        slept_at: { type: string, format: date-time, nullable: true, description: "When it fell asleep; null while awake." }
         deleted: { type: boolean, description: "Deleted: not listed unless asked for, not deployed by pushes, can be restored" }
     ServiceEnvList:
       type: object
@@ -5155,7 +5217,7 @@ components:
           $ref: "#/components/schemas/SleepState"
     SleepState:
       type: object
-      description: "Planned. How the service sleeps and wakes. Absent for a static service."
+      description: "How the service sleeps and wakes. Absent for a static service."
       required: [enabled, after_min, sleeping, slept_at, wake_p50_ms, wakes_24h]
       properties:
         enabled: { type: boolean, description: "Whether it sleeps when idle (`run.sleep.enabled`). Always true on a plan without always-on." }
@@ -5176,7 +5238,7 @@ components:
         state:
           type: string
           description: |
-            running, draining (being replaced), stopped, sleeping (planned: paused until the next request), unknown (the host has not
+            running, draining (being replaced), stopped, sleeping (paused until the next request), unknown (the host has not
             reported it yet) or host_offline. It is what the host last said: the containers it listed when it connected, and the readings
             it sends while they run.
         draining: { type: boolean }

@@ -87,7 +87,7 @@ In development, `npm run dev` in `web/` proxies the same paths, WebSockets inclu
   files, static sites, blob store objects and archives from object storage and the rows that have no foreign keys (logs,
   metrics, request log, spans, vitals), and last the rows themselves. Registry images are left to the registry's garbage
   collection. A team's slug is free again once it is deleted.
-- The API is described by [api/openapi.yaml](api/openapi.yaml) (readable: [api/API_REFERENCE.md](api/API_REFERENCE.md)); errors are RFC 9457 problem+json. Every operation is generated; those still tagged `planned` (with `x-status: planned`) are called by the dashboard but answer `501 not_implemented` from `internal/api/stubs_*.go` until their phase (PLAN.md, Round 5) replaces the stub with a handler and removes both marks.
+- The API is described by [api/openapi.yaml](api/openapi.yaml) (readable: [api/API_REFERENCE.md](api/API_REFERENCE.md)); errors are RFC 9457 problem+json. Every operation is generated and served, and each declares the least role that may call it (`x-min-role`): `tests/unit/api/contract_test.go` keeps the spec so, and the RBAC matrix (`tests/integration/api/rbac_matrix_test.go`) calls every operation of an organization as each role below its own (refused, 403 `insufficient_role`) and as its own (not refused).
   Run `make gen` after editing it, the SQL queries or the migrations.
 
 ### GitHub

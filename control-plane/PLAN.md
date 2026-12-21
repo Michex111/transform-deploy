@@ -1166,6 +1166,14 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   disks deleted through the disk janitor and waits for it (a day at most), deletes object storage by prefix
   (`blob.PrefixDeleter`: build and runtime logs, sites, blob stores, archives) and the unkeyed rows, then the rows. The
   last planned operations are served, and the 501 helper is gone.
+- **Phase 43: DONE.** No operation, tag or description is planned any more; the 64 older operations declare
+  `x-min-role` (`user` and `platform_admin` outside an organization). `tests/unit/api/contract_test.go` replaces the
+  planned ledger (and `api/unplan.py` is gone); `tests/integration/api/rbac_matrix_test.go` builds a valid body for every
+  organization operation from its schema and checks every role below its own is refused and its own is not (157
+  operations). `web/tests/contract/openapi.test.ts` checks every mock route is an operation, nothing is planned and every
+  operation names its role. README, runbook (sandboxes, deletions, registry garbage collection), threat model,
+  `web/API_REQUESTS.md`, `web/docs/reference/rest-api.md` and the generated API reference say what is now true. The
+  real-agent tests run against the release agent (`cargo build --release` in `host-agent`).
 
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and

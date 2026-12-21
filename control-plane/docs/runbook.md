@@ -107,6 +107,24 @@ For `firecracker`, on every worker machine:
 
 To go back, set `CP_BUILD_SANDBOX=docker`; nothing else changes. Updating the guest kernel or Firecracker means editing the pinned URLs and checksums in `deploy/microvm/Dockerfile`, rebuilding the image and restarting workers.
 
+## Sandboxes on the hosts
+A host runs sandboxes unless its agent says `AGENT_SANDBOXES=false` (placement then avoids it). They are containers with
+the sandbox profile (eight capabilities, an init, the organization's own sandbox network); for a stronger boundary install
+gVisor, register `runsc` with Docker and set `AGENT_SANDBOX_RUNTIME=runsc` on those hosts. Their ports are served by the
+routers at `<id>-<port>.<CP_SANDBOX_DOMAIN>`: point a wildcard DNS record for that domain at the routers (with DNS-01, the
+routers get its wildcard certificate themselves). `CP_SANDBOX_RUNTIMES` chooses the images; the first start of each on a
+host pulls it, which is the slow part (`CP_SANDBOX_START_TIMEOUT`). The `sandboxes` task stops those whose time is up;
+`select id, org_id, expires_at from sandboxes where status = 'running' and expires_at < now() - interval '5 minutes'`
+should return nothing.
+
+## Deleting a team or a project
+`deleteOrg` and `deleteProject` hide it at once; the `deletions` task removes the rest (containers, disks, files, rows),
+usually within a minute. It waits for the hosts to delete the disks, up to a day for a host that is away; a deletion
+that waits is visible as `select id, deleting_at from projects where deleting_at is not null` (and `orgs`). Images in the
+registry (old builds, deleted snapshots, deleted projects') are freed by the registry's garbage collection: run
+`registry garbage-collect /etc/docker/registry/config.yml` in the registry's container during a quiet hour (it must not
+accept pushes meanwhile).
+
 ## Moving routers to their own tokens
 Every router proves itself to the api with a token of its own, so that one that is stolen or retired is revoked alone and the api knows how many routers are alive (each divides an organization's request limit by that count).
 1. On a machine with `CP_DATABASE_URL`: `transform-cp edges add edge-1`. It prints `CP_EDGE_INGEST_TOKEN=edg_...` once; only a hash is stored. Repeat for each router (`transform-cp edges list` shows them and when each last reported).
@@ -312,7 +330,9 @@ Suspend the organization: `transform org suspend <slug> --reason "terms of servi
 unavailable" for every name it owns; nothing in it can be changed or started through the API, deploy hooks or pushes (`org_suspended`, with the reason); queued builds end and running ones are told to stop; open shells are closed and new ones refused.
 **Its containers keep running**, so nothing is lost and `transform org resume <slug>` brings it back at once. If the abuse is the running workload itself (mining, an attack from the container), also stop it: as a platform administrator,
 `transform suspend <service> --org <slug>` per service (a platform administrator who is a member of the organization may still act in it while it is suspended; platform administrators are not members by default, and nothing here adds them), or take the host out of service (`transform-cp hosts disable NAME`, which affects every tenant on it). To lower what they can start meanwhile,
-`transform plan set hobby --org <slug>`. Keep the audit entries: `org.suspended` and `org.resumed` record who and why.
+`transform plan set hobby --org <slug>`. Its sandboxes stop when their time is up, at most the plan's longest; to stop them now,
+`update sandboxes set expires_at = now() where org_id = (select id from orgs where slug = '<slug>') and status = 'running'` and
+the `sandboxes` task removes them within 15 seconds. Keep the audit entries: `org.suspended` and `org.resumed` record who and why.
 
 ### A host may be compromised
 `transform-cp hosts disable NAME` immediately: it is refused at its next message. Treat everything on it as exposed: customer secrets set on its services (rotate with the owners), its disks' data. Rebuild the host from scratch and enroll it as a new host
