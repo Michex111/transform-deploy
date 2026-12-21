@@ -119,3 +119,9 @@ func newRequestID() string {
 func withRequestID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, requestIDKey{}, id)
 }
+
+// errNotImplemented answers an operation of the contract that this server does not serve yet.
+func errNotImplemented(operation string) *Error {
+	return newErr(http.StatusNotImplemented, "not_implemented", "Not implemented",
+		"this control plane does not serve "+operation+" yet")
+}

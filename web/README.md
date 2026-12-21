@@ -17,5 +17,5 @@ Pages: `/login`, `/signup`, `/design` (component showcase), `/:org` (projects), 
 
 ## For whoever works on the control plane next
 
-The API contract is [../control-plane/api/openapi.yaml](../control-plane/api/openapi.yaml) (readable: [API_REFERENCE.md](../control-plane/api/API_REFERENCE.md)). To add an endpoint: add the mock route, add the operation to the spec (tag it `planned` if the Go server does not serve it), run `npm run gen:api` and `npm run docs:api`; `tests/contract` fails if the mock and the spec disagree. [API_REQUESTS.md](API_REQUESTS.md) lists what the dashboard expects from the API that the control plane doesn't serve yet
+The API contract is [../control-plane/api/openapi.yaml](../control-plane/api/openapi.yaml) (readable: [API_REFERENCE.md](../control-plane/api/API_REFERENCE.md)). To add an endpoint: add the mock route, add the operation to the spec (tag it `planned` and set `x-status: planned` while the Go server answers it with a 501 stub), run `npm run gen:api` and `npm run docs:api`; `tests/contract` fails if the mock and the spec disagree. [API_REQUESTS.md](API_REQUESTS.md) lists what the dashboard expects from the API that the control plane doesn't serve yet
 (today: the org usage endpoint that feeds the Usage page's meters), with the exact contract and where the data already lives.

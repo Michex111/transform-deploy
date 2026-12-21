@@ -5,9 +5,10 @@ generate:
   strict-server: true
   models: true
   embedded-spec: true
+compatibility:
+  # Enum constants always carry their type's name, so a new schema never renames an old constant.
+  always-prefix-enum-values: true
 output-options:
   skip-prune: true
-  # Endpoints the dashboard calls that this server does not serve yet carry the tag `planned`;
-  # remove the tag from an operation when its handler is written.
-  exclude-tags:
-    - planned
+# Every operation is generated. Operations the dashboard calls that this server does not serve yet still carry the
+# tag `planned` and `x-status: planned`; their handlers answer 501 until written (internal/api/stubs_*.go).

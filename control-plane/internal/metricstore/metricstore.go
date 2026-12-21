@@ -171,6 +171,9 @@ var Catalog = []Series{
 	{"latency_p50", "seconds", "Median time to answer"},
 	{"latency_p95", "seconds", "95th percentile time to answer"},
 	{"latency_p99", "seconds", "99th percentile time to answer"},
+	{"wake_p50", "seconds", "Median time a sleeping service took to wake"},
+	{"wake_p95", "seconds", "95th percentile time a sleeping service took to wake"},
+	{"wakes", "count", "Times the service was woken in each step"},
 }
 
 // Names lists the series names.
@@ -296,6 +299,8 @@ func (s *Store) Query(ctx context.Context, r Range, names []string) ([]Result, P
 	for n := range want {
 		if n == "requests" || strings.HasPrefix(n, "status_") || strings.HasPrefix(n, "latency_") {
 			needRequests = true
+		} else if isWakeSeries(n) {
+			// Answered from the wake records (Phase 38); until a service has slept, every point is empty.
 		} else {
 			needResources = true
 		}
@@ -332,6 +337,8 @@ func (s *Store) Query(ctx context.Context, r Range, names []string) ([]Result, P
 }
 
 func f(v float64) *float64 { return &v }
+
+func isWakeSeries(n string) bool { return n == "wakes" || strings.HasPrefix(n, "wake_") }
 
 type bucketAcc struct {
 	cpu, mem, memLimit float64

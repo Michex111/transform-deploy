@@ -972,7 +972,7 @@ Facts that shape the plan (each was checked by running or reading code at `c6089
 | D12 | Blob data plane on the api role, outside `/api/v1` (no 1 MiB cap, no 30 s read timeout): `PUT/GET/HEAD/DELETE /blob/v1/{store_id}/{pathname...}` and list with `Bearer trf_blob_…`; an S3-compatible front with SigV4 at `/s3/{store_id}/...`. `PUT stores/{id}/blobs` keeps the dashboard's JSON meaning and gains `application/octet-stream` for bytes. |
 | D13 | Shareable protection links: the contract has only the switch. The edge accepts a signed, expiring link parameter that sets the protection cookie; links are minted by the CLI; revoking is turning the switch off or rotating the org's key. |
 | D14 | PATs: `trf_pat_` + 32 alphanumerics, SHA-256 at rest, `Principal.Method = api_key`, an org scope enforced in `requireOrg`; managing tokens needs a session or a JWT. |
-| D15 | Invites: no operation creates one. `addMember` for an e-mail with no account keeps answering `404`, records an invite for that e-mail, org and role, and says so in `detail`; the invite appears in `GET /me/invites` after that person signs in, and `acceptInvite` adds the membership. **Needs a person's yes before Phase 29.** |
+| D15 | Invites (approved 2026-12-21): no operation creates one. `addMember` for an e-mail with no account keeps answering `404`, records an invite for that e-mail, org and role, and says so in `detail`; the invite appears in `GET /me/invites` after that person signs in, and `acceptInvite` adds the membership. |
 
 What stays honest where this repository cannot be complete, with the working default behind each interface:
 billing (`Manual`); metered spend (no rates, so 0); micro-VM sandboxes (container runtime; Firecracker where KVM exists);
@@ -1001,6 +1001,10 @@ account-level billing pages, a per-person notification inbox.
 
 ### Foundation (sequential)
 #### Phase 24: Contract baseline
+**Phase 24 status: DONE.** All 182 operations are generated and routed; the 118 still marked `planned` answer
+`501 not_implemented` from `internal/api/stubs_<tag>.go`, and `tests/unit/api/planned_test.go` fails when a mark and a stub
+disagree. The spec parses under strict YAML (ten flow-mapping descriptions quoted). Builder integration tests cannot run on
+a kernel without IPv6 sysctls (runc refuses the builder's `disable_ipv6`); every other integration package passes.
 `openapi.yaml`: `x-go-type-name: InsightsMetricName` on `Insights.properties.metric`; quote the description that contains
 `?ticket=` so strict YAML parsers read the file; the seven `listTraces` filter parameters; `importRedirects` answers
 `{added, skipped}`; optional notebook fields; `alert.fired` in `EventKind`; `format: double` on sums and percentiles;

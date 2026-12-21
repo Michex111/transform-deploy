@@ -31,7 +31,7 @@ tags:
   - name: events
     description: The organization timeline, live and past
   - name: planned
-    description: 'In the dashboard and mocked there; the Go server does not serve it yet. Excluded from code generation (see oapi-codegen.yaml). Remove this tag when it is built.'
+    description: 'In the dashboard and mocked there; the Go server answers it 501 until its handler is written (internal/api/stubs_*.go). Remove this tag and x-status together when it is built.'
   - name: observability
     description: 'Metric queries over the edge request log, notebooks and alerts'
   - name: traces
@@ -1757,6 +1757,41 @@ paths:
           minimum: 1
           maximum: 200
           default: 100
+      - name: status
+        in: query
+        schema:
+          type: string
+        description: 'Comma list of span statuses (ok, error); facets are counted before this filter'
+      - name: kind
+        in: query
+        schema:
+          type: string
+        description: 'Comma list of span kinds (server, client, internal, producer, consumer)'
+      - name: service
+        in: query
+        schema:
+          type: string
+        description: Comma list of service names
+      - name: span
+        in: query
+        schema:
+          type: string
+        description: Comma list of span names
+      - name: method
+        in: query
+        schema:
+          type: string
+        description: Comma list of root HTTP methods
+      - name: route
+        in: query
+        schema:
+          type: string
+        description: Comma list of root routes
+      - name: path
+        in: query
+        schema:
+          type: string
+        description: Comma list of root paths
       responses:
         '200':
           description: ok
@@ -1798,10 +1833,10 @@ paths:
       tags:
       - traces
       - planned
-      summary: Where an app sends OTLP traces, and the token to use (developer)
+      summary: Where an app sends OTLP traces, and the token to use (viewer)
       x-status: planned
-      x-min-role: developer
-      description: Needs developer because the answer carries the exporter token.
+      x-min-role: viewer
+      description: Every member can read it; the token only lets an app send spans to this service environment.
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
       - $ref: '#/components/parameters/ServiceEnvId'
@@ -2131,9 +2166,9 @@ paths:
       tags:
       - firewall
       - planned
-      summary: Stop a persistent action (admin)
+      summary: Stop a persistent action (developer)
       x-status: planned
-      x-min-role: admin
+      x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
       - $ref: '#/components/parameters/ServiceEnvId'
@@ -2324,12 +2359,15 @@ paths:
               schema:
                 type: object
                 required:
-                - items
+                - added
+                - skipped
                 properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Redirect'
+                  added:
+                    type: integer
+                    description: Redirects created
+                  skipped:
+                    type: integer
+                    description: Rows whose source already had a redirect (or repeated an earlier row)
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id}:
@@ -3886,12 +3924,22 @@ paths:
       summary: Add or replace a blob (developer)
       x-status: planned
       x-min-role: developer
-      description: The mock takes metadata only; the real route takes the bytes as a streaming PUT. 409 when the plan's storage is full.
+      description: 'Two forms. `application/octet-stream`: the body is the file, streamed, named by the `pathname` query parameter, typed by `content_type` (default: guessed from the name). `application/json`: records an object from its metadata (`BlobPutInput`) without bytes. Either replaces an object at the same path. 409 when the plan''s storage is full.'
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
       - name: store_id
         in: path
         required: true
+        schema:
+          type: string
+      - name: pathname
+        in: query
+        description: Where to store the bytes (octet-stream form only)
+        schema:
+          type: string
+      - name: content_type
+        in: query
+        description: The object's content type (octet-stream form only)
         schema:
           type: string
       requestBody:
@@ -3900,6 +3948,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/BlobPutInput'
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
       responses:
         '201':
           description: created
@@ -4570,7 +4622,7 @@ components:
         name: { type: string }
         created_at: { type: string, format: date-time }
         suspended_at: { type: string, format: date-time, nullable: true, description: when the platform suspended the organization; null while it is running }
-        suspended_reason: { type: string, nullable: true, description: why, as the platform operator wrote it }
+        suspended_reason: { type: string, nullable: true, description: "why, as the platform operator wrote it" }
     SuspendOrgRequest:
       type: object
       required: [reason]
@@ -4710,7 +4762,7 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         environment: { type: string }
-        hint: { type: string, description: The last characters of the token, to tell hooks apart }
+        hint: { type: string, description: "The last characters of the token, to tell hooks apart" }
         created_at: { type: string, format: date-time }
         last_used_at: { type: string, format: date-time, nullable: true }
     DeployHookList:
@@ -4790,7 +4842,7 @@ components:
       type: object
       required: [host_id, host_name, status, instance, kept]
       properties:
-        instance: { type: integer, description: Which copy of the service this is, from 0. }
+        instance: { type: integer, description: "Which copy of the service this is, from 0." }
         kept: { type: boolean, description: The instance already ran this release and was left as it was. }
         host_id: { type: string, format: uuid }
         host_name: { type: string }
@@ -4830,7 +4882,7 @@ components:
       properties:
         key: { type: string }
         secret: { type: boolean }
-        value: { type: string, nullable: true, description: Null for secrets, always }
+        value: { type: string, nullable: true, description: "Null for secrets, always" }
         updated_at: { type: string, format: date-time }
     EnvState:
       type: object
@@ -5210,7 +5262,7 @@ components:
         ticket: { type: string, description: Shown once. Present it to the shell connection. }
         expires_at: { type: string, format: date-time }
         instance: { type: integer }
-        path: { type: string, description: The WebSocket path to connect to; add `?ticket=` and the ticket. }
+        path: { type: string, description: "The WebSocket path to connect to; add `?ticket=` and the ticket." }
     ConnectInfo:
       type: object
       required: [service, environment, type, deployed, domains, snippets]
@@ -5219,7 +5271,7 @@ components:
         environment: { type: string }
         type: { type: string, enum: [container, static] }
         deployed: { type: boolean }
-        url: { type: string, nullable: true, description: Where the service is reached (its platform name, else its first verified domain). }
+        url: { type: string, nullable: true, description: "Where the service is reached (its platform name, else its first verified domain)." }
         port: { type: integer, nullable: true, description: The port the container listens on. }
         protocol: { type: string, nullable: true, description: What it speaks on that port. }
         domains:
@@ -5230,7 +5282,7 @@ components:
           nullable: true
           description: The environment's deploy hooks; null for roles that may not see them.
           items: { $ref: "#/components/schemas/DeployHook" }
-        deploy_hook_url: { type: string, nullable: true, description: What a hook's address looks like, with the token left for the person who created it to fill in. }
+        deploy_hook_url: { type: string, nullable: true, description: "What a hook's address looks like, with the token left for the person who created it to fill in." }
         snippets:
           type: array
           items: { $ref: "#/components/schemas/ConnectSnippet" }
@@ -5242,7 +5294,7 @@ components:
         origin: { type: string, nullable: true, enum: [transform.yaml, override], description: Where the disk is configured. }
         mount_path: { type: string, nullable: true }
         size_bytes: { type: integer, format: int64, nullable: true, description: What the disk may hold. }
-        used_bytes: { type: integer, format: int64, nullable: true, description: What it holds, as last measured by its host. }
+        used_bytes: { type: integer, format: int64, nullable: true, description: "What it holds, as last measured by its host." }
         used_at: { type: string, format: date-time, nullable: true }
         host: { type: string, nullable: true, description: The host the data lives on. A service with a disk cannot move to another. }
         status: { type: string, nullable: true, enum: [active, removing, removed], description: The data's state; absent when there never was a disk. }
@@ -5260,12 +5312,12 @@ components:
       type: object
       required: [deployed, instances]
       properties:
-        instance_type: { type: string, nullable: true, description: The size, when the service has one. }
-        cpu: { type: number, nullable: true, description: Cores each instance may use, when limited. }
+        instance_type: { type: string, nullable: true, description: "The size, when the service has one." }
+        cpu: { type: number, nullable: true, description: "Cores each instance may use, when limited." }
         memory_bytes: { type: integer, format: int64, nullable: true }
         deployed: { type: integer, description: How many instances the live release runs. }
         desired: { type: integer, nullable: true, description: How many the deployment in progress is moving to. }
-        deployment_id: { type: string, format: uuid, nullable: true, description: The deployment changing the instances, if any. }
+        deployment_id: { type: string, format: uuid, nullable: true, description: "The deployment changing the instances, if any." }
         instances:
           type: array
           items: { $ref: "#/components/schemas/ServiceInstance" }
@@ -5332,7 +5384,7 @@ components:
     EventKind:
       type: string
       description: What happened. The list grows with the platform; clients should show an unknown kind rather than fail.
-      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, org.suspended, org.resumed, settings.changed, service.suspended, service.resumed, service.deleted, service.restored, instance.crashed, instance.oom, instance.restarted, instance.unhealthy, disk.nearly_full, disk.full, disk.host_unavailable, disk.removed, shell.opened, shell.closed]
+      enum: [deploy.started, deploy.succeeded, deploy.failed, deploy.canceled, deploy.skipped, org.plan_changed, org.suspended, org.resumed, settings.changed, service.suspended, service.resumed, service.deleted, service.restored, instance.crashed, instance.oom, instance.restarted, instance.unhealthy, disk.nearly_full, disk.full, disk.host_unavailable, disk.removed, shell.opened, shell.closed, alert.fired]
     Event:
       type: object
       required: [id, kind, actor_kind, payload, created_at]
@@ -5397,7 +5449,7 @@ components:
       properties:
         action:
           type: string
-          description: log, deny, challenge, bypass, rate_limit, redirect, rewrite, status, response_headers, request_headers, request_query
+          description: 'Firewall: log, deny, challenge, bypass, ratelimit, redirect. Routing rules: rewrite, redirect, status, response_header, request_header, request_query.'
         params:
           type: object
           additionalProperties:
@@ -5607,6 +5659,7 @@ components:
           format: int64
         p75_ms:
           type: number
+          format: double
         series:
           type: array
           items:
@@ -5745,10 +5798,12 @@ components:
                   type: string
               total:
                 type: number
+                format: double
               values:
                 type: array
                 items:
                   type: number
+                  format: double
           maxItems: 50
     NotebookCell:
       type: object
@@ -5791,9 +5846,7 @@ components:
             $ref: '#/components/schemas/NotebookCell'
     NotebookInput:
       type: object
-      required:
-      - name
-      - cells
+      description: On create `name` is required and `cells` defaults to an empty list. On update only the fields present change.
       properties:
         name:
           type: string
@@ -5831,6 +5884,7 @@ components:
           - lt
         threshold:
           type: number
+          format: double
         enabled:
           type: boolean
         state:
@@ -5841,6 +5895,7 @@ components:
           - disabled
         value:
           type: number
+          format: double
           description: The number over the window when last checked
         last_fired_at:
           type: string
@@ -5874,6 +5929,7 @@ components:
           - lt
         threshold:
           type: number
+          format: double
     Span:
       type: object
       required:
@@ -5918,6 +5974,7 @@ components:
           description: Unix time, milliseconds
         duration_ms:
           type: number
+          format: double
         attributes:
           type: object
           additionalProperties:
@@ -5950,6 +6007,7 @@ components:
           type: integer
         duration_ms:
           type: number
+          format: double
         span_count:
           type: integer
         error:
@@ -6621,6 +6679,7 @@ components:
           format: int64
         share:
           type: number
+          format: double
           description: 0 to 1
     CdnSummary:
       type: object
@@ -6664,8 +6723,10 @@ components:
               format: int64
             error_rate:
               type: number
+              format: double
             ttfb_p90:
               type: number
+              format: double
             series:
               type: array
               items:
@@ -6680,6 +6741,7 @@ components:
               type: array
               items:
                 type: number
+                format: double
         caching:
           type: object
           required:
@@ -6693,6 +6755,7 @@ components:
           properties:
             hit_rate:
               type: number
+              format: double
             hits:
               type: integer
               format: int64
@@ -6787,6 +6850,7 @@ components:
           format: int64
         bounce_rate:
           type: number
+          format: double
           description: 0 to 1
     Analytics:
       type: object
@@ -6857,8 +6921,10 @@ components:
           - ttfb
         value:
           type: number
+          format: double
         score:
           type: number
+          format: double
         dist:
           type: object
           required:
@@ -6868,10 +6934,13 @@ components:
           properties:
             good:
               type: number
+              format: double
             ni:
               type: number
+              format: double
             poor:
               type: number
+              format: double
     InsightsRow:
       type: object
       required:
@@ -6884,8 +6953,10 @@ components:
           type: string
         value:
           type: number
+          format: double
         score:
           type: number
+          format: double
         samples:
           type: integer
           format: int64
@@ -6919,6 +6990,7 @@ components:
           - mobile
         metric:
           type: string
+          x-go-type-name: InsightsMetricName
           enum:
           - res
           - fcp
@@ -6953,6 +7025,7 @@ components:
                 format: int64
               value:
                 type: number
+                format: double
                 nullable: true
         routes:
           type: array
@@ -7680,9 +7753,19 @@ components:
     BlobUsage:
       type: object
       required:
+      - from
+      - to
       - series
       - stores
       properties:
+        from:
+          type: integer
+          format: int64
+          description: Unix time, seconds
+        to:
+          type: integer
+          format: int64
+          description: Unix time, seconds
         series:
           type: array
           items:

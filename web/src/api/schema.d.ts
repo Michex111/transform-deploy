@@ -1352,8 +1352,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Where an app sends OTLP traces, and the token to use (developer)
-         * @description Needs developer because the answer carries the exporter token.
+         * Where an app sends OTLP traces, and the token to use (viewer)
+         * @description Every member can read it; the token only lets an app send spans to this service environment.
          */
         get: operations["getTracingConfig"];
         put?: never;
@@ -1520,7 +1520,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Stop a persistent action (admin) */
+        /** Stop a persistent action (developer) */
         delete: operations["removePersistentAction"];
         options?: never;
         head?: never;
@@ -2493,7 +2493,7 @@ export interface paths {
         get: operations["listBlobs"];
         /**
          * Add or replace a blob (developer)
-         * @description The mock takes metadata only; the real route takes the bytes as a streaming PUT. 409 when the plan's storage is full.
+         * @description Two forms. `application/octet-stream`: the body is the file, streamed, named by the `pathname` query parameter, typed by `content_type` (default: guessed from the name). `application/json`: records an object from its metadata (`BlobPutInput`) without bytes. Either replaces an object at the same path. 409 when the plan's storage is full.
          */
         put: operations["putBlob"];
         post?: never;
@@ -2868,7 +2868,7 @@ export interface components {
              * @description when the platform suspended the organization; null while it is running
              */
             suspended_at?: string | null;
-            /** @description why */
+            /** @description why, as the platform operator wrote it */
             suspended_reason?: string | null;
         };
         SuspendOrgRequest: {
@@ -2967,7 +2967,7 @@ export interface components {
             id: string;
             name: string;
             environment: string;
-            /** @description The last characters of the token */
+            /** @description The last characters of the token, to tell hooks apart */
             hint: string;
             /** Format: date-time */
             created_at: string;
@@ -3054,7 +3054,7 @@ export interface components {
             items: components["schemas"]["Deployment"][];
         };
         DeploymentTarget: {
-            /** @description Which copy of the service this is */
+            /** @description Which copy of the service this is, from 0. */
             instance: number;
             /** @description The instance already ran this release and was left as it was. */
             kept: boolean;
@@ -3090,7 +3090,7 @@ export interface components {
         EnvVar: {
             key: string;
             secret: boolean;
-            /** @description Null for secrets */
+            /** @description Null for secrets, always */
             value?: string | null;
             /** Format: date-time */
             updated_at: string;
@@ -3436,7 +3436,7 @@ export interface components {
             /** @enum {string} */
             type: "container" | "static";
             deployed: boolean;
-            /** @description Where the service is reached (its platform name */
+            /** @description Where the service is reached (its platform name, else its first verified domain). */
             url?: string | null;
             /** @description The port the container listens on. */
             port?: number | null;
@@ -3445,7 +3445,7 @@ export interface components {
             domains: components["schemas"]["Domain"][];
             /** @description The environment's deploy hooks; null for roles that may not see them. */
             deploy_hooks?: components["schemas"]["DeployHook"][] | null;
-            /** @description What a hook's address looks like */
+            /** @description What a hook's address looks like, with the token left for the person who created it to fill in. */
             deploy_hook_url?: string | null;
             snippets: components["schemas"]["ConnectSnippet"][];
         };
@@ -3465,7 +3465,7 @@ export interface components {
             size_bytes?: number | null;
             /**
              * Format: int64
-             * @description What it holds
+             * @description What it holds, as last measured by its host.
              */
             used_bytes?: number | null;
             /** Format: date-time */
@@ -3497,9 +3497,9 @@ export interface components {
             command: string;
         };
         InstancesState: {
-            /** @description The size */
+            /** @description The size, when the service has one. */
             instance_type?: string | null;
-            /** @description Cores each instance may use */
+            /** @description Cores each instance may use, when limited. */
             cpu?: number | null;
             /** Format: int64 */
             memory_bytes?: number | null;
@@ -3509,7 +3509,7 @@ export interface components {
             desired?: number | null;
             /**
              * Format: uuid
-             * @description The deployment changing the instances
+             * @description The deployment changing the instances, if any.
              */
             deployment_id?: string | null;
             instances: components["schemas"]["ServiceInstance"][];
@@ -3579,7 +3579,7 @@ export interface components {
          * @description What happened. The list grows with the platform; clients should show an unknown kind rather than fail.
          * @enum {string}
          */
-        EventKind: "deploy.started" | "deploy.succeeded" | "deploy.failed" | "deploy.canceled" | "deploy.skipped" | "org.plan_changed" | "org.suspended" | "org.resumed" | "settings.changed" | "service.suspended" | "service.resumed" | "service.deleted" | "service.restored" | "instance.crashed" | "instance.oom" | "instance.restarted" | "instance.unhealthy" | "disk.nearly_full" | "disk.full" | "disk.host_unavailable" | "disk.removed" | "shell.opened" | "shell.closed";
+        EventKind: "deploy.started" | "deploy.succeeded" | "deploy.failed" | "deploy.canceled" | "deploy.skipped" | "org.plan_changed" | "org.suspended" | "org.resumed" | "settings.changed" | "service.suspended" | "service.resumed" | "service.deleted" | "service.restored" | "instance.crashed" | "instance.oom" | "instance.restarted" | "instance.unhealthy" | "disk.nearly_full" | "disk.full" | "disk.host_unavailable" | "disk.removed" | "shell.opened" | "shell.closed" | "alert.fired";
         Event: {
             /** Format: int64 */
             id: number;
@@ -3619,7 +3619,7 @@ export interface components {
         /** @description Groups are ORed; the conditions inside a group are ANDed */
         ConditionGroups: components["schemas"]["Condition"][][];
         ActionValue: {
-            /** @description log, deny, challenge, bypass, rate_limit, redirect, rewrite, status, response_headers, request_headers, request_query */
+            /** @description Firewall: log, deny, challenge, bypass, ratelimit, redirect. Routing rules: rewrite, redirect, status, response_header, request_header, request_query. */
             action: string;
             params: {
                 [key: string]: string;
@@ -3712,6 +3712,7 @@ export interface components {
             bytes_out: number;
             /** Format: int64 */
             bytes_in: number;
+            /** Format: double */
             p75_ms: number;
             /** @description Twelve counts across the range */
             series: number[];
@@ -3780,6 +3781,7 @@ export interface components {
                 key: {
                     [key: string]: string;
                 };
+                /** Format: double */
                 total: number;
                 values: number[];
             }[];
@@ -3799,9 +3801,10 @@ export interface components {
             updated_at: string;
             cells: components["schemas"]["NotebookCell"][];
         };
+        /** @description On create `name` is required and `cells` defaults to an empty list. On update only the fields present change. */
         NotebookInput: {
-            name: string;
-            cells: components["schemas"]["NotebookCell"][];
+            name?: string;
+            cells?: components["schemas"]["NotebookCell"][];
         };
         AlertRule: {
             id: string;
@@ -3810,11 +3813,15 @@ export interface components {
             window_min: number;
             /** @enum {string} */
             op: "gt" | "lt";
+            /** Format: double */
             threshold: number;
             enabled: boolean;
             /** @enum {string} */
             state: "ok" | "firing" | "disabled";
-            /** @description The number over the window when last checked */
+            /**
+             * Format: double
+             * @description The number over the window when last checked
+             */
             value?: number;
             /** Format: date-time */
             last_fired_at?: string;
@@ -3827,6 +3834,7 @@ export interface components {
             window_min: number;
             /** @enum {string} */
             op: "gt" | "lt";
+            /** Format: double */
             threshold: number;
         };
         Span: {
@@ -3844,6 +3852,7 @@ export interface components {
              * @description Unix time, milliseconds
              */
             start: number;
+            /** Format: double */
             duration_ms: number;
             attributes: {
                 [key: string]: string;
@@ -3857,6 +3866,7 @@ export interface components {
             route: string;
             path: string;
             status_code: number;
+            /** Format: double */
             duration_ms: number;
             span_count: number;
             error: boolean;
@@ -4125,7 +4135,10 @@ export interface components {
             name: string;
             /** Format: int64 */
             requests: number;
-            /** @description 0 to 1 */
+            /**
+             * Format: double
+             * @description 0 to 1
+             */
             share: number;
         };
         CdnSummary: {
@@ -4144,13 +4157,16 @@ export interface components {
             requests: {
                 /** Format: int64 */
                 total: number;
+                /** Format: double */
                 error_rate: number;
+                /** Format: double */
                 ttfb_p90: number;
                 series: number[];
                 errors: number[];
                 ttfb: number[];
             };
             caching: {
+                /** Format: double */
                 hit_rate: number;
                 /** Format: int64 */
                 hits: number;
@@ -4190,7 +4206,10 @@ export interface components {
             visitors: number;
             /** Format: int64 */
             page_views: number;
-            /** @description 0 to 1 */
+            /**
+             * Format: double
+             * @description 0 to 1
+             */
             bounce_rate: number;
         };
         Analytics: {
@@ -4222,17 +4241,24 @@ export interface components {
         InsightsMetric: {
             /** @enum {string} */
             id: "res" | "fcp" | "lcp" | "inp" | "cls" | "ttfb";
+            /** Format: double */
             value: number;
+            /** Format: double */
             score: number;
             dist: {
+                /** Format: double */
                 good: number;
+                /** Format: double */
                 ni: number;
+                /** Format: double */
                 poor: number;
             };
         };
         InsightsRow: {
             key: string;
+            /** Format: double */
             value: number;
+            /** Format: double */
             score: number;
             /** Format: int64 */
             samples: number;
@@ -4260,6 +4286,7 @@ export interface components {
             series: {
                 /** Format: int64 */
                 t: number;
+                /** Format: double */
                 value: number | null;
             }[];
             routes: components["schemas"]["InsightsRow"][];
@@ -4675,6 +4702,16 @@ export interface components {
             content_type?: string;
         };
         BlobUsage: {
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            from: number;
+            /**
+             * Format: int64
+             * @description Unix time, seconds
+             */
+            to: number;
             series: {
                 /** Format: int64 */
                 t: number;
@@ -4714,7 +4751,7 @@ export interface components {
             vcpu: number;
             /** @description 1, 2, 4, 8 or 16; at least 1 per vCPU */
             memory_gb: number;
-            /** @description 5, 15, 30, 60, 180 or 300 */
+            /** @description 5, 15, 30, 60, 180 or 300 when created; grows by what `extendSandbox` adds, up to the plan's `sandbox_max_min` */
             timeout_min: number;
             /** @enum {string} */
             status: "running" | "stopped";
@@ -7040,6 +7077,20 @@ export interface operations {
                 /** @description Filter text, `key:value` terms and free words */
                 q?: string;
                 limit?: number;
+                /** @description Comma list of span statuses (ok, error); facets are counted before this filter */
+                status?: string;
+                /** @description Comma list of span kinds (server, client, internal, producer, consumer) */
+                kind?: string;
+                /** @description Comma list of service names */
+                service?: string;
+                /** @description Comma list of span names */
+                span?: string;
+                /** @description Comma list of root HTTP methods */
+                method?: string;
+                /** @description Comma list of root routes */
+                route?: string;
+                /** @description Comma list of root paths */
+                path?: string;
             };
             header?: never;
             path: {
@@ -7574,7 +7625,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        items: components["schemas"]["Redirect"][];
+                        /** @description Redirects created */
+                        added: number;
+                        /** @description Rows whose source already had a redirect (or repeated an earlier row) */
+                        skipped: number;
                     };
                 };
             };
@@ -9235,7 +9289,12 @@ export interface operations {
     };
     putBlob: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Where to store the bytes (octet-stream form only) */
+                pathname?: string;
+                /** @description The object's content type (octet-stream form only) */
+                content_type?: string;
+            };
             header?: never;
             path: {
                 /** @description Organization slug */
@@ -9247,6 +9306,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BlobPutInput"];
+                "application/octet-stream": string;
             };
         };
         responses: {

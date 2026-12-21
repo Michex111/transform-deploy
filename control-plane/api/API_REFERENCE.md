@@ -1564,6 +1564,13 @@ Facet counts for the filter panel come with every answer.
 | `list` | `spans` \| `traces` |  | Default spans |
 | `q` | string |  | Filter text, `key:value` terms and free words |
 | `limit` | integer |  |  |
+| `status` | string |  | Comma list of span statuses (ok, error); facets are counted before this filter |
+| `kind` | string |  | Comma list of span kinds (server, client, internal, producer, consumer) |
+| `service` | string |  | Comma list of service names |
+| `span` | string |  | Comma list of span names |
+| `method` | string |  | Comma list of root HTTP methods |
+| `route` | string |  | Comma list of root routes |
+| `path` | string |  | Comma list of root paths |
 
 **Answer** `200`
 
@@ -1589,9 +1596,9 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/tracing/config`
 
-**Where an app sends OTLP traces, and the token to use (developer)** · operationId `getTracingConfig` · **planned**
+**Where an app sends OTLP traces, and the token to use (viewer)** · operationId `getTracingConfig` · **planned**
 
-Needs developer because the answer carries the exporter token.
+Every member can read it; the token only lets an app send spans to this service environment.
 
 **Answer** `200`
 
@@ -1784,7 +1791,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions/{action_id}`
 
-**Stop a persistent action (admin)** · operationId `removePersistentAction` · **planned**
+**Stop a persistent action (developer)** · operationId `removePersistentAction` · **planned**
 
 **Answer** `204` done
 
@@ -1906,7 +1913,8 @@ Schema: [RedirectImport](#schema-redirectimport)
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `items` | [Redirect](#schema-redirect)[] | yes |  |
+| `added` | integer | yes | Redirects created |
+| `skipped` | integer | yes | Rows whose source already had a redirect (or repeated an earlier row) |
 
 ```bash
 curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_env_id>/cdn/redirects/import' \
@@ -2496,7 +2504,14 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/stores/<store_id>/blobs'
 
 **Add or replace a blob (developer)** · operationId `putBlob` · **planned**
 
-The mock takes metadata only; the real route takes the bytes as a streaming PUT. 409 when the plan's storage is full.
+Two forms. `application/octet-stream`: the body is the file, streamed, named by the `pathname` query parameter, typed by `content_type` (default: guessed from the name). `application/json`: records an object from its metadata (`BlobPutInput`) without bytes. Either replaces an object at the same path. 409 when the plan's storage is full.
+
+**Query**
+
+| Name | Type | Required | Notes |
+|---|---|---|---|
+| `pathname` | string |  | Where to store the bytes (octet-stream form only) |
+| `content_type` | string |  | The object's content type (octet-stream form only) |
 
 **Body**
 
@@ -3337,7 +3352,7 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `name` | string | yes |  |
 | `created_at` | string (date-time) | yes |  |
 | `suspended_at` | string (date-time), nullable |  | when the platform suspended the organization; null while it is running |
-| `suspended_reason` | string, nullable |  | why |
+| `suspended_reason` | string, nullable |  | why, as the platform operator wrote it |
 
 <a id="schema-suspendorgrequest"></a>
 ### SuspendOrgRequest
@@ -3473,7 +3488,7 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `id` | string (uuid) | yes |  |
 | `name` | string | yes |  |
 | `environment` | string | yes |  |
-| `hint` | string | yes | The last characters of the token |
+| `hint` | string | yes | The last characters of the token, to tell hooks apart |
 | `created_at` | string (date-time) | yes |  |
 | `last_used_at` | string (date-time), nullable |  |  |
 
@@ -3562,7 +3577,7 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `instance` | integer | yes | Which copy of the service this is |
+| `instance` | integer | yes | Which copy of the service this is, from 0. |
 | `kept` | boolean | yes | The instance already ran this release and was left as it was. |
 | `host_id` | string (uuid) | yes |  |
 | `host_name` | string | yes |  |
@@ -3606,7 +3621,7 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 |---|---|---|---|
 | `key` | string | yes |  |
 | `secret` | boolean | yes |  |
-| `value` | string, nullable |  | Null for secrets |
+| `value` | string, nullable |  | Null for secrets, always |
 | `updated_at` | string (date-time) | yes |  |
 
 <a id="schema-envstate"></a>
@@ -3985,12 +4000,12 @@ What to publish in DNS for an unverified custom hostname.
 | `environment` | string | yes |  |
 | `type` | `container` \| `static` | yes |  |
 | `deployed` | boolean | yes |  |
-| `url` | string, nullable |  | Where the service is reached (its platform name |
+| `url` | string, nullable |  | Where the service is reached (its platform name, else its first verified domain). |
 | `port` | integer, nullable |  | The port the container listens on. |
 | `protocol` | string, nullable |  | What it speaks on that port. |
 | `domains` | [Domain](#schema-domain)[] | yes |  |
 | `deploy_hooks` | [DeployHook](#schema-deployhook)[] |  | The environment's deploy hooks; null for roles that may not see them. |
-| `deploy_hook_url` | string, nullable |  | What a hook's address looks like |
+| `deploy_hook_url` | string, nullable |  | What a hook's address looks like, with the token left for the person who created it to fill in. |
 | `snippets` | [ConnectSnippet](#schema-connectsnippet)[] | yes |  |
 
 <a id="schema-diskstate"></a>
@@ -4002,7 +4017,7 @@ What to publish in DNS for an unverified custom hostname.
 | `origin` | `transform.yaml` \| `override` |  | Where the disk is configured. |
 | `mount_path` | string, nullable |  |  |
 | `size_bytes` | integer (int64), nullable |  | What the disk may hold. |
-| `used_bytes` | integer (int64), nullable |  | What it holds |
+| `used_bytes` | integer (int64), nullable |  | What it holds, as last measured by its host. |
 | `used_at` | string (date-time), nullable |  |  |
 | `host` | string, nullable |  | The host the data lives on. A service with a disk cannot move to another. |
 | `status` | `active` \| `removing` \| `removed` |  | The data's state; absent when there never was a disk. |
@@ -4024,12 +4039,12 @@ What to publish in DNS for an unverified custom hostname.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `instance_type` | string, nullable |  | The size |
-| `cpu` | number, nullable |  | Cores each instance may use |
+| `instance_type` | string, nullable |  | The size, when the service has one. |
+| `cpu` | number, nullable |  | Cores each instance may use, when limited. |
 | `memory_bytes` | integer (int64), nullable |  |  |
 | `deployed` | integer | yes | How many instances the live release runs. |
 | `desired` | integer, nullable |  | How many the deployment in progress is moving to. |
-| `deployment_id` | string (uuid), nullable |  | The deployment changing the instances |
+| `deployment_id` | string (uuid), nullable |  | The deployment changing the instances, if any. |
 | `instances` | [ServiceInstance](#schema-serviceinstance)[] | yes |  |
 | `sleep` | [SleepState](#schema-sleepstate) |  |  |
 
@@ -4096,7 +4111,7 @@ Type: `cpu` \| `memory` \| `memory_limit` \| `network_rx` \| `network_tx` \| `re
 
 What happened. The list grows with the platform; clients should show an unknown kind rather than fail.
 
-Type: `deploy.started` \| `deploy.succeeded` \| `deploy.failed` \| `deploy.canceled` \| `deploy.skipped` \| `org.plan_changed` \| `org.suspended` \| `org.resumed` \| `settings.changed` \| `service.suspended` \| `service.resumed` \| `service.deleted` \| `service.restored` \| `instance.crashed` \| `instance.oom` \| `instance.restarted` \| `instance.unhealthy` \| `disk.nearly_full` \| `disk.full` \| `disk.host_unavailable` \| `disk.removed` \| `shell.opened` \| `shell.closed`
+Type: `deploy.started` \| `deploy.succeeded` \| `deploy.failed` \| `deploy.canceled` \| `deploy.skipped` \| `org.plan_changed` \| `org.suspended` \| `org.resumed` \| `settings.changed` \| `service.suspended` \| `service.resumed` \| `service.deleted` \| `service.restored` \| `instance.crashed` \| `instance.oom` \| `instance.restarted` \| `instance.unhealthy` \| `disk.nearly_full` \| `disk.full` \| `disk.host_unavailable` \| `disk.removed` \| `shell.opened` \| `shell.closed` \| `alert.fired`
 
 <a id="schema-event"></a>
 ### Event
@@ -4151,7 +4166,7 @@ Type: [Condition](#schema-condition)[][]
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `action` | string | yes | log, deny, challenge, bypass, rate_limit, redirect, rewrite, status, response_headers, request_headers, request_query |
+| `action` | string | yes | Firewall: log, deny, challenge, bypass, ratelimit, redirect. Routing rules: rewrite, redirect, status, response_header, request_header, request_query. |
 | `params` | map of string | yes |  |
 
 <a id="schema-orgusage"></a>
@@ -4228,7 +4243,7 @@ Type: [Condition](#schema-condition)[][]
 | `bypass` | integer (int64) | yes |  |
 | `bytes_out` | integer (int64) | yes |  |
 | `bytes_in` | integer (int64) | yes |  |
-| `p75_ms` | number | yes |  |
+| `p75_ms` | number (double) | yes |  |
 | `series` | integer (int64)[] | yes | Twelve counts across the range |
 
 <a id="schema-edgesummary"></a>
@@ -4309,10 +4324,12 @@ Type: [Condition](#schema-condition)[][]
 <a id="schema-notebookinput"></a>
 ### NotebookInput
 
+On create `name` is required and `cells` defaults to an empty list. On update only the fields present change.
+
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `name` | string | yes |  |
-| `cells` | [NotebookCell](#schema-notebookcell)[] | yes |  |
+| `name` | string |  |  |
+| `cells` | [NotebookCell](#schema-notebookcell)[] |  |  |
 
 <a id="schema-alertrule"></a>
 ### AlertRule
@@ -4324,10 +4341,10 @@ Type: [Condition](#schema-condition)[][]
 | `query` | [QuerySpec](#schema-queryspec) | yes |  |
 | `window_min` | integer | yes |  |
 | `op` | `gt` \| `lt` | yes |  |
-| `threshold` | number | yes |  |
+| `threshold` | number (double) | yes |  |
 | `enabled` | boolean | yes |  |
 | `state` | `ok` \| `firing` \| `disabled` | yes |  |
-| `value` | number |  | The number over the window when last checked |
+| `value` | number (double) |  | The number over the window when last checked |
 | `last_fired_at` | string (date-time) |  |  |
 | `created_at` | string (date-time) | yes |  |
 
@@ -4340,7 +4357,7 @@ Type: [Condition](#schema-condition)[][]
 | `query` | [QuerySpec](#schema-queryspec) | yes |  |
 | `window_min` | integer | yes |  |
 | `op` | `gt` \| `lt` | yes |  |
-| `threshold` | number | yes |  |
+| `threshold` | number (double) | yes |  |
 
 <a id="schema-span"></a>
 ### Span
@@ -4355,7 +4372,7 @@ Type: [Condition](#schema-condition)[][]
 | `kind` | `server` \| `client` \| `internal` \| `producer` \| `consumer` | yes |  |
 | `status` | `ok` \| `error` | yes |  |
 | `start` | integer (int64) | yes | Unix time, milliseconds |
-| `duration_ms` | number | yes |  |
+| `duration_ms` | number (double) | yes |  |
 | `attributes` | map of string | yes |  |
 
 <a id="schema-tracerow"></a>
@@ -4369,7 +4386,7 @@ Type: [Condition](#schema-condition)[][]
 | `route` | string | yes |  |
 | `path` | string | yes |  |
 | `status_code` | integer | yes |  |
-| `duration_ms` | number | yes |  |
+| `duration_ms` | number (double) | yes |  |
 | `span_count` | integer | yes |  |
 | `error` | boolean | yes |  |
 
@@ -4645,7 +4662,7 @@ Counts per value, for the filter panel
 |---|---|---|---|
 | `name` | string | yes |  |
 | `requests` | integer (int64) | yes |  |
-| `share` | number | yes | 0 to 1 |
+| `share` | number (double) | yes | 0 to 1 |
 
 <a id="schema-cdnsummary"></a>
 ### CdnSummary
@@ -4682,7 +4699,7 @@ Counts per value, for the filter panel
 |---|---|---|---|
 | `visitors` | integer (int64) | yes |  |
 | `page_views` | integer (int64) | yes |  |
-| `bounce_rate` | number | yes | 0 to 1 |
+| `bounce_rate` | number (double) | yes | 0 to 1 |
 
 <a id="schema-analytics"></a>
 ### Analytics
@@ -4702,8 +4719,8 @@ Counts per value, for the filter panel
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `id` | `res` \| `fcp` \| `lcp` \| `inp` \| `cls` \| `ttfb` | yes |  |
-| `value` | number | yes |  |
-| `score` | number | yes |  |
+| `value` | number (double) | yes |  |
+| `score` | number (double) | yes |  |
 | `dist` | object | yes |  |
 
 <a id="schema-insightsrow"></a>
@@ -4712,8 +4729,8 @@ Counts per value, for the filter panel
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `key` | string | yes |  |
-| `value` | number | yes |  |
-| `score` | number | yes |  |
+| `value` | number (double) | yes |  |
+| `score` | number (double) | yes |  |
 | `samples` | integer (int64) | yes |  |
 
 <a id="schema-insights"></a>
@@ -5263,6 +5280,8 @@ Type: `deploy.started` \| `deploy.succeeded` \| `deploy.failed` \| `instance.res
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
+| `from` | integer (int64) | yes | Unix time, seconds |
+| `to` | integer (int64) | yes | Unix time, seconds |
 | `series` | object[] | yes |  |
 | `stores` | object[] | yes |  |
 
@@ -5393,7 +5412,7 @@ Type: `deploy.started` \| `deploy.succeeded` \| `deploy.failed` \| `instance.res
 | `origin` | `transform.yaml` \| `override` |  | Where the disk is configured. |
 | `mount_path` | string, nullable |  |  |
 | `size_bytes` | integer (int64), nullable |  | What the disk may hold. |
-| `used_bytes` | integer (int64), nullable |  | What it holds |
+| `used_bytes` | integer (int64), nullable |  | What it holds, as last measured by its host. |
 | `used_at` | string (date-time), nullable |  |  |
 | `host` | string, nullable |  | The host the data lives on. A service with a disk cannot move to another. |
 | `status` | `active` \| `removing` \| `removed` |  | The data's state; absent when there never was a disk. |

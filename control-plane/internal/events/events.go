@@ -43,6 +43,8 @@ const (
 
 	ShellOpened Kind = "shell.opened"
 	ShellClosed Kind = "shell.closed"
+
+	AlertFired Kind = "alert.fired"
 )
 
 // kinds is the registry: every Kind and what it means, for the API's documentation and for
@@ -74,6 +76,8 @@ var kinds = map[Kind]string{
 
 	ShellOpened: "A person opened a shell in an instance (who and which instance; never what was typed)",
 	ShellClosed: "A shell ended (how long it was open and how it ended; never what was typed)",
+
+	AlertFired: "An observability alert rule started firing (the rule, the value over its window and the threshold are in the payload)",
 }
 
 // Kinds returns every registered kind, sorted.
