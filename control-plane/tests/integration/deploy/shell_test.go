@@ -115,7 +115,7 @@ func shellWorld(t *testing.T, opts ...support.AppOption) (*world, *host, string)
 	w := newWorld(t, opts...)
 	h := w.addHost("host-1", capacity(8, 16384))
 	w.apiRunning(h)
-	w.setPlan("starter")
+	w.setPlan("team")
 	return w, h, w.serviceEnv("api").ID.String()
 }
 
@@ -139,12 +139,12 @@ func TestAShellIsOfferedToDevelopersOnPlansThatIncludeIt(t *testing.T) {
 	}
 
 	// The free plan has none, and the answer says which plan does.
-	w.setPlan("free")
+	w.setPlan("hobby")
 	_, status, body := w.shellTicket(w.dev, se, 0)
-	if status != 402 || !strings.Contains(body, `"code":"plan_required"`) || !strings.Contains(body, `"required_plan":"starter"`) || !strings.Contains(body, `"feature":"shell"`) {
+	if status != 402 || !strings.Contains(body, `"code":"plan_required"`) || !strings.Contains(body, `"required_plan":"team"`) || !strings.Contains(body, `"feature":"shell"`) {
 		t.Fatalf("%d %s", status, body)
 	}
-	w.setPlan("starter")
+	w.setPlan("team")
 
 	// Where it cannot be: an instance that is not running, an agent that cannot, a host that is away, a static site.
 	if _, status, body := w.shellTicket(w.dev, se, 1); status != 404 || !strings.Contains(body, "instance_not_found") {
@@ -236,7 +236,7 @@ func TestATicketIsSpentOnceExpiresAndBelongsToTheLoginThatAskedForIt(t *testing.
 	}
 	// And the plan is checked again at the door.
 	tk, _, _ = w.shellTicket(w.dev, se, 0)
-	w.setPlan("free")
+	w.setPlan("hobby")
 	if _, status, err := w.dialShell(w.dev.Token, path, tk.Ticket); err == nil || status != 402 {
 		t.Errorf("a plan that changed in between: %v %d", err, status)
 	}

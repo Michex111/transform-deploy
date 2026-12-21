@@ -422,7 +422,7 @@ curl -X GET 'https://transform.example/api/v1/plans' \
 
 ### `GET /api/v1/orgs/{org}/usage`
 
-**What the organization uses now, to compare with its plan's limits (viewer)** · operationId `getOrgUsage` · **planned**
+**What the organization uses now, to compare with its plan's limits (viewer)** · operationId `getOrgUsage` · live
 
 Read by the Usage page's meters. Counts match what the plan limits cap.
 
@@ -1308,7 +1308,7 @@ Plan limits and edge summaries shared by several pages.
 
 ### `GET /api/v1/orgs/{org}/platform-limits`
 
-**What the plan includes of the platform areas (viewer)** · operationId `getPlatformLimits` · **planned**
+**What the plan includes of the platform areas (viewer)** · operationId `getPlatformLimits` · live
 
 Counts of firewall rules, redirects, routing rules, notebooks, alerts, blob stores and running sandboxes, plus which time ranges and products the plan opens. These could become keys of `plan.limits`.
 

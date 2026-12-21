@@ -59,7 +59,7 @@ func TestARealAgentGivesAShellInARealContainerThroughTheCommand(t *testing.T) {
 	if code != 1 || !strings.Contains(er, "starter plan includes it") {
 		t.Fatalf("%d %s", code, er)
 	}
-	w.setPlan("starter")
+	w.setPlan("team")
 
 	// A command, its output on both streams, and its own exit status.
 	code, out, er := c.run("shell", "worker", "--", "sh", "-c", "echo to-stdout; echo to-stderr >&2; exit 7")

@@ -1284,9 +1284,7 @@ paths:
       operationId: getOrgUsage
       tags:
       - orgs
-      - planned
       summary: What the organization uses now, to compare with its plan's limits (viewer)
-      x-status: planned
       x-min-role: viewer
       description: Read by the Usage page's meters. Counts match what the plan limits cap.
       parameters:
@@ -1305,9 +1303,7 @@ paths:
       operationId: getPlatformLimits
       tags:
       - platform
-      - planned
       summary: What the plan includes of the platform areas (viewer)
-      x-status: planned
       x-min-role: viewer
       description: Counts of firewall rules, redirects, routing rules, notebooks, alerts, blob stores and running sandboxes, plus which time ranges and products the plan opens. These could become keys of `plan.limits`.
       parameters:

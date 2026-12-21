@@ -1016,6 +1016,10 @@ file per tag answering `501 not_implemented`; `wake_p50`, `wake_p95`, `wakes` in
 `internal/events`. Web: `npm run gen:api`, `npm run docs:api`.
 
 #### Phase 25: Plans and limits (migration 00027)
+**Phase 25 status: DONE.** Organizations moved free→hobby, starter→team, pro→scale; instance overrides moved to
+`nano/small/medium/large`, and the old size names stay readable as aliases (`compute.Catalog`), so an older
+`transform.yaml` keeps deploying. `getPlatformLimits` and `getOrgUsage` are served. Tests of retention mechanics pin the
+retention they exercise (`w.retentionDays`) instead of depending on catalogue numbers, which `plans_test.go` checks.
 D1 in one change: plans, instance catalogue, every `PlatformLimits` key, blob per-store limits, `sandbox_max_min`,
 `always_on`, `sleep_after_max_min`, `deployment_protection` in `entitlements.Limits`; the 409 helper (D2); the reserved
 slug union and 422; `getPlatformLimits` and `getOrgUsage` (new queries for instances and the largest disk); every test and

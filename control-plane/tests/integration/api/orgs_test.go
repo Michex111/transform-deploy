@@ -20,8 +20,12 @@ func TestCreateOrgValidation(t *testing.T) {
 	}{
 		{"ok", map[string]string{"slug": "acme", "name": "Acme Inc"}, 201, ""},
 		{"duplicate slug", map[string]string{"slug": "acme", "name": "Other"}, 409, "slug_taken"},
-		{"reserved slug", map[string]string{"slug": "admin", "name": "x"}, 409, "slug_reserved"},
-		{"reserved slug api", map[string]string{"slug": "api", "name": "x"}, 409, "slug_reserved"},
+		{"reserved slug", map[string]string{"slug": "admin", "name": "x"}, 422, "slug_reserved"},
+		{"reserved slug api", map[string]string{"slug": "api", "name": "x"}, 422, "slug_reserved"},
+		// The dashboard's own pages at the root must not be hidden by an organization's page.
+		{"reserved slug pricing", map[string]string{"slug": "pricing", "name": "x"}, 422, "slug_reserved"},
+		{"reserved slug account", map[string]string{"slug": "account", "name": "x"}, 422, "slug_reserved"},
+		{"reserved slug signup", map[string]string{"slug": "signup", "name": "x"}, 422, "slug_reserved"},
 		{"double hyphen", map[string]string{"slug": "a--b", "name": "x"}, 400, "invalid_request"},
 		{"uppercase", map[string]string{"slug": "Acme2", "name": "x"}, 400, "invalid_request"},
 		{"too short", map[string]string{"slug": "ab", "name": "x"}, 400, "invalid_request"},

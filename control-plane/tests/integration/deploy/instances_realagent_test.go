@@ -58,7 +58,7 @@ func TestARealAgentRunsTwoInstancesOfAServiceOnOneHost(t *testing.T) {
 		t.Fatalf("containers %q", got)
 	}
 
-	w.setPlan("starter")
+	w.setPlan("team")
 	c := newCLIRig(t, w, w.owner.Token)
 	if code, out, er := c.run("link"); code != 0 {
 		t.Fatalf("%d %s %s", code, out, er)

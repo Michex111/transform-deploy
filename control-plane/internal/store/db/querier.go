@@ -51,6 +51,8 @@ type Querier interface {
 	// Edges that reported in the last 90 seconds.
 	CountLiveEdges(ctx context.Context) (int64, error)
 	CountLiveServiceEnvsInEnvironment(ctx context.Context, environmentID uuid.UUID) (int64, error)
+	// Builds a live worker is on (heartbeat within the given seconds), for the Usage page.
+	CountOrgBuildsRunningNow(ctx context.Context, arg CountOrgBuildsRunningNowParams) (int64, error)
 	CountOrgCustomDomains(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
@@ -187,6 +189,8 @@ type Querier interface {
 	InterruptAccepted(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	IsPlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
 	KeepVolume(ctx context.Context, serviceEnvID uuid.UUID) error
+	// The size of the biggest disk that still holds data: disk_max_gb caps one disk, not the total.
+	LargestOrgDiskBytes(ctx context.Context, orgID uuid.UUID) (int64, error)
 	// How a build was last configured to run in this service environment, for rolling back to it.
 	LastRuntimeSpecForBuild(ctx context.Context, arg LastRuntimeSpecForBuildParams) ([]byte, error)
 	LatestHostMetrics(ctx context.Context, hostID uuid.UUID) (HostMetric, error)
@@ -316,6 +320,9 @@ type Querier interface {
 	SetTargetDraining(ctx context.Context, arg SetTargetDrainingParams) error
 	SetVolumeUsage(ctx context.Context, arg SetVolumeUsageParams) error
 	StartDeployment(ctx context.Context, arg StartDeploymentParams) (Deployment, error)
+	// Instances wanted across the organization's active services that are neither suspended nor deleted (what
+	// max_instances caps); the platform's own counting for the Usage page.
+	SumOrgDesiredInstances(ctx context.Context, orgID uuid.UUID) (int64, error)
 	SupersedePendingDeployments(ctx context.Context, arg SupersedePendingDeploymentsParams) ([]uuid.UUID, error)
 	// A newer push has decided for this service environment, so deployments that older pushes
 	// still have waiting are obsolete, whatever the newer push decided.

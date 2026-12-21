@@ -17,10 +17,14 @@ import (
 type planState struct {
 	Plan struct {
 		ID     string `json:"id"`
+		Name   string `json:"name"`
 		Rank   int    `json:"rank"`
 		Limits struct {
 			Shell            bool `json:"shell"`
 			MaxInstances     int  `json:"max_instances"`
+			MaxServices      int  `json:"max_services"`
+			DiskMaxGb        int  `json:"disk_max_gb"`
+			LogRetentionDays int  `json:"log_retention_days"`
 			ConcurrentBuilds int  `json:"concurrent_builds"`
 		} `json:"limits"`
 	} `json:"plan"`
@@ -38,7 +42,7 @@ func typeIDs(p planState) []string {
 	return ids
 }
 
-func TestEveryOrganizationStartsOnFree(t *testing.T) {
+func TestEveryOrganizationStartsOnHobby(t *testing.T) {
 	w := newWorld(t)
 	r := w.viewer.Do("GET", "/api/v1/orgs/alpha/plan", nil)
 	if r.Status != 200 {
@@ -46,15 +50,16 @@ func TestEveryOrganizationStartsOnFree(t *testing.T) {
 	}
 	var p planState
 	r.JSON(&p)
-	if p.Plan.ID != "free" || p.Features["shell"] || p.Features["disk"] {
-		t.Errorf("a new organization should be on a plan with no shell or disk: %+v", p)
+	// Hobby, as the dashboard and the pricing page describe it: no shell, one small disk, the nano size only.
+	if p.Plan.ID != "hobby" || p.Plan.Name != "Hobby" || p.Features["shell"] || !p.Features["disk"] || p.Features["analytics"] {
+		t.Errorf("a new organization should be on Hobby: %+v", p)
 	}
-	if ids := typeIDs(p); len(ids) != 1 || ids[0] != "free" {
-		t.Errorf("free plan instance types: %v", ids)
+	if ids := typeIDs(p); len(ids) != 1 || ids[0] != "nano" {
+		t.Errorf("hobby plan instance types: %v", ids)
 	}
-	// The free plan keeps the old platform default of two concurrent builds.
-	if p.Plan.Limits.ConcurrentBuilds != 2 {
-		t.Errorf("concurrent builds on free: %d", p.Plan.Limits.ConcurrentBuilds)
+	l := p.Plan.Limits
+	if l.ConcurrentBuilds != 1 || l.MaxServices != 3 || l.DiskMaxGb != 1 || l.LogRetentionDays != 3 {
+		t.Errorf("hobby limits: %+v", l)
 	}
 }
 
@@ -91,7 +96,7 @@ func TestPlanIsVisibleOnlyToMembers(t *testing.T) {
 func TestOnlyPlatformAdminsChangePlans(t *testing.T) {
 	w := newWorldWith(t, support.WithEnv("CP_BOOTSTRAP_ADMIN_SUBS", "sub-root"))
 	root := newActor(t, w.app, "root")
-	body := map[string]string{"plan": "starter"}
+	body := map[string]string{"plan": "team"}
 
 	// Not even the organization's owner may pick their own plan.
 	for name, c := range map[string]*actor{"owner": w.owner, "admin": w.admin, "developer": w.dev, "viewer": w.viewer, "other owner": w.otherOwner} {
@@ -104,7 +109,7 @@ func TestOnlyPlatformAdminsChangePlans(t *testing.T) {
 	}
 	var cur planState
 	w.owner.Do("GET", "/api/v1/orgs/alpha/plan", nil).JSON(&cur)
-	if cur.Plan.ID != "free" {
+	if cur.Plan.ID != "hobby" {
 		t.Fatalf("a refused change took effect: %s", cur.Plan.ID)
 	}
 
@@ -114,17 +119,17 @@ func TestOnlyPlatformAdminsChangePlans(t *testing.T) {
 	}
 	var p planState
 	r.JSON(&p)
-	if p.Plan.ID != "starter" || !p.Features["shell"] || !p.Features["disk"] {
-		t.Errorf("starter should include shell and disk: %+v", p)
+	if p.Plan.ID != "team" || !p.Features["shell"] || !p.Features["disk"] {
+		t.Errorf("team should include shell and disk: %+v", p)
 	}
-	if ids := typeIDs(p); len(ids) != 2 {
-		t.Errorf("starter instance types: %v", ids)
+	if ids := typeIDs(p); len(ids) != 3 || ids[0] != "nano" || ids[2] != "medium" {
+		t.Errorf("team instance types: %v", ids)
 	}
 
 	// Only that organization moved.
 	var other planState
 	w.otherOwner.Do("GET", "/api/v1/orgs/bravo/plan", nil).JSON(&other)
-	if other.Plan.ID != "free" {
+	if other.Plan.ID != "hobby" {
 		t.Errorf("another organization changed plan: %s", other.Plan.ID)
 	}
 
@@ -138,7 +143,7 @@ func TestOnlyPlatformAdminsChangePlans(t *testing.T) {
 	w.owner.Do("GET", "/api/v1/orgs/alpha/audit", nil).JSON(&audit)
 	found := false
 	for _, e := range audit.Items {
-		if e.Action == "org.plan_changed" && e.Metadata["from"] == "free" && e.Metadata["to"] == "starter" {
+		if e.Action == "org.plan_changed" && e.Metadata["from"] == "hobby" && e.Metadata["to"] == "team" {
 			found = true
 		}
 	}
@@ -157,7 +162,7 @@ func TestOnlyPlatformAdminsChangePlans(t *testing.T) {
 	}
 	w.viewer.Do("GET", "/api/v1/orgs/alpha/events?kind=org.plan_changed", nil).JSON(&tl)
 	if len(tl.Items) != 1 || tl.Items[0].ActorKind != "user" || tl.Items[0].ActorID != root.ID.String() ||
-		tl.Items[0].Payload["from"] != "free" || tl.Items[0].Payload["to"] != "starter" {
+		tl.Items[0].Payload["from"] != "hobby" || tl.Items[0].Payload["to"] != "team" {
 		t.Errorf("plan change on the timeline: %+v", tl.Items)
 	}
 
@@ -189,7 +194,7 @@ func TestPlanListIsOrderedForAnySignedInUser(t *testing.T) {
 			t.Errorf("plans are not in rank order: %+v", out.Items)
 		}
 	}
-	if len(ids) != 3 || ids[0] != "free" || ids[2] != "pro" {
+	if len(ids) != 3 || ids[0] != "hobby" || ids[1] != "team" || ids[2] != "scale" {
 		t.Errorf("plans: %v", ids)
 	}
 	if r := w.app.Anonymous("GET", "/api/v1/plans", nil); r.Status != 401 {
@@ -203,7 +208,7 @@ func TestPlanRefusalsAreReportedAs402(t *testing.T) {
 	s := &api.Server{Log: slog.New(slog.DiscardHandler)}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/x", nil)
-	s.WriteError(rec, req, &entitlements.RequiredError{What: "shell", Current: "free", Required: "starter", Detail: "shell is not part of the Free plan"})
+	s.WriteError(rec, req, &entitlements.RequiredError{What: "shell", Current: "hobby", Required: "team", Detail: "shell is not part of the Hobby plan"})
 	if rec.Code != http.StatusPaymentRequired {
 		t.Fatalf("status %d", rec.Code)
 	}
@@ -214,7 +219,7 @@ func TestPlanRefusalsAreReportedAs402(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
 		t.Fatal(err)
 	}
-	if p.Code != "plan_required" || p.Feature != "shell" || p.RequiredPlan != "starter" {
+	if p.Code != "plan_required" || p.Feature != "shell" || p.RequiredPlan != "team" {
 		t.Errorf("%+v", p)
 	}
 	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {

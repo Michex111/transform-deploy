@@ -324,12 +324,15 @@ balancing); issuing from a real CA is not covered by the tests (they use a fake 
 
 ### Plans and the timeline
 
-Every organization is on a **plan** (`free`, `starter` or `pro`: rows of the `plans` table holding limits
-and feature flags). A platform administrator changes it with `PUT /api/v1/orgs/{org}/plan`; there is no
-billing. `GET /api/v1/orgs/{org}/plan` is what a client reads to decide what to offer, and a write
-the plan does not allow is refused with `402 plan_required` naming the plan that does. The plan's
-`concurrent_builds` is how many builds the organization runs at once (the free plan's is the old
-platform default of 2). Instance sizes are in `internal/compute` (override with `CP_INSTANCE_TYPES`).
+Every organization is on a **plan**: `hobby` (shown as Hobby), `team` (shown as Pro) or `scale` (Scale), the
+catalogue the dashboard and its pricing page are built on (`00027_plan_catalog.sql`; rows of the `plans` table holding
+limits and feature flags). A platform administrator changes it with `PUT /api/v1/orgs/{org}/plan`.
+`GET /api/v1/orgs/{org}/plan` and `GET /api/v1/orgs/{org}/platform-limits` are what a client reads to decide what to
+offer, and `GET /api/v1/orgs/{org}/usage` counts what the limits cap (the Usage page's meters). A write the plan does not
+allow is refused with `402 plan_required` naming the plan that does; an operation whose contract says so answers a count at
+its limit with `409 plan_limit`. Instance sizes are `nano`, `small`, `medium` and `large` in `internal/compute` (override
+with `CP_INSTANCE_TYPES`); the first catalogue's names (`free`, `starter`, `standard`, `pro`) are still read as aliases, so
+an older `transform.yaml` keeps working.
 
 The **timeline** (`service_events`, `internal/events`) records what happened to services, in the same
 transaction as the change. Today: deployments starting, succeeding, failing, being canceled or skipped,
@@ -351,7 +354,7 @@ two equal.
 - **Organization suspension:** `transform org suspend <slug> --reason TEXT` (platform administrators) takes an organization offline:
   its sites answer 503, nothing in it can be changed or started (`403 org_suspended`, with the reason), queued builds end, open shells
   close. Containers keep running, so `transform org resume <slug>` restores it at once. `transform org [slug]` shows the state.
-- **Retention:** the timeline and deployment history are kept for the plan's `event_retention_days` (free 30, starter 90, pro 365), the
+- **Retention:** the timeline and deployment history are kept for the plan's `event_retention_days` (Hobby 7, Pro 30, Scale 90), the
   audit log for `CP_AUDIT_RETENTION` (400 days), hosts' events for `CP_HOST_EVENT_RETENTION` (90 days). Older rows are written to object
   storage (`archive/<org>/<table>/...`, gzipped JSON lines) and then deleted, hourly; with no object storage nothing is deleted unless
   `CP_RETENTION_WITHOUT_ARCHIVE=true`. `transform-cp archive get --table T --org SLUG --from DATE` reads them back.

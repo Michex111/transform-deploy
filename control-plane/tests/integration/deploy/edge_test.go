@@ -416,6 +416,7 @@ func TestOnlyTheFirstToProveControlOfANameGetsIt(t *testing.T) {
 
 func TestHostnamesAUserMayNotClaimAreRefused(t *testing.T) {
 	w := newWorld(t, withEnv("CP_EDGE_DOMAIN", platformDomain))
+	w.setPlan("team") // room for the ten domains below
 	h := w.addHost("host-1", capacity(8, 16384))
 	_, _ = w.deployAPI(h, http.NotFoundHandler())
 	se := w.serviceEnv("api")

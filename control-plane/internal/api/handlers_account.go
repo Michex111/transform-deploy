@@ -14,10 +14,12 @@ import (
 
 // reservedSlugs cannot be organization slugs: the slug becomes part of service
 // hostnames, and these would look like platform infrastructure.
+// The dashboard also serves pages at the root (/login, /pricing, /account, ...), which an organization's page
+// (/{org}) must not hide: those names are in the list too (the union of this list and the createOrg contract).
 var reservedSlugs = []string{
-	"admin", "api", "app", "assets", "auth", "billing", "cdn", "dashboard", "docs", "git", "help",
-	"internal", "login", "mail", "metrics", "platform", "registry", "root", "static", "status",
-	"support", "system", "transform", "www",
+	"account", "admin", "api", "app", "assets", "auth", "billing", "cdn", "changelog", "dashboard", "design", "docs",
+	"git", "healthz", "help", "home", "internal", "login", "mail", "metrics", "platform", "pricing", "registry", "root",
+	"signup", "static", "status", "support", "system", "transform", "www",
 }
 
 func isReserved(slug string) bool { return slices.Contains(reservedSlugs, strings.ToLower(slug)) }
@@ -115,7 +117,9 @@ func (s *Server) CreateOrg(ctx context.Context, req apigen.CreateOrgRequestObjec
 		return nil, e
 	}
 	if isReserved(slug) {
-		return nil, errConflict("slug_reserved", "that slug is reserved")
+		e := errUnprocessable("slug_reserved", "that slug is reserved")
+		e.Fields = []FieldError{{Field: "slug", Message: "reserved"}}
+		return nil, e
 	}
 
 	var out db.Org

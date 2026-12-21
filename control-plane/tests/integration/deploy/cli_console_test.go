@@ -24,16 +24,16 @@ func TestTheCommandShowsAndChangesThePlan(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("%d %s %s", code, out, e)
 	}
-	mustHave(t, "plan", out, "Organization acme is on the Free plan", "services", "3", "instances per service", "shell", "no", "free", "256 MiB")
-	mustHave(t, "plan --all", func() string { _, o, _ := owner.run("plan", "--all"); return o }(), "free*", "starter", "pro", "unlimited")
+	mustHave(t, "plan", out, "Organization acme is on the Hobby plan", "services", "3", "instances per service", "shell", "no", "nano", "256 MiB")
+	mustHave(t, "plan --all", func() string { _, o, _ := owner.run("plan", "--all"); return o }(), "hobby*", "team", "scale", "200")
 
 	// An organization's owner cannot give it a bigger plan; a platform administrator can.
-	if code, _, e := owner.run("plan", "set", "pro"); code != 1 || !strings.Contains(e, "only platform administrators can change a plan") {
+	if code, _, e := owner.run("plan", "set", "scale"); code != 1 || !strings.Contains(e, "only platform administrators can change a plan") {
 		t.Fatalf("%d %s", code, e)
 	}
 	root := newActor(t, w.app, "root")
 	admin := newCLIRig(t, w, root.Token)
-	if code, out, e := admin.run("plan", "set", "pro", "--org", "acme"); code != 0 || !strings.Contains(out, "Organization acme is now on the Pro plan") {
+	if code, out, e := admin.run("plan", "set", "scale", "--org", "acme"); code != 0 || !strings.Contains(out, "Organization acme is now on the Scale plan") {
 		t.Fatalf("%d %s %s", code, out, e)
 	}
 	if code, out, e := admin.run("plan", "set", "gold", "--org", "acme"); code != 1 || !strings.Contains(e, "there is no plan with that id") {
@@ -44,7 +44,7 @@ func TestTheCommandShowsAndChangesThePlan(t *testing.T) {
 		Plan     struct{ ID string }
 		Features map[string]bool
 	}
-	if code != 0 || json.Unmarshal([]byte(out), &st) != nil || st.Plan.ID != "pro" || !st.Features["shell"] {
+	if code != 0 || json.Unmarshal([]byte(out), &st) != nil || st.Plan.ID != "scale" || !st.Features["shell"] {
 		t.Fatalf("%d %s", code, out)
 	}
 }
@@ -95,7 +95,7 @@ func TestTheCommandFollowsTheTimelineOfARealDeployment(t *testing.T) {
 
 	// A plan change belongs to the organization, not to a project: only the whole-organization view has it.
 	root := newCLIRig(t, w, newActor(t, w.app, "root").Token)
-	if code, out, e := root.run("plan", "set", "starter", "--org", "acme"); code != 0 {
+	if code, out, e := root.run("plan", "set", "team", "--org", "acme"); code != 0 {
 		t.Fatalf("%d %s %s", code, out, e)
 	}
 	if _, out, _ := c.run("events"); strings.Contains(out, "org.plan_changed") {
@@ -105,7 +105,7 @@ func TestTheCommandFollowsTheTimelineOfARealDeployment(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("%d %s %s", code, out, e)
 	}
-	mustHave(t, "events --all-projects", out, "(organization)", "org.plan_changed", "free -> starter", "acme/shop api/production")
+	mustHave(t, "events --all-projects", out, "(organization)", "org.plan_changed", "hobby -> team", "acme/shop api/production")
 }
 
 func TestTheCommandShowsDeploymentsPushesAndCancelsOne(t *testing.T) {

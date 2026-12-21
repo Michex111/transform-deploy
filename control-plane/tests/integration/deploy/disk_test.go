@@ -56,7 +56,7 @@ func (w *world) serviceEventCount(service, kind string) int {
 func (w *world) withDisk(h *host) *pb.DeployContainer {
 	w.t.Helper()
 	w.apiRunning(h)
-	w.setPlan("starter")
+	w.setPlan("team")
 	w.changeSettings(map[string]string{"run.disk.mount_path": "/data", "run.disk.size": "5Gi"})
 	cmd := h.next()
 	dc := cmd.GetDeployContainer()
@@ -77,14 +77,14 @@ func TestADiskIsAPlanFeatureWithASizeLimitAndNeedsOneInstance(t *testing.T) {
 		return r.Status, r.Body
 	}
 	disk := map[string]string{"run.disk.mount_path": "/data", "run.disk.size": "5Gi"}
-	// Free has no disks.
-	if st, body := patch(disk); st != 402 || !strings.Contains(body, "plan_required") || !strings.Contains(body, "starter") || !strings.Contains(body, `"feature":"disk"`) {
-		t.Fatalf("a disk on free: %d %s", st, body)
+	// Hobby has one small disk (1Gi): a bigger one needs Pro.
+	if st, body := patch(disk); st != 402 || !strings.Contains(body, "plan_required") || !strings.Contains(body, `"required_plan":"team"`) || !strings.Contains(body, `"feature":"disk_gb"`) {
+		t.Fatalf("a 5Gi disk on hobby: %d %s", st, body)
 	}
-	w.setPlan("starter")
-	// Starter allows disks of up to 10Gi; a bigger one needs the plan above.
-	if st, body := patch(map[string]string{"run.disk.mount_path": "/data", "run.disk.size": "11Gi"}); st != 402 || !strings.Contains(body, "pro") {
-		t.Fatalf("an 11Gi disk on starter: %d %s", st, body)
+	w.setPlan("team")
+	// Pro allows disks of up to 20Gi; a bigger one needs the plan above.
+	if st, body := patch(map[string]string{"run.disk.mount_path": "/data", "run.disk.size": "21Gi"}); st != 402 || !strings.Contains(body, `"required_plan":"scale"`) {
+		t.Fatalf("a 21Gi disk on team: %d %s", st, body)
 	}
 	// What cannot work is refused with the reason.
 	for set, want := range map[string]string{
@@ -192,7 +192,7 @@ func TestAHostWithoutVolumesIsNotGivenAServiceThatNeedsADisk(t *testing.T) {
 	w := newWorld(t)
 	old := w.addHost("old-agent", capacity(8, 16384), capabilities("container", "logs", "static_site", "metrics", "command", "container_events"))
 	w.apiRunning(old)
-	w.setPlan("starter")
+	w.setPlan("team")
 	w.changeSettings(map[string]string{"run.disk.mount_path": "/data", "run.disk.size": "2Gi"})
 	dep := w.lastDeployment("api")
 	eventually(t, 15*time.Second, "the deployment to say why it waits", func() bool {

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"time"
 
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
@@ -135,4 +136,70 @@ func eventActor(p *auth.Principal) events.Actor {
 		return events.Actor{Kind: "api_key", ID: p.UserID}
 	}
 	return events.Actor{Kind: "user", ID: p.UserID}
+}
+
+// toPlatformLimits is what a plan includes of the platform areas, as the dashboard reads it.
+func toPlatformLimits(l entitlements.Limits) apigen.PlatformLimits {
+	out := apigen.PlatformLimits{
+		RoutingRules: l.RoutingRules, Redirects: l.Redirects, Notebooks: l.Notebooks, Alerts: l.Alerts,
+		BlobStores: l.BlobStores, Sandboxes: l.Sandboxes, SandboxMaxMin: l.SandboxMaxMin,
+		ProRanges: l.ProRanges, ObservabilityPlus: l.ObservabilityPlus, Analytics: l.Analytics,
+		SpeedInsights: l.SpeedInsights, AlwaysOn: l.AlwaysOn, SleepAfterMaxMin: l.SleepAfterMaxMin,
+		DeploymentProtection: l.DeploymentProtection,
+	}
+	out.Firewall.Rules, out.Firewall.RateLimits = l.Firewall.Rules, l.Firewall.RateLimits
+	out.Firewall.IpBlocks, out.Firewall.Bypasses = l.Firewall.IPBlocks, l.Firewall.Bypasses
+	return out
+}
+
+func (s *Server) GetPlatformLimits(ctx context.Context, req apigen.GetPlatformLimitsRequestObject) (apigen.GetPlatformLimitsResponseObject, error) {
+	a, err := s.requireOrg(ctx, req.Org, auth.RoleViewer)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.plans().PlanOf(ctx, a.Org.ID)
+	if err != nil {
+		return nil, err
+	}
+	return apigen.GetPlatformLimits200JSONResponse{Plan: p.ID, Limits: toPlatformLimits(p.Limits)}, nil
+}
+
+// usageStaleAfter is how old a running build's heartbeat may be and still count as running (the build runner's own
+// default), so the Usage page counts the builds the concurrency limit counts.
+const usageStaleAfter = 60.0
+
+func (s *Server) GetOrgUsage(ctx context.Context, req apigen.GetOrgUsageRequestObject) (apigen.GetOrgUsageResponseObject, error) {
+	a, err := s.requireOrg(ctx, req.Org, auth.RoleViewer)
+	if err != nil {
+		return nil, err
+	}
+	org := a.Org.ID
+	services, err := s.Store.CountActiveServices(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	instances, err := s.Store.SumOrgDesiredInstances(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	domains, err := s.Store.CountOrgCustomDomains(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	builds, err := s.Store.CountBuildsInLastDay(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	running, err := s.Store.CountOrgBuildsRunningNow(ctx, db.CountOrgBuildsRunningNowParams{OrgID: org, StaleSecs: usageStaleAfter})
+	if err != nil {
+		return nil, err
+	}
+	disk, err := s.Store.LargestOrgDiskBytes(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	return apigen.GetOrgUsage200JSONResponse{
+		Services: int(services), Instances: int(instances), Domains: int(domains), BuildsToday: int(builds),
+		ConcurrentBuilds: int(running), LargestDiskBytes: disk, AsOf: time.Now().UTC(),
+	}, nil
 }

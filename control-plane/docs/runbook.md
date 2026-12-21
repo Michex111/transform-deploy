@@ -310,7 +310,7 @@ Suspend the organization: `transform org suspend <slug> --reason "terms of servi
 unavailable" for every name it owns; nothing in it can be changed or started through the API, deploy hooks or pushes (`org_suspended`, with the reason); queued builds end and running ones are told to stop; open shells are closed and new ones refused.
 **Its containers keep running**, so nothing is lost and `transform org resume <slug>` brings it back at once. If the abuse is the running workload itself (mining, an attack from the container), also stop it: as a platform administrator,
 `transform suspend <service> --org <slug>` per service (a platform administrator who is a member of the organization may still act in it while it is suspended; platform administrators are not members by default, and nothing here adds them), or take the host out of service (`transform-cp hosts disable NAME`, which affects every tenant on it). To lower what they can start meanwhile,
-`transform plan set free --org <slug>`. Keep the audit entries: `org.suspended` and `org.resumed` record who and why.
+`transform plan set hobby --org <slug>`. Keep the audit entries: `org.suspended` and `org.resumed` record who and why.
 
 ### A host may be compromised
 `transform-cp hosts disable NAME` immediately: it is refused at its next message. Treat everything on it as exposed: customer secrets set on its services (rotate with the owners), its disks' data. Rebuild the host from scratch and enroll it as a new host

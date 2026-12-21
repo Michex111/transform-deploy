@@ -78,7 +78,7 @@ func TestADiskKeepsItsFilesAcrossRedeploysAndDetachingUntilItsDataIsDeleted(t *t
 	if code != 1 || !strings.Contains(er, "starter plan") || volumeExists() {
 		t.Fatalf("%d %s", code, er)
 	}
-	w.setPlan("starter")
+	w.setPlan("team")
 
 	// Attach: the service restarts with the volume mounted. Write a file through the shell.
 	if code, out, er := c.run("disk", "attach", "worker", "/data", "1Gi"); code != 0 {

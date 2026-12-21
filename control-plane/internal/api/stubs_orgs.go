@@ -12,7 +12,3 @@ import (
 func (s *Server) DeleteOrg(ctx context.Context, request apigen.DeleteOrgRequestObject) (apigen.DeleteOrgResponseObject, error) {
 	return nil, errNotImplemented("deleteOrg")
 }
-
-func (s *Server) GetOrgUsage(ctx context.Context, request apigen.GetOrgUsageRequestObject) (apigen.GetOrgUsageResponseObject, error) {
-	return nil, errNotImplemented("getOrgUsage")
-}

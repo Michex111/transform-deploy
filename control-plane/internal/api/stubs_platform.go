@@ -9,10 +9,6 @@ import (
 	"transform-deploy/control-plane/internal/api/apigen"
 )
 
-func (s *Server) GetPlatformLimits(ctx context.Context, request apigen.GetPlatformLimitsRequestObject) (apigen.GetPlatformLimitsResponseObject, error) {
-	return nil, errNotImplemented("getPlatformLimits")
-}
-
 func (s *Server) GetEdgeSummary(ctx context.Context, request apigen.GetEdgeSummaryRequestObject) (apigen.GetEdgeSummaryResponseObject, error) {
 	return nil, errNotImplemented("getEdgeSummary")
 }

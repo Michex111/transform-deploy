@@ -9,7 +9,7 @@ import (
 
 func TestDefaultCatalogIsOrderedAndComplete(t *testing.T) {
 	all := compute.Default().All()
-	want := []string{"free", "starter", "standard", "pro"}
+	want := []string{"nano", "small", "medium", "large"}
 	if len(all) != len(want) {
 		t.Fatalf("got %d types", len(all))
 	}

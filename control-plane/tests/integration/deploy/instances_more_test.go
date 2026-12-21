@@ -15,7 +15,7 @@ import (
 func TestWhatTheFileAsksForIsDeployedOnlyWhenThePlanAllowsIt(t *testing.T) {
 	w := newWorld(t)
 	h := w.addHost("host-1", capacity(8, 16384))
-	// The file asks for three instances of a size the free plan does not have.
+	// The file asks for three instances of a size Hobby does not have (by the old name of medium, which is still read).
 	spec := strings.Replace(coresupport.MonorepoSpec, "port: 8000", "port: 8000\n      instances: 3\n      instance_type: standard", 1)
 	spec = strings.Replace(spec, "      resources: { cpu: 0.5, memory: 512Mi }\n", "", 1)
 	w.src.Write("transform.yaml", spec)
@@ -29,7 +29,7 @@ func TestWhatTheFileAsksForIsDeployedOnlyWhenThePlanAllowsIt(t *testing.T) {
 			api = d.Outcome + ": " + d.Reason
 		}
 	}
-	if !strings.HasPrefix(api, "error: not deployed: ") || !strings.Contains(api, "the pro plan allows it") {
+	if !strings.HasPrefix(api, "error: not deployed: ") || !strings.Contains(api, "the team plan allows it") {
 		t.Fatalf("%q", api)
 	}
 	h.nothing(300 * time.Millisecond)
@@ -40,7 +40,7 @@ func TestWhatTheFileAsksForIsDeployedOnlyWhenThePlanAllowsIt(t *testing.T) {
 		}
 	}
 	// On a plan that has them, the same file is deployed as asked.
-	w.setPlan("pro")
+	w.setPlan("scale")
 	before := w.src.Head()
 	w.src.Write("services/api/main.go", "package main // go\n")
 	w.src.Commit("go")
@@ -62,7 +62,7 @@ func TestARollbackChangesTheReleaseNotTheNumberOfInstances(t *testing.T) {
 	h1.succeed(h1.next())
 	w.waitStatus(w.lastDeployment("api").ID, "succeeded")
 	h2 := w.addHost("host-2", capacity(8, 16384), privateIP("127.0.0.2"))
-	w.setPlan("starter")
+	w.setPlan("team")
 	w.changeSettings(map[string]string{"run.instances": "2"})
 	h2.succeed(h2.next())
 	w.waitStatus(w.lastDeployment("api").ID, "succeeded")

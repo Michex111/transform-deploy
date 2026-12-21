@@ -242,6 +242,9 @@ func TestMetricsAreForMembersOfTheOrganizationAndNoOneElse(t *testing.T) {
 
 func TestAPlanReadsMetricsOnlyAsFarBackAsItKeeps(t *testing.T) {
 	w := newWorld(t)
+	w.retentionDays("hobby", 1)
+	w.retentionDays("team", 7)
+	w.retentionDays("scale", 30)
 	_, se := w.runningAPI()
 	ctx := context.Background()
 	three := time.Now().UTC().Add(-3 * 24 * time.Hour).Truncate(time.Minute)
@@ -252,14 +255,14 @@ func TestAPlanReadsMetricsOnlyAsFarBackAsItKeeps(t *testing.T) {
 	must(t, err)
 	qThree := fmt.Sprintf("series=cpu&from=%d&to=%d", three.Unix(), three.Add(time.Minute).Unix())
 	qTen := fmt.Sprintf("series=cpu&from=%d&to=%d", ten.Unix(), ten.Add(time.Hour).Unix())
-	// Free keeps one day: both ranges are entirely older.
+	// Hobby keeps one day here: both ranges are entirely older.
 	for _, q := range []string{qThree, qTen} {
 		if _, status, body := w.metrics(w.viewer, se, q); status != 400 || !strings.Contains(body, "beyond_retention") {
 			t.Fatalf("free: %d %s", status, body)
 		}
 	}
-	// Starter keeps a week: three days back is readable, ten is not.
-	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'starter' where id = $1`, w.org.ID)
+	// Pro keeps a week here: three days back is readable, ten is not.
+	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'team' where id = $1`, w.org.ID)
 	must(t, err)
 	got, status, body := w.metrics(w.viewer, se, qThree)
 	if status != 200 || got.ResolutionSeconds != 60 {
@@ -272,7 +275,7 @@ func TestAPlanReadsMetricsOnlyAsFarBackAsItKeeps(t *testing.T) {
 		t.Fatalf("starter, ten days: %d %s", status, body)
 	}
 	// The plan above keeps a month, and ten days back is read from the hours.
-	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'pro' where id = $1`, w.org.ID)
+	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'scale' where id = $1`, w.org.ID)
 	must(t, err)
 	got, status, body = w.metrics(w.viewer, se, qTen)
 	if status != 200 || got.ResolutionSeconds != 3600 {
@@ -285,6 +288,9 @@ func TestAPlanReadsMetricsOnlyAsFarBackAsItKeeps(t *testing.T) {
 
 func TestRollupsAreMadeFromWholeMinutesAndHoursAndExpiredByPlan(t *testing.T) {
 	w := newWorld(t)
+	w.retentionDays("hobby", 1)
+	w.retentionDays("team", 7)
+	w.retentionDays("scale", 30)
 	_, se := w.runningAPI()
 	ctx := context.Background()
 	store := w.app.App.MetricStore
@@ -372,8 +378,8 @@ func TestRollupsAreMadeFromWholeMinutesAndHoursAndExpiredByPlan(t *testing.T) {
 	if got := w.count(`select count(*) from service_metrics where res = 3600 and ts > now() - interval '4 hours'`); got < 1 {
 		t.Error("an hour inside the plan was removed")
 	}
-	// The starter plan keeps a week of hours: the three-day-old one would have stayed.
-	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'starter' where id = $1`, w.org.ID)
+	// Pro keeps a week of hours here: the three-day-old one would have stayed.
+	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'team' where id = $1`, w.org.ID)
 	must(t, err)
 	_, err = w.app.Store.Pool.Exec(ctx, `insert into service_metrics (service_env_id, org_id, instance, res, ts, cpu_avg, cpu_max, mem_avg, mem_max, samples)
 		values ($1, $2, 0, 3600, now() - interval '3 days', 1, 1, 1, 1, 1)`, se, w.org.ID)
