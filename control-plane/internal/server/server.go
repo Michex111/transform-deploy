@@ -136,6 +136,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	mux.HandleFunc("POST /internal/edge/requests", apiServer.EdgeRequests)
 	mux.HandleFunc("POST /internal/edge/firewall", apiServer.EdgeFirewall)
 	mux.HandleFunc("POST "+api.OTLPPath, apiServer.IngestTraces)
+	mux.HandleFunc("POST /internal/edge/vitals", apiServer.EdgeVitals)
 	app.API = apiServer
 	app.Events = &events.Bus{Pool: st.Pool, Log: log}
 	apiServer.Events = app.Events
@@ -207,6 +208,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	apiServer.RegisterCdnTasks(app.Background)
 	apiServer.RegisterAlertTasks(app.Background)
 	apiServer.RegisterTraceTasks(app.Background)
+	apiServer.RegisterWebStatsTasks(app.Background)
 	// A payment provider says a checkout completed or a subscription ended; the body is signed (CP_BILLING_WEBHOOK_SECRET).
 	mux.HandleFunc("POST /webhooks/billing", apiServer.BillingWebhook)
 	mux.HandleFunc("GET "+protection.AuthorizePath, apiServer.ProtectionAuthorize)
@@ -241,6 +243,9 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		}
 		if r.URL.Path == "/internal/edge/requests" {
 			return api.MaxRequestLogBody // batches of request records; the handler enforces this itself
+		}
+		if r.URL.Path == "/internal/edge/vitals" {
+			return 4 << 20 // batches of Speed Insights reports; the handler enforces this itself
 		}
 		if r.URL.Path == api.OTLPPath {
 			return api.MaxOTLPBody // trace exports; the handler enforces this itself

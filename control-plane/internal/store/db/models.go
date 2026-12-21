@@ -792,6 +792,31 @@ type Volume struct {
 	UpdatedAt     time.Time
 }
 
+type WebStat struct {
+	ServiceEnvID     uuid.UUID
+	OrgID            uuid.UUID
+	AnalyticsEnabled bool
+	AnalyticsSince   *time.Time
+	InsightsEnabled  bool
+	InsightsSince    *time.Time
+}
+
+type WebVital struct {
+	OrgID        uuid.UUID
+	ServiceEnvID uuid.UUID
+	Ts           time.Time
+	Route        string
+	Path         string
+	Country      string
+	Device       string
+	Nav          string
+	Fcp          pgtype.Float8
+	Lcp          pgtype.Float8
+	Inp          pgtype.Float8
+	Cls          pgtype.Float8
+	Ttfb         pgtype.Float8
+}
+
 type Webhook struct {
 	ID         uuid.UUID
 	OrgID      uuid.UUID

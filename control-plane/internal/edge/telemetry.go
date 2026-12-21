@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -17,6 +18,7 @@ import (
 
 	"transform-deploy/control-plane/internal/metricstore"
 	"transform-deploy/control-plane/internal/requestlog"
+	"transform-deploy/control-plane/internal/webstats"
 )
 
 // maxPending bounds what is kept for a control plane that cannot be reached: past this many services, a
@@ -47,6 +49,8 @@ type Telemetry struct {
 
 	// records are the requests served since the last report, for the request log.
 	records []requestlog.Record
+	// vitals are Speed Insights reports since the last report.
+	vitals  []webstats.Vital
 	dropped atomic.Int64
 
 	// live is how many routers the control plane last said were alive (this one included).
@@ -184,7 +188,7 @@ func (t *Telemetry) Flush(ctx context.Context) error {
 	t.mu.Lock()
 	t.sent++
 	t.mu.Unlock()
-	return t.flushRecords(ctx)
+	return errors.Join(t.flushRecords(ctx), t.flushVitals(ctx))
 }
 
 // flushRecords reports the waiting request records, gzipped, a batch at a time. What could not be reported is kept for

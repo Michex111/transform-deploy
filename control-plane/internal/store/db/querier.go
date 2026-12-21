@@ -194,6 +194,7 @@ type Querier interface {
 	GetUserByEmail(ctx context.Context, lower string) (User, error)
 	GetUserByGitHubID(ctx context.Context, githubUserID *int64) (User, error)
 	GetUserBySub(ctx context.Context, identitySub string) (User, error)
+	GetWebStats(ctx context.Context, serviceEnvID uuid.UUID) (WebStat, error)
 	GetWebhook(ctx context.Context, arg GetWebhookParams) (Webhook, error)
 	GetWebhookByID(ctx context.Context, id uuid.UUID) (Webhook, error)
 	GrantPlatformAdmin(ctx context.Context, userID uuid.UUID) error
@@ -290,6 +291,8 @@ type Querier interface {
 	// The service environments that hold a port on a host, with their organizations.
 	ListHostServiceEnvs(ctx context.Context, hostID uuid.UUID) ([]ListHostServiceEnvsRow, error)
 	ListHosts(ctx context.Context) ([]Host, error)
+	// The service environments whose routers serve the Speed Insights script and take its beacon.
+	ListInsightsEnabled(ctx context.Context) ([]uuid.UUID, error)
 	ListInstallations(ctx context.Context, orgID uuid.UUID) ([]GitInstallation, error)
 	ListInvoices(ctx context.Context, orgID uuid.UUID) ([]Invoice, error)
 	// The last attempted delivery of each of an organization's webhooks.
@@ -350,6 +353,7 @@ type Querier interface {
 	ListTargetsOfDeployment(ctx context.Context, deploymentID uuid.UUID) ([]DeploymentTarget, error)
 	ListUnfinishedDeployments(ctx context.Context, serviceEnvID uuid.UUID) ([]Deployment, error)
 	ListUnsentMail(ctx context.Context, arg ListUnsentMailParams) ([]MailOutbox, error)
+	ListVitals(ctx context.Context, arg ListVitalsParams) ([]WebVital, error)
 	ListVolumesDue(ctx context.Context, deleteAfter *time.Time) ([]Volume, error)
 	ListVolumesOnHost(ctx context.Context, hostID uuid.UUID) ([]Volume, error)
 	ListWebhookDeliveries(ctx context.Context, arg ListWebhookDeliveriesParams) ([]WebhookDelivery, error)
@@ -392,6 +396,7 @@ type Querier interface {
 	PruneHostMetrics(ctx context.Context, collectedAt time.Time) (int64, error)
 	// Spans older than their organization's metrics retention (7 days when the plan names none).
 	PruneSpans(ctx context.Context) (int64, error)
+	PruneVitals(ctx context.Context) (int64, error)
 	PruneWebhookDeliveries(ctx context.Context, createdAt time.Time) (int64, error)
 	PruneWebhookOutbox(ctx context.Context, dispatchedAt *time.Time) (int64, error)
 	PublishFirewall(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
@@ -424,6 +429,7 @@ type Querier interface {
 	RevokeDeployHook(ctx context.Context, arg RevokeDeployHookParams) (int64, error)
 	RevokeEdge(ctx context.Context, name string) (int64, error)
 	SetAlertEnabled(ctx context.Context, arg SetAlertEnabledParams) (Alert, error)
+	SetAnalyticsEnabled(ctx context.Context, arg SetAnalyticsEnabledParams) (WebStat, error)
 	SetAttackMode(ctx context.Context, arg SetAttackModeParams) (FirewallConfig, error)
 	SetBillingEmail(ctx context.Context, arg SetBillingEmailParams) error
 	SetBuildLogKey(ctx context.Context, arg SetBuildLogKeyParams) error
@@ -438,6 +444,7 @@ type Querier interface {
 	// Disabled hosts are refused at connect time; enabling returns them to pending until they connect.
 	SetHostDisabled(ctx context.Context, arg SetHostDisabledParams) (Host, error)
 	SetHostResources(ctx context.Context, arg SetHostResourcesParams) error
+	SetInsightsEnabled(ctx context.Context, arg SetInsightsEnabledParams) (WebStat, error)
 	SetInstallationState(ctx context.Context, arg SetInstallationStateParams) error
 	SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (int64, error)
 	SetNotificationPrefs(ctx context.Context, arg SetNotificationPrefsParams) error

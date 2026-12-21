@@ -60,7 +60,7 @@ func (s *Server) build() {
 	e := s.Cfg.Edge
 	cache := cdn.NewCache(int64(e.CacheMB) << 20)
 	s.Loader = &Loader{Pool: s.Store.Pool, Store: s.Store, Log: s.Log, SitesPrefix: s.Cfg.SitesPrefix, Every: e.ReloadEvery,
-		Sources: []ConfigSource{ProtectionSource{APIOrigin: e.APIOrigin}, &FirewallSource{}, &CdnSource{Cache: cache}}}
+		Sources: []ConfigSource{ProtectionSource{APIOrigin: e.APIOrigin}, &FirewallSource{}, &CdnSource{Cache: cache}, WebSource{}}}
 	br := &Breakers{}
 	m := NewMetrics(s.Metrics)
 	s.Loader.OnLoad(func(t *Table) {
@@ -79,6 +79,7 @@ func (s *Server) build() {
 		Reserved:       &ChallengeStage{},
 		Firewall:       &FirewallStage{},
 		Protection:     &ProtectionStage{},
+		Beacons:        &BeaconStage{},
 		Redirects:      RedirectStage{},
 		Routing:        &RoutingStage{},
 		Cache:          &CacheStage{Cache: cache},
@@ -105,6 +106,7 @@ func (s *Server) build() {
 		s.Handler.Limits.Live = tel.Live // a router that reports learns how many others there are
 		fw := s.Handler.Firewall.(*FirewallStage)
 		fw.Live, fw.Report = tel.Live, tel.PostPersistent
+		s.Handler.Beacons.(*BeaconStage).Report = tel.AddVital
 	}
 }
 

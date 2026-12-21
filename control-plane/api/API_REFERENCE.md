@@ -2064,7 +2064,7 @@ Web Analytics from the request log.
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config`
 
-**Whether Analytics is switched on (viewer)** · operationId `getAnalyticsConfig` · **planned**
+**Whether Analytics is switched on (viewer)** · operationId `getAnalyticsConfig` · live
 
 **Answer** `200`
 
@@ -2077,7 +2077,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config`
 
-**Switch Analytics on or off (admin)** · operationId `putAnalyticsConfig` · **planned** · plan limit `analytics`
+**Switch Analytics on or off (admin)** · operationId `putAnalyticsConfig` · live · plan limit `analytics`
 
 402 `plan_required` when the plan does not include it.
 
@@ -2098,7 +2098,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics`
 
-**Visitors, page views, bounce rate and the cards under them (viewer)** · operationId `getAnalytics` · **planned**
+**Visitors, page views, bounce rate and the cards under them (viewer)** · operationId `getAnalytics` · live
 
 Computed from the edge request log: no script on the page. Bots are left out.
 
@@ -2127,7 +2127,7 @@ Speed Insights (real-user web vitals).
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config`
 
-**Whether Insights is switched on (viewer)** · operationId `getInsightsConfig` · **planned**
+**Whether Insights is switched on (viewer)** · operationId `getInsightsConfig` · live
 
 **Answer** `200`
 
@@ -2140,7 +2140,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config`
 
-**Switch Insights on or off (admin)** · operationId `putInsightsConfig` · **planned** · plan limit `speed_insights`
+**Switch Insights on or off (admin)** · operationId `putInsightsConfig` · live · plan limit `speed_insights`
 
 402 `plan_required` when the plan does not include it.
 
@@ -2161,7 +2161,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/insights`
 
-**Real-user web vitals (viewer)** · operationId `getInsights` · **planned**
+**Real-user web vitals (viewer)** · operationId `getInsights` · live
 
 **Query**
 

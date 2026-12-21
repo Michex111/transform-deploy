@@ -444,6 +444,15 @@ two equal.
   platform that fronts it elsewhere. Spans are kept in `spans` for the plan's metrics retention (`spans-prune`); newer
   HTTP attribute names are copied to the ones the Traces page reads. The page's search grammar and facets are the
   dashboard's; a list reads the window's newest 20,000 spans.
+- **Web Analytics and Speed Insights** (`requestlog.Analytics`, `internal/webstats`, `handlers_webstats.go`): Analytics is
+  computed from the request log, with no script: a page view is a successful GET for a page (not a file) from a browser
+  that is not a bot; a visitor is an address with its browser; a session is a visitor's day and a bounce a session of
+  one view. Speed Insights needs `<script defer src="/_transform/insights.js"></script>` on the page: the routers serve
+  that script on a service whose Speed Insights is on, and take its reports at `/_transform/vitals` (FCP, LCP, INP, CLS
+  and TTFB from PerformanceObserver, sent when the page is hidden), which reach the control plane with the next telemetry
+  flush (`POST /internal/edge/vitals`). Scores and the Real Experience Score are the dashboard's; a report without a
+  metric leaves its weight to the others. Only what happened after each was turned on is counted; reports expire with
+  the plan's metrics retention (`vitals-prune`).
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
 - **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 21 alert rules with their own

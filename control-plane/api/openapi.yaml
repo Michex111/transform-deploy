@@ -2519,9 +2519,7 @@ paths:
       operationId: getAnalyticsConfig
       tags:
       - analytics
-      - planned
       summary: Whether Analytics is switched on (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2539,9 +2537,7 @@ paths:
       operationId: putAnalyticsConfig
       tags:
       - analytics
-      - planned
       summary: Switch Analytics on or off (admin)
-      x-status: planned
       x-min-role: admin
       x-plan-limit: analytics
       description: 402 `plan_required` when the plan does not include it.
@@ -2568,9 +2564,7 @@ paths:
       operationId: getInsightsConfig
       tags:
       - insights
-      - planned
       summary: Whether Insights is switched on (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2588,9 +2582,7 @@ paths:
       operationId: putInsightsConfig
       tags:
       - insights
-      - planned
       summary: Switch Insights on or off (admin)
-      x-status: planned
       x-min-role: admin
       x-plan-limit: speed_insights
       description: 402 `plan_required` when the plan does not include it.
@@ -2617,9 +2609,7 @@ paths:
       operationId: getAnalytics
       tags:
       - analytics
-      - planned
       summary: Visitors, page views, bounce rate and the cards under them (viewer)
-      x-status: planned
       x-min-role: viewer
       description: 'Computed from the edge request log: no script on the page. Bots are left out.'
       parameters:
@@ -2656,9 +2646,7 @@ paths:
       operationId: getInsights
       tags:
       - insights
-      - planned
       summary: Real-user web vitals (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'

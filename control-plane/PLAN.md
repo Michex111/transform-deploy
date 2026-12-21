@@ -1133,6 +1133,11 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   hex ids, the search grammar), `POST /otlp/v1/traces`, `handlers_traces.go` (3 operations), `spans-prune`,
   `CP_OTLP_ENDPOINT`; tested by exporting with the OpenTelemetry SDK's HTTP exporter.
 
+- **Phase 37: DONE.** Migration 00038 (`web_stats`, `web_vitals`), `requestlog.Analytics` (page views, visitors, sessions and
+  bounces, thirteen cards with the dashboard's UA parsing, filters), `internal/webstats` (scores, RES, summaries, the
+  beacon script and its checks), the router's `WebSource` and `BeaconStage`, `Telemetry.AddVital`, `POST
+  /internal/edge/vitals`, `handlers_webstats.go` (6 operations), `vitals-prune`.
+
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
   `../cli` when touched; `cargo clippy --all-targets -- -D warnings && cargo test` in `../host-agent` when touched;
