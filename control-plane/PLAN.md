@@ -1173,7 +1173,10 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   operations). `web/tests/contract/openapi.test.ts` checks every mock route is an operation, nothing is planned and every
   operation names its role. README, runbook (sandboxes, deletions, registry garbage collection), threat model,
   `web/API_REQUESTS.md`, `web/docs/reference/rest-api.md` and the generated API reference say what is now true. The
-  real-agent tests run against the release agent (`cargo build --release` in `host-agent`).
+  real-agent tests run against the release agent (`cargo build --release` in `host-agent`). The dashboard's build is
+  served by this server and crawled in Chromium (`tests/integration/api/dashboard_test.go`, `testdata/crawl.mjs`): 79
+  pages from the organization, a project, a service and the account, with no request the server does not know, refuses
+  as malformed or fails on, and no page error.
 
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
@@ -1182,4 +1185,4 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
 - Each operation is tested for its role, another org's id (404), its plan gate and the dashboard's error sentences.
 - Mutation checks on every security rule added: token hashing and compares, org scoping of request records, spans and
   blobs, signed cookies, SigV4, webhook signatures, the SSRF guard.
-- Phase 43 runs the dashboard against this server (`npm run dev`) and opens every route.
+- Phase 43 runs the dashboard against this server and opens every route (done: the dashboard crawl test).
