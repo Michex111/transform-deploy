@@ -11,8 +11,19 @@ export const authUrl = (provider: "identity" | "github", returnTo?: string) => {
   return returnTo ? `${base}?return_to=${encodeURIComponent(returnTo)}` : base;
 };
 
+/** What the control plane's `?github_error=<code>` means for the person who just came back from GitHub. */
+export const GITHUB_ERRORS: Record<string, string> = {
+  access_denied: "GitHub sign-in was cancelled or the account is disabled.",
+  not_authorized: "That GitHub account isn't allowed to do this.",
+  github_taken: "That GitHub account is already linked to another Transform user.",
+  github_conflict: "Your account is already linked to a different GitHub account.",
+  installation_taken: "That GitHub installation belongs to another organization.",
+  install_pending: "The GitHub App install is waiting for an organization owner to approve it.",
+  failed: "GitHub sign-in didn't complete. Try again, or continue with Transform ID.",
+};
+
 function AuthPage({ mode }: { mode: "login" | "signup" }) {
-  const { return_to } = useSearch({ strict: false }) as { return_to?: string };
+  const { return_to, github_error } = useSearch({ strict: false }) as { return_to?: string; github_error?: string };
   const navigate = useNavigate();
   const signup = mode === "signup";
 
@@ -37,6 +48,11 @@ function AuthPage({ mode }: { mode: "login" | "signup" }) {
         <Logo size={32} className="mx-auto mb-8" />
         <h1 className="text-center text-2xl font-semibold leading-8 tracking-[var(--tracking-title)]">{signup ? "Create your Transform account" : "Log in to Transform"}</h1>
         <p className="mt-2 text-center text-muted">{signup ? "Deploy from a GitHub repo in minutes." : "Welcome back."}</p>
+        {github_error && (
+          <p role="alert" className="mt-6 rounded-md bg-red/10 p-3 text-red">
+            {GITHUB_ERRORS[github_error] ?? GITHUB_ERRORS.failed}
+          </p>
+        )}
         <div className="mt-8 space-y-3">
           <Button size="lg" className="h-10 w-full" onClick={() => go("github")}>
             <GitHubMark /> Continue with GitHub
