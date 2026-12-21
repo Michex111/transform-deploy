@@ -83,6 +83,7 @@ func (s *Server) build() {
 		Redirects:      RedirectStage{},
 		Routing:        &RoutingStage{},
 		Cache:          &CacheStage{Cache: cache},
+		Sleep:          &SleepStage{Table: s.Loader.Table},
 		Transport: &http.Transport{
 			DialContext:           (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 			MaxIdleConns:          512,
@@ -107,6 +108,7 @@ func (s *Server) build() {
 		fw := s.Handler.Firewall.(*FirewallStage)
 		fw.Live, fw.Report = tel.Live, tel.PostPersistent
 		s.Handler.Beacons.(*BeaconStage).Report = tel.AddVital
+		s.Handler.Sleep.(*SleepStage).Wake = tel.PostWake
 	}
 }
 

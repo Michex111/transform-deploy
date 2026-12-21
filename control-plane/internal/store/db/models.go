@@ -673,6 +673,7 @@ type ServiceEnv struct {
 	SuspendedAt         *time.Time
 	DeletedAt           *time.Time
 	DeployedInstances   int32
+	SleptAt             *time.Time
 }
 
 type ServiceEnvSetting struct {
@@ -711,6 +712,15 @@ type ServiceMetric struct {
 	NetTx        int64
 	Restarts     int32
 	Samples      int32
+}
+
+type ServiceWake struct {
+	ID           int64
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	WokeAt       time.Time
+	Ms           int32
+	Trigger      string
 }
 
 type Session struct {

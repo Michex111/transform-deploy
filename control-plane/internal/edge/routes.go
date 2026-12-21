@@ -27,6 +27,7 @@ type Route struct {
 	Suspended    bool   // stopped by a person (or its organization was): answered with 503
 	OrgSuspended bool   // the whole organization is suspended
 	SpendPaused  bool   // the organization reached its spend limit and asked to be paused
+	Sleeping     bool   // idle and paused: the next request wakes it (the Sleep stage holds it meanwhile)
 	OrgRate      int    // requests a second the routers serve for the organization together (0: no limit)
 	Upstream     string // host:port of a container service (the first of Upstreams)
 	SitePrefix   string // object key prefix of a static site
@@ -199,6 +200,7 @@ func (l *Loader) Reload(ctx context.Context) error {
 			Host: r.Hostname, Custom: r.Kind == "custom", OrgID: r.OrgID, ServiceEnvID: r.ServiceEnvID,
 			Org: r.OrgSlug, Service: r.ServiceName, Static: r.ServiceType == "static", rr: new(atomic.Uint64),
 			OrgRate: int(max(r.OrgRate, 0)), ProjectID: r.ProjectID, Environment: r.EnvironmentName, IsDefault: r.IsDefault,
+			Sleeping: r.Sleeping,
 		}
 		switch {
 		case r.Suspended:

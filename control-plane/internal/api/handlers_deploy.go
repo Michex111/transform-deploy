@@ -89,6 +89,8 @@ func toServiceEnv(v db.ListServiceEnvViewsRow) apigen.ServiceEnv {
 	}
 	suspended, deleted := v.SuspendedAt != nil, v.DeletedAt != nil
 	out.Suspended, out.Deleted = &suspended, &deleted
+	sleeping := v.SleptAt != nil && v.ServiceType == "container"
+	out.Sleeping, out.SleptAt = &sleeping, v.SleptAt
 	if v.CurrentBuildID.Valid {
 		out.CurrentBuildId = &v.CurrentBuildID.UUID
 	}

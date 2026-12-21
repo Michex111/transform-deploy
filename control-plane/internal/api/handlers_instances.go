@@ -26,6 +26,9 @@ func (s *Server) GetServiceEnvInstances(ctx context.Context, req apigen.GetServi
 		return nil, err
 	}
 	out := apigen.InstancesState{Deployed: int(se.DeployedInstances), Instances: []apigen.ServiceInstance{}}
+	if out.Sleep, err = s.sleepState(ctx, se); err != nil {
+		return nil, err
+	}
 
 	// What the live release asked for: its size and, when explicit, its limits.
 	var live spec.RuntimeSpec
@@ -126,6 +129,8 @@ func (s *Server) GetServiceEnvInstances(ctx context.Context, req apigen.GetServi
 			inst.State = "host_offline"
 		case t.DrainingAt != nil:
 			inst.State = "draining"
+		case se.SleptAt != nil:
+			inst.State = "sleeping"
 		case fresh || (listed && seen == "running"):
 			inst.State = "running"
 		case listed:

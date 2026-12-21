@@ -837,7 +837,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/wake`
 
-**Wake a sleeping service now instead of on its next request (developer)** · operationId `wakeServiceEnv` · **planned**
+**Wake a sleeping service now instead of on its next request (developer)** · operationId `wakeServiceEnv` · live
 
 Starts the service and answers when it is ready to take requests. 409 when it is not asleep, and when it is suspended or deleted (resume or restore it instead).
 

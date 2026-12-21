@@ -723,8 +723,7 @@ paths:
       - $ref: "#/components/parameters/ServiceEnvId"
     post:
       operationId: wakeServiceEnv
-      tags: [deployments, planned]
-      x-status: planned
+      tags: [deployments]
       x-min-role: developer
       summary: Wake a sleeping service now instead of on its next request (developer)
       description: |

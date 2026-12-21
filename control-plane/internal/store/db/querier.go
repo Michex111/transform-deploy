@@ -184,6 +184,7 @@ type Querier interface {
 	GetPush(ctx context.Context, id uuid.UUID) (Push, error)
 	GetPushForProject(ctx context.Context, arg GetPushForProjectParams) (Push, error)
 	GetServiceByName(ctx context.Context, arg GetServiceByNameParams) (Service, error)
+	GetServiceEnvByID(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
 	// Everything needed to describe, place and deploy a service environment.
 	GetServiceEnvDetail(ctx context.Context, id uuid.UUID) (GetServiceEnvDetailRow, error)
 	GetServiceEnvForDecision(ctx context.Context, arg GetServiceEnvForDecisionParams) (ServiceEnv, error)
@@ -244,6 +245,7 @@ type Querier interface {
 	InsertServiceEvent(ctx context.Context, arg InsertServiceEventParams) (ServiceEvent, error)
 	InsertShellTicket(ctx context.Context, arg InsertShellTicketParams) error
 	InsertVolume(ctx context.Context, arg InsertVolumeParams) (Volume, error)
+	InsertWake(ctx context.Context, arg InsertWakeParams) error
 	InsertWebhook(ctx context.Context, arg InsertWebhookParams) (Webhook, error)
 	InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDeliveryParams) (WebhookDelivery, error)
 	InsertWebhookOutbox(ctx context.Context, arg InsertWebhookOutboxParams) error
@@ -344,6 +346,9 @@ type Querier interface {
 	// Oldest first, for following a stream: everything newer than the cursor.
 	ListServiceEventsAfter(ctx context.Context, arg ListServiceEventsAfterParams) ([]ServiceEvent, error)
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
+	// Awake, running container services, with what decides whether they sleep: their settings, their plan, and when they
+	// were last busy (a request, their deployment, or their last wake).
+	ListSleepCandidates(ctx context.Context) ([]ListSleepCandidatesRow, error)
 	// Teams where this person is the only owner and somebody else is a member: they cannot leave those behind ownerless.
 	ListSoleOwnedOrgsWithOthers(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// Deployments a job should be handling but may not be (a crashed replica, a lost job).
@@ -372,6 +377,8 @@ type Querier interface {
 	// Serializes creating webhooks in one organization, so the count limit holds.
 	LockOrgWebhooks(ctx context.Context, orgID uuid.UUID) error
 	LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
+	MarkAsleep(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
+	MarkAwake(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
 	MarkCommandAccepted(ctx context.Context, arg MarkCommandAcceptedParams) (AgentCommand, error)
 	MarkHostOffline(ctx context.Context, id uuid.UUID) error
 	MarkHostOnline(ctx context.Context, arg MarkHostOnlineParams) error
@@ -514,6 +521,8 @@ type Querier interface {
 	UseShellTicket(ctx context.Context, tokenHash []byte) (ShellTicket, error)
 	// Fails with a unique violation when another claim of the name is already verified.
 	VerifyDomain(ctx context.Context, id uuid.UUID) (Domain, error)
+	// Wakes in the last 24 hours and their median time.
+	WakeStats(ctx context.Context, serviceEnvID uuid.UUID) (WakeStatsRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

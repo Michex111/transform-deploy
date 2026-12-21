@@ -18,7 +18,8 @@ select dom.hostname,
        coalesce((p.limits ->> 'edge_requests_per_sec')::integer, 0)::integer as org_rate,
        se.project_id,
        e.name      as environment_name,
-       (e.branch = pr.default_branch)::boolean as is_default
+       (e.branch = pr.default_branch)::boolean as is_default,
+       (se.slept_at is not null)::bool as sleeping
 from domains dom
 join service_envs se on se.id = dom.service_env_id
 join services s on s.id = se.service_id

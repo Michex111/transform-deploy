@@ -1138,6 +1138,11 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   beacon script and its checks), the router's `WebSource` and `BeaconStage`, `Telemetry.AddVital`, `POST
   /internal/edge/vitals`, `handlers_webstats.go` (6 operations), `vitals-prune`.
 
+- **Phase 38: DONE.** Migration 00039 (`service_envs.slept_at` with route notifications, `service_wakes`), the `sleep` task
+  (settings from the base spec and overrides, the plan's caps), `Wake` (one per service and replica, the hosts' answers
+  awaited), `POST /internal/edge/wake`, `wakeServiceEnv`, sleep state on service environments and instances, the wake
+  series, the router's `SleepStage` (requests held while the service wakes); tested end to end in the deploy suite.
+
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
   `../cli` when touched; `cargo clippy --all-targets -- -D warnings && cargo test` in `../host-agent` when touched;

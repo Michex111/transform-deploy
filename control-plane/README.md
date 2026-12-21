@@ -453,6 +453,14 @@ two equal.
   flush (`POST /internal/edge/vitals`). Scores and the Real Experience Score are the dashboard's; a report without a
   metric leaves its weight to the others. Only what happened after each was turned on is counted; reports expire with
   the plan's metrics retention (`vitals-prune`).
+- **Sleep and wake** (`internal/api/sleep.go`, the router's `SleepStage`): every minute the `sleep` task pauses each
+  running container service idle past its `run.sleep.after` (busy means a request the routers counted, its deployment,
+  or its last wake), unless `run.sleep.enabled` is off, which needs a plan with always-on; the plan caps the wait. Its
+  hosts pause the containers (memory kept, port kept) and the routers keep its names. The next request is held at the
+  router (30 s at most), which asks the control plane once (`POST /internal/edge/wake`); `Wake` resumes every instance,
+  waits for the hosts to answer, records the wake (`service_wakes`: the wake series and the 24-hour numbers) and lets
+  the held requests through. `wakeServiceEnv` does the same on demand. `service.sleeping` and `service.woke` reach
+  webhooks. Long-lived connections that the routers do not see as requests do not keep a service awake.
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
 - **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 21 alert rules with their own
