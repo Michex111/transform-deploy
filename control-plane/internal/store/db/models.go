@@ -118,6 +118,55 @@ type BuildLog struct {
 	Line    string
 }
 
+type CdnHistory struct {
+	ID           uuid.UUID
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	At           time.Time
+	Actor        string
+	Text         string
+}
+
+type CdnPurge struct {
+	ID           uuid.UUID
+	Seq          int64
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	At           time.Time
+	Actor        string
+	Kind         string
+	Targets      []string
+	Layer        string
+}
+
+type CdnRedirect struct {
+	ID            uuid.UUID
+	ServiceEnvID  uuid.UUID
+	OrgID         uuid.UUID
+	Source        string
+	SourceKey     string
+	Destination   string
+	Status        int32
+	CaseSensitive bool
+	CreatedAt     time.Time
+	Seq           int64
+}
+
+type CdnRoute struct {
+	ID            uuid.UUID
+	ServiceEnvID  uuid.UUID
+	OrgID         uuid.UUID
+	Position      int32
+	Name          string
+	Description   string
+	Enabled       bool
+	Conditions    []byte
+	CaseSensitive bool
+	Actions       []byte
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type Decision struct {
 	ID            uuid.UUID
 	OrgID         uuid.UUID

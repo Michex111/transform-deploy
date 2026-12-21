@@ -48,8 +48,12 @@ type Exchange struct {
 	// organization's plan rate still applies).
 	SkipClientLimit bool
 
-	rec *recorder
+	rec  *recorder
+	done []func()
 }
+
+// OnDone runs f once the request has been answered (the cache keeps a response this way).
+func (x *Exchange) OnDone(f func()) { x.done = append(x.done, f) }
 
 // SetResponseHeader sets a header on whatever answers the request, the service's own response included (a routing
 // rule's response_header action).

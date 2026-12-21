@@ -40,8 +40,8 @@ describe("openapi.yaml", () => {
   });
 
   it("marks as planned only what the mock backend serves, and tags them so code generation skips them", () => {
+    // The marks are the control plane's progress ledger: they shrink as operations are served, so only their consistency is checked.
     const planned = ops.filter((o) => o.op["x-status"] === "planned");
-    expect(planned.length).toBeGreaterThan(70);
     expect(planned.filter((o) => !mockKeys.has(key(o.method, o.path))).map((o) => `${o.method} ${o.path}`)).toEqual([]);
     expect(planned.filter((o) => !o.op.tags?.includes("planned")).map((o) => o.op.operationId)).toEqual([]);
     expect(ops.filter((o) => o.op.tags?.includes("planned") && o.op["x-status"] !== "planned").map((o) => o.op.operationId)).toEqual([]);

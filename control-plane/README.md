@@ -423,6 +423,15 @@ two equal.
   one that keeps a client out reports it (`POST /internal/edge/firewall`), and every router enforces it until it ends or
   is removed in the dashboard. Traffic and bots are read from the request log. Audit entries and persistent actions are
   kept 90 days (`firewall-prune`).
+- **CDN** (`internal/cdn`, `handlers_cdn.go`, the router's redirect, routing and cache stages): redirects (the first match
+  wins; case-insensitive unless asked) and routing rules (top to bottom; rewrite, redirect and status end the chain; header
+  and query changes; `:name` and `*` from path patterns fill destinations) apply at once, without a deploy. A rewrite to
+  an absolute address is fetched by the router from public addresses only, without the visitor's cookies. Each router
+  keeps an edge cache in memory (`CP_EDGE_CACHE_MB`, default 256; 0 turns it off): a 200 to a GET without credentials,
+  kept for `CDN-Cache-Control: max-age` or `Cache-Control: s-maxage` (a plain `max-age` is for browsers), never with a
+  cookie or a `Vary` other than `Accept-Encoding`, at most 4 MiB. `Cache-Tag` names tags to purge by and is not sent on.
+  Purges (tags, path prefixes, everything) are rows that every router applies on its next reload; the static origin is
+  object storage, so purging it empties what routers kept of the site. The overview is read from the request log.
 - **Queue gauges** (`internal/opsmetrics`): `cp_builds`, `cp_deployments`, `cp_hosts`, `cp_jobs`, the age of the oldest
   waiting build, deployment and agent command, and the database pool, read from the database every 10 s at most.
 - **Metrics, alerts and dashboards:** `deploy/observability/` (Prometheus scrape config, 21 alert rules with their own

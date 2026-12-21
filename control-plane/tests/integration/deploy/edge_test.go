@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -83,7 +84,7 @@ func (w *world) startEdge(mod ...func(*config.EdgeRole, *edge.Server)) *edgeRig 
 	logs := &bytes.Buffer{}
 	cfg := &config.EdgeRole{
 		Env: "development", ShutdownGrace: time.Second, SitesPrefix: "sites", SitesBucket: "",
-		Edge: config.Edge{Domain: platformDomain, TLS: "off", ReloadEvery: time.Hour, ResponseWait: 2 * time.Second, MaxHeaderSize: 64 << 10},
+		Edge: config.Edge{Domain: platformDomain, TLS: "off", ReloadEvery: time.Hour, ResponseWait: 2 * time.Second, MaxHeaderSize: 64 << 10, CacheMB: 16},
 	}
 	srv, err := edge.New(cfg, slog.New(slog.NewJSONHandler(&syncWriter{w: logs}, nil)), w.app.Store)
 	must(w.t, err)
@@ -860,4 +861,41 @@ func TestTheRouterEnforcesAPublishedFirewall(t *testing.T) {
 	if resp, body := e.get(name, "/", "User-Agent", "Mozilla/5.0"); resp.StatusCode != 200 || body != "up" {
 		t.Fatalf("a browser was refused: %d %q", resp.StatusCode, body)
 	}
+}
+
+// Redirects reach the router without a deploy, the router keeps what the service lets shared caches keep, and a purge
+// made in the control plane empties it on the next reload.
+func TestTheRouterRedirectsCachesAndPurges(t *testing.T) {
+	w := newWorld(t, withEnv("CP_EDGE_DOMAIN", platformDomain))
+	h := w.addHost("host-1", capacity(8, 16384))
+	var served atomic.Int64
+	_, name := w.deployAPI(h, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		served.Add(1)
+		rw.Header().Set("Cache-Control", "s-maxage=600")
+		rw.Header().Set("Cache-Tag", "home")
+		_, _ = io.WriteString(rw, "up")
+	}))
+	e := w.startEdge()
+	e.waitServes(name, 200)
+	ctx := context.Background()
+	var se uuid.UUID
+	must(t, w.app.Store.Pool.QueryRow(ctx, `select service_env_id from domains where hostname = $1`, name).Scan(&se))
+	_, err := w.app.Store.Pool.Exec(ctx, `insert into cdn_redirects (service_env_id, org_id, source, source_key, destination, status) values ($1, $2, '/old', '/old', '/new', 301)`, se, w.org.ID)
+	must(t, err)
+	eventually(t, 10*time.Second, "the redirect to apply", func() bool {
+		resp, _ := e.get(name, "/old")
+		return resp.StatusCode == http.StatusMovedPermanently && resp.Header.Get("Location") == "/new"
+	})
+	resp, _ := e.get(name, "/page")
+	before := served.Load()
+	again, body := e.get(name, "/page")
+	if resp.Header.Get("X-Transform-Cache") != "MISS" || again.Header.Get("X-Transform-Cache") != "HIT" || body != "up" || served.Load() != before {
+		t.Fatalf("%v %v %q", resp.Header, again.Header, body)
+	}
+	_, err = w.app.Store.Pool.Exec(ctx, `insert into cdn_purges (service_env_id, org_id, actor, kind, targets, layer) values ($1, $2, 'test', 'tag', '{home}', 'edge')`, se, w.org.ID)
+	must(t, err)
+	eventually(t, 10*time.Second, "the purge to apply", func() bool {
+		resp, _ := e.get(name, "/page")
+		return resp.Header.Get("X-Transform-Cache") == "MISS"
+	})
 }

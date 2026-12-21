@@ -2157,9 +2157,7 @@ paths:
       operationId: getCdnSummary
       tags:
       - cdn
-      - planned
       summary: Edge routers, hosts, requests, caching and static assets (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2190,9 +2188,7 @@ paths:
       operationId: listPurges
       tags:
       - cdn
-      - planned
       summary: Purge history (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2218,9 +2214,7 @@ paths:
       operationId: purgeCache
       tags:
       - cdn
-      - planned
       summary: Purge cached content (developer)
-      x-status: planned
       x-min-role: developer
       description: kind=all needs `layer` (edge or origin). Tags are case-sensitive, comma-free strings; paths start with /.
       parameters:
@@ -2246,9 +2240,7 @@ paths:
       operationId: listRedirects
       tags:
       - cdn
-      - planned
       summary: Redirects (viewer)
-      x-status: planned
       x-min-role: viewer
       x-plan-limit: redirects
       parameters:
@@ -2277,9 +2269,7 @@ paths:
       operationId: createRedirect
       tags:
       - cdn
-      - planned
       summary: Add a redirect (developer)
-      x-status: planned
       x-min-role: developer
       x-plan-limit: redirects
       description: 409 for a duplicate source or at the plan's limit.
@@ -2306,9 +2296,7 @@ paths:
       operationId: importRedirects
       tags:
       - cdn
-      - planned
       summary: Add many redirects (CSV import) (developer)
-      x-status: planned
       x-min-role: developer
       x-plan-limit: redirects
       description: 'All or nothing: one bad row is 400 and nothing is added.'
@@ -2345,9 +2333,7 @@ paths:
       operationId: updateRedirect
       tags:
       - cdn
-      - planned
       summary: Change a redirect (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2376,9 +2362,7 @@ paths:
       operationId: deleteRedirect
       tags:
       - cdn
-      - planned
       summary: Delete a redirect (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2398,9 +2382,7 @@ paths:
       operationId: listRoutingRules
       tags:
       - cdn
-      - planned
       summary: Routing rules, in the order they run (viewer)
-      x-status: planned
       x-min-role: viewer
       x-plan-limit: routing_rules
       parameters:
@@ -2429,9 +2411,7 @@ paths:
       operationId: createRoutingRule
       tags:
       - cdn
-      - planned
       summary: Add a routing rule (developer)
-      x-status: planned
       x-min-role: developer
       x-plan-limit: routing_rules
       parameters:
@@ -2457,9 +2437,7 @@ paths:
       operationId: reorderRoutingRules
       tags:
       - cdn
-      - planned
       summary: Set the order rules run in (developer)
-      x-status: planned
       x-min-role: developer
       description: '`ids` must be every rule id exactly once.'
       parameters:
@@ -2492,9 +2470,7 @@ paths:
       operationId: updateRoutingRule
       tags:
       - cdn
-      - planned
       summary: Change a rule (also enables or disables it) (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2523,9 +2499,7 @@ paths:
       operationId: deleteRoutingRule
       tags:
       - cdn
-      - planned
       summary: Delete a rule (developer)
-      x-status: planned
       x-min-role: developer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'
@@ -2545,9 +2519,7 @@ paths:
       operationId: listRoutingHistory
       tags:
       - cdn
-      - planned
       summary: Who changed routing rules and when (viewer)
-      x-status: planned
       x-min-role: viewer
       parameters:
       - $ref: '#/components/parameters/OrgSlug'

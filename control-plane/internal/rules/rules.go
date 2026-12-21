@@ -284,7 +284,11 @@ func (p *pathPattern) match(path string) bool {
 }
 
 // Capture matches path and returns the named segments.
-func (p *pathPattern) Capture(path string) (map[string]string, bool) {
+func (p *pathPattern) Capture(path string) (map[string]string, bool) { return p.capture(path, false) }
+
+// capture is Capture, comparing literal segments without regard to case when fold is set (the captured values keep
+// the path's own case).
+func (p *pathPattern) capture(path string, fold bool) (map[string]string, bool) {
 	got := strings.Split(path, "/")
 	caps := map[string]string{}
 	for i, s := range p.segs {
@@ -301,9 +305,29 @@ func (p *pathPattern) Capture(path string) (map[string]string, bool) {
 				return nil, false
 			}
 			caps[s[1:]] = got[i]
-		case s != got[i]:
+		case s != got[i] && (!fold || !strings.EqualFold(s, got[i])):
 			return nil, false
 		}
 	}
 	return caps, len(got) == len(p.segs)
+}
+
+// Captures returns the named segments a path pattern of c captured from path (`:slug`, and `*` for the rest), from the
+// first eq condition whose pattern matches; nil when none does.
+func (c *Compiled) Captures(path string) map[string]string {
+	if c == nil {
+		return nil
+	}
+	for _, grp := range c.groups {
+		for i := range grp {
+			cc := &grp[i]
+			if cc.pattern == nil || cc.op != "eq" {
+				continue
+			}
+			if caps, ok := cc.pattern.capture(path, cc.fold); ok {
+				return caps
+			}
+		}
+	}
+	return nil
 }

@@ -63,6 +63,7 @@ type Querier interface {
 	CountOrgCustomDomains(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
+	CountRedirects(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
 	// Builds of the organization that a live worker is on, other than this one.
 	CountRunningOrgBuilds(ctx context.Context, arg CountRunningOrgBuildsParams) (int64, error)
 	CountWebhooks(ctx context.Context, orgID uuid.UUID) (int64, error)
@@ -82,6 +83,8 @@ type Querier interface {
 	DeletePersonalToken(ctx context.Context, arg DeletePersonalTokenParams) (int64, error)
 	DeletePersonalTokensOfUser(ctx context.Context, userID uuid.UUID) error
 	DeletePortAllocation(ctx context.Context, arg DeletePortAllocationParams) error
+	DeleteRedirect(ctx context.Context, arg DeleteRedirectParams) (int64, error)
+	DeleteRoute(ctx context.Context, arg DeleteRouteParams) (string, error)
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
 	DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) error
@@ -197,6 +200,7 @@ type Querier interface {
 	InsertAudit(ctx context.Context, arg InsertAuditParams) error
 	InsertBuild(ctx context.Context, arg InsertBuildParams) (Build, error)
 	InsertBuildLog(ctx context.Context, arg []InsertBuildLogParams) (int64, error)
+	InsertCdnHistory(ctx context.Context, arg InsertCdnHistoryParams) error
 	InsertCommand(ctx context.Context, arg InsertCommandParams) (AgentCommand, error)
 	InsertCustomDomain(ctx context.Context, arg InsertCustomDomainParams) (Domain, error)
 	InsertDeployHook(ctx context.Context, arg InsertDeployHookParams) (DeployHook, error)
@@ -222,7 +226,10 @@ type Querier interface {
 	InsertPersonalToken(ctx context.Context, arg InsertPersonalTokenParams) (PersonalToken, error)
 	// Takes the name unless somebody else already holds it (then it returns no row).
 	InsertPlatformDomain(ctx context.Context, arg InsertPlatformDomainParams) (Domain, error)
+	InsertPurge(ctx context.Context, arg InsertPurgeParams) (CdnPurge, error)
 	InsertPush(ctx context.Context, arg InsertPushParams) (Push, error)
+	InsertRedirect(ctx context.Context, arg InsertRedirectParams) (CdnRedirect, error)
+	InsertRoute(ctx context.Context, arg InsertRouteParams) (CdnRoute, error)
 	// The project is taken from the service environment when one is given, so callers cannot
 	// disagree with the database about which project it belongs to.
 	InsertServiceEvent(ctx context.Context, arg InsertServiceEventParams) (ServiceEvent, error)
@@ -251,6 +258,9 @@ type Querier interface {
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
 	ListBillingAccountsWithLimits(ctx context.Context) ([]ListBillingAccountsWithLimitsRow, error)
 	ListBuildLogs(ctx context.Context, arg ListBuildLogsParams) ([]ListBuildLogsRow, error)
+	// Every service environment's redirects and enabled routing rules, for the routers.
+	ListCdnConfigs(ctx context.Context) ([]ListCdnConfigsRow, error)
+	ListCdnHistory(ctx context.Context, serviceEnvID uuid.UUID) ([]CdnHistory, error)
 	ListCommandsForHost(ctx context.Context, arg ListCommandsForHostParams) ([]AgentCommand, error)
 	ListDecisionsForPushes(ctx context.Context, arg ListDecisionsForPushesParams) ([]ListDecisionsForPushesRow, error)
 	// Build decisions whose build succeeded and that nobody deployed, and that no later push has overruled.
@@ -295,7 +305,9 @@ type Querier interface {
 	// What the routers enforce for every service environment whose deployment protection is not off (production is
 	// skipped by the router, which knows which environment that is).
 	ListProtectionPolicies(ctx context.Context) ([]ListProtectionPoliciesRow, error)
+	ListPurges(ctx context.Context, serviceEnvID uuid.UUID) ([]CdnPurge, error)
 	ListPushes(ctx context.Context, arg ListPushesParams) ([]Push, error)
+	ListRedirects(ctx context.Context, serviceEnvID uuid.UUID) ([]CdnRedirect, error)
 	// What is running or about to run on each host, for placement: the runtime spec of the
 	// deployment in flight, else of the one that is live (null when neither is known yet).
 	ListReservations(ctx context.Context) ([]ListReservationsRow, error)
@@ -304,6 +316,7 @@ type Querier interface {
 	// one keeps its names (so they answer 503 instead of 404) but has no upstream. A service that runs several
 	// instances has a row for each, except those being replaced (draining), which get no new requests.
 	ListRoutes(ctx context.Context) ([]ListRoutesRow, error)
+	ListRoutingRules(ctx context.Context, serviceEnvID uuid.UUID) ([]CdnRoute, error)
 	ListServiceBuilds(ctx context.Context, arg ListServiceBuildsParams) ([]Build, error)
 	ListServiceEnvDeployments(ctx context.Context, arg ListServiceEnvDeploymentsParams) ([]Deployment, error)
 	ListServiceEnvSettingsForProject(ctx context.Context, projectID uuid.UUID) ([]ServiceEnvSetting, error)
@@ -331,6 +344,8 @@ type Querier interface {
 	ListWebhooks(ctx context.Context, orgID uuid.UUID) ([]Webhook, error)
 	// The host's current session, locked, so a replacement can tell who it replaced.
 	LockAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
+	// Serializes changes to one service environment's redirects and routing rules (counts and order must hold).
+	LockCdn(ctx context.Context, serviceEnvID uuid.UUID) error
 	LockFirewallConfig(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
 	LockHostPorts(ctx context.Context, dollar_1 string) error
 	LockLiveVolume(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
@@ -349,6 +364,7 @@ type Querier interface {
 	MarkVolumeRemoved(ctx context.Context, id uuid.UUID) error
 	MarkVolumeRemoving(ctx context.Context, arg MarkVolumeRemovingParams) error
 	MarkWebhookOutboxDispatched(ctx context.Context, ids []int64) error
+	MaxPurgeSeq(ctx context.Context) (int64, error)
 	// A deployment from a later push to this service environment is already waiting, running or live.
 	NewerPushDeploymentExists(ctx context.Context, arg NewerPushDeploymentExistsParams) (bool, error)
 	// Hosts marked online whose session row is gone (a replica died, or it was reaped).
@@ -357,11 +373,14 @@ type Querier interface {
 	OrphanServicesNotIn(ctx context.Context, arg OrphanServicesNotInParams) error
 	OtherActiveDeployment(ctx context.Context, arg OtherActiveDeploymentParams) (bool, error)
 	PersistentExists(ctx context.Context, arg PersistentExistsParams) (int64, error)
+	PruneCdn(ctx context.Context, before time.Time) error
 	PruneFirewall(ctx context.Context, endsAt time.Time) error
 	PruneHostMetrics(ctx context.Context, collectedAt time.Time) (int64, error)
 	PruneWebhookDeliveries(ctx context.Context, createdAt time.Time) (int64, error)
 	PruneWebhookOutbox(ctx context.Context, dispatchedAt *time.Time) (int64, error)
 	PublishFirewall(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
+	// Purges for the routers to apply, oldest first.
+	PurgesSince(ctx context.Context, seq int64) ([]PurgesSinceRow, error)
 	// Sessions whose replica stopped refreshing them (it crashed or lost the database).
 	ReapStaleSessions(ctx context.Context, heartbeatAt time.Time) ([]ReapStaleSessionsRow, error)
 	RecordWebhookAttempt(ctx context.Context, arg RecordWebhookAttemptParams) error
@@ -407,6 +426,7 @@ type Querier interface {
 	SetPaused(ctx context.Context, arg SetPausedParams) error
 	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
 	SetPushStatus(ctx context.Context, arg SetPushStatusParams) error
+	SetRoutePosition(ctx context.Context, arg SetRoutePositionParams) error
 	SetServiceEnvBaseSpec(ctx context.Context, arg SetServiceEnvBaseSpecParams) error
 	// Deleting also ends a suspension: what comes back on restore is a service that runs.
 	SetServiceEnvDeleted(ctx context.Context, arg SetServiceEnvDeletedParams) (ServiceEnv, error)
@@ -445,6 +465,8 @@ type Querier interface {
 	UpdateEnvironment(ctx context.Context, arg UpdateEnvironmentParams) (Environment, error)
 	UpdateHostSettings(ctx context.Context, arg UpdateHostSettingsParams) (Host, error)
 	UpdateProjectRepo(ctx context.Context, arg UpdateProjectRepoParams) error
+	UpdateRedirect(ctx context.Context, arg UpdateRedirectParams) (CdnRedirect, error)
+	UpdateRoute(ctx context.Context, arg UpdateRouteParams) (CdnRoute, error)
 	UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) (Webhook, error)
 	UpsertAgentSession(ctx context.Context, arg UpsertAgentSessionParams) error
 	UpsertArchiveBatch(ctx context.Context, arg UpsertArchiveBatchParams) error

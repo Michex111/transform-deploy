@@ -203,6 +203,7 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	apiServer.RegisterBillingTasks(app.Background)
 	apiServer.RegisterWebhookTasks(app.Background)
 	apiServer.RegisterFirewallTasks(app.Background)
+	apiServer.RegisterCdnTasks(app.Background)
 	// A payment provider says a checkout completed or a subscription ended; the body is signed (CP_BILLING_WEBHOOK_SECRET).
 	mux.HandleFunc("POST /webhooks/billing", apiServer.BillingWebhook)
 	mux.HandleFunc("GET "+protection.AuthorizePath, apiServer.ProtectionAuthorize)

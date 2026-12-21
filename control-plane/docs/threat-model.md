@@ -202,6 +202,14 @@ A shell is remote code execution as the service's user, by design. It is the mos
   days, the service environment must exist); a router can still keep a client out of a tenant's site, as it already can
   by refusing to serve it.
 
+### 5.12f CDN
+- **Cache poisoning and leaks:** only responses a service marks for shared caches are kept, never one that sets a cookie,
+  varies by anything but encoding, or answers a request with `Authorization`; keys include the service environment, the
+  host and the full path with its query, so one tenant's entries can never answer another's hostname.
+- **Rewrites to other origins** are fetched by the router, so they are guarded like webhooks: public addresses only after
+  resolution, no proxy, and the visitor's cookies and `Authorization` are not forwarded.
+- **Memory:** the cache is bounded in bytes and least recently used entries go first; one entry is at most 4 MiB.
+
 ### 5.13 Denial of service and abuse
 - **Request rates** (`internal/ratelimit`; per process, or shared by every api replica through Redis when `CP_REDIS_URL` is set): `anon` (sign-in, token endpoint, hooks; per address), `api` (per user), `heavy` (deploys, imports, shell tickets, settings, domains; per user), `auth_fail` (per address). A refused request is `429` with `Retry-After`, and counted in `cp_rate_limited_total{class}`.
 - **Quotas by plan:** services, instances, instance types, disk size, concurrent builds, **builds per day** and **custom domains**, with the platform-wide caps `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS`, and a build concurrency per organization so one tenant cannot hold every worker.

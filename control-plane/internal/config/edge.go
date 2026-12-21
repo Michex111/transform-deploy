@@ -66,6 +66,8 @@ type Edge struct {
 	// APIOrigin is the control plane's public origin (scheme://host), where the router sends visitors of a
 	// members-only deployment to sign in (CP_EDGE_API_ORIGIN). Without it members-only deployments cannot be opened.
 	APIOrigin string
+	// CacheMB is how much memory the router's edge cache may hold (CP_EDGE_CACHE_MB, default 256; 0 turns it off).
+	CacheMB int
 }
 
 // Enabled reports whether platform names are on.
@@ -101,6 +103,7 @@ func (r *reader) loadEdge() Edge {
 		GeoASNHeader:     r.str("CP_EDGE_GEO_ASN_HEADER", ""),
 		GeoASNameHeader:  r.str("CP_EDGE_GEO_AS_NAME_HEADER", ""),
 		APIOrigin:        strings.TrimRight(r.str("CP_EDGE_API_ORIGIN", ""), "/"),
+		CacheMB:          r.nonNegative("CP_EDGE_CACHE_MB", 256),
 	}
 	if e.CNAMETarget == "" && e.Domain != "" {
 		e.CNAMETarget = "edge." + e.Domain

@@ -16,6 +16,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"golang.org/x/sync/errgroup"
 
+	"transform-deploy/control-plane/internal/cdn"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/store"
 )
@@ -57,8 +58,9 @@ func New(cfg *config.EdgeRole, log *slog.Logger, st *store.Store) (*Server, erro
 
 func (s *Server) build() {
 	e := s.Cfg.Edge
+	cache := cdn.NewCache(int64(e.CacheMB) << 20)
 	s.Loader = &Loader{Pool: s.Store.Pool, Store: s.Store, Log: s.Log, SitesPrefix: s.Cfg.SitesPrefix, Every: e.ReloadEvery,
-		Sources: []ConfigSource{ProtectionSource{APIOrigin: e.APIOrigin}, &FirewallSource{}}}
+		Sources: []ConfigSource{ProtectionSource{APIOrigin: e.APIOrigin}, &FirewallSource{}, &CdnSource{Cache: cache}}}
 	br := &Breakers{}
 	m := NewMetrics(s.Metrics)
 	s.Loader.OnLoad(func(t *Table) {
@@ -77,6 +79,9 @@ func (s *Server) build() {
 		Reserved:       &ChallengeStage{},
 		Firewall:       &FirewallStage{},
 		Protection:     &ProtectionStage{},
+		Redirects:      RedirectStage{},
+		Routing:        &RoutingStage{},
+		Cache:          &CacheStage{Cache: cache},
 		Transport: &http.Transport{
 			DialContext:           (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 			MaxIdleConns:          512,

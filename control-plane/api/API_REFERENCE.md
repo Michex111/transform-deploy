@@ -1808,7 +1808,7 @@ Cache purge, redirects and routing rules.
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/summary`
 
-**Edge routers, hosts, requests, caching and static assets (viewer)** · operationId `getCdnSummary` · **planned**
+**Edge routers, hosts, requests, caching and static assets (viewer)** · operationId `getCdnSummary` · live
 
 **Query**
 
@@ -1828,7 +1828,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purges`
 
-**Purge history (viewer)** · operationId `listPurges` · **planned**
+**Purge history (viewer)** · operationId `listPurges` · live
 
 **Answer** `200`
 
@@ -1843,7 +1843,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purge`
 
-**Purge cached content (developer)** · operationId `purgeCache` · **planned**
+**Purge cached content (developer)** · operationId `purgeCache` · live
 
 kind=all needs `layer` (edge or origin). Tags are case-sensitive, comma-free strings; paths start with /.
 
@@ -1864,7 +1864,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects`
 
-**Redirects (viewer)** · operationId `listRedirects` · **planned** · plan limit `redirects`
+**Redirects (viewer)** · operationId `listRedirects` · live · plan limit `redirects`
 
 **Answer** `200`
 
@@ -1880,7 +1880,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects`
 
-**Add a redirect (developer)** · operationId `createRedirect` · **planned** · plan limit `redirects`
+**Add a redirect (developer)** · operationId `createRedirect` · live · plan limit `redirects`
 
 409 for a duplicate source or at the plan's limit.
 
@@ -1901,7 +1901,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/import`
 
-**Add many redirects (CSV import) (developer)** · operationId `importRedirects` · **planned** · plan limit `redirects`
+**Add many redirects (CSV import) (developer)** · operationId `importRedirects` · live · plan limit `redirects`
 
 All or nothing: one bad row is 400 and nothing is added.
 
@@ -1925,7 +1925,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id}`
 
-**Change a redirect (developer)** · operationId `updateRedirect` · **planned**
+**Change a redirect (developer)** · operationId `updateRedirect` · live
 
 **Body**
 
@@ -1944,7 +1944,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id}`
 
-**Delete a redirect (developer)** · operationId `deleteRedirect` · **planned**
+**Delete a redirect (developer)** · operationId `deleteRedirect` · live
 
 **Answer** `204` done
 
@@ -1955,7 +1955,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/service-envs/<service
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes`
 
-**Routing rules, in the order they run (viewer)** · operationId `listRoutingRules` · **planned** · plan limit `routing_rules`
+**Routing rules, in the order they run (viewer)** · operationId `listRoutingRules` · live · plan limit `routing_rules`
 
 **Answer** `200`
 
@@ -1971,7 +1971,7 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes`
 
-**Add a routing rule (developer)** · operationId `createRoutingRule` · **planned** · plan limit `routing_rules`
+**Add a routing rule (developer)** · operationId `createRoutingRule` · live · plan limit `routing_rules`
 
 **Body**
 
@@ -1990,7 +1990,7 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/order`
 
-**Set the order rules run in (developer)** · operationId `reorderRoutingRules` · **planned**
+**Set the order rules run in (developer)** · operationId `reorderRoutingRules` · live
 
 `ids` must be every rule id exactly once.
 
@@ -2013,7 +2013,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id}`
 
-**Change a rule (also enables or disables it) (developer)** · operationId `updateRoutingRule` · **planned**
+**Change a rule (also enables or disables it) (developer)** · operationId `updateRoutingRule` · live
 
 **Body**
 
@@ -2032,7 +2032,7 @@ curl -X PUT 'https://transform.example/api/v1/orgs/acme/service-envs/<service_en
 
 ### `DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id}`
 
-**Delete a rule (developer)** · operationId `deleteRoutingRule` · **planned**
+**Delete a rule (developer)** · operationId `deleteRoutingRule` · live
 
 **Answer** `204` done
 
@@ -2043,7 +2043,7 @@ curl -X DELETE 'https://transform.example/api/v1/orgs/acme/service-envs/<service
 
 ### `GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/history`
 
-**Who changed routing rules and when (viewer)** · operationId `listRoutingHistory` · **planned**
+**Who changed routing rules and when (viewer)** · operationId `listRoutingHistory` · live
 
 **Answer** `200`
 

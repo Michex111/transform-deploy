@@ -179,6 +179,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		x.Facts = h.facts(r)
 		upstream = h.serve(x)
+		for _, f := range x.done {
+			f()
+		}
 	}
 	if rec.status == 0 {
 		rec.status = http.StatusOK

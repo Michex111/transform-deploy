@@ -1120,6 +1120,11 @@ order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
   persistent actions reported by routers and enforced by all, system bypasses that skip the per-client limit, and
   limit refusals recorded as `rate_limited` by "System Rules".
 
+- **Phase 34: DONE.** Migration 00035 (`cdn_redirects`, `cdn_routes`, `cdn_history`, `cdn_purges`, route notifications),
+  `internal/cdn` (checks from the dashboard, the compiled router, the bounded edge cache with tags and purges),
+  `handlers_cdn.go` (14 operations), `requestlog.CdnSummary`, the router's `CdnSource` (purges applied in order, once),
+  `RedirectStage`, `RoutingStage` (guarded external rewrites) and `CacheStage`, `CP_EDGE_CACHE_MB`.
+
 ### Verification (every phase)
 - `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
   `../cli` when touched; `cargo clippy --all-targets -- -D warnings && cargo test` in `../host-agent` when touched;
