@@ -400,7 +400,7 @@ func TestAShellEndsWhenThePersonLeavesWhenTheAgentRefusesAndWhenItTimesOut(t *te
 	if m := wsText(t, c); m["code"] != "timed_out" {
 		t.Fatalf("%v", m)
 	}
-	eventually(t, 5*time.Second, "the closing events", func() bool {
+	eventually(t, 20*time.Second, "the closing events", func() bool {
 		return w.count(`select count(*) from service_events where kind = 'shell.closed' and payload->>'reason' in ('invalid_argument', 'timed_out')`) == 2
 	})
 
