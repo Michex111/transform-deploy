@@ -1058,7 +1058,7 @@ func (s *Server) IssueBlobEnvLocal(ctx context.Context, req apigen.IssueBlobEnvL
 			Secret bool   `json:"secret"`
 			Value  string `json:"value"`
 		}{Key: v.Key, Secret: v.Secret, Value: v.Value})
-		content.WriteString(v.Key + "=" + v.Value + "\n")
+		fmt.Fprintf(&content, "%s=%s\n", v.Key, v.Value)
 	}
 	out.Content = content.String()
 	return out, nil
