@@ -107,6 +107,9 @@ func StartApp(t testing.TB, opts ...AppOption) *App {
 		"CP_RATE_API_PER_MIN":       "0",
 		"CP_RATE_HEAVY_PER_MIN":     "0",
 		"CP_RATE_AUTH_FAIL_PER_MIN": "0",
+		"CP_RATE_LOGIN_PER_MIN":     "0",
+		// Most tests sign in through identity's own page (the authorization-code flow).
+		"CP_HOSTED_LOGIN": "true",
 	}
 	for _, o := range opts {
 		o(env)

@@ -27,7 +27,8 @@ describe("signed out", () => {
     expect(router.state.location.pathname).toBe("/login");
     expect(router.state.location.search).toMatchObject({ return_to: "/acme" });
     expect(screen.getByRole("button", { name: /Continue with GitHub/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Continue with Transform ID/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("Email or username")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log In" })).toBeInTheDocument();
   });
 
   it("shows why a GitHub sign-in failed when the control plane sends the browser back to /", async () => {
@@ -55,7 +56,9 @@ describe("signed in", () => {
   it("goes from sign-in through projects, a deployment's build log, runtime logs and observability", async () => {
     const user = userEvent.setup();
     const router = open("/login?return_to=%2Facme");
-    await user.click(await screen.findByRole("button", { name: /Continue with Transform ID/ }));
+    await user.type(await screen.findByLabelText("Email or username"), "ada");
+    await user.type(screen.getByLabelText("Password"), "correct-horse");
+    await user.click(screen.getByRole("button", { name: "Log In" }));
 
     // Projects, back at the page we came from.
     const card = await screen.findByRole("link", { name: /storefront/ });

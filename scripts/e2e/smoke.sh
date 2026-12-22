@@ -176,15 +176,19 @@ check_signed_out_is_401() {
 	expect_status 401 "$(http_status)" "GET /api/v1/me without credentials"
 }
 
-check_login_redirects_to_identity() {
-	local location
-	location=$(curl -sS --max-time 10 -o /dev/null -w '%{redirect_url}' "$BASE_URL/auth/login")
-	case "$location" in
-	"$IDENTITY_URL"*) ;;
-	*) echo "expected a redirect to $IDENTITY_URL, got '$location'"; return 1 ;;
-	esac
-	grep -q "client_id=${CP_OIDC_CLIENT_ID:-.}" <<<"$location" || { echo "the redirect does not carry client_id=$CP_OIDC_CLIENT_ID"; return 1; }
-	grep -q 'code_challenge_method=S256' <<<"$location" || { echo "the redirect has no PKCE challenge"; return 1; }
+# The dashboard's own sign-in: a password posted to the control plane starts a session that /me accepts.
+check_password_sign_in() {
+	[ -n "${E2E_USER_NAME:-}" ] || { skip "no test account ($USER_FILE is missing; run start_e2e.sh first)"; return 77; }
+	local jar status
+	jar=$(mktemp)
+	# The password goes in on stdin, so it is in no process listing.
+	status=$(python3 -c 'import json,os,sys; print(json.dumps({"login": sys.argv[1], "password": sys.stdin.read()}))' \
+		"$E2E_USER_NAME" < <(printf '%s' "$E2E_USER_PASSWORD") |
+		curl -sS --max-time 15 -o /dev/null -w '%{http_code}' -c "$jar" -H 'content-type: application/json' --data-binary @- "$BASE_URL/api/v1/auth/login")
+	[ "$status" = 204 ] || { rm -f "$jar"; echo "sign-in answered $status"; return 1; }
+	status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -b "$jar" "$BASE_URL/api/v1/me")
+	rm -f "$jar"
+	[ "$status" = 200 ] || { echo "GET /api/v1/me with the session answered $status"; return 1; }
 }
 
 check_bearer_token() {
@@ -311,7 +315,7 @@ CHECKS=(
 	dashboard_api_paths_are_not_pages
 	cli_config
 	signed_out_is_401
-	login_redirects_to_identity
+	password_sign_in
 	registry
 	object_storage
 	bearer_token

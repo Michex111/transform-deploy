@@ -22,6 +22,8 @@ type Limits struct {
 	API      ratelimit.Rule // every authenticated request, per user
 	Heavy    ratelimit.Rule // costly operations (deploys, imports, shell tickets), per user
 	AuthFail ratelimit.Rule // requests that arrive with bad credentials, per client address
+	// Login is sign-in, sign-up and password requests, per client address and per account.
+	Login ratelimit.Rule
 	// TrustedProxies are the addresses whose X-Forwarded-For is believed. Empty means the
 	// connection's own address is the client.
 	TrustedProxies []netip.Prefix
@@ -51,6 +53,7 @@ func (r *reader) loadLimits() Limits {
 		API:                     r.rate("CP_RATE_API", 1200, 200),
 		Heavy:                   r.rate("CP_RATE_HEAVY", 60, 20),
 		AuthFail:                r.rate("CP_RATE_AUTH_FAIL", 30, 10),
+		Login:                   r.rate("CP_RATE_LOGIN", 10, 10),
 		TrustedProxies:          r.prefixes("CP_TRUSTED_PROXIES"),
 		RedisURL:                r.secret("CP_REDIS_URL"),
 		RedisTimeout:            r.dur("CP_RATE_REDIS_TIMEOUT", 50*time.Millisecond),

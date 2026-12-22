@@ -13,7 +13,7 @@ export function Input({ className, left, right, wrapperClassName, ...p }: Compon
       )}
     >
       {left && <span className="text-faint [&_svg]:size-4">{left}</span>}
-      <input className={cn("min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint", className)} {...p} id={p.id ?? field?.id} aria-describedby={p["aria-describedby"] ?? field?.describedBy} />
+      <input className={cn("min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint", className)} {...p} id={p.id ?? field?.id} aria-invalid={p["aria-invalid"] ?? (field?.invalid || undefined)} aria-describedby={p["aria-describedby"] ?? field?.describedBy} />
       {right}
     </label>
   );
