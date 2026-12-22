@@ -61,7 +61,9 @@ describe("openapi.yaml", () => {
   it("names the role every operation needs", () => {
     const orgRoles = new Set(["viewer", "developer", "admin", "owner", "platform_admin"]);
     const outside = new Set(["user", "platform_admin"]);
-    const wrong = ops.filter((o) => !(o.path.startsWith("/api/v1/orgs/{org}") ? orgRoles : outside).has(o.op["x-min-role"] ?? ""));
+    const open = new Set(["public"]); // signing in needs no role
+    const allowed = (path: string) => (path.startsWith("/api/v1/auth/") ? open : path.startsWith("/api/v1/orgs/{org}") ? orgRoles : outside);
+    const wrong = ops.filter((o) => !allowed(o.path).has(o.op["x-min-role"] ?? ""));
     expect(wrong.map((o) => `${o.op.operationId}: ${o.op["x-min-role"] ?? "none"}`)).toEqual([]);
   });
 

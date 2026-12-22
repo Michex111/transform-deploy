@@ -22,8 +22,9 @@ import (
 // (/{org}) must not hide: those names are in the list too (the union of this list and the createOrg contract).
 var reservedSlugs = []string{
 	"account", "admin", "api", "app", "assets", "auth", "billing", "cdn", "changelog", "dashboard", "design", "docs",
-	"git", "healthz", "help", "home", "internal", "login", "mail", "metrics", "platform", "pricing", "registry", "root",
-	"signup", "static", "status", "support", "system", "transform", "www",
+	"forgot-password",
+	"git", "healthz", "help", "home", "internal", "login", "mail", "metrics", "platform", "pricing", "registry", "reset-password",
+	"root", "signup", "static", "status", "support", "system", "transform", "verify-email", "www",
 }
 
 func isReserved(slug string) bool { return slices.Contains(reservedSlugs, strings.ToLower(slug)) }

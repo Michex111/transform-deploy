@@ -108,7 +108,8 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
     return new Response(null, { status: 204 });
   }
   if (u.pathname === "/healthz") return json({ status: "ok" });
-  if (localStorage.getItem(MOCK_SESSION_KEY) !== "1") return wait(problem(401, "Not signed in"), 60);
+  // The sign-in pages' own requests are what gets you a session.
+  if (!u.pathname.startsWith("/api/v1/auth/") && localStorage.getItem(MOCK_SESSION_KEY) !== "1") return wait(problem(401, "Not signed in"), 60);
   const failure = mockFailures.find((f) => (f instanceof RegExp ? f : f.match).test(`${method} ${u.pathname}`));
   if (failure instanceof RegExp) return wait(problem(500, "Internal error", "The database is unavailable."), 20);
   if (failure) return wait(new Response(JSON.stringify({ title: failure.detail, status: failure.status, detail: failure.detail, code: failure.code }), { status: failure.status }), 20);

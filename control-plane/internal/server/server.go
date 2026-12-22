@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"time"
 
 	"strings"
@@ -126,7 +127,11 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		}
 		_, _ = w.Write([]byte("ready\n"))
 	})
-	mux.HandleFunc("GET /auth/login", login.Start)
+	if cfg.HostedLogin {
+		mux.HandleFunc("GET /auth/login", login.Start)
+	} else {
+		mux.HandleFunc("GET /auth/login", ownLoginPage)
+	}
 	mux.HandleFunc("GET /auth/callback", login.Callback)
 
 	app := &App{Cfg: cfg, Log: log, Store: st}
@@ -143,6 +148,12 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	mux.HandleFunc("/blob/v1/", apiServer.BlobAPI)
 	mux.Handle("/s3/", apiServer.S3API("/s3"))
 	app.API = apiServer
+	identityAPI := cfg.IdentityAPIURL
+	if identityAPI == "" {
+		identityAPI = cfg.IssuerURL
+	}
+	apiServer.Identity = &auth.Identity{Provider: provider, BaseURL: identityAPI, App: cfg.IdentityApp}
+	apiServer.Verifier = authn.Verifier
 	app.Events = &events.Bus{Pool: st.Pool, Log: log}
 	apiServer.Events = app.Events
 	if cfg.GitHub.Enabled() {
@@ -242,6 +253,8 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	// The terminal connection upgrades to a WebSocket, which the generated handlers cannot do.
 	mux.Handle("GET /api/v1/orgs/{org}/service-envs/{service_env_id}/shell", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(http.HandlerFunc(apiServer.ShellSocket))))
 	mux.Handle("GET /api/v1/orgs/{org}/sandboxes/{sandbox_id}/shell", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(http.HandlerFunc(apiServer.SandboxShellSocket))))
+	// Sign-in, sign-up and password reset are what you do before you have credentials.
+	mux.Handle("POST /api/v1/auth/", apiHandler)
 	mux.Handle("/api/", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(apiHandler)))
 	if cfg.WebDir != "" {
 		// The dashboard, at every path no other handler takes.
@@ -575,4 +588,15 @@ func hostOnly(h string) string {
 		return host
 	}
 	return h
+}
+
+// ownLoginPage keeps /auth/login working for everything that sends people there (protected deployments,
+// linking GitHub): it leads to the dashboard's sign-in page with the same way back.
+func ownLoginPage(w http.ResponseWriter, r *http.Request) {
+	to := "/login"
+	if back := auth.SafeReturnTo(r.URL.Query().Get("return_to")); back != "/" {
+		to += "?return_to=" + url.QueryEscape(back)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, to, http.StatusFound)
 }

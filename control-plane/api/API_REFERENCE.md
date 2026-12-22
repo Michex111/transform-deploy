@@ -16,7 +16,7 @@
 
 ## Contents
 
-- [account](#account) (15)
+- [account](#account) (21)
 - [orgs](#orgs) (19)
 - [members](#members) (4)
 - [github](#github) (3)
@@ -46,6 +46,151 @@
 ## account
 
 **Used by:** Sign in, the account menu.
+
+### `POST /api/v1/auth/login`
+
+**Sign in with an email or username and password; starts a dashboard session** · operationId `authLogin` · role `public`
+
+Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `login` | string | yes |  |
+| `password` | string | yes |  |
+
+**Answer** `204` Signed in: the session cookie is set
+
+```bash
+curl -X POST 'https://transform.example/api/v1/auth/login' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"login":"string","password":"string"}'
+```
+
+### `POST /api/v1/auth/register`
+
+**Create an account** · operationId `authRegister` · role `public`
+
+Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `username` | string | yes |  |
+| `email` | string | yes |  |
+| `password` | string | yes |  |
+| `first_name` | string |  |  |
+| `last_name` | string |  |  |
+
+**Answer** `201`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `email_verified` | boolean | yes |  |
+
+```bash
+curl -X POST 'https://transform.example/api/v1/auth/register' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"string","email":"string","password":"string"}'
+```
+
+### `POST /api/v1/auth/verify-email`
+
+**Confirm an email address with the token from the email** · operationId `authVerifyEmail` · role `public`
+
+Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `token` | string | yes |  |
+
+**Answer** `200`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `username` | string | yes |  |
+| `already_verified` | boolean | yes |  |
+
+```bash
+curl -X POST 'https://transform.example/api/v1/auth/verify-email' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"token":"string"}'
+```
+
+### `POST /api/v1/auth/resend-verification`
+
+**Send the confirmation email again** · operationId `authResendVerification` · role `public`
+
+Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `email` | string | yes |  |
+
+**Answer** `202` Done
+
+```bash
+curl -X POST 'https://transform.example/api/v1/auth/resend-verification' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"string"}'
+```
+
+### `POST /api/v1/auth/forgot-password`
+
+**Send a password reset email** · operationId `authForgotPassword` · role `public`
+
+Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `email` | string | yes |  |
+
+**Answer** `202` Done
+
+```bash
+curl -X POST 'https://transform.example/api/v1/auth/forgot-password' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"string"}'
+```
+
+### `POST /api/v1/auth/reset-password`
+
+**Set a new password with the token from the email** · operationId `authResetPassword` · role `public`
+
+Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+
+**Body**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `token` | string | yes |  |
+| `password` | string | yes |  |
+
+**Answer** `200`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `username` | string | yes |  |
+
+```bash
+curl -X POST 'https://transform.example/api/v1/auth/reset-password' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"token":"string","password":"string"}'
+```
 
 ### `GET /api/v1/me`
 
@@ -293,7 +438,7 @@ curl -X GET 'https://transform.example/api/v1/orgs' \
 
 **Create an organization; you become its owner** · operationId `createOrg` · role `user`
 
-The slug may not be one the dashboard uses for its own top-level pages: `login`, `signup`, `design`, `home`, `pricing`, `changelog`, `help`, `docs`, `account`, `api`, `auth`, `assets`, `healthz`, `status`. Those are 422.
+The slug may not be one the dashboard uses for its own top-level pages: `login`, `signup`, `design`, `home`, `pricing`, `changelog`, `help`, `docs`, `account`, `api`, `auth`, `assets`, `healthz`, `status`, `forgot-password`, `reset-password`, `verify-email`. Those are 422.
 
 **Body**
 

@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log/slog"
 	"math"
@@ -27,6 +29,7 @@ const (
 	classAPI      = "api"
 	classHeavy    = "heavy"
 	classAuthFail = "auth_fail"
+	classLogin    = "login"
 )
 
 // Rates is the request limiter of one process: four classes of request, each with its own
@@ -42,6 +45,7 @@ const (
 //     guessing API keys or tokens is slow.
 type Rates struct {
 	anon, api, heavy, authFail ratelimit.Store
+	login                      ratelimit.Store
 	// edgeIngest limits each router's reports; a router reports every few seconds.
 	edgeIngest ratelimit.Store
 	// edgeWake limits each router's asks to wake services: one per sleeping service it has a visitor for (the router
@@ -92,6 +96,7 @@ func NewRates(l config.Limits, m *Metrics, log *slog.Logger) (*Rates, error) {
 	}
 	r.anon, r.api = shared(classAnon, l.Anon), shared(classAPI, l.API)
 	r.heavy, r.authFail = shared(classHeavy, l.Heavy), shared(classAuthFail, l.AuthFail)
+	r.login = shared(classLogin, l.Login)
 	return r, nil
 }
 
@@ -160,6 +165,26 @@ func tooMany(retry time.Duration) *Error {
 	return e
 }
 
+// takeLogin limits password and email attempts, both from one address and against one account. The
+// account is hashed: a limiter shared through Redis must not collect addresses.
+func (r *Rates) takeLogin(req *http.Request, account string) error {
+	if r == nil || r.login == nil {
+		return nil
+	}
+	keys := []string{"ip:" + ClientIP(req, r.trusted)}
+	if account != "" {
+		sum := sha256.Sum256([]byte(strings.ToLower(account)))
+		keys = append(keys, "account:"+hex.EncodeToString(sum[:16]))
+	}
+	for _, key := range keys {
+		if ok, retry := take(req.Context(), r.login, key); !ok {
+			r.count(classLogin)
+			return tooMany(retry)
+		}
+	}
+	return nil
+}
+
 // ClientIP is the address the request came from. X-Forwarded-For is believed only when the
 // connection itself comes from a trusted proxy, and then only from the right: the first
 // address that is not a proxy is the client, so a forged left part cannot pick the key.
@@ -201,7 +226,7 @@ func within(a netip.Addr, set []netip.Prefix) bool {
 // anonPaths are the unauthenticated endpoints the anon class covers. Webhooks and the edge
 // metrics ingest are left out: they prove themselves with a signature or a token and
 // arrive in bursts from a few addresses.
-var anonPaths = []string{"/auth/", "/registry/token", "/hooks/", "/api/v1/cli/config"}
+var anonPaths = []string{"/auth/", "/api/v1/auth/", "/registry/token", "/hooks/", "/api/v1/cli/config"}
 
 // LimitAnon refuses a client address that calls the unauthenticated endpoints too often.
 func (r *Rates) LimitAnon(h http.Handler) http.Handler {

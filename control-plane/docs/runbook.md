@@ -168,6 +168,7 @@ Set per process in the environment; `0` turns a rate class off.
 | `CP_RATE_ANON_PER_MIN`, `_BURST` | 120, 30 | sign-in, token endpoint, deploy hooks, CLI config: per client address |
 | `CP_RATE_API_PER_MIN`, `_BURST` | 1200, 200 | every authenticated request, per user |
 | `CP_RATE_HEAVY_PER_MIN`, `_BURST` | 60, 20 | deploys, imports, shell tickets, settings, domains, per user |
+| `CP_RATE_LOGIN_PER_MIN`, `_BURST` | 10, 10 | sign-in, sign-up and password requests, per client address and per account |
 | `CP_RATE_AUTH_FAIL_PER_MIN`, `_BURST` | 30, 10 | requests with bad credentials, per client address |
 | `CP_REDIS_URL` | unset | share the four classes between api replicas through Redis (`redis://` or `rediss://`; a secret, `_FILE` works). Unset: each process limits on its own. |
 | `CP_RATE_REDIS_TIMEOUT` | 50ms | longest one call to Redis may take; past it the request is allowed under the process's own limit |

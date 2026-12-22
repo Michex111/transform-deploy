@@ -80,6 +80,9 @@ type Server struct {
 	Logs *logstore.Store
 	// Billing applies plan changes; nil means billing.Manual.
 	Billing billing.Provider
+	// Identity and Verifier serve the dashboard's own sign-in pages; nil means those answer 503.
+	Identity *auth.Identity
+	Verifier *auth.Verifier
 	// WebhookClient sends webhook deliveries; nil builds one from Cfg.Webhooks.
 	WebhookClient *http.Client
 
@@ -161,8 +164,9 @@ func (s *Server) Handler() (http.Handler, error) {
 			if err := s.Rates.takeHeavy(ctx, operationID); err != nil {
 				return nil, err
 			}
-			// Streaming handlers need the request (for Accept and Last-Event-ID).
-			return next(context.WithValue(ctx, requestKey{}, r), w, r, req)
+			// Streaming handlers need the request (for Accept and Last-Event-ID); sign-in sets a cookie.
+			ctx = context.WithValue(context.WithValue(ctx, requestKey{}, r), writerKey{}, w)
+			return next(ctx, w, r, req)
 		}
 	}
 	strict := apigen.NewStrictHandlerWithOptions(s, []apigen.StrictMiddlewareFunc{name}, apigen.StrictHTTPServerOptions{
