@@ -86,3 +86,15 @@ route("DELETE", `${O}/deploy-hooks/{hid}`, ({ p }) => {
   audit("deploy_hook.revoke", "project", p[1]!, {});
   return empty();
 });
+
+const projectById = (id: string) => db.projects.find((x) => x.id === id);
+route("PATCH", O, ({ p, body }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  const project = projectById(p[1]!);
+  if (!project) return problem(404, "Project not found");
+  const b = (body ?? {}) as { display_name?: string; commit_checks?: boolean };
+  if (b.display_name !== undefined) project.display_name = b.display_name.trim() || null;
+  if (b.commit_checks !== undefined) project.commit_checks = b.commit_checks;
+  return json(project);
+});

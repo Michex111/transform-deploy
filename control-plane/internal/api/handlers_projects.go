@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"strings"
+	"unicode/utf8"
 
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
@@ -12,6 +14,7 @@ func toProject(p db.Project) apigen.Project {
 	return apigen.Project{
 		Id: p.ID, Provider: apigen.ProjectProvider(p.Provider), FullName: p.FullName,
 		DefaultBranch: p.DefaultBranch, ConfigPath: p.ConfigPath, CreatedAt: p.CreatedAt,
+		DisplayName: p.DisplayName, CommitChecks: &p.CommitChecks,
 	}
 }
 
@@ -74,4 +77,40 @@ func (s *Server) GetProject(ctx context.Context, req apigen.GetProjectRequestObj
 		})
 	}
 	return apigen.GetProject200JSONResponse(out), nil
+}
+
+// UpdateProject changes a project's own settings; a field left out stays as it is.
+func (s *Server) UpdateProject(ctx context.Context, req apigen.UpdateProjectRequestObject) (apigen.UpdateProjectResponseObject, error) {
+	a, err := s.requireOrg(ctx, req.Org, auth.RoleAdmin)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.activeProject(ctx, a.Org.ID, req.ProjectId)
+	if err != nil {
+		return nil, err
+	}
+	name, checks := p.DisplayName, p.CommitChecks
+	if req.Body.DisplayName != nil {
+		name = nil // an empty name goes back to the repository's
+		if v := strings.TrimSpace(*req.Body.DisplayName); v != "" {
+			if utf8.RuneCountInString(v) > 64 {
+				return nil, errUnprocessable("name_too_long", "a project name has at most 64 characters")
+			}
+			name = &v
+		}
+	}
+	if req.Body.CommitChecks != nil {
+		checks = *req.Body.CommitChecks
+	}
+	var out db.Project
+	err = s.Store.WithTx(ctx, func(q *db.Queries) error {
+		if out, err = q.UpdateProjectSettings(ctx, db.UpdateProjectSettingsParams{OrgID: a.Org.ID, ID: p.ID, DisplayName: name, CommitChecks: checks}); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, a.Org.ID, a.P, "project.update", "project", p.ID.String(), map[string]any{"display_name": name, "commit_checks": checks})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return apigen.UpdateProject200JSONResponse(toProject(out)), nil
 }

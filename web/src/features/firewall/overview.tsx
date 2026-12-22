@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { Bell, ShieldAlert, ShieldCheck } from "lucide-react";
 import { ChartCard } from "@/components/app/chart-card";
 import { EmptyState } from "@/components/app/empty-state";
@@ -62,7 +63,7 @@ export function FirewallOverview() {
             <Row href={`${fw.base}/bot-management`} label="Bot Protection" value={BOT_LABEL[live?.bots.protection ?? "off"]} tone={live?.bots.protection === "off" ? undefined : "ok"} />
           </div>
         </Card>
-        {t.isLoading ? (
+        {t.isLoadingError ? <LoadErrorCard query={t} what="traffic" /> : t.isLoading ? (
           <Skeleton className="h-60" />
         ) : (
           <ChartCard title="Traffic" legend expandable height={190} data={(t.data?.series ?? []) as unknown as Record<string, number>[]} series={FW_ACTIONS_SERIES.map((s) => ({ key: s.key, label: s.label, color: s.color, value: number(t.data?.totals[s.key] ?? 0) }))} yFormat={(n) => number(n)} {...ax} withDate={["24h", "3d", "7d", "14d", "30d"].includes(fw.range.value)} />

@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { Lock, Server, Terminal as TerminalIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -92,7 +93,7 @@ export function ShellPage() {
   return (
     <div className="mx-auto flex h-full max-w-6xl flex-col p-6">
       <PageHeader title="Shell" description="Open a terminal in a running instance. What is typed and printed is not stored; opening and closing a shell are recorded." />
-      {!selected || plan.isLoading || insts.isLoading ? (
+      {insts.isLoadingError ? <LoadErrorCard query={insts} what="instances" /> : !selected || plan.isLoading || insts.isLoading ? (
         <Skeleton className="h-96" />
       ) : gate ? (
         <Card><EmptyState icon={isStatic ? <Server strokeWidth={1.5} /> : <Lock strokeWidth={1.5} />} title={gate.title}>{gate.body}</EmptyState></Card>

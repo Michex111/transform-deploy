@@ -1,13 +1,16 @@
 import { Eye, EyeOff } from "lucide-react";
-import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { FieldContext } from "./field-context";
 import { Input } from "./input";
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  const describedBy = hint ? `${id}-hint` : undefined;
   return (
     <div className="space-y-1.5">
-      <div className="font-medium">{label}</div>
-      {children}
-      {hint && <div className="text-muted">{hint}</div>}
+      <label htmlFor={id} className="block font-medium">{label}</label>
+      <FieldContext.Provider value={{ id, describedBy }}>{children}</FieldContext.Provider>
+      {hint && <div id={describedBy} className="text-muted">{hint}</div>}
     </div>
   );
 }

@@ -96,7 +96,7 @@ func TestProtectionSettings(t *testing.T) {
 	if r := w.admin.Do("PUT", pbase, map[string]any{"mode": "password"}); r.Status != 422 {
 		t.Fatalf("project password missing: %d", r.Status)
 	}
-	if r := w.admin.Do("PUT", pbase, map[string]any{"mode": "password", "password": "project pass"}); r.Status != 200 || r.Body != `{"mode":"password","password_set":true}`+"\n" {
+	if r := w.admin.Do("PUT", pbase, map[string]any{"mode": "password", "password": "project pass"}); r.Status != 200 || r.Body != `{"bypass_set":false,"mode":"password","password_set":true,"trusted_ips":[]}`+"\n" {
 		t.Fatalf("project password: %d %q", r.Status, r.Body)
 	}
 	if got := w.policies(t)[staging]; got != "password" {

@@ -34,6 +34,7 @@ export function DrivesPage() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Drives" description="Every service's disk in this team, and how full it is." />
+      {!q.isLoadingError && (
       <StatStrip
         stats={[
           { label: "Drives", value: String(live.length) },
@@ -42,6 +43,7 @@ export function DrivesPage() {
           { label: "Nearly full", value: String(live.filter((d) => d.warning === "nearly_full" || usedPct(d) >= 80).length) },
         ]}
       />
+      )}
       <div className="my-4 flex flex-wrap items-center gap-2">
         <Input aria-label="Search drives" placeholder="Search…" left={<Search strokeWidth={1.5} />} value={text} onChange={(e) => setText(e.target.value)} wrapperClassName="min-w-60 flex-1" />
         <Select
@@ -52,11 +54,12 @@ export function DrivesPage() {
           className="min-w-44 justify-between"
         />
       </div>
-      <DataTable<DriveRow>
+      <DataTable<DriveRow> query={q} what="drives"
         rows={rows}
         getKey={(d) => d.service_env_id}
         loading={q.isLoading}
         onRowClick={(d) => void router.history.push(paths.disk(org, d.project_id, d.service_env_id))}
+        rowHref={(d) => paths.disk(org, d.project_id, d.service_env_id)}
         empty={<EmptyState icon={<HardDrive strokeWidth={1.5} />} title={all.length ? "No drives match" : "No Drives Yet"}>{all.length ? "Change the search or the status." : "A service gets a drive when run.disk is set in its transform.yaml."}</EmptyState>}
         columns={[
           { id: "svc", header: "Service", sort: (d) => d.service_name, cell: (d) => <span><span className="font-medium">{d.service_name}</span> <span className="text-muted">· {d.environment_name}</span><span className="block text-[13px] text-muted">{d.project_name}</span></span> },

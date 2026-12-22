@@ -6,8 +6,10 @@ import { Avatar } from "./avatar";
 
 export function OrgSwitcher() {
   const { org } = useParams({ strict: false }) as { org?: string };
-  const orgs = useMe().data?.orgs ?? [];
-  const current = orgs.find((m) => m.org.slug === org)?.org;
+  const me = useMe().data;
+  const orgs = me?.orgs ?? [];
+  // The account pages belong to no team: keep showing the one the person would go back to.
+  const current = (orgs.find((m) => m.org.slug === org) ?? (org ? undefined : (orgs.find((m) => m.org.slug === me?.default_org) ?? orgs[0])))?.org;
   const navigate = useNavigate();
   return (
     <Menu>

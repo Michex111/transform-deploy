@@ -1,7 +1,7 @@
 import { CloudUpload, X } from "lucide-react";
-import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/dialog";
 import { Avatar } from "./avatar";
 
 export interface StagedChange {
@@ -56,34 +56,30 @@ export function StagedChanges({ changes, onPublish, onDiscard, canPublish = true
           <Button className="mt-3" variant="secondary" onClick={() => setOpen(true)}>Review Changes</Button>
         </div>
       )}
-      <Dialog.Root open={open} onOpenChange={setOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
-          <Dialog.Content className="td-dialog fixed left-1/2 top-[18vh] z-50 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface shadow-popover outline-none">
-            <div className="p-6 pb-4">
-              <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">Review Change</Dialog.Title>
-              <Dialog.Description className="mt-2 text-muted">The following changes have been staged and are not yet live. Review them below and click publish to apply them to production.</Dialog.Description>
-              <ul className="mt-4 divide-y divide-line rounded-md shadow-[0_0_0_1px_var(--ds-alpha-400)]">
-                {changes.map((c) => (
-                  <li key={c.id} className="flex items-center gap-3 p-3">
-                    <Avatar name={c.by ?? "You"} size={24} />
-                    <span className="min-w-0 flex-1">{c.text}</span>
-                    <span className="shrink-0 text-muted">{c.at}</span>
-                  </li>
-                ))}
-              </ul>
-              {error && <div role="alert" className="mt-4 rounded-md bg-red/10 p-3 text-red">{error}</div>}
-            </div>
-            <div className="flex items-center justify-between gap-2 border-t border-line px-6 py-4">
-              <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-              <div className="flex gap-2">
-                <Button variant="secondary" disabled={busy} onClick={() => void run(onDiscard)}>Discard All Changes</Button>
-                <Button variant="primary" disabled={busy || !canPublish} title={canPublish ? undefined : "Only admins can publish"} onClick={() => void run(onPublish)}>Publish</Button>
-              </div>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Modal
+        open={open}
+        onOpenChange={setOpen}
+        title="Review Change"
+        description="The following changes have been staged and are not yet live. Review them below and click publish to apply them to production."
+        footer={
+          <>
+            <Button variant="secondary" className="mr-auto" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button variant="secondary" disabled={busy} onClick={() => void run(onDiscard)}>Discard All Changes</Button>
+            <Button variant="primary" disabled={busy || !canPublish} title={canPublish ? undefined : "Only admins can publish"} onClick={() => void run(onPublish)}>Publish</Button>
+          </>
+        }
+      >
+        <ul className="divide-y divide-line rounded-md shadow-[0_0_0_1px_var(--ds-alpha-400)]">
+          {changes.map((c) => (
+            <li key={c.id} className="flex items-center gap-3 p-3">
+              <Avatar name={c.by ?? "You"} size={24} />
+              <span className="min-w-0 flex-1">{c.text}</span>
+              <span className="shrink-0 text-muted">{c.at}</span>
+            </li>
+          ))}
+        </ul>
+        {error && <div role="alert" className="mt-4 rounded-md bg-red/10 p-3 text-red">{error}</div>}
+      </Modal>
     </>
   );
 }

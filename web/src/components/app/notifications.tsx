@@ -1,3 +1,4 @@
+import { projectName } from "@/lib/project";
 import { useParams } from "@tanstack/react-router";
 import { Archive, ArchiveRestore, Bell, BellOff } from "lucide-react";
 import { useState } from "react";
@@ -25,7 +26,7 @@ function Item({ org, e, unread, archived, onOpen, onArchive }: { org: string; e:
   const project = projects?.find((p) => p.id === e.project_id);
   const depId = typeof e.payload?.deployment_id === "string" ? e.payload.deployment_id : undefined;
   const href = e.project_id && env ? (depId ? paths.deployment(org, e.project_id, env.id, depId) : paths.service(org, e.project_id, env.id)) : undefined;
-  const label = env && project ? `${project.full_name.split("/")[1]} · ${serviceEnvLabel(env)}` : undefined;
+  const label = env && project ? `${projectName(project)} · ${serviceEnvLabel(env)}` : undefined;
   const body = (
     <>
       <div className={cn("break-words", unread && "font-medium")}>{v.text}</div>

@@ -9,7 +9,7 @@ Transform deploys a service every time you push to a branch it watches. You need
 ## 1. Sign up and import a repository
 
 1. Sign up with GitHub.
-2. Choose **Add New**, then **Import**, and pick the repository.
+2. Choose **Create New**, then **Project**, and pick the repository.
 3. Transform reads `transform.yaml` at the root of the repository and creates a project with one service for each entry.
 
 If the repository has no `transform.yaml` yet, the import page shows a starter file you can commit. See [transform.yaml](/docs/transform-yaml).

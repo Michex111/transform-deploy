@@ -242,6 +242,10 @@ func (s *Server) requireOrg(ctx context.Context, slug string, min auth.Role) (*o
 	if !p.InScope(org.ID) {
 		return nil, notFound
 	}
+	// The team can end every token made before a moment (Security settings).
+	if p.PersonalToken && org.TokensRevokedAt != nil && !p.TokenCreatedAt.After(*org.TokensRevokedAt) {
+		return nil, errForbidden("token_revoked", "this organization revoked access tokens made before "+org.TokensRevokedAt.UTC().Format("2006-01-02 15:04")+" UTC; make a new one")
+	}
 	role, err := s.Store.GetMemberRole(ctx, db.GetMemberRoleParams{OrgID: org.ID, UserID: p.UserID})
 	if err != nil {
 		if errors.Is(store.NotFound(err), store.ErrNotFound) {

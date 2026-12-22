@@ -1,3 +1,5 @@
+import { UsageOverTime } from "./usage-history";
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useParams } from "@tanstack/react-router";
 import { useOrgPlan, useOrgUsage, usePlans } from "@/api/org";
 import type { Plan } from "@/api/types";
@@ -43,7 +45,7 @@ export function UsagePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6">
       <PageHeader title="Usage" description="Your plan and what it allows." />
-      {state.isLoading || !plan ? <Skeleton className="h-48" /> : (
+      {state.isLoadingError ? <LoadErrorCard query={state} what="your plan" /> : state.isLoading || !plan ? <Skeleton className="h-48" /> : (
         <Card className="p-5">
           <div className="flex items-center gap-3"><h2 className="text-xl font-semibold tracking-[-0.4px]">{plan.name}</h2><Pill solid>Current plan</Pill></div>
           {usage.isLoading && <Skeleton className="mt-5 h-24" />}
@@ -64,14 +66,15 @@ export function UsagePage() {
           </dl>
         </Card>
       )}
+      <UsageOverTime org={org} />
       <section aria-labelledby="types">
         <h2 id="types" className="mb-3 text-xl font-semibold tracking-[-0.4px]">Instance types</h2>
-        <DataTable loading={state.isLoading} rows={state.data?.instance_types ?? []} getKey={(t) => t.id}
+        <DataTable query={state} what="instance types" loading={state.isLoading} rows={state.data?.instance_types ?? []} getKey={(t) => t.id}
           columns={[{ id: "n", header: "Type", cell: (t) => <span className="font-medium">{t.name}</span> }, { id: "c", header: "vCPU", sort: (t) => t.cpu, cell: (t) => <span className="num">{t.cpu}</span> }, { id: "m", header: "Memory", sort: (t) => t.memory_bytes, cell: (t) => <span className="num">{binarySize(t.memory_bytes)}</span> }]} />
       </section>
       <section aria-labelledby="compare">
         <h2 id="compare" className="mb-3 text-xl font-semibold tracking-[-0.4px]">Compare plans</h2>
-        <DataTable loading={plans.isLoading} rows={LIMITS} getKey={(l) => l.key} columns={compare.filter((c) => c.id !== "shell")} />
+        <DataTable query={plans} what="the plans" loading={plans.isLoading} rows={LIMITS} getKey={(l) => l.key} columns={compare.filter((c) => c.id !== "shell")} />
       </section>
     </div>
   );

@@ -1,9 +1,13 @@
+import { lazyRouteComponent } from "@tanstack/react-router";
 import type { ComponentType } from "react";
-import { CdnCaches, CdnPurgeHistory } from "./caches";
-import { CdnOverview } from "./overview";
-import { CdnRedirects } from "./redirects";
-import { CdnRouteEditor } from "./route-editor";
-import { CdnRouting, CdnRoutingHistory } from "./routing";
+
+const CdnCaches = lazyRouteComponent(() => import("./caches"), "CdnCaches");
+const CdnPurgeHistory = lazyRouteComponent(() => import("./caches"), "CdnPurgeHistory");
+const CdnOverview = lazyRouteComponent(() => import("./overview"), "CdnOverview");
+const CdnRedirects = lazyRouteComponent(() => import("./redirects"), "CdnRedirects");
+const CdnRouteEditor = lazyRouteComponent(() => import("./route-editor"), "CdnRouteEditor");
+const CdnRouting = lazyRouteComponent(() => import("./routing"), "CdnRouting");
+const CdnRoutingHistory = lazyRouteComponent(() => import("./routing"), "CdnRoutingHistory");
 
 /** The built pages of the CDN panel, by panel row (`""` is the overview). */
 export const CDN_PAGES: Record<string, ComponentType> = {

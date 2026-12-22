@@ -351,6 +351,7 @@ type Domain struct {
 	VerifiedAt        *time.Time
 	CreatedAt         time.Time
 	Kind              string
+	RedirectTo        *string
 }
 
 type Edge struct {
@@ -413,6 +414,7 @@ type EnvVar struct {
 	Version      int64
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	UpdatedBy    uuid.NullUUID
 }
 
 type Environment struct {
@@ -543,6 +545,19 @@ type Invoice struct {
 	BilledTo    string
 }
 
+type LogDrain struct {
+	ID         uuid.UUID
+	OrgID      uuid.UUID
+	Url        string
+	SecretEnc  []byte
+	SecretHint string
+	Projects   []uuid.UUID
+	Cursor     int64
+	LastSentAt *time.Time
+	LastError  *string
+	CreatedAt  time.Time
+}
+
 type MailOutbox struct {
 	ID        int64
 	OrgID     uuid.NullUUID
@@ -580,17 +595,19 @@ type NotificationPref struct {
 }
 
 type Org struct {
-	ID                uuid.UUID
-	Slug              string
-	Name              string
-	CreatedBy         uuid.NullUUID
-	CreatedAt         time.Time
-	PlanID            string
-	SuspendedAt       *time.Time
-	SuspendedReason   *string
-	SuspendedBy       uuid.NullUUID
-	DeletingAt        *time.Time
-	DeletionStoppedAt *time.Time
+	ID                     uuid.UUID
+	Slug                   string
+	Name                   string
+	CreatedBy              uuid.NullUUID
+	CreatedAt              time.Time
+	PlanID                 string
+	SuspendedAt            *time.Time
+	SuspendedReason        *string
+	SuspendedBy            uuid.NullUUID
+	DeletingAt             *time.Time
+	DeletionStoppedAt      *time.Time
+	RequireVerifiedCommits bool
+	TokensRevokedAt        *time.Time
 }
 
 type OrgKey struct {
@@ -664,6 +681,8 @@ type Project struct {
 	ArchivedAt        *time.Time
 	DeletingAt        *time.Time
 	DeletionStoppedAt *time.Time
+	DisplayName       *string
+	CommitChecks      bool
 }
 
 type ProjectProtection struct {
@@ -672,6 +691,8 @@ type ProjectProtection struct {
 	Mode         string
 	PasswordHash *string
 	UpdatedAt    time.Time
+	BypassHash   *string
+	TrustedIps   []string
 }
 
 type Push struct {
@@ -867,6 +888,17 @@ type Session struct {
 	ExpiresAt     time.Time
 	IdleExpiresAt time.Time
 	UserAgent     string
+}
+
+type SharedEnvVar struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	Key       string
+	ValueEnc  []byte
+	IsSecret  bool
+	Projects  []uuid.UUID
+	UpdatedBy uuid.NullUUID
+	UpdatedAt time.Time
 }
 
 type ShellTicket struct {

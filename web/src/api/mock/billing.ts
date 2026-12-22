@@ -174,18 +174,22 @@ route("PUT", `${O}/protection`, ({ body }) => {
   return json(protView());
 });
 const projectProt = (id: string) => acct().projectProtection[id] ?? { mode: "inherit" as const, password: null };
+/** Trusted addresses and the bypass secret of each project (kept apart from the mode, as the server's columns are). */
+const extra = (id: string) => (db.protectionExtra[id] ??= { trusted_ips: [], bypass: false });
+const projectView = (id: string) => ({ mode: projectProt(id).mode, password_set: projectProt(id).password !== null, bypass_set: extra(id).bypass, trusted_ips: extra(id).trusted_ips });
 route("GET", `${O}/projects/{id}/protection`, ({ p }) => {
   const deny = needs("admin");
   if (deny) return deny;
   if (!db.projects.some((x) => x.id === p[1])) return problem(404, "Project not found");
-  const v = projectProt(p[1]!);
-  return json({ mode: v.mode, password_set: v.password !== null });
+  return json(projectView(p[1]!));
 });
 route("PUT", `${O}/projects/{id}/protection`, ({ p, body }) => {
   const deny = needs("admin");
   if (deny) return deny;
   if (!db.projects.some((x) => x.id === p[1])) return problem(404, "Project not found");
-  const b = (body ?? {}) as { mode?: string; password?: string };
+  const b = (body ?? {}) as { mode?: string; password?: string; trusted_ips?: string[] };
+  const bad = b.trusted_ips?.find((ip) => !/^[0-9a-fA-F.:]+(\/\d{1,3})?$/.test(ip) || ip.endsWith("/0"));
+  if (bad) return problem(422, "Bad address", `${bad} is not an address or a range such as 203.0.113.0/24.`);
   if (!["inherit", ...MODES].includes(b.mode ?? "")) return problem(422, "Bad mode", "Protection is inherit, off, members or password.");
   if (b.mode !== "inherit" && b.mode !== "off" && !limitsNow().deployment_protection) return problem(402, "Not in this plan", "Deployment protection is part of Pro.");
   const prev = projectProt(p[1]!);
@@ -194,7 +198,28 @@ route("PUT", `${O}/projects/{id}/protection`, ({ p, body }) => {
     if (b.password !== undefined && passwordBad(b.password)) return problem(422, "Bad password", "A password has 8 to 64 characters.");
   }
   acct().projectProtection[p[1]!] = { mode: b.mode as "inherit" | "off" | "members" | "password", password: b.mode === "password" ? (b.password ?? prev.password) : null };
-  return json({ mode: b.mode, password_set: acct().projectProtection[p[1]!]!.password !== null });
+  if (b.trusted_ips) extra(p[1]!).trusted_ips = b.trusted_ips;
+  return json(projectView(p[1]!));
+});
+
+route("POST", `${O}/projects/{id}/protection/bypass`, ({ p }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  extra(p[1]!).bypass = true;
+  return json({ secret: `tfb_mock_${Math.random().toString(36).slice(2, 14)}` }, 201);
+});
+route("DELETE", `${O}/projects/{id}/protection/bypass`, ({ p }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  extra(p[1]!).bypass = false;
+  return empty();
+});
+route("POST", `${O}/projects/{id}/protection/links`, ({ body }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const { host, hours = 24 } = (body ?? {}) as { host?: string; hours?: number };
+  if (!host) return problem(422, "Host needed", "Choose a deployment address.");
+  return json({ url: `https://${host}/?_transform_link=mock`, expires_at: new Date(Date.now() + hours * 3_600_000).toISOString() }, 201);
 });
 
 // -- deleting a project, deleting a team ----------------------------------------------------------------------------------------------

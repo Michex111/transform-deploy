@@ -176,6 +176,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			msg = "this site is paused: its team reached its spend limit"
 		}
 		http.Error(rec, msg, http.StatusServiceUnavailable)
+	case x.Route.RedirectTo != "":
+		x.Kind = "redirect"
+		scheme := "http"
+		if r.TLS != nil {
+			scheme = "https"
+		}
+		http.Redirect(rec, r, scheme+"://"+x.Route.RedirectTo+r.URL.RequestURI(), http.StatusPermanentRedirect)
 	default:
 		x.Facts = h.facts(r)
 		upstream = h.serve(x)

@@ -1,4 +1,8 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
+
+// Pages are loaded on demand, and under a full run the first load of one can take longer than the default second.
+configure({ asyncUtilTimeout: 4000 });
 
 // The dashboard tests run against the in-browser mock control plane (src/api/mock.ts).
 localStorage.setItem("mock", "1");

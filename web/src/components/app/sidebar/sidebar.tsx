@@ -1,16 +1,15 @@
 import { useMatches, useParams, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, KeyRound, Settings, ShieldCheck, User } from "lucide-react";
-import { Fragment, useEffect, useState, type ComponentType } from "react";
+import { Fragment, Suspense, useEffect, useState, type ComponentType } from "react";
 import { useMe } from "@/api/hooks";
 import { cn } from "@/lib/cn";
 import { paths } from "@/lib/paths";
 import { NavLink } from "../nav-link";
 import { navFor, scopeOf, type NavItem, type PanelId } from "./nav";
 import { useRole } from "@/lib/roles";
-import { LogsPanel } from "./panels/logs-panel";
 import { OrgSettingsPanel, ProjectSettingsPanel, ServiceSettingsPanel } from "./panels/links-panel";
-import { TracesPanel } from "./panels/traces-panel";
 import { PlatformPanel } from "./panels/platform-panel";
+import { LogsPanel, TracesPanel } from "./panels/lazy";
 
 interface PanelProps {
   onBack: () => void;
@@ -91,7 +90,7 @@ export function SidebarNav() {
           ))}
         </nav>
         <div aria-label="Panel" inert={view === "root"} className="h-full w-1/2 overflow-auto px-3 py-3">
-          {Panel && <Panel onBack={back} onOpen={push} />}
+          {Panel && <Suspense fallback={null}><Panel onBack={back} onOpen={push} /></Suspense>}
         </div>
       </div>
     </div>

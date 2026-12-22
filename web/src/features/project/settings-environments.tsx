@@ -96,7 +96,7 @@ export function ProjectEnvironmentsPage() {
     <div className="mx-auto max-w-4xl p-6">
       <PageHeader title="Environments" description="Each environment deploys a branch. Services run once per environment."
         actions={admin ? <Button onClick={() => setEditing("new")}>Add Environment</Button> : <Tooltip content="Only admins can change environments"><span><Button disabled>Add Environment</Button></span></Tooltip>} />
-      <DataTable columns={columns} rows={envs} getKey={(e) => e.id} loading={detail.isLoading} empty={<EmptyState icon={<Layers />} title="No environments">Add one to start deploying a branch.</EmptyState>} />
+      <DataTable query={detail} what="environments" columns={columns} rows={envs} getKey={(e) => e.id} loading={detail.isLoading} empty={<EmptyState icon={<Layers />} title="No environments">Add one to start deploying a branch.</EmptyState>} />
       {editing && detail.data && <EnvironmentSheet org={org} projectId={projectId} env={editing === "new" ? undefined : editing} defaultBranch={detail.data.project.default_branch} onClose={() => setEditing(undefined)} />}
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(undefined)} tone="danger" requireText={deleting?.name} confirmLabel="Delete" title={`Delete ${deleting?.name}?`}
         description="An environment with services running in it can't be deleted; delete or suspend them first."

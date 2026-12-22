@@ -61,7 +61,7 @@ func (a *Authenticator) personalToken(ctx context.Context, cred string) (*Princi
 		return nil, ErrAccountDisabled
 	}
 	_ = a.Store.TouchPersonalToken(ctx, t.ID) // best effort: a lost write only delays "last used"
-	p := &Principal{UserID: t.UserID, Sub: t.IdentitySub, Method: MethodAPIKey, KeyID: "pat:" + t.ID.String(), PersonalToken: true}
+	p := &Principal{UserID: t.UserID, Sub: t.IdentitySub, Method: MethodAPIKey, KeyID: "pat:" + t.ID.String(), PersonalToken: true, TokenCreatedAt: t.CreatedAt}
 	if t.OrgID.Valid {
 		p.OrgScope = t.OrgID.UUID
 	}

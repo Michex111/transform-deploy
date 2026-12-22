@@ -4,62 +4,91 @@ import { createRootRouteWithContext, createRoute, createRouter, lazyRouteCompone
 import { ApiError } from "@/api/client";
 import { meQuery } from "@/api/hooks";
 import { AppShell } from "@/components/app/app-shell";
+import { LogsPanel, TracesPanel } from "@/components/app/sidebar/panels/lazy";
 import { ErrorPage, NotFoundPage } from "@/features/platform/error-pages";
-import { AccountAuthenticationPage, AccountOverviewPage, AccountSettingsPage, AccountTokensPage } from "@/features/account/account";
-import { BillingPage } from "@/features/billing/billing";
-import { InvoicesPage, SpendPage } from "@/features/billing/spend-invoices";
-import { GitPage, NotificationsPage, ProtectionPage } from "@/features/team/protection-git-notifications";
-import { WebhooksPage } from "@/features/team/webhooks";
 import type { PanelId } from "@/components/app/sidebar/nav";
 import { PLATFORM_PANELS, type PanelSpec } from "@/components/app/sidebar/platform";
-import { PlaceholderPage } from "@/features/platform/placeholder";
 import { LoginPage, SignupPage } from "@/features/auth/auth";
-import { MarketingLayout } from "@/features/marketing/layout";
-import { ActivityPage } from "@/features/activity/activity";
-import { AuditPage } from "@/features/org/audit";
-import { MembersPage } from "@/features/org/members";
-import { OrgSettingsPage } from "@/features/org/settings";
-import { UsagePage } from "@/features/org/usage";
-import { ServiceAdvancedPage, ServiceEnvironmentPage, ServiceGeneralPage, ServiceRuntimePage } from "@/features/service-settings/pages";
-import { ConnectPage } from "@/features/connect/connect";
-import { DomainsPage } from "@/features/domains/domains";
-import { EnvPage } from "@/features/env/env";
-import { ComputePage } from "@/features/compute/compute";
-import { DiskPage } from "@/features/disk/disk";
-import { ShellPage } from "@/features/shell/shell";
-import { DeploymentDetailPage } from "@/features/deployments/deployment-detail";
-import { DeploymentLayout } from "@/features/deployments/deployment-layout";
-import { DeploymentInstancesPage } from "@/features/deployments/instances-tab";
-import { DeploymentSourcePage } from "@/features/deployments/source-tab";
-import { DeploymentsPage } from "@/features/deployments/deployments";
-import { DesignPage } from "@/features/design/design";
 import type { LogSearch } from "@/lib/logfilters";
 import type { MetricsSearch } from "@/lib/metrics";
-import { RuntimeLogsPage } from "@/features/logs/runtime-logs";
-import { MetricsChartPage } from "@/features/metrics/chart-page";
-import { NotebookPage } from "@/features/observability/notebooks";
-import { AnalyticsPage } from "@/features/analytics/analytics";
 import { CDN_PAGES, CDN_SUBPAGES } from "@/features/cdn/pages";
-import { DaemonsPage } from "@/features/drives/daemons";
-import { DrivesPage } from "@/features/drives/drives";
-import { SandboxDetail } from "@/features/sandboxes/detail";
-import { SandboxesOverview } from "@/features/sandboxes/overview";
-import { SandboxSnapshots } from "@/features/sandboxes/snapshots";
-import { SpeedInsightsPage } from "@/features/insights/insights";
-import { StoreKeys } from "@/features/storage/keys";
-import { StoreBlobs, StoreProjects, StoreSettings, StoreStart } from "@/features/storage/store";
-import { StoresPage } from "@/features/storage/stores-page";
 import { FIREWALL_PAGES } from "@/features/firewall/pages";
 import { OBSERVABILITY_PAGES } from "@/features/observability/pages";
-import { TracesPage } from "@/features/traces/traces";
-import { RouteDetailPage } from "@/features/observability/resources";
 
-import { OverviewPage } from "@/features/project/overview";
-import { ServiceOverviewPage } from "@/features/service/overview";
-import { ProjectGeneralPage } from "@/features/project/settings-general";
-import { ProjectEnvironmentsPage } from "@/features/project/settings-environments";
-import { ProjectHooksPage } from "@/features/project/settings-hooks";
-import { ProjectsPage } from "@/features/projects/projects";
+import { ProjectGate, ServiceGate } from "@/components/app/scope-gate";
+
+/** A page whose sidebar panel is loaded along with it, so both are ready before the route is shown. */
+function withPanel<P extends { preload?: () => Promise<void> | undefined }>(page: P, panel: { preload?: () => Promise<void> | undefined }): P {
+  const own = page.preload;
+  page.preload = () => Promise.all([own?.(), panel.preload?.()]).then(() => undefined);
+  return page;
+}
+
+// Every feature area is its own chunk, fetched when (or just before) one of its pages is shown.
+const AccountAuthenticationPage = lazyRouteComponent(() => import("@/features/account/account"), "AccountAuthenticationPage");
+const AccountOverviewPage = lazyRouteComponent(() => import("@/features/account/account"), "AccountOverviewPage");
+const AccountSettingsPage = lazyRouteComponent(() => import("@/features/account/account"), "AccountSettingsPage");
+const AccountTokensPage = lazyRouteComponent(() => import("@/features/account/account"), "AccountTokensPage");
+const BillingPage = lazyRouteComponent(() => import("@/features/billing/billing"), "BillingPage");
+const InvoicesPage = lazyRouteComponent(() => import("@/features/billing/spend-invoices"), "InvoicesPage");
+const SpendPage = lazyRouteComponent(() => import("@/features/billing/spend-invoices"), "SpendPage");
+const GitPage = lazyRouteComponent(() => import("@/features/team/protection-git-notifications"), "GitPage");
+const NotificationsPage = lazyRouteComponent(() => import("@/features/team/protection-git-notifications"), "NotificationsPage");
+const ProtectionPage = lazyRouteComponent(() => import("@/features/team/protection-git-notifications"), "ProtectionPage");
+const WebhooksPage = lazyRouteComponent(() => import("@/features/team/webhooks"), "WebhooksPage");
+const PlaceholderPage = lazyRouteComponent(() => import("@/features/platform/placeholder"), "PlaceholderPage");
+const MarketingLayout = lazyRouteComponent(() => import("@/features/marketing/layout"), "MarketingLayout");
+const ActivityPage = lazyRouteComponent(() => import("@/features/activity/activity"), "ActivityPage");
+const AuditPage = lazyRouteComponent(() => import("@/features/org/audit"), "AuditPage");
+const MembersPage = lazyRouteComponent(() => import("@/features/org/members"), "MembersPage");
+const OrgSettingsPage = lazyRouteComponent(() => import("@/features/org/settings"), "OrgSettingsPage");
+const UsagePage = lazyRouteComponent(() => import("@/features/org/usage"), "UsagePage");
+const ServiceAdvancedPage = lazyRouteComponent(() => import("@/features/service-settings/pages"), "ServiceAdvancedPage");
+const ServiceEnvironmentPage = lazyRouteComponent(() => import("@/features/service-settings/pages"), "ServiceEnvironmentPage");
+const ServiceGeneralPage = lazyRouteComponent(() => import("@/features/service-settings/pages"), "ServiceGeneralPage");
+const ServiceRuntimePage = lazyRouteComponent(() => import("@/features/service-settings/pages"), "ServiceRuntimePage");
+const ConnectPage = lazyRouteComponent(() => import("@/features/connect/connect"), "ConnectPage");
+const DomainsPage = lazyRouteComponent(() => import("@/features/domains/domains"), "DomainsPage");
+const EnvPage = lazyRouteComponent(() => import("@/features/env/env"), "EnvPage");
+const ComputePage = lazyRouteComponent(() => import("@/features/compute/compute"), "ComputePage");
+const DiskPage = lazyRouteComponent(() => import("@/features/disk/disk"), "DiskPage");
+const ShellPage = lazyRouteComponent(() => import("@/features/shell/shell"), "ShellPage");
+const DeploymentDetailPage = lazyRouteComponent(() => import("@/features/deployments/deployment-detail"), "DeploymentDetailPage");
+const DeploymentLayout = lazyRouteComponent(() => import("@/features/deployments/deployment-layout"), "DeploymentLayout");
+const DeploymentInstancesPage = lazyRouteComponent(() => import("@/features/deployments/instances-tab"), "DeploymentInstancesPage");
+const DeploymentSourcePage = lazyRouteComponent(() => import("@/features/deployments/source-tab"), "DeploymentSourcePage");
+const DeploymentsPage = lazyRouteComponent(() => import("@/features/deployments/deployments"), "DeploymentsPage");
+const DesignPage = lazyRouteComponent(() => import("@/features/design/design"), "DesignPage");
+const RuntimeLogsPage = withPanel(lazyRouteComponent(() => import("@/features/logs/runtime-logs"), "RuntimeLogsPage"), LogsPanel);
+const MetricsChartPage = lazyRouteComponent(() => import("@/features/metrics/chart-page"), "MetricsChartPage");
+const NotebookPage = lazyRouteComponent(() => import("@/features/observability/notebooks"), "NotebookPage");
+const AnalyticsPage = lazyRouteComponent(() => import("@/features/analytics/analytics"), "AnalyticsPage");
+const DaemonsPage = lazyRouteComponent(() => import("@/features/drives/daemons"), "DaemonsPage");
+const DrivesPage = lazyRouteComponent(() => import("@/features/drives/drives"), "DrivesPage");
+const SandboxDetail = lazyRouteComponent(() => import("@/features/sandboxes/detail"), "SandboxDetail");
+const SandboxesOverview = lazyRouteComponent(() => import("@/features/sandboxes/overview"), "SandboxesOverview");
+const SandboxSnapshots = lazyRouteComponent(() => import("@/features/sandboxes/snapshots"), "SandboxSnapshots");
+const SpeedInsightsPage = lazyRouteComponent(() => import("@/features/insights/insights"), "SpeedInsightsPage");
+const StoreKeys = lazyRouteComponent(() => import("@/features/storage/keys"), "StoreKeys");
+const StoreBlobs = lazyRouteComponent(() => import("@/features/storage/store"), "StoreBlobs");
+const StoreProjects = lazyRouteComponent(() => import("@/features/storage/store"), "StoreProjects");
+const StoreSettings = lazyRouteComponent(() => import("@/features/storage/store"), "StoreSettings");
+const StoreStart = lazyRouteComponent(() => import("@/features/storage/store"), "StoreStart");
+const StoresPage = lazyRouteComponent(() => import("@/features/storage/stores-page"), "StoresPage");
+const TracesPage = withPanel(lazyRouteComponent(() => import("@/features/traces/traces"), "TracesPage"), TracesPanel);
+const RouteDetailPage = lazyRouteComponent(() => import("@/features/observability/resources"), "RouteDetailPage");
+const OverviewPage = lazyRouteComponent(() => import("@/features/project/overview"), "OverviewPage");
+const ServiceOverviewPage = lazyRouteComponent(() => import("@/features/service/overview"), "ServiceOverviewPage");
+const ProjectGeneralPage = lazyRouteComponent(() => import("@/features/project/settings-general"), "ProjectGeneralPage");
+const ProjectEnvironmentsPage = lazyRouteComponent(() => import("@/features/project/settings-environments"), "ProjectEnvironmentsPage");
+const ProjectHooksPage = lazyRouteComponent(() => import("@/features/project/settings-hooks"), "ProjectHooksPage");
+const ProjectsPage = lazyRouteComponent(() => import("@/features/projects/projects"), "ProjectsPage");
+const UsageProductPage = lazyRouteComponent(() => import("@/features/org/usage-history"), "UsageProductPage");
+const SecurityPage = lazyRouteComponent(() => import("@/features/team/security"), "SecurityPage");
+const LogDrainsPage = lazyRouteComponent(() => import("@/features/team/log-drains"), "LogDrainsPage");
+const SharedEnvPage = lazyRouteComponent(() => import("@/features/team/shared-env"), "SharedEnvPage");
+const ProjectEnvPage = lazyRouteComponent(() => import("@/features/env/project-env"), "ProjectEnvPage");
+const ImportPage = lazyRouteComponent(() => import("@/features/projects/import-page"), "ImportPage");
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const authSearch = (s: Record<string, unknown>): { return_to?: string; github_error?: string } => {
@@ -73,7 +102,12 @@ const logsSearch = (s: Record<string, unknown>): LogSearch => {
   return out;
 };
 
-const activitySearch = (s: Record<string, unknown>): { group?: string } => (str(s.group) ? { group: str(s.group) } : {});
+const activitySearch = (s: Record<string, unknown>): { group?: string; person?: string; since?: string; project?: string } => ({
+  ...(str(s.group) && { group: str(s.group) }),
+  ...(str(s.person) && { person: str(s.person) }),
+  ...(s.since !== undefined && /^\d+$/.test(String(s.since)) && { since: String(s.since) }),
+  ...(str(s.project) && { project: str(s.project) }),
+});
 const membersSearch = (s: Record<string, unknown>): { invite?: string } => (str(s.invite) ? { invite: str(s.invite) } : {});
 
 const deploymentsSearch = (s: Record<string, unknown>): { status?: string; trigger?: string; q?: string } => ({
@@ -148,24 +182,26 @@ const accountPages = ([["/", "Account", AccountOverviewPage], ["settings", "Acco
 // URL tree: /$org → /p/$projectId → /s/$se (a service in an environment) → its pages. See DESIGN.md.
 const org = createRoute({ getParentRoute: () => authed, path: "$org", component: Outlet });
 const projects = createRoute({ getParentRoute: () => org, path: "/", staticData: { title: "Projects" }, component: ProjectsPage });
-const importProject = createRoute({ getParentRoute: () => org, path: "new", staticData: { title: "Projects" }, component: () => <ProjectsPage importing /> });
+const importProject = createRoute({ getParentRoute: () => org, path: "new", staticData: { title: "Import Project" }, component: ImportPage });
 const activity = createRoute({ getParentRoute: () => org, path: "activity", validateSearch: activitySearch, staticData: { title: "Activity" }, component: ActivityPage });
 const members = createRoute({ getParentRoute: () => org, path: "members", validateSearch: membersSearch, staticData: { title: "Members" }, component: MembersPage });
 const usage = createRoute({ getParentRoute: () => org, path: "usage", staticData: { title: "Usage" }, component: UsagePage });
+const usageProduct = createRoute({ getParentRoute: () => org, path: "usage/$product", staticData: { title: "Usage" }, component: UsageProductPage });
 const audit = createRoute({ getParentRoute: () => org, path: "audit", staticData: { title: "Audit log" }, component: AuditPage });
 const orgSettings = createRoute({ getParentRoute: () => org, path: "settings", staticData: { title: "Organization Settings", panel: "org-settings" }, component: OrgSettingsPage });
-const teamSettings = ([["billing", "Billing", BillingPage], ["spend", "Spend Management", SpendPage], ["invoices", "Invoices", InvoicesPage], ["webhooks", "Webhooks", WebhooksPage], ["protection", "Deployment Protection", ProtectionPage], ["git", "Git", GitPage], ["notifications", "My Notifications", NotificationsPage]] as const).map(([path, title, component]) =>
+const teamSettings = ([["billing", "Billing", BillingPage], ["spend", "Spend Management", SpendPage], ["invoices", "Invoices", InvoicesPage], ["webhooks", "Webhooks", WebhooksPage], ["protection", "Deployment Protection", ProtectionPage], ["git", "Git", GitPage], ["notifications", "My Notifications", NotificationsPage], ["env", "Shared Variables", SharedEnvPage], ["security", "Security", SecurityPage], ["log-drains", "Log Drains", LogDrainsPage]] as const).map(([path, title, component]) =>
   createRoute({ getParentRoute: () => org, path: `settings/${path}`, validateSearch: (s: Record<string, unknown>) => ({ ...(typeof s.checkout === "string" && { checkout: s.checkout }), ...(s.portal !== undefined && { portal: String(s.portal) }) }), staticData: { title, panel: "org-settings" }, component: component as () => ReactElement }),
 );
-const project = createRoute({ getParentRoute: () => org, path: "p/$projectId", component: Outlet });
+const project = createRoute({ getParentRoute: () => org, path: "p/$projectId", component: ProjectGate });
 const overview = createRoute({ getParentRoute: () => project, path: "/", staticData: { title: "Overview" }, component: OverviewPage });
 const projectActivity = createRoute({ getParentRoute: () => project, path: "activity", validateSearch: activitySearch, staticData: { title: "Activity" }, component: ActivityPage });
+const projectEnvRoute = createRoute({ getParentRoute: () => project, path: "env", staticData: { title: "Environment Variables" }, component: ProjectEnvPage });
 const projectSettings = createRoute({ getParentRoute: () => project, path: "settings", component: Outlet });
 const settingsPanel = { title: "Project Settings", panel: "project-settings" } as const;
 const settingsGeneral = createRoute({ getParentRoute: () => projectSettings, path: "/", staticData: settingsPanel, component: ProjectGeneralPage });
 const settingsEnvironments = createRoute({ getParentRoute: () => projectSettings, path: "environments", staticData: settingsPanel, component: ProjectEnvironmentsPage });
 const settingsHooks = createRoute({ getParentRoute: () => projectSettings, path: "hooks", staticData: settingsPanel, component: ProjectHooksPage });
-const service = createRoute({ getParentRoute: () => project, path: "s/$se", component: Outlet });
+const service = createRoute({ getParentRoute: () => project, path: "s/$se", component: ServiceGate });
 const serviceHome = createRoute({ getParentRoute: () => service, path: "/", staticData: { title: "Overview" }, component: ServiceOverviewPage });
 const deployments = createRoute({ getParentRoute: () => service, path: "deployments", component: Outlet });
 const deploymentList = createRoute({ getParentRoute: () => deployments, path: "/", validateSearch: deploymentsSearch, staticData: { title: "Deployments" }, component: DeploymentsPage });
@@ -247,7 +283,7 @@ const tree = root.addChildren([
   signup,
   design,
   marketing.addChildren([landing, homePage, pricingPage, changelogPage, helpPage, docsRoot.addChildren([docsIndex, docsPage])]),
-  authed.addChildren([accountRoot.addChildren(accountPages), org.addChildren([projects, importProject, activity, members, usage, audit, orgSettings, ...teamSettings, ...orgPlatform, project.addChildren([overview, projectActivity, ...projectPlatform, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced]), ...servicePlatform])])])]),
+  authed.addChildren([accountRoot.addChildren(accountPages), org.addChildren([projects, importProject, activity, members, usage, usageProduct, audit, orgSettings, ...teamSettings, ...orgPlatform, project.addChildren([overview, projectActivity, projectEnvRoute, ...projectPlatform, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced]), ...servicePlatform])])])]),
 ]);
 
 export const makeRouter = (qc: QueryClient, history?: RouterHistory) => createRouter({ routeTree: tree, context: { qc }, defaultPreload: "intent", defaultErrorComponent: ErrorPage, history });

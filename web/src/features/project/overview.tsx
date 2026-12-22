@@ -1,3 +1,5 @@
+import { projectName } from "@/lib/project";
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useParams } from "@tanstack/react-router";
 import { BarChart3, Ellipsis, ExternalLink, History, Rocket, ScrollText, Settings } from "lucide-react";
 import { useState } from "react";
@@ -113,11 +115,11 @@ export function OverviewPage() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader
-        title={project?.full_name.split("/")[1] ?? "Project"}
+        title={project ? projectName(project) : "Project"}
         description={project && <span className="inline-flex items-center gap-1.5"><GitHubMark className="size-3.5" />{project.full_name} · deploys from <span className="font-mono">{project.default_branch}</span></span>}
         actions={actions}
       />
-      {isLoading ? (
+      {envsQ.isLoadingError ? <LoadErrorCard query={envsQ} what="services" /> : isLoading ? (
         <div className="grid gap-4 md:grid-cols-2"><Skeleton className="h-60" /><Skeleton className="h-60" /></div>
       ) : all.length === 0 ? (
         <Card><EmptyState icon={<Rocket />} title="No services yet">Add a transform.yaml to the repository and push to create the first service.</EmptyState></Card>

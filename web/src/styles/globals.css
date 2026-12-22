@@ -53,6 +53,8 @@ body { margin: 0; font-size: 14px; line-height: 20px; }
 * { scrollbar-width: thin; scrollbar-color: var(--ds-gray-500) transparent; }
 :focus-visible { outline: 2px solid var(--ds-blue-700); outline-offset: 2px; }
 input:focus-visible { outline: none; } /* fields draw their own focus ring on the wrapper */
+/* A grid column is as wide as its widest content unless told otherwise, which pushes phone pages sideways. */
+main .grid > * { min-width: 0; }
 
 /*
  * Overlay motion (PLAN §3.2). Radix keeps an element mounted while its closing animation runs, so each overlay has an
@@ -91,6 +93,8 @@ input:focus-visible { outline: none; } /* fields draw their own focus ring on th
 
 @media (prefers-reduced-motion: reduce) {
   .td-overlay, .td-pop, .td-tip, .td-dialog, .td-sheet, .td-sheet-left { animation: none !important; }
+  /* Pulsing placeholders and status dots hold still; spinners keep turning, since they are the only sign of work. */
+  .animate-pulse { animation: none; }
 }
 
 /*

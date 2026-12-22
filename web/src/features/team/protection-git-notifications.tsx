@@ -1,3 +1,6 @@
+import { isNoGitHub } from "@/api/client";
+import { NoGitHub } from "@/features/projects/no-github";
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useEffect, useState } from "react";
 import { useNotificationPrefs, useSetNotificationPrefs } from "@/api/account";
 import { useProtection, useSetProtection } from "@/api/billing";
@@ -41,6 +44,7 @@ function ProtectionBody({ org, owner }: { org: string; owner: boolean }) {
     setLinks(p.shareable_links);
     setPassword("");
   }, [p]);
+  if (q.isLoadingError) return <LoadErrorCard query={q} what="protection settings" />;
   if (!p) return <Skeleton className="h-64" />;
   const locked = allowed === false;
   const needsPassword = mode === "password" && (!p.password_set || password !== "") && (password.length < 8 || password.length > 64);
@@ -76,6 +80,7 @@ export function ProtectionPage() {
 function GitBody({ org }: { org: string }) {
   const inst = useInstallations(org);
   const projects = useProjects(org);
+  if (isNoGitHub(inst.error)) return <NoGitHub />;
   return (
     <>
       <section aria-labelledby="gh-accounts">
@@ -83,7 +88,7 @@ function GitBody({ org }: { org: string }) {
           <h2 id="gh-accounts" className="text-xl font-semibold tracking-[-0.4px]">GitHub accounts</h2>
           {inst.data?.connect_path && <Button asChild variant="secondary"><a href={inst.data.connect_path}>Add GitHub account</a></Button>}
         </div>
-        <DataTable
+        <DataTable query={inst} what="GitHub accounts"
           rows={inst.data?.items ?? []}
           getKey={(i) => i.id}
           loading={inst.isLoading}
@@ -98,7 +103,7 @@ function GitBody({ org }: { org: string }) {
       </section>
       <section aria-labelledby="gh-repos">
         <h2 id="gh-repos" className="mb-3 text-xl font-semibold tracking-[-0.4px]">Connected repositories</h2>
-        <DataTable
+        <DataTable query={projects} what="repositories"
           rows={projects.data ?? []}
           getKey={(p) => p.id}
           loading={projects.isLoading}
@@ -125,6 +130,7 @@ const KINDS: { kind: NotificationKind; title: string; text: string }[] = [
 function NotificationsBody() {
   const q = useNotificationPrefs();
   const set = useSetNotificationPrefs();
+  if (q.isLoadingError) return <LoadErrorCard query={q} what="your preferences" />;
   if (!q.data) return <Skeleton className="h-48" />;
   const prefs = q.data;
   const flip = (kind: NotificationKind, ch: "in_app" | "email", v: boolean) => set.mutate({ ...prefs, [kind]: { ...prefs[kind], [ch]: v } }, { onError: (e) => toast.error(problem(e, "Couldn't save.")) });

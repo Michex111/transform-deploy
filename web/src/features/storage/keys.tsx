@@ -97,7 +97,7 @@ function KeysBody({ s, st }: { s: Storage; st: BlobStore }) {
       </dl>
 
       <Section title="S3 Access Keys" description="A key pair for S3 clients. The secret is shown once, when you create the key." action={<Button variant="primary" disabled={!s.canAdmin || activeKeys >= MAX_ACTIVE_KEYS} title={s.canAdmin ? undefined : "Only admins can create access keys."} onClick={() => setDialog("key")}>Create Access Key</Button>}>
-        <DataTable
+        <DataTable query={q} what="access keys"
           rows={keys}
           getKey={(k) => k.id}
           loading={q.isLoading}
@@ -120,7 +120,7 @@ function KeysBody({ s, st }: { s: Storage; st: BlobStore }) {
       </Section>
 
       <Section title="Tokens" description="For the @transform/blob SDK and the REST API. Connecting a project issues one for it." action={<Button variant="primary" disabled={!s.canEdit} title={s.canEdit ? undefined : "Only developers can create tokens."} onClick={() => setDialog("token")}>Create Token</Button>}>
-        <DataTable
+        <DataTable query={q} what="tokens"
           rows={tokens}
           getKey={(t) => t.id}
           loading={q.isLoading}

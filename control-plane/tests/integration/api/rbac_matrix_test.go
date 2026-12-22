@@ -136,6 +136,8 @@ func TestEveryOperationRefusesTheRolesBelowItsOwn(t *testing.T) {
 			}
 			p := strings.ReplaceAll(path, "{org}", "alpha")
 			p = strings.ReplaceAll(p, "{project_id}", w.alphaProject.String())
+			p = strings.ReplaceAll(p, "{repo_id}", "1") // GitHub's own ids are numbers
+			p = strings.ReplaceAll(p, "{key}", "SOME_KEY")
 			p = regexp.MustCompile(`\{[^}]+\}`).ReplaceAllStringFunc(p, func(string) string { return uuid.NewString() })
 			var body any
 			if op.RequestBody != nil && op.RequestBody.Value != nil {

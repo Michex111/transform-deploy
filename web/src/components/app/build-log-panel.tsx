@@ -36,5 +36,5 @@ export function BuildLogPanel({ org, build }: { org: string; build: Build }) {
   }, [stored.data, live]);
 
   if (stored.isLoading) return <div className="p-4 text-muted">Loading log…</div>;
-  return <LogViewer lines={lines} follow={running} />;
+  return <LogViewer lines={lines} follow={running} filename={`build-${build.id}.log`} />;
 }

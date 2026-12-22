@@ -31,7 +31,8 @@ returning *;
 -- What the routers enforce for every service environment whose deployment protection is not off (production is
 -- skipped by the router, which knows which environment that is).
 select se.id as service_env_id, se.org_id, eff.mode::text as mode, coalesce(eff.password_hash, '')::text as password_hash,
-       coalesce(op.shareable_links, false) as shareable_links, op.link_key
+       coalesce(op.shareable_links, false) as shareable_links, op.link_key,
+       coalesce(pp.bypass_hash, '')::text as bypass_hash, coalesce(pp.trusted_ips, '{}')::text[] as trusted_ips
 from service_envs se
 left join project_protection pp on pp.project_id = se.project_id
 left join org_protection op on op.org_id = se.org_id
@@ -50,3 +51,12 @@ join service_envs se on se.id = d.service_env_id
 join environments e on e.id = se.environment_id
 join projects p on p.id = se.project_id
 where d.org_id = $1 and lower(d.hostname) = lower(sqlc.arg('hostname')::text);
+
+-- name: SetProjectTrustedIPs :one
+update project_protection set trusted_ips = $2, updated_at = now() where project_id = $1 returning *;
+
+-- name: SetProjectBypass :one
+-- The row is made when the project follows its team and has none yet.
+insert into project_protection (project_id, org_id, mode, bypass_hash) values ($1, $2, 'inherit', $3)
+on conflict (project_id) do update set bypass_hash = excluded.bypass_hash, updated_at = now()
+returning *;

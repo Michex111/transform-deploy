@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { ArrowDown, ArrowUp, Filter, ListOrdered, MoreHorizontal, Plus, Route, Search } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -117,7 +118,7 @@ export function CdnRouting() {
         <input ref={file} type="file" accept="application/json,.json" aria-label="Import routes file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importJson(f); e.target.value = ""; }} />
       </div>
       <Card className="mt-3">
-        {q.isLoading ? (
+        {q.isLoadingError ? <LoadErrorCard query={q} what="routing rules" /> : q.isLoading ? (
           <Skeleton className="m-4 h-24" />
         ) : all.length === 0 ? (
           <EmptyState icon={<Route strokeWidth={1.5} />} title="No Routing Rules Yet">Create a rule to rewrite or redirect requests, or to set headers.</EmptyState>
@@ -140,7 +141,7 @@ export function CdnRoutingHistory() {
       <PageHeader title="Routing Rules" description="Rewrite, redirect, and change headers at the edge, without a new deployment." />
       <RouteTabs cdn={cdn} label="Routing pages" tabs={TABS} active="history" />
       <div className="mt-4">
-        <DataTable
+        <DataTable query={q} what="the rule history"
           rows={q.data ?? []}
           getKey={(h) => h.id}
           loading={q.isLoading}

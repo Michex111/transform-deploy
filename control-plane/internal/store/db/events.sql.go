@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -75,9 +76,12 @@ where org_id = $1
   and ($2::uuid is null or project_id = $2::uuid)
   and ($3::uuid is null or service_env_id = $3::uuid)
   and (cardinality($4::text[]) = 0 or kind = any ($4::text[]))
-  and ($5::bigint = 0 or id < $5::bigint)
+  and ($5::uuid is null or actor_id = $5::uuid)
+  and ($6::timestamptz is null or created_at >= $6::timestamptz)
+  and ($7::timestamptz is null or created_at < $7::timestamptz)
+  and ($8::bigint = 0 or id < $8::bigint)
 order by id desc
-limit $6
+limit $9
 `
 
 type ListServiceEventsParams struct {
@@ -85,6 +89,9 @@ type ListServiceEventsParams struct {
 	ProjectID    uuid.NullUUID
 	ServiceEnvID uuid.NullUUID
 	Kinds        []string
+	ActorID      uuid.NullUUID
+	FromTime     *time.Time
+	ToTime       *time.Time
 	Before       int64
 	Lim          int32
 }
@@ -96,6 +103,9 @@ func (q *Queries) ListServiceEvents(ctx context.Context, arg ListServiceEventsPa
 		arg.ProjectID,
 		arg.ServiceEnvID,
 		arg.Kinds,
+		arg.ActorID,
+		arg.FromTime,
+		arg.ToTime,
 		arg.Before,
 		arg.Lim,
 	)

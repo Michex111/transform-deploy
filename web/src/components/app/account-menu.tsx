@@ -5,7 +5,7 @@ import { useOrgPlan } from "@/api/org";
 import { paths } from "@/lib/paths";
 import { api } from "@/api/client";
 import { useMe } from "@/api/hooks";
-import { getMockRole, MOCK, setMockRole } from "@/api/mock";
+import { MOCK } from "@/api/mock-flag";
 import type { Role } from "@/api/types";
 import { Segmented } from "@/components/ui/segmented";
 import { ROLES } from "@/lib/roles";
@@ -79,11 +79,14 @@ export function UserRow() {
                 <Segmented
                   fill
                   label="Mock role"
-                  value={me?.orgs[0]?.role ?? getMockRole()}
+                  value={me?.orgs[0]?.role ?? "owner"}
                   options={ROLES.map((r) => ({ value: r, label: r[0]!.toUpperCase() + r.slice(1) }))}
                   onChange={(r: Role) => {
-                    setMockRole(r);
-                    void qc.invalidateQueries(); // refetch `me` and everything the role changes
+                    // refetch `me` and everything the role changes
+                    void import("@/api/mock").then((m) => {
+                      m.setMockRole(r);
+                      return qc.invalidateQueries();
+                    });
                   }}
                 />
               </div>

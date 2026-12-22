@@ -1,3 +1,6 @@
+import { useCreateParam } from "@/lib/use-create-param";
+import { LoadErrorCard } from "@/components/app/load-error";
+import { copyToast } from "@/lib/copy";
 import { Boxes, Copy, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,7 +17,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { RadioCards } from "@/components/ui/radio-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { when } from "@/lib/format";
-import { copyText } from "@/features/storage/credentials";
+
 import { AGENTS, AGENT_CMD, GOALS, createCommand, runtimeLabel, setupPrompt, timeLeft, type Goal, type Sandbox } from "@/lib/sandbox";
 import { CreateSandboxSheet, SbStatus, useSb, type Sb } from "./shared";
 
@@ -40,7 +43,7 @@ function GetStarted({ onCreate, canEdit }: { onCreate: () => void; canEdit: bool
       <h3 className="mb-4 mt-8 font-semibold">Set Up</h3>
       <Steps
         steps={[
-          { title: "Create the Sandbox", description: "From the command line, or with the button below.", children: <div className="grid gap-3"><CodeTabs label="Create" tabs={[{ label: "CLI", code: createCommand(goal) }]} /><div className="flex flex-wrap gap-2"><Button variant="primary" disabled={!canEdit} onClick={onCreate}><Plus strokeWidth={1.5} /> Create Sandbox</Button>{goal === "agent" && <Button variant="secondary" onClick={() => copyText(setupPrompt(goal), "Prompt copied")}><Copy strokeWidth={1.5} /> Copy Prompt for Agent</Button>}</div></div> },
+          { title: "Create the Sandbox", description: "From the command line, or with the button below.", children: <div className="grid gap-3"><CodeTabs label="Create" tabs={[{ label: "CLI", code: createCommand(goal) }]} /><div className="flex flex-wrap gap-2"><Button variant="primary" disabled={!canEdit} onClick={onCreate}><Plus strokeWidth={1.5} /> Create Sandbox</Button>{goal === "agent" && <Button variant="secondary" onClick={() => copyToast(setupPrompt(goal), "Prompt copied")}><Copy strokeWidth={1.5} /> Copy Prompt for Agent</Button>}</div></div> },
           { title: goal === "agent" ? "Start the Coding Agent" : goal === "code" ? "Run your code" : "Run the generated code", children: <CodeTabs label="Run" tabs={goal === "agent" ? AGENTS.map((a) => ({ label: a, code: `${AGENT_CMD[a]}  # opens in the sandbox's shell` })) : [{ label: "Shell", code: goal === "code" ? "node server.js" : "python generated.py" }]} /> },
           { title: "Exit the Sandbox", description: "Closing the shell leaves the sandbox running until its timeout. Take a snapshot first to keep its files for the next one." },
         ]}
@@ -54,6 +57,7 @@ export function SandboxesOverview() {
   const q = useSandboxes(sb.org);
   const a = useSandboxActions(sb);
   const [create, setCreate] = useState(false);
+  useCreateParam(() => setCreate(true), sb.canEdit);
   const [stopping, setStopping] = useState<Sandbox>();
   const [deleting, setDeleting] = useState<Sandbox>();
   const items = q.data?.items ?? [];
@@ -61,7 +65,7 @@ export function SandboxesOverview() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Sandboxes" description="Run code in a clean machine that stops by itself." actions={items.length > 0 && <Button variant="primary" disabled={!sb.canEdit || full} title={full ? "Your plan's running sandboxes are in use. Stop one first." : undefined} onClick={() => setCreate(true)}><Plus strokeWidth={1.5} /> Create Sandbox</Button>} />
-      {q.isLoading ? (
+      {q.isLoadingError ? <LoadErrorCard query={q} what="sandboxes" /> : q.isLoading ? (
         <Skeleton className="h-64" />
       ) : items.length === 0 ? (
         <GetStarted onCreate={() => setCreate(true)} canEdit={sb.canEdit} />
