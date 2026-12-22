@@ -1,8 +1,7 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useParams } from "@tanstack/react-router";
-import { Plug } from "lucide-react";
 import { useState } from "react";
 import { useConnect } from "@/api/org";
-import { EmptyState } from "@/components/app/empty-state";
 import { KV } from "@/components/app/kv";
 import { NavLink } from "@/components/app/nav-link";
 import { PageHeader } from "@/components/app/page-header";
@@ -16,8 +15,8 @@ import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
 
 function Copyable({ value, label }: { value: string; label: string }) {
   return (
-    <span className="inline-flex items-center gap-1">
-      <span className="font-mono text-[13px]">{value}</span>
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+      <span className="min-w-0 break-all font-mono text-[13px]">{value}</span>
       <CopyButton value={value} label={label} />
     </span>
   );
@@ -37,10 +36,8 @@ export function ConnectPage() {
   return (
     <div className="mx-auto max-w-4xl p-6">
       <PageHeader title="Connect" description="How to reach this service and work with it." />
-      {!selected || q.isLoading ? (
+      {q.isLoadingError ? <LoadErrorCard query={q} what="connection details" /> : !selected || q.isLoading || !d ? (
         <Skeleton className="h-64" />
-      ) : !d ? (
-        <Card><EmptyState icon={<Plug strokeWidth={1.5} />} title="Couldn't load this">Try again in a moment.</EmptyState></Card>
       ) : (
         <div className="grid gap-4">
           <Card role="region" aria-label="Address">
@@ -59,12 +56,12 @@ export function ConnectPage() {
                 {pending.map((x) => (
                   <div key={x.id}>
                     <div className="mb-1 font-medium">{x.hostname}</div>
-                    <table className="w-full text-left">
+                    <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-left">
                       <tbody>
                         <tr className="border-t border-line"><th scope="row" className="h-10 w-20 font-normal text-muted">TXT</th><td><Copyable value={x.dns!.txt_name} label={`Copy TXT name for ${x.hostname}`} /></td><td><Copyable value={x.dns!.txt_value} label={`Copy TXT value for ${x.hostname}`} /></td></tr>
                         <tr className="border-t border-line"><th scope="row" className="h-10 w-20 font-normal text-muted">CNAME</th><td><Copyable value={x.hostname} label={`Copy CNAME name for ${x.hostname}`} /></td><td><Copyable value={x.dns!.cname_target} label={`Copy CNAME target for ${x.hostname}`} /></td></tr>
                       </tbody>
-                    </table>
+                    </table></div>
                   </div>
                 ))}
                 <p className="text-muted">Once the records are in place, verify the domain on the <NavLink href={paths.domains(org, projectId, se)} className="underline">Domains</NavLink> page.</p>

@@ -1,17 +1,21 @@
 import { useMatches, useParams, useRouter, useRouterState } from "@tanstack/react-router";
-import { Box, FolderGit2, Globe, KeyRound, Menu, PanelLeft, Plus, Rocket, UserPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Box, Boxes, Database, FolderGit2, Globe, KeyRound, Menu, PanelLeft, Plus, Rocket, UserPlus } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useProjects, useServiceEnvs } from "@/api/hooks";
 import { Button } from "@/components/ui/button";
 import { Menu as DropMenu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Tooltip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
+import { crumbHrefs } from "@/lib/crumbs";
 import { paths } from "@/lib/paths";
 import { atLeast, useRole } from "@/lib/roles";
 import { serviceEnvLabel } from "@/lib/useServiceEnv";
-import { CreateSheets, type CreateKind } from "@/features/create/create-sheets";
+import type { CreateKind } from "@/features/create/create-sheets";
 import { Wordmark } from "./logo";
 import { NavLink } from "./nav-link";
 import { ScopeSwitcher } from "./scope-switcher";
+
+const CreateSheets = lazy(() => import("@/features/create/create-sheets").then((m) => ({ default: m.CreateSheets })));
 
 /**
  * The 56px bar: sidebar toggle, then the scope breadcrumb (project / service switchers, each with a clear button that goes
@@ -54,9 +58,9 @@ export function TopBar({ collapsed, onShow, onOpenMobile }: { collapsed: boolean
           <div className={se ? "hidden md:block" : undefined}>
           <ScopeSwitcher
             icon={<FolderGit2 strokeWidth={1.5} />}
-            label={project?.full_name ?? "Project"}
+            label={project ? project.display_name || project.full_name : "Project"}
             placeholder="Find project…"
-            items={projects.map((p) => ({ id: p.id, label: p.full_name }))}
+            items={projects.map((p) => ({ id: p.id, label: p.display_name || p.full_name }))}
             currentId={projectId}
             onSelect={(id) => go(paths.project(org, id))}
             onClear={() => go(paths.org(org))}
@@ -97,12 +101,17 @@ export function TopBar({ collapsed, onShow, onOpenMobile }: { collapsed: boolean
         <>
           {projectId && <span aria-hidden className="hidden text-faint md:inline">/</span>}
           <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 md:flex">
-            {staticData.crumb.map((c, i, all) => (
-              <span key={c} className="flex items-center gap-2">
-                {i > 0 && <span aria-hidden className="text-faint">/</span>}
-                <span aria-current={i === all.length - 1 ? "page" : undefined} className={i === all.length - 1 ? "font-medium tracking-[var(--tracking-ui)]" : "text-muted"}>{c}</span>
-              </span>
-            ))}
+            {staticData.crumb.map((c, i, all) => {
+              const last = i === all.length - 1;
+              const href = org ? crumbHrefs(all, { org, projectId, se })[i] : undefined;
+              const cls = last ? "font-medium tracking-[var(--tracking-ui)]" : "text-muted";
+              return (
+                <span key={c} className="flex items-center gap-2">
+                  {i > 0 && <span aria-hidden className="text-faint">/</span>}
+                  {href && href !== pathname ? <NavLink href={href} className={cn(cls, "hover:text-fg hover:underline")}>{c}</NavLink> : <span aria-current={last ? "page" : undefined} className={cls}>{c}</span>}
+                </span>
+              );
+            })}
           </nav>
         </>
       ) : (
@@ -121,10 +130,12 @@ export function TopBar({ collapsed, onShow, onOpenMobile }: { collapsed: boolean
               <MenuItem onSelect={() => setCreating("deploy")}><span className="flex items-center gap-2"><Rocket strokeWidth={1.5} /> Deployment</span></MenuItem>
               {atLeast(role, "admin") && <MenuItem onSelect={() => setCreating("domain")}><span className="flex items-center gap-2"><Globe strokeWidth={1.5} /> Domain</span></MenuItem>}
               <MenuItem onSelect={() => setCreating("env")}><span className="flex items-center gap-2"><KeyRound strokeWidth={1.5} /> Environment Variable</span></MenuItem>
+              <MenuItem onSelect={() => go(`/${org}/sandboxes?create=1`)}><span className="flex items-center gap-2"><Boxes strokeWidth={1.5} /> Sandbox</span></MenuItem>
+              <MenuItem onSelect={() => go(`/${org}/stores?create=1`)}><span className="flex items-center gap-2"><Database strokeWidth={1.5} /> Store</span></MenuItem>
               {atLeast(role, "admin") && <MenuItem onSelect={() => go(`${paths.members(org)}?invite=1`)}><span className="flex items-center gap-2"><UserPlus strokeWidth={1.5} /> Team Member</span></MenuItem>}
             </MenuContent>
           </DropMenu>
-          {org && <CreateSheets kind={creating} org={org} initial={{ projectId, se }} onClose={() => setCreating(undefined)} />}
+          {org && creating && <Suspense fallback={null}><CreateSheets kind={creating} org={org} initial={{ projectId, se }} onClose={() => setCreating(undefined)} /></Suspense>}
         </div>
       )}
     </header>

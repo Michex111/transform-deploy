@@ -15,7 +15,7 @@ export function DeploymentInstancesPage() {
   const targets = q.data?.targets ?? [];
   return (
     <div className="mx-auto max-w-5xl p-6">
-      <DataTable<DeploymentTarget>
+      <DataTable<DeploymentTarget> query={q} what="instances"
         getKey={(t) => String(t.instance)}
         rows={targets}
         loading={q.isLoading}

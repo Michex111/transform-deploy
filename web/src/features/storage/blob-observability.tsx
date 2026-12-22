@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useRouter } from "@tanstack/react-router";
 import { ChartCard } from "@/components/app/chart-card";
 import { PageHeader } from "@/components/app/page-header";
@@ -20,7 +21,7 @@ export function BlobObservabilityPage() {
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Blob" description={s.scope === "service" ? "Stores connected to this project." : "Calls to, and data moved in and out of, your blob stores."} />
       <ObsToolbar s={s} />
-      {q.isLoading || !d ? (
+      {q.isLoadingError ? <LoadErrorCard query={q} what="blob usage" /> : q.isLoading || !d ? (
         <Skeleton className="h-64" />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -29,7 +30,7 @@ export function BlobObservabilityPage() {
         </div>
       )}
       <div className="mt-6">
-        <ResourceTable
+        <ResourceTable query={q} what="blob usage"
           rows={d?.stores ?? []}
           getKey={(r) => r.id}
           loading={q.isLoading}

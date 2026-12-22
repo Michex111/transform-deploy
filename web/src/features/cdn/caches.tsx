@@ -120,7 +120,7 @@ export function CdnPurgeHistory() {
       <CacheCards cdn={cdn} />
       <div className="mt-6"><RouteTabs cdn={cdn} label="Cache pages" tabs={TABS} active="history" /></div>
       <div className="mt-4">
-        <DataTable
+        <DataTable query={q} what="the purge history"
           rows={q.data ?? []}
           getKey={(p) => p.id}
           loading={q.isLoading}

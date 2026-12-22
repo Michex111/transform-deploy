@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { BarChart3, Cookie, Gauge, Globe, MoreHorizontal, Radio, ShieldCheck, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -125,7 +126,7 @@ export function AnalyticsPage() {
           )
         }
       />
-      {cfg.isLoading ? (
+      {cfg.isLoadingError ? <LoadErrorCard query={cfg} what="Web Analytics" /> : cfg.isLoading ? (
         <Skeleton className="h-64" />
       ) : !enabled ? (
         <>
@@ -157,7 +158,7 @@ export function AnalyticsPage() {
               <Button variant="ghost" size="sm" onClick={() => setFilters([])}>Clear all</Button>
             </div>
           )}
-          {data.isLoading || !data.data ? <Skeleton className="h-96" /> : <Dashboard data={data.data} range={range.value} onFilter={addFilter} />}
+          {data.isLoadingError ? <LoadErrorCard query={data} what="analytics" /> : data.isLoading || !data.data ? <Skeleton className="h-96" /> : <Dashboard data={data.data} range={range.value} onFilter={addFilter} />}
         </>
       )}
       <ConfirmDialog open={off} onOpenChange={setOff} title="Disable Web Analytics?" description="Counting stops. What was counted so far stays, and shows again if you turn it back on." confirmLabel="Disable" tone="danger" onConfirm={() => toggle.mutateAsync(false).then(() => toast.success("Web Analytics is off"))} />

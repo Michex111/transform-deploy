@@ -27,7 +27,8 @@ export function useInviteMutations() {
 export const useIdentities = () => useQuery({ queryKey: ["account", "identities"], queryFn: () => get<{ items: Identity[]; available: IdentityProvider[] }>("/api/v1/me/identities") });
 export function useIdentityMutations() {
   const qc = useQueryClient();
-  const done = () => qc.invalidateQueries({ queryKey: ["account", "identities"] });
+  // Linking GitHub changes what `me` says, which the import page waits on.
+  const done = () => Promise.all([qc.invalidateQueries({ queryKey: ["account", "identities"] }), qc.invalidateQueries({ queryKey: ["me"] })]);
   return {
     link: useMutation({ mutationFn: (p: IdentityProvider) => post<{ url: string | null }>(`/api/v1/me/identities/${p}`), onSuccess: done }),
     unlink: useMutation({ mutationFn: (p: IdentityProvider) => del(`/api/v1/me/identities/${p}`), onSuccess: done }),

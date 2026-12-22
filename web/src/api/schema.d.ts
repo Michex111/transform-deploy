@@ -216,6 +216,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org}/github/installations/{installation_id}/repos/{repo_id}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                installation_id: string;
+                repo_id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * The services a repository's transform.yaml declares, before importing it (admin)
+         * @description Reads the file at the head of the default branch. A missing file or one with errors is a 200 that says so,
+         *     so the person can fix it or import anyway.
+         */
+        get: operations["inspectGitHubRepo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org}/projects": {
         parameters: {
             query?: never;
@@ -260,7 +286,8 @@ export interface paths {
         delete: operations["archiveProject"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** A project's name and whether commits get a check (admin) */
+        patch: operations["updateProject"];
         trace?: never;
     };
     "/api/v1/orgs/{org}/projects/{project_id}/environments": {
@@ -984,7 +1011,8 @@ export interface paths {
         delete: operations["deleteDomain"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Make a hostname redirect to another one of the same service, or serve again (admin) */
+        patch: operations["updateDomain"];
         trace?: never;
     };
     "/api/v1/orgs/{org}/domains/{domain_id}/verify": {
@@ -1050,6 +1078,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org}/shared-env": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        /** Variables the team shares with chosen projects (viewer) */
+        get: operations["listSharedEnv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/shared-env/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                key: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Add or change a shared variable and the projects that get it (admin) */
+        put: operations["setSharedEnv"];
+        post?: never;
+        /** Remove a shared variable (admin) */
+        delete: operations["deleteSharedEnv"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/projects/{project_id}/env-warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        /** Secrets that have the same value in production as in another environment (developer) */
+        get: operations["listEnvWarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org}/audit": {
         parameters: {
             query?: never;
@@ -1065,6 +1156,130 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/usage/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        /** What each project used per day (viewer) */
+        get: operations["getUsageHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        /** The team's security rules and the access tokens that reach it (admin) */
+        get: operations["getSecurity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the security rules (owner) */
+        patch: operations["updateSecurity"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/security/revoke-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse every access token made before now (owner) */
+        post: operations["revokeTeamTokens"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/security/tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a token that is scoped to this team (admin) */
+        delete: operations["deleteTeamToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/log-drains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        /** Where runtime logs are sent (admin) */
+        get: operations["listLogDrains"];
+        put?: never;
+        /** Send runtime logs to an HTTPS address (admin) */
+        post: operations["createLogDrain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/log-drains/{drain_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                drain_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop sending to an address (admin) */
+        delete: operations["deleteLogDrain"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2194,6 +2409,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org}/projects/{project_id}/protection/bypass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a new bypass secret for automation, replacing any old one (admin) */
+        post: operations["createProtectionBypass"];
+        /** Revoke the bypass secret (admin) */
+        delete: operations["deleteProtectionBypass"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org}/projects/{project_id}/protection/links": {
         parameters: {
             query?: never;
@@ -2911,6 +3148,10 @@ export interface components {
             /** @enum {string} */
             auth_method: "session" | "jwt" | "api_key";
             is_platform_admin: boolean;
+            /** @description The GitHub account linked to this person; null when none is. Importing a repository needs one (link it at /auth/github/link). */
+            github?: {
+                login: string;
+            } | null;
             /** @description Slug of the team the dashboard opens first; null opens the first team in the list. */
             default_org?: string | null;
             /** @description Present for cookie sessions. Send it as X-CSRF-Token on unsafe requests. */
@@ -2952,6 +3193,88 @@ export interface components {
             config_path: string;
             /** Format: date-time */
             created_at: string;
+            /** @description A name of your own; null uses the repository's */
+            display_name?: string | null;
+            /** @description Whether pushed commits get a check run on GitHub */
+            commit_checks?: boolean;
+        };
+        UpdateProjectRequest: {
+            /** @description Empty goes back to the repository's name */
+            display_name?: string;
+            commit_checks?: boolean;
+        };
+        ProtectionBypass: {
+            /** @description Shown once */
+            secret: string;
+        };
+        UsageHistory: {
+            items: {
+                /** Format: date */
+                day: string;
+                /** Format: uuid */
+                project_id: string;
+                /** Format: int64 */
+                requests: number;
+                /** Format: int64 */
+                bytes_in: number;
+                /** Format: int64 */
+                bytes_out: number;
+                /** Format: double */
+                build_minutes: number;
+                /** Format: int64 */
+                instance_hours: number;
+                /** Format: double */
+                memory_gb_hours: number;
+            }[];
+        };
+        TeamToken: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            owner: string;
+            hint: string;
+            /** @description Limited to this team, so the team may delete it */
+            scoped: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        Security: {
+            require_verified_commits: boolean;
+            /** Format: date-time */
+            tokens_revoked_at?: string | null;
+            tokens: components["schemas"]["TeamToken"][];
+        };
+        UpdateSecurityRequest: {
+            require_verified_commits: boolean;
+        };
+        LogDrain: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            hint: string;
+            /** @description Empty means every project */
+            projects: string[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_sent_at?: string | null;
+            last_error?: string | null;
+        };
+        LogDrainList: {
+            items: components["schemas"]["LogDrain"][];
+        };
+        CreateLogDrainRequest: {
+            url: string;
+            projects?: string[];
+        };
+        CreatedLogDrain: {
+            drain: components["schemas"]["LogDrain"];
+            /** @description Signs every batch; shown once */
+            secret: string;
         };
         UpdateHostRequest: {
             labels?: {
@@ -3117,6 +3440,8 @@ export interface components {
             value?: string | null;
             /** Format: date-time */
             updated_at: string;
+            /** @description Who set it last, when known */
+            updated_by?: string;
         };
         EnvState: {
             /**
@@ -3130,6 +3455,42 @@ export interface components {
              */
             deployed_version?: number | null;
             vars: components["schemas"]["EnvVar"][];
+            /** @description The team's shared variables this service also gets (its own win over them) */
+            shared?: {
+                key: string;
+                secret: boolean;
+            }[];
+        };
+        SharedEnvVar: {
+            key: string;
+            secret: boolean;
+            /** @description Null for secrets, always */
+            value?: string | null;
+            projects: string[];
+            /** Format: date-time */
+            updated_at: string;
+            updated_by?: string;
+        };
+        SharedEnvList: {
+            items: components["schemas"]["SharedEnvVar"][];
+        };
+        SetSharedEnvRequest: {
+            /** @description Leave out to keep the current value */
+            value?: string;
+            secret: boolean;
+            projects: string[];
+        };
+        EnvWarningList: {
+            items: {
+                service: string;
+                key: string;
+                /** @description The environments sharing production's value */
+                environments: string[];
+            }[];
+        };
+        UpdateDomainRequest: {
+            /** @description A verified hostname of the same service, or null to serve again */
+            redirect_to: string | null;
         };
         EnvSet: {
             key: string;
@@ -3236,6 +3597,17 @@ export interface components {
         GitHubRepoList: {
             items: components["schemas"]["GitHubRepo"][];
         };
+        GitHubRepoConfig: {
+            /** @description Whether the file exists on the default branch */
+            found: boolean;
+            path: string;
+            services: {
+                name: string;
+                type: string;
+            }[];
+            /** @description Why the file cannot be used, each with its line when known */
+            errors: string[];
+        };
         ImportProjectRequest: {
             /** Format: uuid */
             installation_id: string;
@@ -3315,6 +3687,8 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             verified_at?: string | null;
+            /** @description The hostname this one redirects to */
+            redirect_to?: string | null;
         };
         /** @description What to publish in DNS for an unverified custom hostname. */
         DomainDNS: {
@@ -3389,6 +3763,8 @@ export interface components {
             id: number;
             /** Format: uuid */
             actor_user_id?: string | null;
+            /** @description The person's name when the actor is one */
+            actor_name?: string;
             /** @enum {string} */
             actor_kind: "user" | "api_key" | "system";
             action: string;
@@ -3615,6 +3991,7 @@ export interface components {
             actor_kind: "user" | "api_key" | "system";
             /** Format: uuid */
             actor_id?: string | null;
+            actor_name?: string;
             payload: {
                 [key: string]: unknown;
             };
@@ -4697,11 +5074,16 @@ export interface components {
             /** @enum {string} */
             mode: "inherit" | "off" | "members" | "password";
             password_set: boolean;
+            /** @description Whether automation has a bypass secret */
+            bypass_set?: boolean;
+            trusted_ips?: string[];
         };
         ProjectProtectionInput: {
             /** @enum {string} */
             mode: "inherit" | "off" | "members" | "password";
             password?: string;
+            /** @description Addresses or CIDR ranges let through without asking; left out keeps them */
+            trusted_ips?: string[];
         };
         ProtectionLinkInput: {
             host: string;
@@ -5322,6 +5704,34 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    inspectGitHubRepo: {
+        parameters: {
+            query?: {
+                path?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                installation_id: string;
+                repo_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubRepoConfig"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listProjects: {
         parameters: {
             query?: {
@@ -5422,6 +5832,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
             };
             default: components["responses"]["Problem"];
         };
@@ -6503,6 +6942,35 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    updateDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                domain_id: components["parameters"]["DomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDomainRequest"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     verifyDomain: {
         parameters: {
             query?: never;
@@ -6578,6 +7046,107 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listSharedEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedEnvList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setSharedEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSharedEnvRequest"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedEnvVar"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteSharedEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listEnvWarnings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvWarningList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listAudit: {
         parameters: {
             query?: {
@@ -6602,6 +7171,206 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuditList"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getUsageHistory: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageHistory"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSecurity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Security"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateSecurity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSecurityRequest"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Security"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    revokeTeamTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Security"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteTeamToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listLogDrains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogDrainList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createLogDrain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLogDrainRequest"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedLogDrain"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteLogDrain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                drain_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };
@@ -6688,6 +7457,10 @@ export interface operations {
                 service_env?: string;
                 /** @description Only these kinds (repeat the parameter for several) */
                 kind?: components["schemas"]["EventKind"][];
+                /** @description Only what this person did */
+                actor?: string;
+                from?: string;
+                to?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque value from a previous response's next_cursor */
                 cursor?: components["parameters"]["Cursor"];
@@ -8793,6 +9566,54 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectProtection"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createProtectionBypass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectionBypass"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteProtectionBypass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization slug */
+                org: components["parameters"]["OrgSlug"];
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

@@ -300,14 +300,14 @@ describe("team settings", () => {
     openApp("/acme/settings", "admin");
     await screen.findByRole("main");
     const panel = within(screen.getByLabelText("Panel", { selector: "div", exact: true }));
-    expect(panel.getAllByRole("link").map((l) => l.textContent)).toEqual(["General", "Billing", "Spend Management", "Invoices", "Members", "Webhooks", "Deployment Protection", "Git", "My Notifications"]);
+    expect(panel.getAllByRole("link").map((l) => l.textContent)).toEqual(["General", "Billing", "Spend Management", "Invoices", "Members", "Shared Variables", "Webhooks", "Deployment Protection", "Git", "Security", "Log Drains", "My Notifications"]);
   });
 
   it("the settings sidebar for a developer", async () => {
     openApp("/acme/settings", "developer");
     await screen.findByRole("main");
     const panel = within(screen.getByLabelText("Panel", { selector: "div", exact: true }));
-    expect(panel.getAllByRole("link").map((l) => l.textContent)).toEqual(["General", "Members", "My Notifications"]);
+    expect(panel.getAllByRole("link").map((l) => l.textContent)).toEqual(["General", "Members", "Shared Variables", "My Notifications"]);
   });
 
   it("General: Delete Team needs the slug, and Leave Team goes to the start page", async () => {

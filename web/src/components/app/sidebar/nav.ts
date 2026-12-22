@@ -48,6 +48,7 @@ export const NAV: NavItem[] = [
   { id: "project", label: "Overview", icon: LayoutDashboard, scope: "project", group: 0, exact: true, href: (c) => paths.project(c.org, c.projectId!) },
   { id: "project-activity", label: "Activity", icon: History, scope: "project", group: 0, href: (c) => paths.projectActivity(c.org, c.projectId!) },
   { id: "project-stores", label: "Storage", icon: Database, scope: "project", group: 1, href: (c) => paths.projectArea(c.org, c.projectId!, "stores") },
+  { id: "project-env", label: "Environment Variables", icon: Braces, scope: "project", group: 1, href: (c) => paths.projectEnv(c.org, c.projectId!) },
   { id: "daemons", label: "Daemons", icon: Cog, scope: "project", group: 1, href: (c) => paths.projectArea(c.org, c.projectId!, "daemons") },
   { id: "project-settings", label: "Settings", icon: Settings, scope: "project", group: 2, panel: "project-settings", href: (c) => paths.projectSettings(c.org, c.projectId!) },
 

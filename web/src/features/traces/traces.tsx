@@ -1,3 +1,4 @@
+import { isMissing, LoadErrorCard } from "@/components/app/load-error";
 import { useRouter } from "@tanstack/react-router";
 import { ListTree, RefreshCw, Search, Settings2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -69,7 +70,7 @@ function TraceSheet({ org, se, projectId, trace, onClose }: { org: string; se: s
   const logs = () => router.history.push(`${paths.logs(org, projectId, se)}?since=${Math.floor((start - 1000) / 1000)}&until=${Math.ceil((end + 1000) / 1000)}`);
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={root?.name ?? "Trace"} description={q.data ? <span className="font-mono text-[13px]">{trace} · {fmtMs(total)} · {q.data.spans.length} spans</span> : undefined} footer={<><Button variant="secondary" onClick={onClose}>Close</Button><Button variant="primary" disabled={!q.data} onClick={logs}>View logs for this trace</Button></>}>
-      {q.isLoading ? (
+      {q.isLoadingError && !isMissing(q.error) ? <LoadErrorCard query={q} what="this trace" /> : q.isLoading ? (
         <Skeleton className="h-48" />
       ) : q.isError ? (
         <EmptyState icon={<ListTree strokeWidth={1.5} />} title="No such trace">It may be older than the retention period.</EmptyState>

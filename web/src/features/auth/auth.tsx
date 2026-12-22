@@ -1,6 +1,6 @@
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { MOCK, MOCK_SESSION_KEY } from "@/api/mock";
+import { MOCK, MOCK_SESSION_KEY } from "@/api/mock-flag";
 import { GitHubMark, Logo } from "@/components/app/logo";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { Button } from "@/components/ui/button";

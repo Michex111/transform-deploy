@@ -26,25 +26,25 @@ describe("general", () => {
     expect(svc.getByText("api")).toBeInTheDocument();
     expect(svc.getByText("container")).toBeInTheDocument();
     expect(svc.getByLabelText("Service environment ID")).toHaveValue("se-1");
-    expect(await screen.findByRole("heading", { name: "health.timeout" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "run.port" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Health Check Timeout" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Port" })).not.toBeInTheDocument();
   });
 });
 
 describe("runtime", () => {
   it("shows each run setting with where its value comes from", async () => {
     openApp(`${base}/runtime`);
-    const inst = await card("run.instances");
+    const inst = await card("Instance Count");
     expect(inst.getByLabelText("run.instances")).toHaveValue("2");
     expect(inst.getByText("transform.yaml", { selector: "span" })).toBeInTheDocument();
-    expect((await card("run.command")).getByText("Default")).toBeInTheDocument();
-    for (const k of ["run.instance_type", "run.port"]) expect(await screen.findByRole("heading", { name: k })).toBeInTheDocument();
+    expect((await card("Start Command")).getByText("Default")).toBeInTheDocument();
+    for (const k of ["Instance Size", "Port"]) expect(await screen.findByRole("heading", { name: k })).toBeInTheDocument();
   });
 
   it("saves an override only once the value changes, then resets it", async () => {
     const user = userEvent.setup();
     openApp(`${base}/runtime`);
-    const c = await card("run.instances");
+    const c = await card("Instance Count");
     const save = c.getByRole("button", { name: "Save" });
     expect(save).toBeDisabled();
     const input = c.getByLabelText("run.instances");
@@ -62,7 +62,7 @@ describe("runtime", () => {
 
   it("an override that was already there says what the file says", async () => {
     openApp("/acme/p/p-1/s/se-3/settings/runtime");
-    const c = await card("run.instance_type");
+    const c = await card("Instance Size");
     expect(c.getByText("Override")).toBeInTheDocument();
     expect(c.getByText("nano", { selector: "code" })).toBeInTheDocument();
   });
@@ -70,7 +70,7 @@ describe("runtime", () => {
   it("a change beyond the plan is refused and nothing is saved", async () => {
     const user = userEvent.setup();
     openApp(`${base}/runtime`);
-    const c = await card("run.instances");
+    const c = await card("Instance Count");
     const input = c.getByLabelText("run.instances");
     await user.clear(input);
     await user.type(input, "50");
@@ -81,7 +81,7 @@ describe("runtime", () => {
 
   it("a viewer can read the values but not change them", async () => {
     openApp("/acme/p/p-1/s/se-3/settings/runtime", "viewer");
-    const c = await card("run.instance_type");
+    const c = await card("Instance Size");
     expect(c.getByLabelText("run.instance_type")).toHaveAttribute("readonly");
     expect(c.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(c.queryByRole("button", { name: /Reset/ })).not.toBeInTheDocument();

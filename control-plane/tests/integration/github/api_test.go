@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -77,7 +78,17 @@ func newAPI(t *testing.T) *api {
 	a.src = support.NewMonorepo(t)
 	a.repo = gh.AddRepo(a.inst, "acme/shop", a.src)
 	a.instID = a.connect("acme", a.inst)
+	a.linkGitHub(a.admin, 41001)
 	return a
+}
+
+// linkGitHub records a GitHub account for a person, as signing in with GitHub would.
+func (a *api) linkGitHub(p *person, githubID int64) {
+	a.t.Helper()
+	if _, err := a.app.Store.Pool.Exec(context.Background(),
+		`update users set github_user_id=$2, github_login=$3 where id=$1`, p.ID, githubID, "gh-"+p.Name); err != nil {
+		a.t.Fatal(err)
+	}
 }
 
 // connect runs the browser install flow for an org and returns the installation's id.
@@ -193,6 +204,41 @@ func TestListInstallationsAndRepos(t *testing.T) {
 	}
 }
 
+func TestImportNeedsALinkedGitHubAccount(t *testing.T) {
+	a := newAPI(t)
+	if r := a.owner.mustDo(t, 200, "GET", "/api/v1/me", nil); !strings.Contains(r.Body, `"github":null`) {
+		t.Fatal(r.Body)
+	}
+	if r := a.owner.mustDo(t, 403, "POST", "/api/v1/orgs/acme/projects", a.importBody()); !strings.Contains(r.Body, "github_required") {
+		t.Fatal(r.Body)
+	}
+	a.linkGitHub(a.owner, 41002)
+	if r := a.owner.mustDo(t, 200, "GET", "/api/v1/me", nil); !strings.Contains(r.Body, `"github":{"login":"gh-`) {
+		t.Fatal(r.Body)
+	}
+	a.owner.mustDo(t, 201, "POST", "/api/v1/orgs/acme/projects", a.importBody())
+}
+
+func TestInspectShowsTheServicesBeforeImport(t *testing.T) {
+	a := newAPI(t)
+	base := "/api/v1/orgs/acme/github/installations/" + a.instID.String() + "/repos/" + strconv.FormatInt(a.repo.ID, 10) + "/config"
+	var got struct {
+		Found    bool
+		Errors   []string
+		Services []struct{ Name, Type string }
+	}
+	a.admin.mustDo(t, 200, "GET", base, nil).JSON(&got)
+	if !got.Found || len(got.Errors) != 0 || len(got.Services) == 0 || got.Services[0].Name == "" || got.Services[0].Type == "" {
+		t.Fatalf("%+v", got)
+	}
+	if r := a.admin.mustDo(t, 200, "GET", base+"?path=nowhere.yaml", nil); !strings.Contains(r.Body, `"found":false`) {
+		t.Fatal(r.Body)
+	}
+	a.admin.mustDo(t, 400, "GET", base+"?path=../secret", nil)
+	a.dev.mustDo(t, 403, "GET", base, nil)
+	a.outsider.mustDo(t, 404, "GET", base, nil)
+}
+
 func TestImportCreatesTheProjectAndResolvesTheBranchHead(t *testing.T) {
 	a := newAPI(t)
 	var imp imported
@@ -294,6 +340,7 @@ func TestARepositoryBelongsToOneProject(t *testing.T) {
 	// A second organization with its own installation that can also see the repository cannot import it.
 	bob := newPerson(t, a.app, "bob")
 	bob.mustDo(t, 201, "POST", "/api/v1/orgs", map[string]string{"slug": "bravo", "name": "Bravo"})
+	a.linkGitHub(bob, 41003)
 	inst2 := a.gh.AddInstallation("bravo-co", "Organization")
 	inst2.Repos = append(inst2.Repos, a.repo.ID)
 	id2 := a.connect("bravo", inst2)
@@ -398,4 +445,16 @@ func TestPushTimelinePaginatesNewestFirst(t *testing.T) {
 	}
 	a.viewer.mustDo(t, 400, "GET", "/api/v1/orgs/acme/projects/"+imp.Project.ID.String()+"/pushes?cursor=!!!", nil)
 	a.viewer.mustDo(t, 400, "GET", "/api/v1/orgs/acme/projects/"+imp.Project.ID.String()+"/pushes?limit=0", nil)
+}
+
+func TestATeamThatRequiresVerifiedCommitsRefusesUnsignedOnes(t *testing.T) {
+	a := newAPI(t)
+	a.owner.mustDo(t, 200, "PATCH", "/api/v1/orgs/acme/security", map[string]any{"require_verified_commits": true})
+	a.gh.SetUnsigned(true)
+	var imp imported
+	a.admin.mustDo(t, 201, "POST", "/api/v1/orgs/acme/projects", a.importBody()).JSON(&imp)
+	items := a.waitPushes(imp.Project.ID, 1)
+	if items[0]["status"] != "failed" || !strings.Contains(fmt.Sprint(items[0]["error"], items[0]["note"]), "verified signature") {
+		t.Fatalf("%v", items[0])
+	}
 }

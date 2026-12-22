@@ -258,10 +258,10 @@ describe("mock protection", () => {
   });
 
   it("a project follows the team until it says otherwise", async () => {
-    expect(await json(await mockFetch("GET", `${O}/projects/p-1/protection`))).toEqual({ mode: "inherit", password_set: false });
+    expect(await json(await mockFetch("GET", `${O}/projects/p-1/protection`))).toEqual({ mode: "inherit", password_set: false, bypass_set: false, trusted_ips: [] });
     expect((await mockFetch("PUT", `${O}/projects/p-1/protection`, { mode: "password" })).status).toBe(422);
     const r = await json<ProjectProtection>(await mockFetch("PUT", `${O}/projects/p-1/protection`, { mode: "password", password: "hunter2hunter2" }));
-    expect(r).toEqual({ mode: "password", password_set: true });
+    expect(r).toEqual({ mode: "password", password_set: true, bypass_set: false, trusted_ips: [] });
     expect((await mockFetch("PUT", `${O}/projects/p-1/protection`, { mode: "sometimes" })).status).toBe(422);
     expect((await mockFetch("GET", `${O}/projects/nope/protection`)).status).toBe(404);
     db.planId = "hobby";

@@ -137,7 +137,7 @@ func (q *Queries) DeleteWebVitalsOf(ctx context.Context, arg DeleteWebVitalsOfPa
 }
 
 const listDeletingOrgs = `-- name: ListDeletingOrgs :many
-select id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by, deleting_at, deletion_stopped_at from orgs where deleting_at is not null order by deleting_at limit 20
+select id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by, deleting_at, deletion_stopped_at, require_verified_commits, tokens_revoked_at from orgs where deleting_at is not null order by deleting_at limit 20
 `
 
 func (q *Queries) ListDeletingOrgs(ctx context.Context) ([]Org, error) {
@@ -161,6 +161,8 @@ func (q *Queries) ListDeletingOrgs(ctx context.Context) ([]Org, error) {
 			&i.SuspendedBy,
 			&i.DeletingAt,
 			&i.DeletionStoppedAt,
+			&i.RequireVerifiedCommits,
+			&i.TokensRevokedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -173,7 +175,7 @@ func (q *Queries) ListDeletingOrgs(ctx context.Context) ([]Org, error) {
 }
 
 const listDeletingProjects = `-- name: ListDeletingProjects :many
-select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at from projects where deleting_at is not null order by deleting_at limit 20
+select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at, display_name, commit_checks from projects where deleting_at is not null order by deleting_at limit 20
 `
 
 func (q *Queries) ListDeletingProjects(ctx context.Context) ([]Project, error) {
@@ -198,6 +200,8 @@ func (q *Queries) ListDeletingProjects(ctx context.Context) ([]Project, error) {
 			&i.ArchivedAt,
 			&i.DeletingAt,
 			&i.DeletionStoppedAt,
+			&i.DisplayName,
+			&i.CommitChecks,
 		); err != nil {
 			return nil, err
 		}
@@ -282,7 +286,7 @@ func (q *Queries) ListProjectServiceEnvIDs(ctx context.Context, projectID uuid.U
 }
 
 const markOrgDeleting = `-- name: MarkOrgDeleting :one
-update orgs set deleting_at = now() where id = $1 and deleting_at is null returning id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by, deleting_at, deletion_stopped_at
+update orgs set deleting_at = now() where id = $1 and deleting_at is null returning id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by, deleting_at, deletion_stopped_at, require_verified_commits, tokens_revoked_at
 `
 
 func (q *Queries) MarkOrgDeleting(ctx context.Context, id uuid.UUID) (Org, error) {
@@ -300,6 +304,8 @@ func (q *Queries) MarkOrgDeleting(ctx context.Context, id uuid.UUID) (Org, error
 		&i.SuspendedBy,
 		&i.DeletingAt,
 		&i.DeletionStoppedAt,
+		&i.RequireVerifiedCommits,
+		&i.TokensRevokedAt,
 	)
 	return i, err
 }
@@ -314,7 +320,7 @@ func (q *Queries) MarkOrgProjectsDeleting(ctx context.Context, orgID uuid.UUID) 
 }
 
 const markOrgStopped = `-- name: MarkOrgStopped :one
-update orgs set deletion_stopped_at = now() where id = $1 and deletion_stopped_at is null returning id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by, deleting_at, deletion_stopped_at
+update orgs set deletion_stopped_at = now() where id = $1 and deletion_stopped_at is null returning id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by, deleting_at, deletion_stopped_at, require_verified_commits, tokens_revoked_at
 `
 
 func (q *Queries) MarkOrgStopped(ctx context.Context, id uuid.UUID) (Org, error) {
@@ -332,6 +338,8 @@ func (q *Queries) MarkOrgStopped(ctx context.Context, id uuid.UUID) (Org, error)
 		&i.SuspendedBy,
 		&i.DeletingAt,
 		&i.DeletionStoppedAt,
+		&i.RequireVerifiedCommits,
+		&i.TokensRevokedAt,
 	)
 	return i, err
 }
@@ -339,7 +347,7 @@ func (q *Queries) MarkOrgStopped(ctx context.Context, id uuid.UUID) (Org, error)
 const markProjectDeleting = `-- name: MarkProjectDeleting :one
 update projects set deleting_at = now(), archived_at = coalesce(archived_at, now())
 where org_id = $1 and id = $2 and deleting_at is null
-returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at
+returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at, display_name, commit_checks
 `
 
 type MarkProjectDeletingParams struct {
@@ -364,12 +372,14 @@ func (q *Queries) MarkProjectDeleting(ctx context.Context, arg MarkProjectDeleti
 		&i.ArchivedAt,
 		&i.DeletingAt,
 		&i.DeletionStoppedAt,
+		&i.DisplayName,
+		&i.CommitChecks,
 	)
 	return i, err
 }
 
 const markProjectStopped = `-- name: MarkProjectStopped :one
-update projects set deletion_stopped_at = now() where id = $1 and deletion_stopped_at is null returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at
+update projects set deletion_stopped_at = now() where id = $1 and deletion_stopped_at is null returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at, display_name, commit_checks
 `
 
 // The first caller stops the project's services; later ones see no row.
@@ -389,6 +399,8 @@ func (q *Queries) MarkProjectStopped(ctx context.Context, id uuid.UUID) (Project
 		&i.ArchivedAt,
 		&i.DeletingAt,
 		&i.DeletionStoppedAt,
+		&i.DisplayName,
+		&i.CommitChecks,
 	)
 	return i, err
 }

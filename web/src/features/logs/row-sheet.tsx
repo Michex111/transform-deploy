@@ -1,9 +1,9 @@
-import { format } from "date-fns";
+import { isoDay, logTime } from "@/lib/format";
+import { copyToast } from "@/lib/copy";
 import { KV } from "@/components/app/kv";
 import { NavLink } from "@/components/app/nav-link";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
-import { toast } from "@/components/ui/toaster";
 import type { LogLevel } from "@/components/app/log-viewer";
 
 export interface LogRowData {
@@ -16,10 +16,7 @@ export interface LogRowData {
   level: LogLevel;
 }
 
-const copy = (text: string, what: string) => {
-  void navigator.clipboard?.writeText(text);
-  toast.success(`${what} copied`);
-};
+const copy = (text: string, what: string) => void copyToast(text, `${what} copied`);
 
 /** One log line in full: when it was written (local and UTC), where from, and the whole message. */
 export function LogRowSheet({ row, deployment, onClose }: { row: LogRowData; deployment?: { id: string; href: string }; onClose: () => void }) {
@@ -41,7 +38,7 @@ export function LogRowSheet({ row, deployment, onClose }: { row: LogRowData; dep
       }
     >
       <div className="grid grid-cols-2 gap-x-6 gap-y-5 pb-5">
-        <KV label="Time (local)"><span className="font-mono text-[13px]">{valid ? format(d, "yyyy-MM-dd HH:mm:ss.SSS") : "—"}</span></KV>
+        <KV label="Time (local)"><span className="font-mono text-[13px]">{valid ? `${isoDay(d)} ${logTime(d.toISOString())}` : "—"}</span></KV>
         <KV label="Time (UTC)"><span className="font-mono text-[13px]">{valid ? d.toISOString().replace("T", " ").replace("Z", "") : "—"}</span></KV>
         <KV label="Stream">{row.stream ?? "stdout"}</KV>
         <KV label="Level"><span className="capitalize">{row.level}</span></KV>

@@ -152,7 +152,10 @@ function seed() {
     { id: "medium", name: "Medium", cpu: 1, memory_bytes: 2 ** 30 },
     { id: "large", name: "Large", cpu: 2, memory_bytes: 4 * 2 ** 30 },
   ];
-  const envVar = (key: string, secret: boolean, value: string | null, minAgo: number) => ({ key, secret, value, updated_at: ago(minAgo) });
+  const envVar = (key: string, secret: boolean, value: string | null, minAgo: number) => ({ key, secret, value, updated_at: ago(minAgo), updated_by: "Ada Lovelace" });
+  const sharedEnv = [{ key: "SENTRY_DSN", secret: false, value: "https://public@sentry.example/1", projects: ["p-1"], updated_at: ago(60 * 24 * 7), updated_by: "Grace Hopper" }];
+  // What secrets were set to, so that environments can be compared as the server does it.
+  const secretValues: Record<string, string> = { "se-1:DATABASE_URL": "postgres://prod", "se-3:DATABASE_URL": "postgres://prod", "se-1:STRIPE_SECRET_KEY": "sk-live" };
   const env: Record<string, EnvState> = {
     "se-1": { version: 4, deployed_version: 4, vars: [envVar("DATABASE_URL", true, null, 60 * 24 * 30), envVar("STRIPE_SECRET_KEY", true, null, 60 * 24 * 12), envVar("LOG_LEVEL", false, "info", 60 * 24 * 3), envVar("PORT", false, "8000", 60 * 24 * 40)] },
     "se-2": { version: 1, deployed_version: 1, vars: [envVar("PUBLIC_API_URL", false, "https://api.storefront.acme.app", 60 * 24 * 40)] },
@@ -189,7 +192,16 @@ function seed() {
     "se-3": [{ at: ago(60 * 14), ms: 44 }, { at: ago(60 * 2), ms: 36 }],
   };
   const account = seedAccount(ago, (m) => new Date(Date.now() + m * 60_000).toISOString());
-  return { account, wakes, blob, sandbox, firewall: {} as Record<string, FwStore>, cdn: {} as Record<string, CdnStore>, web: {} as Record<string, WebStore>, notebooks, alerts, nextObsId: 100, org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
+  const security = {
+    verified: false,
+    revokedAt: null as string | null,
+    tokens: [
+      { id: "tok-1", name: "ci", owner: "Ada Lovelace", hint: "a1b2", scoped: true, created_at: ago(60 * 24 * 20), last_used_at: ago(30), expires_at: null },
+      { id: "tok-2", name: "laptop", owner: "Grace Hopper", hint: "9f3c", scoped: false, created_at: ago(60 * 24 * 40), last_used_at: null, expires_at: null },
+    ],
+  };
+  const logDrains: import("../types").LogDrain[] = [];
+  return { security, logDrains, protectionExtra: {} as Record<string, { trusted_ips: string[]; bypass: boolean }>, sharedEnv, secretValues, account, wakes, blob, sandbox, firewall: {} as Record<string, FwStore>, cdn: {} as Record<string, CdnStore>, web: {} as Record<string, WebStore>, notebooks, alerts, nextObsId: 100, org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
 }
 
 export type Db = ReturnType<typeof seed>;

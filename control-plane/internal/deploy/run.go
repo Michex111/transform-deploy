@@ -613,10 +613,27 @@ func (d *Deployer) loadVars(ctx context.Context, org, serviceEnv uuid.UUID) ([]V
 		return nil, err
 	}
 	out := make([]Var, 0, len(rows))
+	own := map[string]bool{}
 	for _, r := range rows {
 		v, err := d.Vault.Open(ctx, org, serviceEnv, r.Key, r.ValueEnc)
 		if err != nil {
 			return nil, fmt.Errorf("variable %s: %w", r.Key, err)
+		}
+		own[r.Key] = true
+		out = append(out, Var{Key: r.Key, Value: string(v), Secret: r.IsSecret})
+	}
+	// The team's shared variables linked to this project; the service's own win over them.
+	shared, err := d.Store.ListSharedEnvVarsForServiceEnv(ctx, db.ListSharedEnvVarsForServiceEnvParams{OrgID: org, ID: serviceEnv})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range shared {
+		if own[r.Key] {
+			continue
+		}
+		v, err := d.Vault.Open(ctx, org, uuid.Nil, r.Key, r.ValueEnc)
+		if err != nil {
+			return nil, fmt.Errorf("shared variable %s: %w", r.Key, err)
 		}
 		out = append(out, Var{Key: r.Key, Value: string(v), Secret: r.IsSecret})
 	}

@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useParams } from "@tanstack/react-router";
 import { Plus, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -92,6 +93,7 @@ export function CdnRouteEditor() {
   const q = useRoutes(cdn.org, cdn.se);
   const existing = rid && rid !== "new" ? q.data?.items.find((x) => x.id === rid) : undefined;
   if (rid && rid !== "new") {
+    if (q.isLoadingError) return <div className="mx-auto max-w-3xl p-6"><LoadErrorCard query={q} what="this rule" /></div>;
     if (q.isLoading) return <div className="mx-auto max-w-3xl p-6"><Skeleton className="h-64" /></div>;
     if (!existing) return <div className="mx-auto max-w-3xl p-6"><NavLink href={`${cdn.base}/routing`} className="text-muted hover:text-fg">← All Routes</NavLink><p className="mt-4">That routing rule does not exist.</p></div>;
   }

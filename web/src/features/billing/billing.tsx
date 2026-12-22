@@ -1,3 +1,6 @@
+import { paths } from "@/lib/paths";
+import { NavLink } from "@/components/app/nav-link";
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useSearch } from "@tanstack/react-router";
 import { CreditCard } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -45,6 +48,7 @@ function BillingBody({ org, owner }: { org: string; owner: boolean }) {
     }
   }, [search.checkout, b]);
 
+  if (q.isLoadingError) return <LoadErrorCard query={q} what="billing" />;
   if (!b) return <Skeleton className="h-64" />;
   const help = owner ? undefined : "Only an owner can change billing.";
   const rank = (id: string) => plans?.find((p) => p.id === id)?.rank ?? 0;
@@ -56,7 +60,13 @@ function BillingBody({ org, owner }: { org: string; owner: boolean }) {
   return (
     <>
       <FormCard title="Current plan" description={b.price_cents === 0 ? "Free, with no card needed." : `${money(b.price_cents)} per month${b.interval === "year" ? ", paid yearly" : ""}.`} help={b.renews_at ? `Renews ${when(b.renews_at)}.` : "Nothing renews."}>
-        <div className="flex items-center gap-3"><span className="text-2xl font-semibold tracking-[var(--tracking-title)]">{b.plan_name}</span><Pill solid>Current plan</Pill></div>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-2xl font-semibold tracking-[var(--tracking-title)]">{b.plan_name}</span><Pill solid>Current plan</Pill>
+          <span className="ml-auto flex gap-2">
+            <Button variant="secondary" size="sm" asChild><NavLink href={paths.teamSettings(org, "invoices")}>Invoices</NavLink></Button>
+            <Button variant="secondary" size="sm" asChild><NavLink href={paths.usage(org)}>Usage</NavLink></Button>
+          </span>
+        </div>
       </FormCard>
 
       <section aria-labelledby="change-plan">

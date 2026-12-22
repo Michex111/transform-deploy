@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { clockTime } from "@/lib/format";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 
@@ -44,7 +44,7 @@ export function LogHistogram({ times, errors, buckets = 80, onSelect }: { times:
     return () => window.removeEventListener("pointerup", up);
   });
 
-  const label = (i: number) => `${bins[i]!.n} ${bins[i]!.n === 1 ? "line" : "lines"} · ${format(new Date(startOf(i)), "HH:mm:ss")}`;
+  const label = (i: number) => `${bins[i]!.n} ${bins[i]!.n === 1 ? "line" : "lines"} · ${clockTime(new Date(startOf(i)))}`;
 
   return (
     <div className="px-4 pb-1 pt-3">
@@ -66,7 +66,7 @@ export function LogHistogram({ times, errors, buckets = 80, onSelect }: { times:
       </div>
       <div aria-hidden className="mt-1 flex justify-between font-mono text-xs text-faint">
         {[0, 1, 2, 3].map((i) => (
-          <span key={i}>{times.length ? format(new Date(from + ((to - from) * i) / 3), "HH:mm:ss") : ""}</span>
+          <span key={i}>{times.length ? clockTime(new Date(from + ((to - from) * i) / 3)) : ""}</span>
         ))}
       </div>
       <div aria-live="polite" className="h-4 text-center font-mono text-xs text-muted">{over !== null && bins[over] ? label(over) : onSelect && bins.length ? "Drag across the bars to pick a time range" : ""}</div>

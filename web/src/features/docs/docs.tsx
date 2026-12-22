@@ -1,9 +1,11 @@
 import { Link, Outlet, useParams, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, FileText, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Copy, FileCode, FileText, Search } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { Button } from "@/components/ui/button";
 import { CommandMenu } from "@/components/ui/command";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/cn";
+import { copyText } from "@/lib/copy";
 import { Container } from "@/features/marketing/layout";
 import { usePageMeta } from "@/features/marketing/motion";
 import { NotFoundPage } from "@/features/platform/error-pages";
@@ -117,6 +119,28 @@ function useDocLinks() {
   };
 }
 
+/** Take the page elsewhere: its Markdown on the clipboard, or as a file of its own to read or link to. */
+function PageActions({ slug }: { slug: string }) {
+  const href = `/docs/${slug}.md`;
+  const [state, setState] = useState<"copied" | "failed">();
+  const copy = async () => {
+    const page = docBySlug(slug)!;
+    setState((await copyText([`# ${page.title}`, page.description, page.body.trim()].filter(Boolean).join("\n\n"))) ? "copied" : "failed");
+    setTimeout(() => setState(undefined), 2000);
+  };
+  return (
+    <span className="flex gap-1">
+      <Button variant="secondary" size="sm" onClick={() => void copy()}>
+        {state === "copied" ? <Check className="size-3.5" strokeWidth={1.5} /> : <Copy className="size-3.5" strokeWidth={1.5} />}
+        <span aria-live="polite">{state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy" : "Copy page"}</span>
+      </Button>
+      <Button variant="secondary" size="sm" asChild>
+        <a href={href} target="_blank" rel="noreferrer"><FileCode className="size-3.5" strokeWidth={1.5} />View Markdown</a>
+      </Button>
+    </span>
+  );
+}
+
 export function DocPageView() {
   const { _splat } = useParams({ strict: false }) as { _splat?: string };
   const slug = _splat?.split("/")[0] ?? "";
@@ -137,7 +161,10 @@ export function DocPageView() {
   return (
     <div className="flex gap-10">
       <article className="min-w-0 max-w-[768px] flex-1" onClick={onClick}>
-        <div className="mb-2 text-sm text-muted">{group}</div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+          <span>{group}</span>
+          <PageActions slug={slug} />
+        </div>
         <div className="td-prose">
           <h1>{page.title}</h1>
           {page.description && <p className="text-lg text-muted">{page.description}</p>}
@@ -155,7 +182,7 @@ export function DocPageView() {
         <aside className="sticky top-24 hidden h-fit w-56 shrink-0 xl:block" aria-label="On this page">
           <div className="mb-3 text-xs font-medium text-faint">On this page</div>
           <ul className="space-y-2 text-sm">
-            {rendered.toc.map((t) => <li key={t.id} className={t.depth === 3 ? "pl-3" : ""}><a href={`#${t.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(t.id)?.scrollIntoView({ behavior: "smooth" }); }} className="text-muted transition-colors duration-150 hover:text-fg">{t.text}</a></li>)}
+            {rendered.toc.map((t) => <li key={t.id} className={t.depth === 3 ? "pl-3" : ""}><a href={`#${t.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(t.id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }} className="text-muted transition-colors duration-150 hover:text-fg">{t.text}</a></li>)}
           </ul>
         </aside>
       )}

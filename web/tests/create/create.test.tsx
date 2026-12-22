@@ -21,10 +21,10 @@ describe("Create New menu", () => {
   };
 
   it("offers everything to admins and owners", async () => {
-    expect(await items("admin")).toEqual(["Project", "Deployment", "Domain", "Environment Variable", "Team Member"]);
+    expect(await items("admin")).toEqual(["Project", "Deployment", "Domain", "Environment Variable", "Sandbox", "Store", "Team Member"]);
   });
   it("offers only deployments and variables to developers", async () => {
-    expect(await items("developer")).toEqual(["Deployment", "Environment Variable"]);
+    expect(await items("developer")).toEqual(["Deployment", "Environment Variable", "Sandbox", "Store"]);
   });
   it("is hidden from viewers", async () => {
     expect(await items("viewer")).toBeNull();

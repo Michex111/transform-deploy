@@ -187,6 +187,31 @@ func (q *Queries) DeletePortAllocation(ctx context.Context, arg DeletePortAlloca
 	return err
 }
 
+const deleteSharedEnvVar = `-- name: DeleteSharedEnvVar :one
+delete from shared_env_vars where org_id = $1 and key = $2 returning id, org_id, key, value_enc, is_secret, projects, updated_by, updated_at
+`
+
+type DeleteSharedEnvVarParams struct {
+	OrgID uuid.UUID
+	Key   string
+}
+
+func (q *Queries) DeleteSharedEnvVar(ctx context.Context, arg DeleteSharedEnvVarParams) (SharedEnvVar, error) {
+	row := q.db.QueryRow(ctx, deleteSharedEnvVar, arg.OrgID, arg.Key)
+	var i SharedEnvVar
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.Key,
+		&i.ValueEnc,
+		&i.IsSecret,
+		&i.Projects,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const finishDeployment = `-- name: FinishDeployment :one
 update deployments
 set status = $2, error = $3, finished_at = now()
@@ -606,6 +631,31 @@ func (q *Queries) GetServiceEnvForOrg(ctx context.Context, arg GetServiceEnvForO
 		&i.DeletedAt,
 		&i.DeployedInstances,
 		&i.SleptAt,
+	)
+	return i, err
+}
+
+const getSharedEnvVar = `-- name: GetSharedEnvVar :one
+select id, org_id, key, value_enc, is_secret, projects, updated_by, updated_at from shared_env_vars where org_id = $1 and key = $2 for update
+`
+
+type GetSharedEnvVarParams struct {
+	OrgID uuid.UUID
+	Key   string
+}
+
+func (q *Queries) GetSharedEnvVar(ctx context.Context, arg GetSharedEnvVarParams) (SharedEnvVar, error) {
+	row := q.db.QueryRow(ctx, getSharedEnvVar, arg.OrgID, arg.Key)
+	var i SharedEnvVar
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.Key,
+		&i.ValueEnc,
+		&i.IsSecret,
+		&i.Projects,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -1102,8 +1152,43 @@ func (q *Queries) ListDeploymentTargets(ctx context.Context, deploymentID uuid.U
 	return items, nil
 }
 
+const listEnvVarAuthors = `-- name: ListEnvVarAuthors :many
+select v.key, coalesce(nullif(u.display_name, ''), u.username)::text as display_name from env_vars v join users u on u.id = v.updated_by
+where v.org_id = $1 and v.service_env_id = $2
+`
+
+type ListEnvVarAuthorsParams struct {
+	OrgID        uuid.UUID
+	ServiceEnvID uuid.UUID
+}
+
+type ListEnvVarAuthorsRow struct {
+	Key         string
+	DisplayName string
+}
+
+func (q *Queries) ListEnvVarAuthors(ctx context.Context, arg ListEnvVarAuthorsParams) ([]ListEnvVarAuthorsRow, error) {
+	rows, err := q.db.Query(ctx, listEnvVarAuthors, arg.OrgID, arg.ServiceEnvID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEnvVarAuthorsRow{}
+	for rows.Next() {
+		var i ListEnvVarAuthorsRow
+		if err := rows.Scan(&i.Key, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEnvVars = `-- name: ListEnvVars :many
-select id, org_id, service_env_id, key, value_enc, is_secret, version, created_at, updated_at from env_vars where org_id = $1 and service_env_id = $2 order by key
+select id, org_id, service_env_id, key, value_enc, is_secret, version, created_at, updated_at, updated_by from env_vars where org_id = $1 and service_env_id = $2 order by key
 `
 
 type ListEnvVarsParams struct {
@@ -1130,6 +1215,7 @@ func (q *Queries) ListEnvVars(ctx context.Context, arg ListEnvVarsParams) ([]Env
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.UpdatedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -1272,6 +1358,37 @@ func (q *Queries) ListServiceEnvDeployments(ctx context.Context, arg ListService
 	return items, nil
 }
 
+const listServiceEnvIDsOfProjects = `-- name: ListServiceEnvIDsOfProjects :many
+select id from service_envs
+where org_id = $1 and project_id = any ($2::uuid[]) and deleted_at is null
+order by id
+`
+
+type ListServiceEnvIDsOfProjectsParams struct {
+	OrgID    uuid.UUID
+	Projects []uuid.UUID
+}
+
+func (q *Queries) ListServiceEnvIDsOfProjects(ctx context.Context, arg ListServiceEnvIDsOfProjectsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listServiceEnvIDsOfProjects, arg.OrgID, arg.Projects)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listServiceEnvViews = `-- name: ListServiceEnvViews :many
 select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, se.suspended_at, se.deleted_at, se.deployed_instances, se.slept_at, s.name as service_name, s.type as service_type, s.status as service_status,
        e.name as environment_name, h.name as host_name, t.port as host_port
@@ -1359,6 +1476,94 @@ func (q *Queries) ListServiceEnvViews(ctx context.Context, arg ListServiceEnvVie
 			&i.EnvironmentName,
 			&i.HostName,
 			&i.HostPort,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSharedEnvVars = `-- name: ListSharedEnvVars :many
+select s.id, s.org_id, s.key, s.value_enc, s.is_secret, s.projects, s.updated_by, s.updated_at, coalesce(nullif(u.display_name, ''), u.username, '')::text as author from shared_env_vars s
+left join users u on u.id = s.updated_by
+where s.org_id = $1 order by s.key
+`
+
+type ListSharedEnvVarsRow struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	Key       string
+	ValueEnc  []byte
+	IsSecret  bool
+	Projects  []uuid.UUID
+	UpdatedBy uuid.NullUUID
+	UpdatedAt time.Time
+	Author    string
+}
+
+func (q *Queries) ListSharedEnvVars(ctx context.Context, orgID uuid.UUID) ([]ListSharedEnvVarsRow, error) {
+	rows, err := q.db.Query(ctx, listSharedEnvVars, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSharedEnvVarsRow{}
+	for rows.Next() {
+		var i ListSharedEnvVarsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.Key,
+			&i.ValueEnc,
+			&i.IsSecret,
+			&i.Projects,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+			&i.Author,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSharedEnvVarsForServiceEnv = `-- name: ListSharedEnvVarsForServiceEnv :many
+select s.id, s.org_id, s.key, s.value_enc, s.is_secret, s.projects, s.updated_by, s.updated_at from shared_env_vars s
+join service_envs se on se.org_id = s.org_id and se.project_id = any (s.projects)
+where s.org_id = $1 and se.id = $2 order by s.key
+`
+
+type ListSharedEnvVarsForServiceEnvParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+func (q *Queries) ListSharedEnvVarsForServiceEnv(ctx context.Context, arg ListSharedEnvVarsForServiceEnvParams) ([]SharedEnvVar, error) {
+	rows, err := q.db.Query(ctx, listSharedEnvVarsForServiceEnv, arg.OrgID, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SharedEnvVar{}
+	for rows.Next() {
+		var i SharedEnvVar
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.Key,
+			&i.ValueEnc,
+			&i.IsSecret,
+			&i.Projects,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1757,10 +1962,10 @@ func (q *Queries) UpdateHostSettings(ctx context.Context, arg UpdateHostSettings
 }
 
 const upsertEnvVar = `-- name: UpsertEnvVar :exec
-insert into env_vars (org_id, service_env_id, key, value_enc, is_secret)
-values ($1, $2, $3, $4, $5)
+insert into env_vars (org_id, service_env_id, key, value_enc, is_secret, updated_by)
+values ($1, $2, $3, $4, $5, $6)
 on conflict (service_env_id, key) do update
-    set value_enc = excluded.value_enc, is_secret = excluded.is_secret,
+    set value_enc = excluded.value_enc, is_secret = excluded.is_secret, updated_by = excluded.updated_by,
         version = env_vars.version + 1, updated_at = now()
 `
 
@@ -1770,6 +1975,7 @@ type UpsertEnvVarParams struct {
 	Key          string
 	ValueEnc     []byte
 	IsSecret     bool
+	UpdatedBy    uuid.NullUUID
 }
 
 func (q *Queries) UpsertEnvVar(ctx context.Context, arg UpsertEnvVarParams) error {
@@ -1779,6 +1985,48 @@ func (q *Queries) UpsertEnvVar(ctx context.Context, arg UpsertEnvVarParams) erro
 		arg.Key,
 		arg.ValueEnc,
 		arg.IsSecret,
+		arg.UpdatedBy,
 	)
 	return err
+}
+
+const upsertSharedEnvVar = `-- name: UpsertSharedEnvVar :one
+insert into shared_env_vars (org_id, key, value_enc, is_secret, projects, updated_by)
+values ($1, $2, $3, $4, $5, $6)
+on conflict (org_id, key) do update
+    set value_enc = excluded.value_enc, is_secret = excluded.is_secret, projects = excluded.projects,
+        updated_by = excluded.updated_by, updated_at = now()
+returning id, org_id, key, value_enc, is_secret, projects, updated_by, updated_at
+`
+
+type UpsertSharedEnvVarParams struct {
+	OrgID     uuid.UUID
+	Key       string
+	ValueEnc  []byte
+	IsSecret  bool
+	Projects  []uuid.UUID
+	UpdatedBy uuid.NullUUID
+}
+
+func (q *Queries) UpsertSharedEnvVar(ctx context.Context, arg UpsertSharedEnvVarParams) (SharedEnvVar, error) {
+	row := q.db.QueryRow(ctx, upsertSharedEnvVar,
+		arg.OrgID,
+		arg.Key,
+		arg.ValueEnc,
+		arg.IsSecret,
+		arg.Projects,
+		arg.UpdatedBy,
+	)
+	var i SharedEnvVar
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.Key,
+		&i.ValueEnc,
+		&i.IsSecret,
+		&i.Projects,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

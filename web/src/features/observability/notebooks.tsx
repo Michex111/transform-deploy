@@ -1,13 +1,16 @@
+import { toastError } from "@/lib/toast-error";
+import { ApiError } from "@/api/client";
+import { LoadError, LoadErrorCard } from "@/components/app/load-error";
 import { useParams, useRouter } from "@tanstack/react-router";
 import { BookOpen, ChevronLeft, MoreHorizontal, Plus } from "lucide-react";
-import { Dialog } from "radix-ui";
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { useNotebook, useNotebookMutations, useNotebooks, useObsQuery } from "@/api/observability";
 import { EmptyState } from "@/components/app/empty-state";
 import { NavLink } from "@/components/app/nav-link";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/dialog";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm";
 import { DataTable } from "@/components/ui/data-table";
@@ -25,23 +28,25 @@ const base = (org: string, projectId?: string, se?: string) => (projectId && se 
 function NameDialog({ open, onOpenChange, title, initial = "", action, onSubmit }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; initial?: string; action: string; onSubmit: (name: string) => void | Promise<unknown> }) {
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) setName(initial); }, [open, initial]);
+  const formId = useId();
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => { if (o) setName(initial); onOpenChange(o); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="td-dialog fixed left-1/2 top-[22vh] z-50 w-[min(440px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-6 shadow-popover outline-none">
-          <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">{title}</Dialog.Title>
-          <Dialog.Description className="sr-only">Give the notebook a name.</Dialog.Description>
-          <form className="mt-4" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await onSubmit(name.trim()); onOpenChange(false); } finally { setBusy(false); } }}>
-            <Input aria-label="Notebook name" autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={64} />
-            <div className="mt-4 flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
-              <Button type="submit" variant="primary" disabled={!name.trim() || busy}>{action}</Button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      className="w-[min(440px,calc(100vw-32px))]"
+      footer={
+        <>
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button type="submit" form={formId} variant="primary" disabled={!name.trim() || busy}>{action}</Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await onSubmit(name.trim()); onOpenChange(false); } catch { /* the failed mutation has already said why */ } finally { setBusy(false); } }}>
+        <Input aria-label="Notebook name" autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={64} />
+      </form>
+    </Modal>
   );
 }
 
@@ -61,14 +66,14 @@ export function NotebooksPage() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Notebooks" description="Store queries and share them with your team members." actions={create} />
-      {!q.isLoading && items.length === 0 ? (
+      {!q.isLoading && !q.isLoadingError && items.length === 0 ? (
         <div className="rounded-md bg-surface shadow-card">
           <EmptyState icon={<BookOpen strokeWidth={1.5} />} title="Observability Notebooks" action={create}>
             {none ? "Notebooks are part of Observability Plus." : "Store queries and share them with your team members."}
           </EmptyState>
         </div>
       ) : (
-        <DataTable
+        <DataTable query={q} what="notebooks"
           rows={items}
           getKey={(n) => n.id}
           loading={q.isLoading}
@@ -95,7 +100,7 @@ export function NotebooksPage() {
         />
       )}
       <NameDialog open={creating} onOpenChange={setCreating} title="New Notebook" action="Create" onSubmit={async (name) => { const n = await m.create.mutateAsync({ name }).catch((e: Error) => { toast.error(e.message); throw e; }); void router.history.push(`${base(s.org, s.projectId, s.se)}/${n.id}`); }} />
-      <NameDialog open={!!renaming} onOpenChange={(o) => !o && setRenaming(undefined)} title="Rename Notebook" initial={renaming?.name} action="Save" onSubmit={(name) => m.update.mutateAsync({ id: renaming!.id, name })} />
+      <NameDialog open={!!renaming} onOpenChange={(o) => !o && setRenaming(undefined)} title="Rename Notebook" initial={renaming?.name} action="Save" onSubmit={(name) => m.update.mutateAsync({ id: renaming!.id, name }).catch((e: unknown) => { toastError(e); throw e; })} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(undefined)} title="Delete notebook?" description={`“${deleting?.name}” and its queries will be deleted. This cannot be undone.`} confirmLabel="Delete" tone="danger" onConfirm={() => m.remove.mutateAsync(deleting!.id)} />
     </div>
   );
@@ -125,11 +130,11 @@ function Cell({ nb, i }: { nb: Notebook; i: number }) {
           <MenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${c.title}`}><MoreHorizontal strokeWidth={1.5} /></Button></MenuTrigger>
           <MenuContent>
             <MenuItem onSelect={open}>Open in Query</MenuItem>
-            <MenuItem className="text-red" onSelect={() => m.update.mutate({ id: nb.id, cells: nb.cells.filter((_, j) => j !== i) })}>Remove from notebook</MenuItem>
+            <MenuItem className="text-red" onSelect={() => m.update.mutate({ id: nb.id, cells: nb.cells.filter((_, j) => j !== i) }, { onError: toastError })}>Remove from notebook</MenuItem>
           </MenuContent>
         </Menu>
       </CardHeader>
-      <div className="p-4 pt-0"><QueryResultView r={q.data} view="line" loading={q.isLoading} unitMetric={c.query.metric} /></div>
+      <div className="p-4 pt-0">{q.isLoadingError ? <LoadError query={q} what="this query" /> : <QueryResultView r={q.data} view="line" loading={q.isLoading} unitMetric={c.query.metric} />}</div>
     </Card>
   );
 }
@@ -146,7 +151,9 @@ export function NotebookPage() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <NavLink href={base(s.org, s.projectId, s.se)} className="mb-3 inline-flex items-center gap-1 text-muted hover:text-fg"><ChevronLeft className="size-4" strokeWidth={1.5} /> Notebooks</NavLink>
-      {q.isError ? (
+      {q.isLoadingError && !(q.error instanceof ApiError && q.error.status === 404) ? (
+        <LoadErrorCard query={q} what="this notebook" />
+      ) : q.isError ? (
         <div className="rounded-md bg-surface shadow-card"><EmptyState icon={<BookOpen strokeWidth={1.5} />} title="No such notebook">It may have been deleted.</EmptyState></div>
       ) : (
         <>
@@ -169,7 +176,7 @@ export function NotebookPage() {
           ) : (
             <div className="grid gap-4">{nb?.cells.map((c, i) => <Cell key={c.id} nb={nb} i={i} />)}</div>
           )}
-          {nb && <NameDialog open={renaming} onOpenChange={setRenaming} title="Rename Notebook" initial={nb.name} action="Save" onSubmit={(name) => m.update.mutateAsync({ id: nb.id, name })} />}
+          {nb && <NameDialog open={renaming} onOpenChange={setRenaming} title="Rename Notebook" initial={nb.name} action="Save" onSubmit={(name) => m.update.mutateAsync({ id: nb.id, name }).catch((e: unknown) => { toastError(e); throw e; })} />}
           {nb && <ConfirmDialog open={deleting} onOpenChange={setDeleting} title="Delete notebook?" description={`“${nb.name}” and its queries will be deleted. This cannot be undone.`} confirmLabel="Delete" tone="danger" onConfirm={async () => { await m.remove.mutateAsync(nb.id); void router.history.push(base(s.org, s.projectId, s.se)); }} />}
         </>
       )}

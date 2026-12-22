@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { Download, Receipt } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useBilling, useInvoices, useSetSpend, useSpend } from "@/api/billing";
@@ -35,6 +36,7 @@ function SpendBody({ org, owner }: { org: string; owner: boolean }) {
     setAlerts(s.alerts);
     setPause(s.pause_at_limit);
   }, [s]);
+  if (q.isLoadingError) return <LoadErrorCard query={q} what="spend settings" />;
   if (!s || !billing) return <Skeleton className="h-64" />;
   const cents = limited ? Math.round(Number(dollars) * 100) : null;
   const bad = limited && (!Number.isFinite(cents) || cents! < 100) ? "The limit is at least $1." : undefined;
@@ -73,7 +75,7 @@ const STATUS = { paid: "Paid", open: "Open", void: "Void" } as const;
 function InvoicesBody({ org }: { org: string }) {
   const q = useInvoices(org);
   return (
-    <DataTable
+    <DataTable query={q} what="invoices"
       rows={q.data ?? []}
       getKey={(i) => i.id}
       loading={q.isLoading}

@@ -42,9 +42,16 @@ func (p ProtectionSource) Load(ctx context.Context, st *store.Store) (map[uuid.U
 	keys := protection.NewKeys(key)
 	out := make(map[uuid.UUID]any, len(rows))
 	for _, r := range rows {
+		var trusted []netip.Prefix
+		for _, s := range r.TrustedIps {
+			if n, err := protection.ParseTrusted(s); err == nil {
+				trusted = append(trusted, n)
+			}
+		}
 		out[r.ServiceEnvID] = &protection.Policy{
 			Mode: r.Mode, PasswordHash: r.PasswordHash, PasswordTag: protection.Tag([]byte(r.PasswordHash)),
 			Links: r.ShareableLinks, LinkTag: protection.Tag(r.LinkKey), OrgID: r.OrgID, Keys: keys, APIOrigin: p.APIOrigin,
+			BypassHash: r.BypassHash, Trusted: trusted,
 		}
 	}
 	return out, nil
@@ -78,6 +85,10 @@ func (p *ProtectionStage) Serve(x *Exchange) bool {
 		return false
 	}
 	r, host, now := x.R, strings.ToLower(x.Route.Host), p.now()
+	if pol.Trusts(r.Header.Get(protection.BypassHeader), x.Facts.IP) {
+		r.Header.Del(protection.BypassHeader) // the service never sees it
+		return false
+	}
 	switch r.URL.Path {
 	case protection.CallbackPath:
 		p.callback(x, pol, host, now)

@@ -61,7 +61,7 @@ export function AccountOverviewPage() {
       </section>
       <section aria-labelledby="invites">
         <h2 id="invites" className="mb-3 text-xl font-semibold tracking-[-0.4px]">Invitations</h2>
-        <DataTable
+        <DataTable query={invites} what="your invitations"
           rows={invites.data ?? []}
           getKey={(i) => i.id}
           loading={invites.isLoading}
@@ -125,7 +125,7 @@ export function AccountAuthenticationPage() {
     <Frame title="Authentication" description="The ways you can sign in to Transform.">
       <section aria-labelledby="linked">
         <h2 id="linked" className="mb-3 text-xl font-semibold tracking-[-0.4px]">Sign-in methods</h2>
-        <DataTable
+        <DataTable query={q} what="your sign-in methods"
           rows={q.data?.items ?? []}
           getKey={(i) => i.provider}
           loading={q.isLoading}
@@ -193,7 +193,7 @@ export function AccountTokensPage() {
         <p className="text-muted">Send one as <code className="font-mono text-[13px] text-fg">Authorization: Bearer …</code> or run <code className="font-mono text-[13px] text-fg">transform login --token</code>.</p>
         <Button variant="primary" onClick={() => setCreating(true)}>Create Token</Button>
       </div>
-      <DataTable
+      <DataTable query={q} what="your tokens"
         rows={q.data ?? []}
         getKey={(t) => t.id}
         loading={q.isLoading}

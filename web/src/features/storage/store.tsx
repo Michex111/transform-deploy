@@ -1,3 +1,5 @@
+import { isMissing, LoadErrorCard } from "@/components/app/load-error";
+import { copyToast } from "@/lib/copy";
 import { ChevronDown, ChevronRight, Database, Eye, File as FileIcon, FileKey, Folder, FolderPlus, MoreHorizontal, Search, Upload } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -31,6 +33,7 @@ export function StoreShell({ s, children, title }: { s: Storage; children: (st: 
   const regions = useBlobRegions(s.org).data;
   const [env, setEnv] = useState(false);
   const st = q.data;
+  if (q.isLoadingError && !isMissing(q.error)) return <div className="mx-auto max-w-6xl p-6"><LoadErrorCard query={q} what="this store" /></div>;
   if (q.isLoading) return <div className="mx-auto max-w-6xl p-6"><Skeleton className="h-40" /></div>;
   if (!st) return <div className="mx-auto max-w-6xl p-6"><NavLink href={paths.orgArea(s.org, "stores")} className="text-muted hover:text-fg">← All Databases</NavLink><p className="mt-4">That store does not exist.</p></div>;
   return (
@@ -121,7 +124,7 @@ function ManageBlobs({ s, st }: { s: Storage; st: BlobStore }) {
           <span key={i} className="flex items-center gap-1"><span className="text-muted">/</span><button onClick={() => s.set({ prefix: `${parts.slice(0, i + 1).join("/")}/` })} className="rounded px-1 hover:bg-hover">{p}</button></span>
         ))}
       </nav>
-      <DataTable
+      <DataTable query={q} what="blobs"
         rows={rows}
         getKey={(r) => r.key}
         loading={q.isLoading}
@@ -137,7 +140,7 @@ function ManageBlobs({ s, st }: { s: Storage; st: BlobStore }) {
               <Menu>
                 <MenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${r.path.slice(prefix.length)}`}><MoreHorizontal strokeWidth={1.5} /></Button></MenuTrigger>
                 <MenuContent>
-                  {r.obj && <MenuItem onSelect={() => { void navigator.clipboard?.writeText(r.obj!.url); toast.success("URL copied"); }}>Copy URL</MenuItem>}
+                  {r.obj && <MenuItem onSelect={() => void copyToast(r.obj!.url, "URL copied")}>Copy URL</MenuItem>}
                   {r.obj && <MenuItem onSelect={() => download(r.obj!)}>Download</MenuItem>}
                   <MenuItem disabled={!s.canEdit} className="text-red" onSelect={() => setDel({ path: r.path, folder: r.folder })}>Delete</MenuItem>
                 </MenuContent>

@@ -25,10 +25,11 @@ type Route struct {
 	ServiceEnvID uuid.UUID
 	Org, Service string
 	Static       bool
-	Suspended    bool // stopped by a person (or its organization was): answered with 503
-	OrgSuspended bool // the whole organization is suspended
-	SpendPaused  bool // the organization reached its spend limit and asked to be paused
-	Sleeping     bool // idle and paused: the next request wakes it (the Sleep stage holds it meanwhile)
+	Suspended    bool   // stopped by a person (or its organization was): answered with 503
+	OrgSuspended bool   // the whole organization is suspended
+	SpendPaused  bool   // the organization reached its spend limit and asked to be paused
+	Sleeping     bool   // idle and paused: the next request wakes it (the Sleep stage holds it meanwhile)
+	RedirectTo   string // another hostname of the same service this one only redirects to
 	// Sandbox is a port of a running sandbox (<id>-<port>.<sandbox domain>): it has no service environment, so
 	// no platform area's configuration applies and nothing is recorded in the request log.
 	Sandbox    bool
@@ -209,6 +210,9 @@ func (l *Loader) Reload(ctx context.Context) error {
 			Org: r.OrgSlug, Service: r.ServiceName, Static: r.ServiceType == "static", rr: new(atomic.Uint64),
 			OrgRate: int(max(r.OrgRate, 0)), ProjectID: r.ProjectID, Environment: r.EnvironmentName, IsDefault: r.IsDefault,
 			Sleeping: r.Sleeping,
+		}
+		if r.RedirectTo != nil {
+			rt.RedirectTo = *r.RedirectTo
 		}
 		switch {
 		case r.Suspended:

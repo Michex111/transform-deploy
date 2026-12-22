@@ -16,6 +16,9 @@ where org_id = $1
   and (sqlc.narg('project_id')::uuid is null or project_id = sqlc.narg('project_id')::uuid)
   and (sqlc.narg('service_env_id')::uuid is null or service_env_id = sqlc.narg('service_env_id')::uuid)
   and (cardinality(sqlc.arg('kinds')::text[]) = 0 or kind = any (sqlc.arg('kinds')::text[]))
+  and (sqlc.narg('actor_id')::uuid is null or actor_id = sqlc.narg('actor_id')::uuid)
+  and (sqlc.narg('from_time')::timestamptz is null or created_at >= sqlc.narg('from_time')::timestamptz)
+  and (sqlc.narg('to_time')::timestamptz is null or created_at < sqlc.narg('to_time')::timestamptz)
   and (sqlc.arg('before')::bigint = 0 or id < sqlc.arg('before')::bigint)
 order by id desc
 limit sqlc.arg('lim');

@@ -81,7 +81,7 @@ func (q *Queries) GetOrgProtection(ctx context.Context, orgID uuid.UUID) (OrgPro
 }
 
 const getProjectProtection = `-- name: GetProjectProtection :one
-select project_id, org_id, mode, password_hash, updated_at from project_protection where project_id = $1
+select project_id, org_id, mode, password_hash, updated_at, bypass_hash, trusted_ips from project_protection where project_id = $1
 `
 
 func (q *Queries) GetProjectProtection(ctx context.Context, projectID uuid.UUID) (ProjectProtection, error) {
@@ -93,13 +93,16 @@ func (q *Queries) GetProjectProtection(ctx context.Context, projectID uuid.UUID)
 		&i.Mode,
 		&i.PasswordHash,
 		&i.UpdatedAt,
+		&i.BypassHash,
+		&i.TrustedIps,
 	)
 	return i, err
 }
 
 const listProtectionPolicies = `-- name: ListProtectionPolicies :many
 select se.id as service_env_id, se.org_id, eff.mode::text as mode, coalesce(eff.password_hash, '')::text as password_hash,
-       coalesce(op.shareable_links, false) as shareable_links, op.link_key
+       coalesce(op.shareable_links, false) as shareable_links, op.link_key,
+       coalesce(pp.bypass_hash, '')::text as bypass_hash, coalesce(pp.trusted_ips, '{}')::text[] as trusted_ips
 from service_envs se
 left join project_protection pp on pp.project_id = se.project_id
 left join org_protection op on op.org_id = se.org_id
@@ -117,6 +120,8 @@ type ListProtectionPoliciesRow struct {
 	PasswordHash   string
 	ShareableLinks bool
 	LinkKey        []byte
+	BypassHash     string
+	TrustedIps     []string
 }
 
 // What the routers enforce for every service environment whose deployment protection is not off (production is
@@ -137,6 +142,8 @@ func (q *Queries) ListProtectionPolicies(ctx context.Context) ([]ListProtectionP
 			&i.PasswordHash,
 			&i.ShareableLinks,
 			&i.LinkKey,
+			&i.BypassHash,
+			&i.TrustedIps,
 		); err != nil {
 			return nil, err
 		}
@@ -146,6 +153,58 @@ func (q *Queries) ListProtectionPolicies(ctx context.Context) ([]ListProtectionP
 		return nil, err
 	}
 	return items, nil
+}
+
+const setProjectBypass = `-- name: SetProjectBypass :one
+insert into project_protection (project_id, org_id, mode, bypass_hash) values ($1, $2, 'inherit', $3)
+on conflict (project_id) do update set bypass_hash = excluded.bypass_hash, updated_at = now()
+returning project_id, org_id, mode, password_hash, updated_at, bypass_hash, trusted_ips
+`
+
+type SetProjectBypassParams struct {
+	ProjectID  uuid.UUID
+	OrgID      uuid.UUID
+	BypassHash *string
+}
+
+// The row is made when the project follows its team and has none yet.
+func (q *Queries) SetProjectBypass(ctx context.Context, arg SetProjectBypassParams) (ProjectProtection, error) {
+	row := q.db.QueryRow(ctx, setProjectBypass, arg.ProjectID, arg.OrgID, arg.BypassHash)
+	var i ProjectProtection
+	err := row.Scan(
+		&i.ProjectID,
+		&i.OrgID,
+		&i.Mode,
+		&i.PasswordHash,
+		&i.UpdatedAt,
+		&i.BypassHash,
+		&i.TrustedIps,
+	)
+	return i, err
+}
+
+const setProjectTrustedIPs = `-- name: SetProjectTrustedIPs :one
+update project_protection set trusted_ips = $2, updated_at = now() where project_id = $1 returning project_id, org_id, mode, password_hash, updated_at, bypass_hash, trusted_ips
+`
+
+type SetProjectTrustedIPsParams struct {
+	ProjectID  uuid.UUID
+	TrustedIps []string
+}
+
+func (q *Queries) SetProjectTrustedIPs(ctx context.Context, arg SetProjectTrustedIPsParams) (ProjectProtection, error) {
+	row := q.db.QueryRow(ctx, setProjectTrustedIPs, arg.ProjectID, arg.TrustedIps)
+	var i ProjectProtection
+	err := row.Scan(
+		&i.ProjectID,
+		&i.OrgID,
+		&i.Mode,
+		&i.PasswordHash,
+		&i.UpdatedAt,
+		&i.BypassHash,
+		&i.TrustedIps,
+	)
+	return i, err
 }
 
 const upsertOrgProtection = `-- name: UpsertOrgProtection :one
@@ -188,7 +247,7 @@ const upsertProjectProtection = `-- name: UpsertProjectProtection :one
 insert into project_protection (project_id, org_id, mode, password_hash)
 values ($1, $2, $3, $4)
 on conflict (project_id) do update set mode = excluded.mode, password_hash = excluded.password_hash, updated_at = now()
-returning project_id, org_id, mode, password_hash, updated_at
+returning project_id, org_id, mode, password_hash, updated_at, bypass_hash, trusted_ips
 `
 
 type UpsertProjectProtectionParams struct {
@@ -212,6 +271,8 @@ func (q *Queries) UpsertProjectProtection(ctx context.Context, arg UpsertProject
 		&i.Mode,
 		&i.PasswordHash,
 		&i.UpdatedAt,
+		&i.BypassHash,
+		&i.TrustedIps,
 	)
 	return i, err
 }

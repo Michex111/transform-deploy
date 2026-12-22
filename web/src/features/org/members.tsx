@@ -1,5 +1,5 @@
 import { useParams, useSearch } from "@tanstack/react-router";
-import { Ellipsis, Users } from "lucide-react";
+import { Ellipsis, Search, Users } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { useMe } from "@/api/hooks";
@@ -65,6 +65,10 @@ export function MembersPage() {
   const q = useMembers(org);
   const { setRole, remove } = useMemberMutations(org);
   const [removing, setRemoving] = useState<Member>();
+  const [text, setText] = useState("");
+  const [only, setOnly] = useState<"all" | Role>("all");
+  const needle = text.trim().toLowerCase();
+  const shown = (q.data ?? []).filter((m) => (only === "all" || m.role === only) && (!needle || [m.display_name, m.username, m.email ?? ""].some((v) => v.toLowerCase().includes(needle))));
 
   // Owners are changed only by owners. Everyone else is changed by admins and up.
   const canChange = (m: Member) => canManage && (m.role !== "owner" || actor === "owner");
@@ -97,7 +101,11 @@ export function MembersPage() {
     <div className="mx-auto max-w-5xl p-6">
       <PageHeader title="Members" description="People in this organization and what they can do."
         actions={canManage ? <Button onClick={() => set({ invite: "1" })}>Add Member</Button> : <Tooltip content="Only admins can add members"><span><Button disabled>Add Member</Button></span></Tooltip>} />
-      <DataTable columns={columns} rows={q.data ?? []} getKey={(m) => m.user_id} loading={q.isLoading} empty={<EmptyState icon={<Users />} title="No members">Nobody is in this organization yet.</EmptyState>} />
+      <div className="mb-3 flex flex-wrap gap-2">
+        <Input aria-label="Filter members" placeholder="Filter by name or email…" left={<Search strokeWidth={1.5} />} value={text} onChange={(e) => setText(e.target.value)} wrapperClassName="min-w-56 flex-1" />
+        <Select label="Role" value={only} onChange={setOnly} className="min-w-36 justify-between" options={[{ value: "all", label: "All roles" }, ...ROLES.map((r) => ({ value: r, label: r[0]!.toUpperCase() + r.slice(1) }))]} />
+      </div>
+      <DataTable query={q} what="members" columns={columns} rows={shown} getKey={(m) => m.user_id} loading={q.isLoading} empty={needle || only !== "all" ? <EmptyState icon={<Users />} title="No matching members">Nobody matches this filter.</EmptyState> : <EmptyState icon={<Users />} title="No members">Nobody is in this organization yet.</EmptyState>} />
       {invite && canManage && <InviteSheet org={org} actor={actor} onClose={() => set({ invite: undefined })} />}
       <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(undefined)} tone="danger"
         title={removing?.user_id === me?.id ? "Leave this organization?" : `Remove ${removing?.display_name}?`}

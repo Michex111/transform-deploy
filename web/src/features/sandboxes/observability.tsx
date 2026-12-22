@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { ChartCard } from "@/components/app/chart-card";
 import { PageHeader } from "@/components/app/page-header";
 import { PillCell, ResourceTable } from "@/components/app/resource-table";
@@ -20,14 +21,14 @@ export function SandboxObservabilityPage() {
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Sandboxes" description="Sandboxes made and running, and what each one used." />
       <ObsToolbar s={s} />
-      {q.isLoading || !d ? <Skeleton className="h-64" /> : (
+      {q.isLoadingError ? <LoadErrorCard query={q} what="sandbox usage" /> : q.isLoading || !d ? <Skeleton className="h-64" /> : (
         <div className="grid gap-4 md:grid-cols-2">
           <ChartCard title="Sandbox Creations" expandable height={170} data={rows(["created"])} yFormat={(n) => number(n)} {...axisOf(s)} series={[{ key: "created", label: "Created", color: COLOR.BLUE, value: number(d.series.reduce((a, b) => a + b.created, 0)) }]} />
           <ChartCard title="Running sandboxes" expandable height={170} data={rows(["running"])} yFormat={(n) => number(n)} {...axisOf(s)} series={[{ key: "running", label: "Running", color: COLOR.TEAL, value: number(Math.max(0, ...d.series.map((b) => b.running))) }]} />
         </div>
       )}
       <div className="mt-6">
-        <ResourceTable
+        <ResourceTable query={q} what="sandbox usage"
           rows={d?.sandboxes ?? []}
           getKey={(r) => r.id}
           loading={q.isLoading}

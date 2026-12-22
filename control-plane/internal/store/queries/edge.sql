@@ -19,7 +19,8 @@ select dom.hostname,
        se.project_id,
        e.name      as environment_name,
        (e.branch = pr.default_branch)::boolean as is_default,
-       (se.slept_at is not null)::bool as sleeping
+       (se.slept_at is not null)::bool as sleeping,
+       dom.redirect_to
 from domains dom
 join service_envs se on se.id = dom.service_env_id
 join services s on s.id = se.service_id
@@ -86,3 +87,9 @@ update domains set verified_at = now() where id = $1 and kind = 'custom' and ver
 
 -- name: DeleteCustomDomain :execrows
 delete from domains where org_id = $1 and id = $2 and kind = 'custom';
+
+-- name: SetDomainRedirect :one
+update domains set redirect_to = $3 where org_id = $1 and id = $2 returning *;
+
+-- name: CountRedirectsTo :one
+select count(*) from domains where service_env_id = $1 and redirect_to = $2;

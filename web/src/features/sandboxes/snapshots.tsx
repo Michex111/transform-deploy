@@ -22,7 +22,7 @@ export function SandboxSnapshots() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Snapshots" description="Reuse a sandbox's filesystem on later runs." />
-      <DataTable
+      <DataTable query={q} what="snapshots"
         rows={q.data ?? []}
         getKey={(s) => s.id}
         loading={q.isLoading}

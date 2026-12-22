@@ -57,6 +57,6 @@ describe("project activity", () => {
     openApp("/acme/p/p-1");
     await screen.findByRole("region", { name: "api" });
     const nav = within(screen.getByRole("navigation", { name: "Main", hidden: true }));
-    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Activity", "Storage", "Daemons", "Settings"]);
+    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Activity", "Storage", "Environment Variables", "Daemons", "Settings"]);
   });
 });

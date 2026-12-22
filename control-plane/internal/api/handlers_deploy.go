@@ -370,6 +370,34 @@ func (s *Server) envState(ctx context.Context, org uuid.UUID, se db.ServiceEnv) 
 		}
 		out.Vars = append(out.Vars, v)
 	}
+	authors, err := s.Store.ListEnvVarAuthors(ctx, db.ListEnvVarAuthorsParams{OrgID: org, ServiceEnvID: se.ID})
+	if err != nil {
+		return out, err
+	}
+	by := map[string]string{}
+	for _, a := range authors {
+		by[a.Key] = a.DisplayName
+	}
+	for i := range out.Vars {
+		if name := by[out.Vars[i].Key]; name != "" {
+			out.Vars[i].UpdatedBy = &name
+		}
+	}
+	shared, err := s.Store.ListSharedEnvVarsForServiceEnv(ctx, db.ListSharedEnvVarsForServiceEnvParams{OrgID: org, ID: se.ID})
+	if err != nil {
+		return out, err
+	}
+	list := make([]struct {
+		Key    string `json:"key"`
+		Secret bool   `json:"secret"`
+	}, 0, len(shared))
+	for _, v := range shared {
+		list = append(list, struct {
+			Key    string `json:"key"`
+			Secret bool   `json:"secret"`
+		}{Key: v.Key, Secret: v.IsSecret})
+	}
+	out.Shared = &list
 	return out, nil
 }
 
@@ -466,7 +494,7 @@ func (s *Server) UpdateEnv(ctx context.Context, req apigen.UpdateEnvRequestObjec
 				return err
 			}
 			secret := v.Secret != nil && *v.Secret
-			if err := q.UpsertEnvVar(ctx, db.UpsertEnvVarParams{OrgID: a.Org.ID, ServiceEnvID: se.ID, Key: v.Key, ValueEnc: sealed, IsSecret: secret}); err != nil {
+			if err := q.UpsertEnvVar(ctx, db.UpsertEnvVarParams{OrgID: a.Org.ID, ServiceEnvID: se.ID, Key: v.Key, ValueEnc: sealed, IsSecret: secret, UpdatedBy: uuid.NullUUID{UUID: a.P.UserID, Valid: true}}); err != nil {
 				return err
 			}
 		}

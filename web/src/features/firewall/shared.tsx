@@ -9,10 +9,10 @@ import { PageHeader } from "@/components/app/page-header";
 import { StagedChanges } from "@/components/app/staged-changes";
 import { TimeRange } from "@/components/app/time-range";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/confirm";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { RadioCards } from "@/components/ui/radio-card";
-import { Dialog } from "radix-ui";
 import { when } from "@/lib/format";
 import { isRateLimit, type FwConfig, type FwState } from "@/lib/firewall";
 import { paths } from "@/lib/paths";
@@ -82,20 +82,20 @@ export function AttackModeDialog({ fw, open, onOpenChange }: { fw: Fw; open: boo
   const run = (enabled: boolean) => fw.m.attack.mutateAsync({ enabled, hours: enabled ? Number(hours) : undefined }).then(() => toast.success(enabled ? "Attack Mode is on" : "Attack Mode is off"));
   if (on) return <ConfirmDialog open={open} onOpenChange={onOpenChange} title="Disable Attack Mode?" description="Visitors will no longer be challenged before they reach the service." confirmLabel="Disable Attack Mode" onConfirm={() => run(false)} />;
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="td-dialog fixed left-1/2 top-[16vh] z-50 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-6 shadow-popover outline-none">
-          <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">Enable Attack Mode</Dialog.Title>
-          <Dialog.Description className="mt-2 text-muted">Every visitor has to pass a challenge before reaching the service. Use it while you are under attack; real visitors will notice. It applies immediately, without publishing.</Dialog.Description>
-          <div className="mt-4"><RadioCards label="Duration" value={hours} onChange={setHours} options={HOURS} /></div>
-          <div className="mt-6 flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button variant="danger" disabled={fw.m.attack.isPending} onClick={() => void run(true).then(() => onOpenChange(false), (e: Error) => toast.error(e.message))}><ShieldAlert strokeWidth={1.5} /> Enable Attack Mode</Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Enable Attack Mode"
+      description="Every visitor has to pass a challenge before reaching the service. Use it while you are under attack; real visitors will notice. It applies immediately, without publishing."
+      footer={
+        <>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="danger" disabled={fw.m.attack.isPending} onClick={() => void run(true).then(() => onOpenChange(false), (e: Error) => toast.error(e.message))}><ShieldAlert strokeWidth={1.5} /> Enable Attack Mode</Button>
+        </>
+      }
+    >
+      <RadioCards label="Duration" value={hours} onChange={setHours} options={HOURS} />
+    </Modal>
   );
 }
 

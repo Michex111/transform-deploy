@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConditionBuilder, ActionBuilder } from "@/components/app/condition-builder";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/dialog";
 import { Card, CardHeader } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { Field } from "@/components/ui/field";
@@ -107,25 +108,26 @@ function IpDialog({ fw, kind, id }: { fw: Fw; kind: "ip" | "bypass"; id: string 
     if (await fw.stage((c) => ({ ...c, [key]: existing ? c[key].map((x) => (x.id === entry.id ? entry : x)) : [...c[key], entry] }))) close();
   };
   return (
-    <Dialog.Root open onOpenChange={(o) => !o && close()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className="td-dialog fixed left-1/2 top-[14vh] z-50 w-[min(480px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-6 shadow-popover outline-none">
-          <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">{existing ? `Edit ${noun}` : `Add ${noun}`}</Dialog.Title>
-          <Dialog.Description className="mt-1 text-muted">{kind === "ip" ? "Deny traffic from an address or range." : "Skip the system mitigations for an address or range. Requests count toward your bill."}</Dialog.Description>
-          <div className="mt-4 grid gap-4">
-            <Field label="IP Address or CIDR"><Input aria-label="IP Address or CIDR" placeholder="127.0.0.1/24" className="font-mono" value={e.ip} onChange={(x) => setE({ ...e, ip: x.target.value })} /></Field>
-            <Field label="Host"><Input aria-label="Host" placeholder="*, *.example.com" className="font-mono" value={e.host} onChange={(x) => setE({ ...e, host: x.target.value })} /></Field>
-            <Field label="Note"><Input aria-label="Note" value={e.note} onChange={(x) => setE({ ...e, note: x.target.value })} maxLength={200} /></Field>
-            {shown && error && <p role="alert" className="text-red">{error}</p>}
-          </div>
-          <div className="mt-6 flex justify-end gap-2">
-            <Button variant="secondary" onClick={close}>Cancel</Button>
-            <Button variant="primary" onClick={() => void save()}>{existing ? "Save" : `Add ${noun}`}</Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Modal
+      open
+      onOpenChange={(o) => !o && close()}
+      title={existing ? `Edit ${noun}` : `Add ${noun}`}
+      description={kind === "ip" ? "Deny traffic from an address or range." : "Skip the system mitigations for an address or range. Requests count toward your bill."}
+      className="w-[min(480px,calc(100vw-32px))]"
+      footer={
+        <>
+          <Button variant="secondary" onClick={close}>Cancel</Button>
+          <Button variant="primary" onClick={() => void save()}>{existing ? "Save" : `Add ${noun}`}</Button>
+        </>
+      }
+    >
+      <div className="grid gap-4">
+        <Field label="IP Address or CIDR"><Input aria-label="IP Address or CIDR" placeholder="127.0.0.1/24" className="font-mono" value={e.ip} onChange={(x) => setE({ ...e, ip: x.target.value })} /></Field>
+        <Field label="Host"><Input aria-label="Host" placeholder="*, *.example.com" className="font-mono" value={e.host} onChange={(x) => setE({ ...e, host: x.target.value })} /></Field>
+        <Field label="Note"><Input aria-label="Note" value={e.note} onChange={(x) => setE({ ...e, note: x.target.value })} maxLength={200} /></Field>
+        {shown && error && <p role="alert" className="text-red">{error}</p>}
+      </div>
+    </Modal>
   );
 }
 

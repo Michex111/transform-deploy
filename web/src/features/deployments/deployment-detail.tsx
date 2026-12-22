@@ -1,6 +1,7 @@
+import { copyToast } from "@/lib/copy";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { Copy, Ellipsis, ExternalLink, ScrollText } from "lucide-react";
+import { Copy, Ellipsis, ExternalLink, ScrollText, Share2 } from "lucide-react";
 import { useState } from "react";
 import { useBuild, useDeployment, useDeployments, useProject, usePushes } from "@/api/hooks";
 import { useDomains } from "@/api/org";
@@ -64,6 +65,7 @@ export function DeploymentDetailPage() {
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2">
           <h2 className="font-semibold tracking-[var(--tracking-ui)]">Deployment Details</h2>
           <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={() => void copyToast(location.href, "Copied a link to this deployment")}><Share2 strokeWidth={1.5} /> Share</Button>
             <Button asChild variant="secondary"><NavLink href={paths.deploymentTab(org, projectId, se, d.id, "logs")}><ScrollText strokeWidth={1.5} /> Logs</NavLink></Button>
             {current && (live[0]
               ? <SplitButton asChild menu={<><MenuLabel>Domains</MenuLabel>{live.map((x) => <MenuItem key={x.id} asChild><a href={x.url} target="_blank" rel="noreferrer">{x.hostname} <ExternalLink strokeWidth={1.5} /></a></MenuItem>)}</>}><a href={live[0].url} target="_blank" rel="noreferrer">Visit</a></SplitButton>
@@ -76,8 +78,9 @@ export function DeploymentDetailPage() {
                 {act.cancel && <MenuItem className="text-red" onSelect={act.cancel}>Cancel Deployment</MenuItem>}
                 {hasChange && <MenuSeparator />}
                 <MenuItem asChild><NavLink href={paths.deploymentTab(org, projectId, se, d.id, "source")}>View Source</NavLink></MenuItem>
+                <MenuItem onSelect={() => void copyToast(d.id, "Copied the deployment ID")}>Copy ID <Copy strokeWidth={1.5} /></MenuItem>
                 {github && <MenuItem asChild><a href={github} target="_blank" rel="noreferrer">View on GitHub <ExternalLink strokeWidth={1.5} /></a></MenuItem>}
-                <MenuItem onSelect={() => void navigator.clipboard?.writeText(d.sha)}>Copy commit SHA <Copy strokeWidth={1.5} /></MenuItem>
+                <MenuItem onSelect={() => void copyToast(d.sha, "Copied the commit SHA")}>Copy commit SHA <Copy strokeWidth={1.5} /></MenuItem>
                 <MenuItem onSelect={() => void qc.invalidateQueries()}>Refresh</MenuItem>
               </MenuContent>
             </Menu>
@@ -92,6 +95,14 @@ export function DeploymentDetailPage() {
             <KV label="Environment"><span className="inline-flex items-center gap-2 capitalize">{selected?.environment_name ?? "—"}{current && <Pill solid className="h-5 text-[11px]">Current</Pill>}</span></KV>
             <KV label="Trigger">{TRIGGER_LABEL[d.trigger]}</KV>
             {build?.image_size ? <KV label="Image size"><span className="num">{bytes(build.image_size)}</span></KV> : <span />}
+            {current && domains.length > 0 && (
+              <div className="col-span-2">
+                <div className="text-muted">Domains</div>
+                <ul className="mt-1 space-y-0.5 font-medium">
+                  {domains.map((x) => <li key={x.id} className="truncate">{x.url ? <a href={x.url} target="_blank" rel="noreferrer" className="hover:underline">{x.hostname}</a> : <span className="text-muted">{x.hostname} (waiting for DNS)</span>}</li>)}
+                </ul>
+              </div>
+            )}
             <div className="col-span-2">
               <div className="text-muted">Source</div>
               <div className="mt-1 space-y-1 font-medium">
@@ -123,6 +134,24 @@ export function DeploymentDetailPage() {
           )}
           {build ? <BuildLogPanel org={org} build={build} /> : <div className="p-4"><Skeleton className="h-40" /></div>}
         </StepRow>
+        {push && (
+          <StepRow
+            title="Checks"
+            right={<><span className="num capitalize">{push.status}</span><StepIcon state={push.status === "failed" ? "failed" : push.status === "resolved" || push.status === "ignored" ? "done" : "running"} /></>}
+          >
+            <ul className="divide-y divide-line">
+              {push.error && <li role="alert" className="px-4 py-2.5 text-red">{push.error}</li>}
+              {push.decisions.filter((x) => !selected || (x.service === selected.service_name && x.environment === selected.environment_name)).map((x) => (
+                <li key={`${x.service}/${x.environment}`} className="flex gap-4 px-4 py-2.5">
+                  <span className="font-medium">{x.service} · {x.environment}</span>
+                  <span className="capitalize text-muted">{x.outcome}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted">{x.reason}</span>
+                </li>
+              ))}
+              {!push.error && push.decisions.length === 0 && <li className="px-4 py-2.5 text-muted">Nothing was checked for this commit.</li>}
+            </ul>
+          </StepRow>
+        )}
         <StepRow
           title="Deploy Targets"
           right={

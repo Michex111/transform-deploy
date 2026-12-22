@@ -62,6 +62,11 @@ func (s *Server) GetMe(ctx context.Context, _ apigen.GetMeRequestObject) (apigen
 	if p.Method == auth.MethodSession {
 		out.CsrfToken = &p.CSRF
 	}
+	if u.GithubLogin != nil && *u.GithubLogin != "" {
+		out.Github = &struct {
+			Login string `json:"login"`
+		}{Login: *u.GithubLogin}
+	}
 	if slug, err := s.Store.GetDefaultOrgSlug(ctx, p.UserID); err == nil && p.OrgScope == uuid.Nil {
 		out.DefaultOrg = &slug
 	} else if err != nil && !errors.Is(store.NotFound(err), store.ErrNotFound) {
@@ -213,6 +218,23 @@ func (s *Server) ListAudit(ctx context.Context, req apigen.ListAuditRequestObjec
 		}
 		_ = unmarshalJSON(r.Metadata, &e.Metadata)
 		items = append(items, e)
+	}
+	var ids []uuid.UUID
+	for _, e := range items {
+		if e.ActorUserId != nil {
+			ids = append(ids, *e.ActorUserId)
+		}
+	}
+	names, err := s.userNames(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		if items[i].ActorUserId != nil {
+			if n := names[*items[i].ActorUserId]; n != "" {
+				items[i].ActorName = &n
+			}
+		}
 	}
 	return apigen.ListAudit200JSONResponse{Items: items, NextCursor: next}, nil
 }

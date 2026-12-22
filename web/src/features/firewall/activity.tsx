@@ -1,3 +1,6 @@
+import { toastError } from "@/lib/toast-error";
+import { LoadErrorCard } from "@/components/app/load-error";
+import { copyToast } from "@/lib/copy";
 import { ShieldQuestion, Settings2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -41,7 +44,7 @@ export function FirewallAudit() {
         <FwRange fw={fw} />
       </div>
       <Card>
-        {q.isLoading ? (
+        {q.isLoadingError ? <LoadErrorCard query={q} what="firewall activity" /> : q.isLoading ? (
           <Skeleton className="h-40" />
         ) : items.length === 0 ? (
           <EmptyState icon={<ShieldQuestion strokeWidth={1.5} />} title="No firewall activity in this period">Changes to rules, IP blocks and Attack Mode show up here.</EmptyState>
@@ -78,9 +81,9 @@ function TrafficCard({ fw, spec, actions, filter, onFilter }: { fw: ReturnType<t
     ...(spec.attr ? [{ label: "Add rule for this value", onSelect: () => fw.go("rules", { rule: "new", attr: spec.attr!, value: r.label }) }] : []),
     ...(spec.group === "ip" ? [{ label: "Block this IP", onSelect: () => fw.go("rules", { ip: "new", value: r.label }) }] : []),
     ...(FW_FILTER_DIMS.some((d) => d.value === spec.group) ? [{ label: "Filter by this value", onSelect: () => onFilter({ dim: spec.group as FwFilterDim, value: r.label }) }] : []),
-    { label: "Copy value", onSelect: () => { void navigator.clipboard?.writeText(r.label); toast.success("Copied"); } },
+    { label: "Copy value", onSelect: () => void copyToast(r.label) },
   ];
-  return <TopNCard title={spec.title} rows={rows} actions={menu} empty={t.isLoading ? "Loading…" : "No traffic in this time range"} />;
+  return <TopNCard title={spec.title} rows={rows} actions={menu} empty={t.isLoading ? "Loading…" : t.isLoadingError ? "Couldn't load this. Reload the page to try again." : "No traffic in this time range"} />;
 }
 
 /** "Add Filter": pick what to narrow by and the value it must have. */
@@ -127,7 +130,7 @@ export function FirewallTraffic() {
         ))}
         {filters.length > 0 && <Button variant="ghost" size="sm" onClick={() => setFilters([])}>Clear all</Button>}
       </div>
-      {all.isLoading ? (
+      {all.isLoadingError ? <LoadErrorCard query={all} what="traffic" /> : all.isLoading ? (
         <Skeleton className="h-60" />
       ) : (
         <ChartCard title="Traffic by action" legend expandable data={(all.data?.series ?? []) as unknown as Record<string, number>[]} series={FW_ACTIONS_SERIES.map((s) => ({ key: s.key, label: s.label, color: s.color, value: number(all.data?.totals[s.key] ?? 0) }))} yFormat={(n) => number(n)} {...axisOf(fw)} />
@@ -179,7 +182,7 @@ export function FirewallBots() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <FwHeader fw={fw} title="Bot Management" description="Which of your traffic is automated, and what the firewall does about it." add={false} extra={<><FwRange fw={fw} /><Button variant="primary" onClick={() => fw.go("rules", { rule: "new", attr: "bot_category" })}>Add Rule</Button><Button variant="secondary" onClick={() => setCfg(true)}><Settings2 strokeWidth={1.5} /> Configure</Button></>} />
-      {q.isLoading ? (
+      {q.isLoadingError ? <LoadErrorCard query={q} what="bot traffic" /> : q.isLoading ? (
         <Skeleton className="h-60" />
       ) : (
         <Card role="region" aria-label="Total Bot Traffic" className="mb-4">
@@ -213,7 +216,7 @@ export function FirewallPersistent() {
   const rowActions = (a: PersistentAction) => (
     <Menu>
       <MenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${a.ip}`} disabled={!fw.canEdit}><MoreHorizontal strokeWidth={1.5} /></Button></MenuTrigger>
-      <MenuContent><MenuItem className="text-red" onSelect={() => fw.m.removePersistent.mutate(a.id, { onSuccess: () => toast.success("Removed") })}>Remove</MenuItem></MenuContent>
+      <MenuContent><MenuItem className="text-red" onSelect={() => fw.m.removePersistent.mutate(a.id, { onSuccess: () => toast.success("Removed"), onError: toastError })}>Remove</MenuItem></MenuContent>
     </Menu>
   );
   return (
@@ -226,7 +229,7 @@ export function FirewallPersistent() {
         </div>
         <FwRange fw={fw} />
       </div>
-      <ResourceTable
+      <ResourceTable query={q} what="persistent actions"
         rows={rows}
         getKey={(a) => a.id}
         loading={q.isLoading}

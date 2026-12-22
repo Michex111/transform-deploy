@@ -82,7 +82,7 @@ func (q *Queries) ListPlans(ctx context.Context) ([]Plan, error) {
 }
 
 const setOrgPlan = `-- name: SetOrgPlan :one
-update orgs set plan_id = $2 where id = $1 returning id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by, deleting_at, deletion_stopped_at
+update orgs set plan_id = $2 where id = $1 returning id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by, deleting_at, deletion_stopped_at, require_verified_commits, tokens_revoked_at
 `
 
 type SetOrgPlanParams struct {
@@ -105,6 +105,8 @@ func (q *Queries) SetOrgPlan(ctx context.Context, arg SetOrgPlanParams) (Org, er
 		&i.SuspendedBy,
 		&i.DeletingAt,
 		&i.DeletionStoppedAt,
+		&i.RequireVerifiedCommits,
+		&i.TokensRevokedAt,
 	)
 	return i, err
 }

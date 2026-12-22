@@ -1,11 +1,11 @@
 import { useParams, useRouter, useSearch } from "@tanstack/react-router";
 import { Database, Globe2, Lock } from "lucide-react";
-import { Dialog } from "radix-ui";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { useBlobRegions, useStoreMutations, useStores } from "@/api/blob";
 import { useProjects, useServiceEnvs } from "@/api/hooks";
 import { Pill } from "@/components/app/pill";
+import { Modal } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -38,22 +38,7 @@ export const AccessPill = ({ access }: { access: BlobAccess }) => (
 );
 export const regionLabel = (regions: { id: string; label: string }[] | undefined, id: string) => regions?.find((r) => r.id === id)?.label ?? id;
 
-const shell = "td-dialog fixed left-1/2 top-[10vh] z-50 max-h-[80vh] w-[min(520px,calc(100vw-32px))] -translate-x-1/2 overflow-auto rounded-lg bg-surface p-6 shadow-popover outline-none";
-export function Modal({ open, onOpenChange, title, description, children, footer }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: ReactNode; children: ReactNode; footer: ReactNode }) {
-  return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content className={shell}>
-          <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">{title}</Dialog.Title>
-          {description ? <Dialog.Description className="mt-1 text-muted">{description}</Dialog.Description> : <Dialog.Description className="sr-only">{title}</Dialog.Description>}
-          <div className="mt-4">{children}</div>
-          <div className="mt-6 flex justify-end gap-2">{footer}</div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
+export { Modal };
 
 const PROVIDERS = ["Redis", "Neon", "AWS", "Upstash", "Supabase"];
 /** "Browse Storage": what can be created. Only Blob is built; the rest are listed so the page matches what people expect. */

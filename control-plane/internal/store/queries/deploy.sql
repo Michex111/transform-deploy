@@ -16,10 +16,10 @@ update org_keys set key_id = $2, wrapped = $3 where org_id = $1;
 select * from env_vars where org_id = $1 and service_env_id = $2 order by key;
 
 -- name: UpsertEnvVar :exec
-insert into env_vars (org_id, service_env_id, key, value_enc, is_secret)
-values ($1, $2, $3, $4, $5)
+insert into env_vars (org_id, service_env_id, key, value_enc, is_secret, updated_by)
+values ($1, $2, $3, $4, $5, $6)
 on conflict (service_env_id, key) do update
-    set value_enc = excluded.value_enc, is_secret = excluded.is_secret,
+    set value_enc = excluded.value_enc, is_secret = excluded.is_secret, updated_by = excluded.updated_by,
         version = env_vars.version + 1, updated_at = now();
 
 -- name: DeleteEnvVar :execrows
@@ -280,3 +280,36 @@ update hosts set labels = $2, cpus = $3, mem_total = $4, private_ip = $5, overri
 
 -- name: HasDeploymentEvent :one
 select exists (select 1 from deployment_events where deployment_id = $1 and kind = $2);
+
+-- name: ListEnvVarAuthors :many
+select v.key, coalesce(nullif(u.display_name, ''), u.username)::text as display_name from env_vars v join users u on u.id = v.updated_by
+where v.org_id = $1 and v.service_env_id = $2;
+
+-- name: ListSharedEnvVars :many
+select s.*, coalesce(nullif(u.display_name, ''), u.username, '')::text as author from shared_env_vars s
+left join users u on u.id = s.updated_by
+where s.org_id = $1 order by s.key;
+
+-- name: GetSharedEnvVar :one
+select * from shared_env_vars where org_id = $1 and key = $2 for update;
+
+-- name: UpsertSharedEnvVar :one
+insert into shared_env_vars (org_id, key, value_enc, is_secret, projects, updated_by)
+values ($1, $2, $3, $4, $5, $6)
+on conflict (org_id, key) do update
+    set value_enc = excluded.value_enc, is_secret = excluded.is_secret, projects = excluded.projects,
+        updated_by = excluded.updated_by, updated_at = now()
+returning *;
+
+-- name: DeleteSharedEnvVar :one
+delete from shared_env_vars where org_id = $1 and key = $2 returning *;
+
+-- name: ListSharedEnvVarsForServiceEnv :many
+select s.* from shared_env_vars s
+join service_envs se on se.org_id = s.org_id and se.project_id = any (s.projects)
+where s.org_id = $1 and se.id = $2 order by s.key;
+
+-- name: ListServiceEnvIDsOfProjects :many
+select id from service_envs
+where org_id = @org_id and project_id = any (@projects::uuid[]) and deleted_at is null
+order by id;

@@ -120,7 +120,7 @@ func (q *Queries) GetOpenInviteForUser(ctx context.Context, arg GetOpenInviteFor
 }
 
 const getPersonalTokenByHash = `-- name: GetPersonalTokenByHash :one
-select t.id, t.user_id, t.org_id, t.expires_at, u.identity_sub, u.disabled_at
+select t.id, t.user_id, t.org_id, t.expires_at, t.created_at, u.identity_sub, u.disabled_at
 from personal_tokens t join users u on u.id = t.user_id
 where t.token_hash = $1
 `
@@ -130,6 +130,7 @@ type GetPersonalTokenByHashRow struct {
 	UserID      uuid.UUID
 	OrgID       uuid.NullUUID
 	ExpiresAt   *time.Time
+	CreatedAt   time.Time
 	IdentitySub string
 	DisabledAt  *time.Time
 }
@@ -142,6 +143,7 @@ func (q *Queries) GetPersonalTokenByHash(ctx context.Context, tokenHash []byte) 
 		&i.UserID,
 		&i.OrgID,
 		&i.ExpiresAt,
+		&i.CreatedAt,
 		&i.IdentitySub,
 		&i.DisabledAt,
 	)

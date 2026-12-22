@@ -1,3 +1,5 @@
+import { isMissing, LoadErrorCard } from "@/components/app/load-error";
+import { copyToast } from "@/lib/copy";
 import { Camera, ChevronDown, Copy, ExternalLink, MoreHorizontal, Square, Terminal as TerminalIcon, Timer } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -18,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UnderlineTabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/cn";
 import { logTime, when } from "@/lib/format";
-import { copyText } from "@/features/storage/credentials";
+
 import { EXTENSIONS, agentPrompt, canExtendBy, envError, runtimeLabel, timeLeft, type Sandbox } from "@/lib/sandbox";
 import { openShell, type ShellHandle } from "@/lib/stream";
 import type { TerminalHandle } from "@/features/shell/terminal";
@@ -83,7 +85,7 @@ function SandboxLogs({ sb, s }: { sb: Sb; s: Sandbox }) {
   const q = useSandboxLogs(sb.org, s.id, s.status);
   return (
     <Card>
-      {q.isLoading ? <Skeleton className="m-4 h-32" /> : (
+      {q.isLoadingError ? <LoadErrorCard query={q} what="the logs" /> : q.isLoading ? <Skeleton className="m-4 h-32" /> : (
         <ol aria-label="Sandbox log" className="p-3 font-mono text-[13px] leading-6">
           {(q.data ?? []).map((l, i) => <li key={i} className="flex gap-3"><span className="shrink-0 text-faint">{logTime(l.t)}</span><span className={l.stream === "stderr" ? "text-red" : undefined}>{l.text}</span></li>)}
         </ol>
@@ -141,6 +143,7 @@ export function SandboxDetail() {
   const [del, setDel] = useState(false);
   const s = q.data;
   const tab: Tab = (TABS.find((t) => t.value === sb.search.tab)?.value ?? "shell") as Tab;
+  if (q.isLoadingError && !isMissing(q.error)) return <div className="mx-auto max-w-6xl p-6"><LoadErrorCard query={q} what="this sandbox" /></div>;
   if (q.isLoading) return <div className="mx-auto max-w-6xl p-6"><Skeleton className="h-64" /></div>;
   if (!s) return <div className="mx-auto max-w-6xl p-6"><NavLink href={sb.base} className="text-muted hover:text-fg">← All Sandboxes</NavLink><p className="mt-4">That sandbox does not exist.</p></div>;
   return (
@@ -163,7 +166,7 @@ export function SandboxDetail() {
             <Menu>
               <MenuTrigger asChild><Button variant="secondary" size="icon" aria-label="More sandbox actions"><MoreHorizontal strokeWidth={1.5} /></Button></MenuTrigger>
               <MenuContent>
-                <MenuItem onSelect={() => copyText(agentPrompt(s), "Prompt copied")}><Copy strokeWidth={1.5} /> Copy Prompt for Agent</MenuItem>
+                <MenuItem onSelect={() => copyToast(agentPrompt(s), "Prompt copied")}><Copy strokeWidth={1.5} /> Copy Prompt for Agent</MenuItem>
                 <MenuItem disabled={!sb.canEdit} className="text-red" onSelect={() => setDel(true)}>Delete</MenuItem>
               </MenuContent>
             </Menu>

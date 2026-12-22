@@ -13,6 +13,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
@@ -92,6 +93,7 @@ type issued struct {
 
 // Server is the fake.
 type Server struct {
+	unsigned bool
 	*httptest.Server
 	t testing.TB
 
@@ -164,6 +166,8 @@ func New(t testing.TB) *Server {
 	mux.HandleFunc("GET /installation/repositories", s.installationRepos)
 	mux.HandleFunc("GET /repositories/{id}", s.getRepo)
 	mux.HandleFunc("GET /repos/{owner}/{name}/branches/{branch}", s.getBranch)
+	mux.HandleFunc("GET /repos/{owner}/{name}/contents/{path...}", s.getContents)
+	mux.HandleFunc("GET /repos/{owner}/{name}/commits/{sha}", s.getCommit)
 	mux.HandleFunc("GET /repos/{owner}/{name}/compare/{basehead}", s.compare)
 	mux.HandleFunc("POST /repos/{owner}/{name}/deployments", s.createDeployment)
 	mux.HandleFunc("POST /repos/{owner}/{name}/deployments/{id}/statuses", s.createDeploymentStatus)
@@ -513,6 +517,49 @@ func (s *Server) installationRepos(w http.ResponseWriter, r *http.Request) {
 func (s *Server) repoJSON(r *Repo) map[string]any {
 	return map[string]any{"id": r.ID, "full_name": r.FullName, "default_branch": r.DefaultBranch,
 		"clone_url": s.URL + "/" + r.FullName + ".git", "private": true, "archived": false}
+}
+
+// SetUnsigned makes every commit report an unverified signature.
+func (s *Server) SetUnsigned(unsigned bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.unsigned = unsigned
+}
+
+func (s *Server) getCommit(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.instAuth(w, r, "contents", "read"); !ok {
+		return
+	}
+	s.mu.Lock()
+	unsigned := s.unsigned
+	s.mu.Unlock()
+	writeJSON(w, 200, map[string]any{"sha": r.PathValue("sha"), "commit": map[string]any{"verification": map[string]any{"verified": !unsigned}}})
+}
+
+func (s *Server) getContents(w http.ResponseWriter, r *http.Request) {
+	inst, ok := s.instAuth(w, r, "contents", "read")
+	if !ok {
+		return
+	}
+	full := r.PathValue("owner") + "/" + r.PathValue("name")
+	s.mu.Lock()
+	var repo *Repo
+	for _, id := range inst.Repos {
+		if s.repos[id].FullName == full {
+			repo = s.repos[id]
+		}
+	}
+	s.mu.Unlock()
+	if repo == nil {
+		deny(w, 404, "Not Found")
+		return
+	}
+	data, err := exec.Command("git", "-C", repo.bare, "cat-file", "blob", r.URL.Query().Get("ref")+":"+r.PathValue("path")).Output()
+	if err != nil {
+		deny(w, 404, "Not Found")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"type": "file", "encoding": "base64", "content": base64.StdEncoding.EncodeToString(data)})
 }
 
 func (s *Server) getRepo(w http.ResponseWriter, r *http.Request) {

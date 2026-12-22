@@ -58,7 +58,7 @@ export function TimeRange({ value, since, until, onChange, onCustom, gates }: Ra
       </Popover>
       <Menu>
         <MenuTrigger asChild>
-          <Button variant="secondary" aria-label="Time range" className="min-w-44 justify-between rounded-l-none">
+          <Button variant="secondary" aria-label="Time range" className="justify-between rounded-l-none sm:min-w-44">
             {timeRangeLabel(value, since, until)}
             <ChevronDown className="text-muted" strokeWidth={1.5} />
           </Button>

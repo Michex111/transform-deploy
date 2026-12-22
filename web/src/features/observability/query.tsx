@@ -1,3 +1,4 @@
+import { toastError } from "@/lib/toast-error";
 import { Download, LineChart, Lock, Plus, Table2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -102,7 +103,7 @@ function AddToNotebook({ spec, disabled }: { spec: QuerySpec; disabled: boolean 
     <Menu>
       <MenuTrigger asChild><Button variant="secondary" disabled={disabled}>Add to Notebook</Button></MenuTrigger>
       <MenuContent>
-        {books.map((n) => <MenuItem key={n.id} onSelect={() => m.update.mutate({ id: n.id, cells: [...n.cells, cell(n.cells.length)] }, { onSuccess: () => done(n.name) })}>{n.name}</MenuItem>)}
+        {books.map((n) => <MenuItem key={n.id} onSelect={() => m.update.mutate({ id: n.id, cells: [...n.cells, cell(n.cells.length)] }, { onSuccess: () => done(n.name), onError: toastError })}>{n.name}</MenuItem>)}
         {books.length > 0 && <MenuSeparator />}
         <MenuItem onSelect={() => m.create.mutate({ name: "Untitled notebook", cells: [cell(0)] }, { onSuccess: (n) => done(n.name), onError: (e) => toast.error(e.message) })}>New notebook <Plus strokeWidth={1.5} /></MenuItem>
       </MenuContent>

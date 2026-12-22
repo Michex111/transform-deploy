@@ -43,11 +43,13 @@ export const useServiceEnvs = (org: string, projectId: string, includeDeleted = 
   });
 
 /** Deployments poll while any is still running, so the list updates without a reload. */
-export const useDeployments = (org: string, serviceEnvId: string | undefined) =>
+export const useDeployments = (org: string, serviceEnvId: string | undefined, limit?: number) =>
   useQuery({
-    queryKey: ["deployments", org, serviceEnvId],
+    queryKey: ["deployments", org, serviceEnvId, ...(limit ? [limit] : [])],
     enabled: !!serviceEnvId,
-    queryFn: () => get<{ items: Deployment[] }>(`${o(org)}/service-envs/${serviceEnvId}/deployments`).then((r) => r.items),
+    // Keeps what is on screen while a longer page is fetched.
+    placeholderData: limit ? (prev: Deployment[] | undefined) => prev : undefined,
+    queryFn: () => get<{ items: Deployment[] }>(`${o(org)}/service-envs/${serviceEnvId}/deployments${limit ? `?limit=${limit}` : ""}`).then((r) => r.items),
     refetchInterval: (q) => (q.state.data?.some((d) => d.status === "pending" || d.status === "in_progress") ? 3000 : false),
   });
 
