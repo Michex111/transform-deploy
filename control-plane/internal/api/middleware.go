@@ -164,10 +164,18 @@ func safeMethod(m string) bool {
 	return m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions
 }
 
+// ownOrigin reports whether a request came from our own pages. The configured public address is one way to
+// reach them; a local alias or a forwarded port (localhost for 127.0.0.1) is another, and there the browser
+// says so itself: Sec-Fetch-Site is set by the browser, and no page can forge it.
+func ownOrigin(cfg *config.Config, r *http.Request) bool {
+	o := r.Header.Get("Origin")
+	return o == "" || o == cfg.Origin() || r.Header.Get("Sec-Fetch-Site") == "same-origin"
+}
+
 // checkCSRF protects cookie-authenticated unsafe requests two ways: a browser-sent
-// Origin, when present, must be ours, and the per-session token must be echoed.
+// Origin, when present, must be ours (see ownOrigin), and the per-session token must be echoed.
 func checkCSRF(cfg *config.Config, p *auth.Principal, r *http.Request) *Error {
-	if o := r.Header.Get("Origin"); o != "" && o != cfg.Origin() {
+	if !ownOrigin(cfg, r) {
 		return errForbidden("csrf_origin", "cross-origin request refused")
 	}
 	if !auth.CheckCSRF(p.CSRF, r.Header.Get(cfg.CSRFHeaderName)) {

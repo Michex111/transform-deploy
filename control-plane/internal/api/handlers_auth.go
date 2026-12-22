@@ -24,7 +24,7 @@ func (s *Server) browserRequest(ctx context.Context) (*http.Request, error) {
 	if r == nil {
 		return nil, errors.New("no request in context")
 	}
-	if o := r.Header.Get("Origin"); o != "" && o != s.Cfg.Origin() {
+	if !ownOrigin(s.Cfg, r) {
 		return nil, errForbidden("csrf_origin", "cross-origin request refused")
 	}
 	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
