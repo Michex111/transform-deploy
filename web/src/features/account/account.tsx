@@ -1,4 +1,4 @@
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { ExternalLink, KeyRound, Mail, MoreHorizontal } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -46,12 +46,15 @@ export function AccountOverviewPage() {
   return (
     <Frame title="Overview" description="Your teams and invitations.">
       <section aria-labelledby="teams">
-        <h2 id="teams" className="mb-3 text-xl font-semibold tracking-[-0.4px]">Teams</h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 id="teams" className="text-xl font-semibold tracking-[-0.4px]">Teams</h2>
+          <Button asChild variant="primary"><Link to="/new-team">Create Team</Link></Button>
+        </div>
         <DataTable
           rows={me?.orgs ?? []}
           getKey={(o) => o.org.id}
           loading={!me}
-          empty={<EmptyState icon={<KeyRound strokeWidth={1.5} />} title="No teams yet">Accept an invitation to join one.</EmptyState>}
+          empty={<EmptyState icon={<KeyRound strokeWidth={1.5} />} title="No teams yet">Create one, or accept an invitation to join one.</EmptyState>}
           columns={[
             { id: "name", header: "Team", cell: (o) => <span className="flex items-center gap-2"><Avatar name={o.org.name} size={24} /><span className="font-medium">{o.org.name}</span><span className="text-muted">{o.org.slug}</span></span> },
             { id: "role", header: "Your role", cell: (o) => <Pill className="capitalize">{o.role}</Pill> },
