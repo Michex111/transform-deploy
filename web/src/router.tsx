@@ -9,6 +9,7 @@ import { ErrorPage, NotFoundPage } from "@/features/platform/error-pages";
 import type { PanelId } from "@/components/app/sidebar/nav";
 import { PLATFORM_PANELS, type PanelSpec } from "@/components/app/sidebar/platform";
 import { LoginPage, SignupPage } from "@/features/auth/auth";
+import { NewTeamPage } from "@/features/org/new-team";
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "@/features/auth/recovery";
 import type { LogSearch } from "@/lib/logfilters";
 import type { MetricsSearch } from "@/lib/metrics";
@@ -128,6 +129,19 @@ const tokenSearch = (s: Record<string, unknown>): { token?: string } => (str(s.t
 const forgotPassword = createRoute({ getParentRoute: () => root, path: "/forgot-password", component: ForgotPasswordPage });
 const verifyEmail = createRoute({ getParentRoute: () => root, path: "/verify-email", validateSearch: tokenSearch, component: VerifyEmailPage });
 const resetPassword = createRoute({ getParentRoute: () => root, path: "/reset-password", validateSearch: tokenSearch, component: ResetPasswordPage });
+const newTeam = createRoute({
+  getParentRoute: () => root,
+  path: "/new-team",
+  component: NewTeamPage,
+  beforeLoad: async ({ context }) => {
+    try {
+      await context.qc.ensureQueryData(meQuery);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) throw redirect({ to: "/login", search: { return_to: "/new-team" } });
+      throw e;
+    }
+  },
+});
 const design = createRoute({ getParentRoute: () => root, path: "/design", component: DesignPage });
 
 // Everything below needs a signed-in user; a 401 sends them to /login and back afterwards.
@@ -159,6 +173,7 @@ const landing = createRoute({
       const me = await context.qc.ensureQueryData(meQuery);
       const first = me.orgs.find((m) => m.org.slug === me.default_org)?.org.slug ?? me.orgs[0]?.org.slug;
       if (first) throw redirect({ to: "/$org", params: { org: first } });
+      throw redirect({ to: "/new-team" }); // no team yet, so no dashboard to open
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         // The control plane sends a failed GitHub sign-in back here with ?github_error=<code>; show it on the sign-in page.
@@ -285,7 +300,7 @@ const servicePlatform = [...placeholders(service, "service", platformPanels), ..
 
 const tree = root.addChildren([
   login,
-  signup, forgotPassword, verifyEmail, resetPassword,
+  signup, newTeam, forgotPassword, verifyEmail, resetPassword,
   design,
   marketing.addChildren([landing, homePage, pricingPage, changelogPage, helpPage, docsRoot.addChildren([docsIndex, docsPage])]),
   authed.addChildren([accountRoot.addChildren(accountPages), org.addChildren([projects, importProject, activity, members, usage, usageProduct, audit, orgSettings, ...teamSettings, ...orgPlatform, project.addChildren([overview, projectActivity, projectEnvRoute, ...projectPlatform, projectSettings.addChildren([settingsGeneral, settingsEnvironments, settingsHooks]), service.addChildren([serviceHome, deployments.addChildren([deploymentList, deployment.addChildren([deploymentHome, deploymentLogs, deploymentInstances, deploymentSource])]), logs, metrics.addChildren([metricsHome, metricsChart]), compute, disk, shell, connect, envPage, domainsPage, svcSettings.addChildren([svcSettingsGeneral, svcSettingsRuntime, svcSettingsEnvironment, svcSettingsAdvanced]), ...servicePlatform])])])]),

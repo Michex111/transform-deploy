@@ -23,7 +23,7 @@ import (
 var reservedSlugs = []string{
 	"account", "admin", "api", "app", "assets", "auth", "billing", "cdn", "changelog", "dashboard", "design", "docs",
 	"forgot-password",
-	"git", "healthz", "help", "home", "internal", "login", "mail", "metrics", "platform", "pricing", "registry", "reset-password",
+	"git", "healthz", "help", "home", "internal", "login", "mail", "metrics", "new-team", "platform", "pricing", "registry", "reset-password",
 	"root", "signup", "static", "status", "support", "system", "transform", "verify-email", "www",
 }
 

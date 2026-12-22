@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown, Plus } from "lucide-react";
 import { useMe } from "@/api/hooks";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
 import { Avatar } from "./avatar";
@@ -28,6 +28,9 @@ export function OrgSwitcher() {
             <span className="text-xs text-muted">{m.role}</span>
           </MenuItem>
         ))}
+        <MenuItem onSelect={() => void navigate({ to: "/new-team" })}>
+          <span className="flex items-center gap-2"><Plus className="size-4 text-muted" strokeWidth={1.5} />Create Team</span>
+        </MenuItem>
       </MenuContent>
     </Menu>
   );
