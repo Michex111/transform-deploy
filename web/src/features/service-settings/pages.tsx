@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useState } from "react";
 import { useProject } from "@/api/hooks";
 import { useEnvironmentMutations } from "@/api/project";
@@ -19,6 +20,7 @@ function Settings({ org, seId, group }: { org: string; seId: string; group: (key
   const q = useServiceSettings(org, seId);
   const canEdit = atLeast(useRole(org), "developer");
   const list = (q.data?.settings ?? []).filter((s) => group(s.key));
+  if (q.isLoadingError) return <LoadErrorCard query={q} what="settings" />;
   if (q.isLoading) return <Skeleton className="h-40" />;
   if (list.length === 0) return <p className="text-muted">Nothing to set here.</p>;
   return <>{list.map((s) => <SettingCard key={s.key} org={org} serviceEnvId={seId} s={s} canEdit={canEdit} />)}</>;

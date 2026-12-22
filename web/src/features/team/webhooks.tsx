@@ -59,7 +59,7 @@ function Deliveries({ org, hook, onClose }: { org: string; hook: Webhook; onClos
   const q = useDeliveries(org, hook.id);
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title="Deliveries" description={hook.url}>
-      <DataTable
+      <DataTable query={q} what="deliveries"
         rows={q.data ?? []}
         getKey={(d) => d.id}
         loading={q.isLoading}
@@ -86,7 +86,7 @@ function Body({ org }: { org: string }) {
   return (
     <>
       <div className="flex justify-end"><Button variant="primary" onClick={() => setCreating(true)}>Create Webhook</Button></div>
-      <DataTable
+      <DataTable query={q} what="webhooks"
         rows={q.data ?? []}
         getKey={(h) => h.id}
         loading={q.isLoading}

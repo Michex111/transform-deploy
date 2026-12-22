@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/cn";
 import { problem } from "./frame";
+import { SETTING_LABELS } from "./labels";
 
 type Setting = ServiceSettings["settings"][number];
 
@@ -24,10 +25,11 @@ export function SettingCard({ org, serviceEnvId, s, canEdit }: { org: string; se
   const reset = () => update.mutate({ unset: [s.key] }, { onSuccess: (r) => done(r, `Reset ${s.key}`), onError: (e) => toast.error(problem(e, "Couldn't reset.")) });
   const base = s.file !== undefined ? "transform.yaml" : "the default";
 
+  const label = SETTING_LABELS[s.key];
   return (
     <FormCard
-      title={s.key}
-      description={s.doc}
+      title={label?.title ?? s.key}
+      description={label ? <>{label.help} <code className="font-mono text-xs text-faint">{s.key}</code></> : s.doc}
       help={{ override: "Overridden here. transform.yaml is not changed.", "transform.yaml": "Set in transform.yaml. Saving overrides it for this service.", default: "Nothing sets this, so the default is used." }[s.from]}
       action={{ label: "Save", disabled: !canEdit || value === s.value, pending: update.isPending, onClick: save }}
     >

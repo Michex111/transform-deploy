@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -27,6 +28,8 @@ type Principal struct {
 	OrgScope uuid.UUID
 	// PersonalToken is true for a personal access token (Method is MethodAPIKey and KeyID is "pat:<id>").
 	PersonalToken bool
+	// TokenCreatedAt is when a personal access token was made (a team can refuse those made before a moment).
+	TokenCreatedAt time.Time
 }
 
 type ctxKey struct{}

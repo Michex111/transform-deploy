@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { Link, useParams } from "@tanstack/react-router";
 import { Moon, Server, Terminal } from "lucide-react";
 import { useInstances } from "@/api/service";
@@ -75,7 +76,7 @@ export function ComputePage() {
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Compute" description="The instances this service runs on." />
       {selected && <SleepBanner org={org} se={selected} />}
-      {!selected || q.isLoading ? (
+      {q.isLoadingError ? <LoadErrorCard query={q} what="instances" /> : !selected || q.isLoading ? (
         <Skeleton className="h-64" />
       ) : isStatic ? (
         <Card><EmptyState icon={<Server strokeWidth={1.5} />} title="No instances">A static site is served from the edge, so it has nothing to run.</EmptyState></Card>

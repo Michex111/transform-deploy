@@ -22,6 +22,9 @@ type checkOutcome struct {
 // startCheck shows "resolving" on the commit while the work is in progress.
 // Check runs are a convenience: a failure to write one never stops a deploy.
 func (r *Resolver) startCheck(ctx context.Context, pc *pushCtx) {
+	if !pc.project.CommitChecks {
+		return
+	}
 	if pc.push.CheckRunID != nil {
 		pc.checkID = *pc.push.CheckRunID
 		return
@@ -42,6 +45,9 @@ func (r *Resolver) startCheck(ctx context.Context, pc *pushCtx) {
 
 // completeCheck writes the final result, creating the check run if none exists yet.
 func (r *Resolver) completeCheck(ctx context.Context, pc *pushCtx, out checkOutcome) {
+	if !pc.project.CommitChecks {
+		return
+	}
 	run := gitprovider.CheckRun{
 		Name: checkName, HeadSHA: pc.push.AfterSha, Status: "completed", Conclusion: out.conclusion,
 		Title: out.title, Summary: out.summary, Annotations: out.annotations,

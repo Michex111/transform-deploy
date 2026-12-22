@@ -68,6 +68,7 @@ describe("signed in", () => {
     await user.click(await screen.findByRole("link", { name: "Open api in production" }));
     expect(await screen.findByRole("region", { name: "Current deployment" })).toBeInTheDocument(); // the service overview
     await user.click(nav().getByRole("link", { name: "Deployments" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Deployments" })).toBeInTheDocument();
     expect(await screen.findByText("fix: round cart totals to cents")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Add Filter/ }));
     await user.click(await screen.findByRole("checkbox", { name: /Error/ }));

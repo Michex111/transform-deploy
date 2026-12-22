@@ -1,3 +1,4 @@
+import { LoadErrorCard, type Loadable } from "@/components/app/load-error";
 import { useRouter } from "@tanstack/react-router";
 import { ChevronLeft, Hammer } from "lucide-react";
 import { useDeployments } from "@/api/hooks";
@@ -25,10 +26,11 @@ const pctText = (n: number) => `${n < 10 ? n.toFixed(1) : Math.round(n)}%`;
 const label = (k: string) => k || "—";
 
 /** The charts of a page: a legend that toggles series, an Explore query button, and ⤢. */
-function ChartGrid({ specs, d, loading, fmt = (n) => number(n), cols = 2 }: { specs: ChartSpec[]; d?: ObsSummary; loading: boolean; fmt?: (n: number) => string; cols?: 1 | 2 }) {
+function ChartGrid({ specs, d, loading, query, fmt = (n) => number(n), cols = 2 }: { specs: ChartSpec[]; d?: ObsSummary; loading: boolean; query?: Loadable; fmt?: (n: number) => string; cols?: 1 | 2 }) {
   const s = useObsScope();
   const explore = useExplore();
   const ax = axisOf(s);
+  if (query?.isLoadingError) return <LoadErrorCard query={query} what="these charts" />;
   return (
     <div className={cols === 2 ? "grid gap-4 md:grid-cols-2" : "grid gap-4"}>
       {specs.map((c) =>
@@ -48,7 +50,7 @@ const RESPONSES: ChartSpec = { title: "Service Requests", unit: "count", keys: [
 const CACHE: ChartSpec = { title: "Cache", unit: "count", keys: [{ key: "hit", label: "Hit", color: COLOR.TEAL }, { key: "miss", label: "Miss", color: COLOR.AMBER }, { key: "bypass", label: "Bypass", color: COLOR.GRAY }], explore: { metric: "requests", agg: "sum", by: ["cache"] } };
 
 /** The table of services (org pages) or routes (service pages): Requests, Errors, p75. A service row goes to that service's own page. */
-function ServiceOrRouteTable({ rows, loading, to }: { rows: EdgeGroupRow[]; loading: boolean; to: string }) {
+function ServiceOrRouteTable({ rows, loading, query, to }: { rows: EdgeGroupRow[]; loading: boolean; query?: Loadable; to: string }) {
   const s = useObsScope();
   const router = useRouter();
   const org = s.scope === "org";
@@ -64,7 +66,7 @@ function ServiceOrRouteTable({ rows, loading, to }: { rows: EdgeGroupRow[]; load
       if (href) void router.history.push(href);
     } else void router.history.push(`${paths.serviceArea(s.org, s.projectId!, s.se!, "observability", "services/route")}?path=${encodeURIComponent(r.key)}`);
   };
-  return <ResourceTable columns={cols} rows={rows} getKey={(r) => r.key} loading={loading} search={{ placeholder: org ? "Search services…" : "Search routes…", text: (r) => r.key }} onRowClick={open} empty={<EmptyState icon={<Hammer strokeWidth={1.5} />} title="No requests in this range">Send traffic to the service, or widen the time range.</EmptyState>} />;
+  return <ResourceTable columns={cols} rows={rows} getKey={(r) => r.key} loading={loading} query={query} what="traffic" search={{ placeholder: org ? "Search services…" : "Search routes…", text: (r) => r.key }} onRowClick={open} empty={<EmptyState icon={<Hammer strokeWidth={1.5} />} title="No requests in this range">Send traffic to the service, or widen the time range.</EmptyState>} />;
 }
 
 function ObsUpsell({ s }: { s: ReturnType<typeof useObsScope> }) {
@@ -88,9 +90,9 @@ export function ObservabilityOverview() {
       <PageHeader title="Observability" description={o.scope === "org" ? "Traffic across every service in this organization." : "Traffic, errors and latency for this service."} />
       <ObsToolbar s={o} envs={o.q.data?.environments} />
       <ObsUpsell s={o} />
-      <ChartGrid specs={[REQUESTS, TRANSFER, RESPONSES, CACHE]} d={o.q.data} loading={o.q.isLoading} />
+      <ChartGrid specs={[REQUESTS, TRANSFER, RESPONSES, CACHE]} d={o.q.data} loading={o.q.isLoading} query={o.q} />
       <div className="mt-6">
-        <ServiceOrRouteTable rows={rows} loading={o.q.isLoading} to="" />
+        <ServiceOrRouteTable rows={rows} loading={o.q.isLoading} query={o.q} to="" />
       </div>
     </div>
   );
@@ -105,7 +107,7 @@ export function ServicesPage() {
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Services" description={o.scope === "org" ? "Requests, errors and latency by service." : "Requests, errors and latency by route."} />
       <ObsToolbar s={o} envs={d?.environments} />
-      <ChartGrid specs={[{ ...RESPONSES, title: "Invocations", keys: RESPONSES.keys.filter((k) => k.key !== "s3xx") }, { title: "Error Rate", unit: "count", keys: [{ key: "s5xx", label: "5XX", color: COLOR.RED }], explore: { metric: "errors", agg: "sum", by: o.scope === "org" ? ["service"] : ["route"] } }]} d={d} loading={o.q.isLoading} />
+      <ChartGrid specs={[{ ...RESPONSES, title: "Invocations", keys: RESPONSES.keys.filter((k) => k.key !== "s3xx") }, { title: "Error Rate", unit: "count", keys: [{ key: "s5xx", label: "5XX", color: COLOR.RED }], explore: { metric: "errors", agg: "sum", by: o.scope === "org" ? ["service"] : ["route"] } }]} d={d} loading={o.q.isLoading} query={o.q} />
       <div className="my-4">
         <StatStrip stats={[
           { label: "Requests", value: number(tot) },
@@ -114,7 +116,7 @@ export function ServicesPage() {
           { label: "Data Transfer", tag: "Out", value: number(total(d, "bytes_out"), "bytes") },
         ]} />
       </div>
-      <ServiceOrRouteTable rows={d?.groups ?? []} loading={o.q.isLoading} to="services" />
+      <ServiceOrRouteTable rows={d?.groups ?? []} loading={o.q.isLoading} query={o.q} to="services" />
     </div>
   );
 }
@@ -153,7 +155,9 @@ export function RouteDetailPage() {
         }
       />
       <ObsToolbar s={s} />
-      {loading ? (
+      {req.isLoadingError ? (
+        <LoadErrorCard query={req} what="this route" />
+      ) : loading ? (
         <Skeleton className="h-60" />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -168,6 +172,7 @@ export function RouteDetailPage() {
         rows={hostRows}
         getKey={(r) => r.host}
         loading={hosts.isLoading}
+        query={hosts}
         search={{ placeholder: "Search hostnames…", text: (r) => r.host }}
         columns={[
           { id: "host", header: "Hostname", cell: (r) => <span className="font-mono">{label(r.host)}</span>, sort: (r) => r.host },
@@ -203,12 +208,12 @@ export function EdgeRequestsPage() {
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Edge Requests" description="Every request the edge answered, and how it was served." />
       <ObsToolbar s={o} envs={d?.environments} />
-      <ChartGrid specs={[REQUESTS, { title: "Responses", unit: "count", keys: RESPONSES.keys, explore: RESPONSES.explore }]} d={d} loading={o.q.isLoading} />
+      <ChartGrid specs={[REQUESTS, { title: "Responses", unit: "count", keys: RESPONSES.keys, explore: RESPONSES.explore }]} d={d} loading={o.q.isLoading} query={o.q} />
       <div className="mt-6">
         <ResourceTable
           rows={rows}
           getKey={(r) => r.key}
-          loading={o.q.isLoading}
+          loading={o.q.isLoading} query={o.q}
           groupBy={{ options: BY, value: by, onChange: (v) => o.set({ by: v === "route" ? undefined : v }) }}
           search={{ placeholder: "Search…", text: (r) => r.key }}
           columns={[
@@ -231,14 +236,14 @@ export function CachingPage() {
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Caching" description="How much of the traffic the edge cache answered." />
       <ObsToolbar s={o} envs={d?.environments} />
-      <ChartGrid specs={[CACHE]} d={d} loading={o.q.isLoading} cols={1} />
+      <ChartGrid specs={[CACHE]} d={d} loading={o.q.isLoading} query={o.q} cols={1} />
       <div className="my-4">
         <StatStrip stats={[{ label: "Hit Rate", tag: "%", value: pctText(pct(total(d, "hit"), tot)) }, { label: "Hits", value: number(total(d, "hit")) }, { label: "Misses", value: number(total(d, "miss")) }, { label: "Bypasses", value: number(total(d, "bypass")) }]} />
       </div>
       <ResourceTable
         rows={d?.groups ?? []}
         getKey={(r) => r.key}
-        loading={o.q.isLoading}
+        loading={o.q.isLoading} query={o.q}
         search={{ placeholder: "Search…", text: (r) => r.key }}
         columns={[
           { id: "key", header: o.scope === "org" ? "Service" : "Path", cell: (r) => <span className="font-mono">{label(r.key)}</span>, sort: (r) => r.key },
@@ -260,12 +265,12 @@ export function DataTransferPage() {
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Data Transfer" description="Bytes sent to and received from clients." />
       <ObsToolbar s={o} envs={d?.environments} />
-      <ChartGrid specs={[TRANSFER]} d={d} loading={o.q.isLoading} cols={1} />
+      <ChartGrid specs={[TRANSFER]} d={d} loading={o.q.isLoading} query={o.q} cols={1} />
       <div className="mt-6">
         <ResourceTable
           rows={d?.groups ?? []}
           getKey={(r) => r.key}
-          loading={o.q.isLoading}
+          loading={o.q.isLoading} query={o.q}
           search={{ placeholder: "Search…", text: (r) => r.key }}
           columns={[
             { id: "key", header: o.scope === "org" ? "Service" : "Route", cell: (r) => <span className="font-mono">{label(r.key)}</span>, sort: (r) => r.key },
@@ -296,7 +301,7 @@ export function BuildsPage() {
           <ResourceTable
             rows={items}
             getKey={(d) => d.id}
-            loading={q.isLoading}
+            query={q} what="builds" loading={q.isLoading}
             search={{ placeholder: "Search by commit or status…", text: (d) => `${d.sha} ${d.status}` }}
             columns={[
               { id: "sha", header: "Commit", cell: (d) => <NavLink href={paths.deployment(s.org, s.projectId!, s.se!, d.id)} className="font-mono hover:underline">{shortSha(d.sha)}</NavLink>, sort: (d) => d.sha },
@@ -324,7 +329,7 @@ function InstancesByService() {
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Instances" description="CPU, memory and restarts are per instance. Open a service to see them." />
       <ObsToolbar s={o} envs={o.q.data?.environments} />
-      <ServiceOrRouteTable rows={o.q.data?.groups ?? []} loading={o.q.isLoading} to="instances" />
+      <ServiceOrRouteTable rows={o.q.data?.groups ?? []} loading={o.q.isLoading} query={o.q} to="instances" />
     </div>
   );
 }

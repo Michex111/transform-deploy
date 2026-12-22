@@ -1,3 +1,4 @@
+import { toastError } from "@/lib/toast-error";
 import { Bell, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -79,10 +80,10 @@ export function AlertsPage() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Alerts" description="Get notified about error and usage spikes, or alert on any query." actions={add} />
-      {!q.isLoading && items.length === 0 ? (
+      {!q.isLoading && !q.isLoadingError && items.length === 0 ? (
         <div className="rounded-md bg-surface shadow-card"><EmptyState icon={<Bell strokeWidth={1.5} />} title="Get Alerts for Your Projects" action={add}>{none ? "Alerts are part of Observability Plus." : "Get notified about error and usage spikes, or alert on any query."}</EmptyState></div>
       ) : (
-        <DataTable
+        <DataTable query={q} what="alerts"
           rows={items}
           getKey={(a) => a.id}
           loading={q.isLoading}
@@ -99,7 +100,7 @@ export function AlertsPage() {
                 <Menu>
                   <MenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${a.name}`}><MoreHorizontal strokeWidth={1.5} /></Button></MenuTrigger>
                   <MenuContent>
-                    <MenuItem onSelect={() => m.toggle.mutate({ id: a.id, enabled: !a.enabled })}>{a.enabled ? "Disable" : "Enable"}</MenuItem>
+                    <MenuItem onSelect={() => m.toggle.mutate({ id: a.id, enabled: !a.enabled }, { onError: toastError })}>{a.enabled ? "Disable" : "Enable"}</MenuItem>
                     <MenuItem className="text-red" onSelect={() => setDeleting(a)}>Delete</MenuItem>
                   </MenuContent>
                 </Menu>

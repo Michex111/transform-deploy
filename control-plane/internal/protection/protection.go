@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -235,6 +236,44 @@ type Policy struct {
 	Keys         Keys
 	// APIOrigin is where the control plane's AuthorizePath is (scheme://host), for members mode.
 	APIOrigin string
+	// BypassHash is the SHA-256 (hex) of the secret automation sends in BypassHeader; "" when there is none.
+	BypassHash string
+	// Trusted are addresses let through without asking.
+	Trusted []netip.Prefix
+}
+
+// BypassHeader carries the secret that lets automation past protection.
+const BypassHeader = "X-Transform-Protection-Bypass"
+
+// HashBypass is what is stored of a bypass secret. The secret is random and long, so a plain digest is enough.
+func HashBypass(secret string) string {
+	sum := sha256.Sum256([]byte(secret))
+	return hex.EncodeToString(sum[:])
+}
+
+// Trusts reports whether a request with this bypass header value, from this address, is let through as it is.
+func (p *Policy) Trusts(header string, ip netip.Addr) bool {
+	if p.BypassHash != "" && header != "" && subtle.ConstantTimeCompare([]byte(HashBypass(header)), []byte(p.BypassHash)) == 1 {
+		return true
+	}
+	for _, n := range p.Trusted {
+		if ip.IsValid() && n.Contains(ip.Unmap()) {
+			return true
+		}
+	}
+	return false
+}
+
+// ParseTrusted reads an address or a range ("203.0.113.7", "10.0.0.0/8").
+func ParseTrusted(s string) (netip.Prefix, error) {
+	if a, err := netip.ParseAddr(s); err == nil {
+		return netip.PrefixFrom(a, a.BitLen()), nil
+	}
+	n, err := netip.ParsePrefix(s)
+	if err != nil {
+		return netip.Prefix{}, err
+	}
+	return n.Masked(), nil
 }
 
 // Admits reports whether a valid cookie's claims still let the visitor in under p.

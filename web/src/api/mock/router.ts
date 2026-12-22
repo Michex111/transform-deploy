@@ -1,7 +1,8 @@
 import { allDeployments, buildOf, targetsOf, db, metrics, mockBuildLines, nextRuntimeLine, pushesFor, runtimeLinesBetween, type MockLogFilter } from "./data";
 
-export const MOCK = import.meta.env.VITE_MOCK === "1" || (typeof localStorage !== "undefined" && localStorage.getItem("mock") === "1");
-export const MOCK_SESSION_KEY = "mock_session";
+import { MOCK_SESSION_KEY } from "../mock-flag";
+
+export { MOCK, MOCK_SESSION_KEY } from "../mock-flag";
 
 export const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const ndjson = (rows: unknown[]) => new Response(rows.map((l) => JSON.stringify(l)).join("\n") + "\n", { headers: { "Content-Type": "application/x-ndjson" } });
@@ -35,7 +36,10 @@ export function route(method: string, pattern: string, fn: Handler, delay = 220)
 export const mockRoutes = () => routes.map((r) => ({ method: r.method, pattern: r.pattern }));
 const O = "/api/v1/orgs/{org}";
 
-route("GET", "/api/v1/me", () => json(db.me), 80);
+route("GET", "/api/v1/me", () => {
+  const gh = db.account.identities.find((i) => i.provider === "github");
+  return json({ ...db.me, github: gh ? { login: gh.label } : null });
+}, 80);
 route("GET", "/api/v1/orgs", () => json({ items: [db.org] }));
 route("GET", `${O}/projects`, () => json({ items: db.projects }));
 route("GET", `${O}/projects/{id}`, ({ p }) => {
@@ -47,7 +51,7 @@ route("GET", `${O}/projects/{id}`, ({ p }) => {
 });
 route("GET", `${O}/projects/{id}/pushes`, ({ p }) => json({ items: pushesFor(p[1]!) }));
 route("GET", `${O}/projects/{id}/service-envs`, ({ p, q }) => json({ items: (db.serviceEnvs[p[1]!] ?? []).filter((e) => !e.deleted || q.get("include_deleted") === "true") }));
-route("GET", `${O}/service-envs/{id}/deployments`, ({ p }) => json({ items: db.deployments[p[1]!] ?? [] }));
+route("GET", `${O}/service-envs/{id}/deployments`, ({ p, q }) => json({ items: (db.deployments[p[1]!] ?? []).slice(0, Number(q.get("limit") ?? 50)) }));
 route("GET", `${O}/deployments/{id}`, ({ p }) => {
   const d = allDeployments().find((x) => x.id === p[1]);
   if (!d) return problem(404, "Deployment not found");
@@ -94,6 +98,9 @@ route("GET", `${O}/service-envs/{id}/metrics`, ({ q }) => {
 });
 
 /** Serve a request from the in-browser mock backend. Unknown routes are a 404 problem. */
+/** Paths that answer 500, to try how a page behaves when loading fails (tests fill it; `openApp` empties it). */
+export const mockFailures: (RegExp | { match: RegExp; status: number; code: string; detail: string })[] = [];
+
 export async function mockFetch(method: string, path: string, body?: unknown): Promise<Response> {
   const u = new URL(path, "http://mock");
   if (u.pathname === "/api/v1/session" && method === "DELETE") {
@@ -102,6 +109,9 @@ export async function mockFetch(method: string, path: string, body?: unknown): P
   }
   if (u.pathname === "/healthz") return json({ status: "ok" });
   if (localStorage.getItem(MOCK_SESSION_KEY) !== "1") return wait(problem(401, "Not signed in"), 60);
+  const failure = mockFailures.find((f) => (f instanceof RegExp ? f : f.match).test(`${method} ${u.pathname}`));
+  if (failure instanceof RegExp) return wait(problem(500, "Internal error", "The database is unavailable."), 20);
+  if (failure) return wait(new Response(JSON.stringify({ title: failure.detail, status: failure.status, detail: failure.detail, code: failure.code }), { status: failure.status }), 20);
   for (const r of routes) {
     if (r.method !== method) continue;
     const m = u.pathname.match(r.re);

@@ -364,3 +364,36 @@ Planned in `PLATFORM_PLAN.md`; the pages arrived in phases 13 to 20. Phase 12 ad
 Shared by all of them: `time-range`, `env-select`, `chart-card`, `stat-strip`, `bar-list`, `top-n-card`, `resource-table`,
 `code-tabs`, `steps`, `upsell-banner`, `staged-changes`, `condition-builder` (all in `components/app`), and the panel table in
 `sidebar/platform.ts`. A new area adds a row to that table and a page for it; a row without a page shows "Coming soon".
+
+---
+
+# Final comparison (phase 36, 2026-12-22)
+
+## Rules that came out of it
+- **One legend per chart.** A series appears once, as its name over its value. Where series can be hidden, that entry is the
+  toggle; the card header holds only actions.
+- **No flat lines.** A chart with nothing but zeros and gaps says "No data in this time range".
+- **Docs travel.** Each page has Copy page and View Markdown; the build writes `/docs/<slug>.md` (`docs-markdown.ts`).
+- **Reduced motion.** Overlays do not animate, pulsing placeholders and dots hold still, and in-page jumps are instant.
+  Spinners keep turning, since they are the only sign that work is going on.
+
+## Compared this round, and fixed
+| Area | Fixed |
+|---|---|
+| Members | Filter by name or email, and by role |
+| Create New | Sandbox and Store added |
+| Billing | Invoices and Usage one click from the plan card |
+
+## Differences left as they are
+| Vercel has | Why we do not |
+|---|---|
+| A team-wide Speed Insights and Analytics table across projects | Ours are per service; a team table needs an endpoint that summarizes them |
+| Pending invitations | A member is added by the email of an account that already exists |
+| 2FA status and filter on Members | Transform ID has no two-factor sign-in |
+| Selecting several members at once | Teams here are small; one at a time is enough for now |
+| Marketplace database providers, Global Config | Blob is the one store we run |
+| Feedback in the account menu | There is nowhere for it to go |
+
+## How it was checked
+90 dashboard, account and public pages at 390px wide: none scrolls sideways or shows an error. Light theme, menus and the
+side sheet were looked at on a sample of pages, not all 90. Vercel was compared in its dark theme only.

@@ -67,9 +67,23 @@ route("DELETE", `${O}/members/{id}`, ({ p }) => {
 // -- GitHub import ---------------------------------------------------------------------------------------------------
 route("GET", `${O}/github/installations`, ({ p }) => needs("admin") ?? json({ items: db.installations, connect_path: `/auth/github/install?org=${p[0]}` }));
 route("GET", `${O}/github/installations/{id}/repos`, () => needs("admin") ?? json({ items: db.repos }));
+/** What the mock's repositories declare: most have two services, one has no file and one a broken one. */
+const repoConfig = (repo: { full_name: string }, path: string) => {
+  const short = repo.full_name.split("/")[1]!;
+  if (short === "design-tokens") return { found: false, path, services: [], errors: [] };
+  if (short === "mobile-app") return { found: true, path, services: [], errors: ["line 4: services.app.type: must be container or static"] };
+  return { found: true, path, services: [{ name: "api", type: "container" }, { name: "worker", type: "container" }], errors: [] };
+};
+route("GET", `${O}/github/installations/{id}/repos/{repo}/config`, ({ p, q }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  const repo = db.repos.find((r) => String(r.repo_id) === p[2]);
+  return repo ? json(repoConfig(repo, q.get("path") || "transform.yaml")) : problem(404, "Repository not found");
+});
 route("POST", `${O}/projects`, ({ body }) => {
   const deny = needs("admin");
   if (deny) return deny;
+  if (!db.account.identities.some((i) => i.provider === "github")) return problem(403, "Forbidden", "link your GitHub account before importing a repository");
   const { repo_id, config_path } = (body ?? {}) as { repo_id?: number; config_path?: string };
   const repo = db.repos.find((r) => r.repo_id === repo_id);
   if (!repo) return problem(404, "Repository not found");
@@ -78,24 +92,35 @@ route("POST", `${O}/projects`, ({ body }) => {
   const id = `p-${db.projects.length + 1}`;
   const project = { id, provider: "github" as const, full_name: repo.full_name, default_branch: repo.default_branch, config_path: config_path || "transform.yaml", created_at: new Date().toISOString() };
   db.projects.push(project);
-  db.serviceEnvs[id] = [];
+  db.serviceEnvs[id] = repoConfig(repo, project.config_path).services.map((svc) => ({ id: `se-${id}-${svc.name}`, service_id: `svc-${id}-${svc.name}`, service_name: svc.name, service_type: svc.type as "container", service_status: "active", environment_id: "env-production", environment_name: "production", env_version: 0 }));
   db.environments[id] = [{ id: "env-production", name: "production", branch: repo.default_branch, auto_deploy: true }];
+  for (const e of db.serviceEnvs[id]) db.env[e.id] = { vars: [], version: 0, deployed_version: null };
   repo.project_id = id;
   audit("project.import", "project", id, { repo: repo.full_name });
   return json({ project, environments: [{ id: "env-production", name: "production", branch: repo.default_branch }], push_id: null }, 201);
 });
 
 // -- events (the live stream is mockFollowEvents below), plan, audit, domains ----------------------------------------
+/** A member's name, as the server resolves an actor. */
+const personName = (id?: string | null) => db.members.find((m) => m.user_id === id)?.display_name;
 route("GET", `${O}/events`, ({ q }) => {
   const kinds = q.getAll("kind");
   const project = q.get("project");
   const se = q.get("service_env");
-  const list = db.events.filter((e) => (!kinds.length || kinds.includes(e.kind)) && (!project || e.project_id === project) && (!se || e.service_env_id === se));
-  return json(page(list, q.get("cursor"), Number(q.get("limit") ?? 50)));
+  const actor = q.get("actor");
+  const from = q.get("from");
+  const list = db.events.filter((e) => (!kinds.length || kinds.includes(e.kind)) && (!project || e.project_id === project) && (!se || e.service_env_id === se) && (!actor || e.actor_id === actor) && (!from || e.created_at >= from));
+  const out = page(list, q.get("cursor"), Number(q.get("limit") ?? 50));
+  return json({ ...out, items: out.items.map((e) => ({ ...e, actor_name: personName(e.actor_id) })) });
 });
 route("GET", `${O}/plan`, () => json({ plan: db.plans.find((p) => p.id === db.planId), features: { shell: true, custom_domains: true, disks: true }, instance_types: db.instanceTypes.filter((t) => db.plans.find((p) => p.id === db.planId)!.limits.instance_types.includes(t.id)) }));
 route("GET", "/api/v1/plans", () => json({ items: db.plans }));
-route("GET", `${O}/audit`, ({ q }) => needs("admin") ?? json(page(db.audit, q.get("cursor"), Number(q.get("limit") ?? 50))));
+route("GET", `${O}/audit`, ({ q }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  const out = page(db.audit, q.get("cursor"), Number(q.get("limit") ?? 50));
+  return json({ ...out, items: out.items.map((a) => ({ ...a, actor_name: personName(a.actor_user_id) })) });
+});
 route("GET", `${O}/service-envs/{id}/domains`, ({ p }) => json({ items: db.domains[p[1]!] ?? [] }));
 
 /** Emits a new timeline event every few seconds (the live timeline in mock mode). */

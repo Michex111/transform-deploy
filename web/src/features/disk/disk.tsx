@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useParams } from "@tanstack/react-router";
 import { AlertTriangle, HardDrive, Info } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -45,7 +46,7 @@ export function DiskPage() {
   return (
     <div className="mx-auto max-w-3xl p-6">
       <PageHeader title="Disk" description="Storage that stays when the service is redeployed." />
-      {!selected || q.isLoading ? (
+      {q.isLoadingError ? <LoadErrorCard query={q} what="the disk" /> : !selected || q.isLoading ? (
         <Skeleton className="h-64" />
       ) : isStatic ? (
         <Card><EmptyState icon={<HardDrive strokeWidth={1.5} />} title="No disk">A static site is served from the edge and has no persistent storage.</EmptyState></Card>

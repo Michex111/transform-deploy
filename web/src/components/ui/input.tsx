@@ -1,8 +1,10 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useContext, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { FieldContext } from "./field-context";
 
 /** 36px field on the card surface with a ring edge; focus turns the ring blue. `left`/`right` sit inside the field. */
 export function Input({ className, left, right, wrapperClassName, ...p }: ComponentProps<"input"> & { left?: ReactNode; right?: ReactNode; wrapperClassName?: string }) {
+  const field = useContext(FieldContext);
   return (
     <label
       className={cn(
@@ -11,7 +13,7 @@ export function Input({ className, left, right, wrapperClassName, ...p }: Compon
       )}
     >
       {left && <span className="text-faint [&_svg]:size-4">{left}</span>}
-      <input className={cn("min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint", className)} {...p} />
+      <input className={cn("min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint", className)} {...p} id={p.id ?? field?.id} aria-describedby={p["aria-describedby"] ?? field?.describedBy} />
       {right}
     </label>
   );

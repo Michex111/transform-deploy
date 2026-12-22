@@ -170,6 +170,19 @@ func (r *Resolver) resolve(ctx context.Context, push db.Push) error {
 	if newer {
 		return r.finish(ctx, pc, "ignored", "superseded by a newer push to this branch", &supersededCheck)
 	}
+	sec, err := r.Store.GetOrgSecurity(ctx, project.OrgID)
+	if err != nil {
+		return err
+	}
+	if sec.RequireVerifiedCommits {
+		ok, err := r.Provider.CommitVerified(ctx, inst.InstallationID, project.FullName, push.AfterSha)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return permanentf("commit %.7s has no verified signature, which this team requires: sign your commits and push again", push.AfterSha)
+		}
+	}
 	if strings.Contains(strings.ToLower(push.HeadMessage), skipMarker) {
 		return r.finish(ctx, pc, "ignored", "the head commit message contains "+skipMarker, &checkOutcome{
 			conclusion: "neutral", title: "Skipped", summary: "The head commit message contains `" + skipMarker + "`, so nothing was deployed.",

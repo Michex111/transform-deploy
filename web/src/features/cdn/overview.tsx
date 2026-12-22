@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { ArrowUpRight, ListOrdered } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useCdnSummary } from "@/api/cdn";
@@ -60,7 +61,7 @@ export function CdnOverview() {
           <CardTitle>Traffic by</CardTitle>
           <Segmented label="Group" value={list} onChange={setList} options={[{ value: "routers", label: "Edge routers" }, { value: "hosts", label: "Hosts" }]} />
         </CardHeader>
-        {q.isLoading ? (
+        {q.isLoadingError ? <LoadErrorCard query={q} what="CDN traffic" /> : q.isLoading ? (
           <Skeleton className="m-4 h-28" />
         ) : rows.length === 0 ? (
           <p className="px-4 pb-6 pt-2 text-center text-muted">No requests in this time range.</p>
@@ -78,7 +79,7 @@ export function CdnOverview() {
         )}
       </Card>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        {q.isLoading || !s ? (
+        {q.isLoadingError ? null : q.isLoading || !s ? (
           [0, 1, 2].map((i) => <Skeleton key={i} className="h-48" />)
         ) : (
           <>

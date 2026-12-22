@@ -81,9 +81,26 @@ route("DELETE", `${O}/domains/{id}`, ({ p }) => {
   const d = entry?.[1].find((x) => x.id === p[1]);
   if (!entry || !d) return problem(404, "Domain not found");
   if (d.kind === "platform") return problem(409, "Can't remove this name", "The platform's own name for the service cannot be removed.");
+  if (entry[1].some((x) => x.redirect_to === d.hostname)) return problem(409, "Redirect target", "Other hostnames redirect to this one; change them first.");
   db.domains[entry[0]] = entry[1].filter((x) => x.id !== d.id);
   audit("domain.delete", "domain", d.id, { hostname: d.hostname });
   return empty();
+});
+
+route("PATCH", `${O}/domains/{id}`, ({ p, body }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  const list = Object.values(db.domains).find((l) => l.some((x) => x.id === p[1]));
+  const d = list?.find((x) => x.id === p[1]);
+  if (!list || !d) return problem(404, "Domain not found");
+  const to = (body as { redirect_to?: string | null } | undefined)?.redirect_to || null;
+  if (to) {
+    if (!list.some((x) => x.hostname === to && x.id !== d.id && x.verified && !x.redirect_to)) return problem(422, "Invalid redirect", "The target must be a verified hostname of this service that does not itself redirect.");
+    if (list.some((x) => x.redirect_to === d.hostname)) return problem(409, "Redirect target", "Other hostnames redirect to this one; change them first.");
+  }
+  d.redirect_to = to;
+  audit("domain.redirect", "domain", d.id, { hostname: d.hostname, redirect_to: to });
+  return json(d);
 });
 
 // -- connect ---------------------------------------------------------------------------------------------------------------
@@ -109,9 +126,50 @@ route("GET", `${O}/service-envs/{id}/connect`, ({ p }) => {
 });
 
 // -- environment variables -----------------------------------------------------------------------------------------------
+const projectOf = (se: string) => Object.entries(db.serviceEnvs).find(([, list]) => list.some((e) => e.id === se))?.[0];
+
+route("GET", `${O}/shared-env`, () => json({ items: db.sharedEnv.map((s) => ({ ...s, value: s.secret ? null : s.value })) }));
+route("PUT", `${O}/shared-env/{key}`, ({ p, body }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  const { value, secret, projects } = (body ?? {}) as { value?: string; secret?: boolean; projects?: string[] };
+  const key = p[1]!;
+  if (key === "PORT" || key.startsWith("TRANSFORM_")) return problem(422, "Reserved name", `${key} is set by the platform (PORT and names starting with TRANSFORM_)`);
+  const cur = db.sharedEnv.find((s) => s.key === key);
+  if (value === undefined && !cur) return problem(422, "Value required", "A new variable needs a value.");
+  if (value === undefined && cur?.secret && !secret) return problem(422, "Value required", "Enter the value again to stop it being secret.");
+  const next = { key, secret: !!secret, value: value ?? cur!.value, projects: projects ?? [], updated_at: new Date().toISOString(), updated_by: db.me.user.display_name };
+  db.sharedEnv = [...db.sharedEnv.filter((s) => s.key !== key), next].sort((a, b) => a.key.localeCompare(b.key));
+  audit("env.shared.set", "shared_env", key, { projects: next.projects.length });
+  return json({ ...next, value: next.secret ? null : next.value });
+});
+route("DELETE", `${O}/shared-env/{key}`, ({ p }) => {
+  const deny = needs("admin");
+  if (deny) return deny;
+  if (!db.sharedEnv.some((s) => s.key === p[1])) return problem(404, "Variable not found");
+  db.sharedEnv = db.sharedEnv.filter((s) => s.key !== p[1]);
+  return empty();
+});
+route("GET", `${O}/projects/{id}/env-warnings`, ({ p }) => {
+  const deny = needs("developer");
+  if (deny) return deny;
+  const envs = db.serviceEnvs[p[1]!] ?? [];
+  const items: { service: string; key: string; environments: string[] }[] = [];
+  for (const prod of envs.filter((e) => e.environment_name === "production")) {
+    for (const v of db.env[prod.id]?.vars.filter((x) => x.secret) ?? []) {
+      const value = db.secretValues[`${prod.id}:${v.key}`];
+      const same = value === undefined ? [] : envs.filter((e) => e.service_name === prod.service_name && e.id !== prod.id && db.secretValues[`${e.id}:${v.key}`] === value).map((e) => e.environment_name);
+      if (same.length) items.push({ service: prod.service_name, key: v.key, environments: same.sort() });
+    }
+  }
+  return json({ items });
+});
 route("GET", `${O}/service-envs/{id}/env`, ({ p }) => {
   const e = db.env[p[1]!];
-  return e ? json(e) : problem(404, "Service not found");
+  if (!e) return problem(404, "Service not found");
+  const pid = projectOf(p[1]!);
+  const own = new Set(e.vars.map((v) => v.key));
+  return json({ ...e, shared: db.sharedEnv.filter((s) => pid && s.projects.includes(pid) && !own.has(s.key)).map((s) => ({ key: s.key, secret: s.secret })) });
 });
 const KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
 route("PATCH", `${O}/service-envs/{id}/env`, ({ p, body }) => {
@@ -125,7 +183,9 @@ route("PATCH", `${O}/service-envs/{id}/env`, ({ p, body }) => {
   if (bad) return problem(422, "Invalid name", `"${bad.key}" is not a valid variable name (letters, digits and underscores; it can't start with a digit).`);
   const now = new Date().toISOString();
   for (const v of set) {
-    const next: EnvVar = { key: v.key, secret: !!v.secret, value: v.secret ? null : v.value, updated_at: now };
+    const next: EnvVar = { key: v.key, secret: !!v.secret, value: v.secret ? null : v.value, updated_at: now, updated_by: db.me.user.display_name };
+    // The mock keeps what a secret was set to, only to compare environments as the server does.
+    db.secretValues[`${p[1]}:${v.key}`] = v.value;
     const i = state.vars.findIndex((x) => x.key === v.key);
     if (i >= 0) state.vars[i] = next;
     else state.vars.push(next);

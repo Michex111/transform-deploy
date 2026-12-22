@@ -37,7 +37,7 @@ func (s *Server) txt() TXTResolver {
 func (s *Server) domainView(d db.Domain) apigen.Domain {
 	out := apigen.Domain{
 		Id: d.ID, Hostname: d.Hostname, Kind: apigen.DomainKind(d.Kind), Verified: d.VerifiedAt != nil,
-		CreatedAt: d.CreatedAt, VerifiedAt: d.VerifiedAt,
+		CreatedAt: d.CreatedAt, VerifiedAt: d.VerifiedAt, RedirectTo: d.RedirectTo,
 	}
 	if d.VerifiedAt != nil {
 		scheme := "https"
@@ -193,6 +193,56 @@ func (s *Server) VerifyDomain(ctx context.Context, req apigen.VerifyDomainReques
 	return apigen.VerifyDomain200JSONResponse(s.domainView(out)), nil
 }
 
+// UpdateDomain sets or clears a hostname's redirect. Only another verified name of the same service can be the
+// target, so the platform never becomes an open redirect, and a name that redirects cannot be a target.
+func (s *Server) UpdateDomain(ctx context.Context, req apigen.UpdateDomainRequestObject) (apigen.UpdateDomainResponseObject, error) {
+	a, err := s.requireOrg(ctx, req.Org, auth.RoleAdmin)
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.domain(ctx, a.Org.ID, req.DomainId)
+	if err != nil {
+		return nil, err
+	}
+	var target *string
+	if req.Body.RedirectTo != nil && *req.Body.RedirectTo != "" {
+		host := strings.ToLower(*req.Body.RedirectTo)
+		if host == d.Hostname {
+			return nil, errUnprocessable("redirect_loop", "a hostname cannot redirect to itself")
+		}
+		all, err := s.Store.ListDomains(ctx, db.ListDomainsParams{OrgID: a.Org.ID, ServiceEnvID: d.ServiceEnvID})
+		if err != nil {
+			return nil, err
+		}
+		ok := false
+		for _, o := range all {
+			ok = ok || (o.Hostname == host && o.VerifiedAt != nil && o.RedirectTo == nil)
+		}
+		if !ok {
+			return nil, errUnprocessable("invalid_redirect", "the target must be a verified hostname of this service that does not itself redirect")
+		}
+		n, err := s.Store.CountRedirectsTo(ctx, db.CountRedirectsToParams{ServiceEnvID: d.ServiceEnvID, RedirectTo: &d.Hostname})
+		if err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			return nil, errConflict("redirect_target", "other hostnames redirect to this one; change them first")
+		}
+		target = &host
+	}
+	var out db.Domain
+	err = s.Store.WithTx(ctx, func(q *db.Queries) error {
+		if out, err = q.SetDomainRedirect(ctx, db.SetDomainRedirectParams{OrgID: a.Org.ID, ID: d.ID, RedirectTo: target}); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, a.Org.ID, a.P, "domain.redirect", "domain", d.ID.String(), map[string]any{"hostname": d.Hostname, "redirect_to": req.Body.RedirectTo})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return apigen.UpdateDomain200JSONResponse(s.domainView(out)), nil
+}
+
 func (s *Server) DeleteDomain(ctx context.Context, req apigen.DeleteDomainRequestObject) (apigen.DeleteDomainResponseObject, error) {
 	a, err := s.requireOrg(ctx, req.Org, auth.RoleAdmin)
 	if err != nil {
@@ -206,6 +256,11 @@ func (s *Server) DeleteDomain(ctx context.Context, req apigen.DeleteDomainReques
 		return nil, errConflict("platform_domain", "the platform's name for a service cannot be removed")
 	}
 	err = s.Store.WithTx(ctx, func(q *db.Queries) error {
+		if n, err := q.CountRedirectsTo(ctx, db.CountRedirectsToParams{ServiceEnvID: d.ServiceEnvID, RedirectTo: &d.Hostname}); err != nil {
+			return err
+		} else if n > 0 {
+			return errConflict("redirect_target", "other hostnames redirect to this one; change them first")
+		}
 		if _, err := q.DeleteCustomDomain(ctx, db.DeleteCustomDomainParams{OrgID: a.Org.ID, ID: d.ID}); err != nil {
 			return err
 		}

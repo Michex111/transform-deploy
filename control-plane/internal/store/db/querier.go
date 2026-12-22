@@ -75,6 +75,7 @@ type Querier interface {
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CountProjectVolumesLeft(ctx context.Context, projectID uuid.UUID) (int32, error)
 	CountRedirects(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
+	CountRedirectsTo(ctx context.Context, arg CountRedirectsToParams) (int64, error)
 	// How often a service environment's containers were started again, or exited on their own, in a window.
 	CountRestarts(ctx context.Context, arg CountRestartsParams) (int32, error)
 	// Builds of the organization that a live worker is on, other than this one.
@@ -100,9 +101,12 @@ type Querier interface {
 	DeleteEnvVar(ctx context.Context, arg DeleteEnvVarParams) (int64, error)
 	DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentParams) (int64, error)
 	DeleteExpiredSessions(ctx context.Context) (int64, error)
+	DeleteLogDrain(ctx context.Context, arg DeleteLogDrainParams) (int64, error)
 	DeleteNotebook(ctx context.Context, arg DeleteNotebookParams) (int64, error)
 	DeleteOldShellTickets(ctx context.Context) error
 	DeleteOrgRow(ctx context.Context, id uuid.UUID) error
+	// Only a token scoped to the team is the team's to delete; an unscoped one is its owner's.
+	DeleteOrgToken(ctx context.Context, arg DeleteOrgTokenParams) (int64, error)
 	DeletePersonalToken(ctx context.Context, arg DeletePersonalTokenParams) (int64, error)
 	DeletePersonalTokensOfUser(ctx context.Context, userID uuid.UUID) error
 	DeletePortAllocation(ctx context.Context, arg DeletePortAllocationParams) error
@@ -116,6 +120,7 @@ type Querier interface {
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
 	DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) error
+	DeleteSharedEnvVar(ctx context.Context, arg DeleteSharedEnvVarParams) (SharedEnvVar, error)
 	DeleteSnapshot(ctx context.Context, arg DeleteSnapshotParams) (SandboxSnapshot, error)
 	DeleteSpansOf(ctx context.Context, arg DeleteSpansOfParams) error
 	DeleteVolumeNow(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
@@ -127,6 +132,7 @@ type Querier interface {
 	// its sessions, tokens, GitHub link and memberships of shared teams are gone.
 	DisableUser(ctx context.Context, id uuid.UUID) error
 	DiscardFirewallDraft(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
+	DrainLines(ctx context.Context, arg DrainLinesParams) ([]DrainLinesRow, error)
 	// A team's billing row, made with its creator's address the first time it is needed.
 	EnsureBillingAccount(ctx context.Context, id uuid.UUID) (BillingAccount, error)
 	EnsureFirewallConfig(ctx context.Context, arg EnsureFirewallConfigParams) (FirewallConfig, error)
@@ -209,6 +215,7 @@ type Querier interface {
 	GetOrgKey(ctx context.Context, orgID uuid.UUID) (OrgKey, error)
 	GetOrgPlan(ctx context.Context, id uuid.UUID) (Plan, error)
 	GetOrgProtection(ctx context.Context, orgID uuid.UUID) (OrgProtection, error)
+	GetOrgSecurity(ctx context.Context, id uuid.UUID) (GetOrgSecurityRow, error)
 	GetPersonalTokenByHash(ctx context.Context, tokenHash []byte) (GetPersonalTokenByHashRow, error)
 	GetPlan(ctx context.Context, id string) (Plan, error)
 	GetPlatformDomain(ctx context.Context, serviceEnvID uuid.UUID) (Domain, error)
@@ -234,6 +241,7 @@ type Querier interface {
 	GetServiceEnvForOrg(ctx context.Context, arg GetServiceEnvForOrgParams) (ServiceEnv, error)
 	GetServiceEnvSettings(ctx context.Context, arg GetServiceEnvSettingsParams) (ServiceEnvSetting, error)
 	GetSessionByHash(ctx context.Context, tokenHash []byte) (GetSessionByHashRow, error)
+	GetSharedEnvVar(ctx context.Context, arg GetSharedEnvVarParams) (SharedEnvVar, error)
 	GetSnapshot(ctx context.Context, arg GetSnapshotParams) (SandboxSnapshot, error)
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByEmail(ctx context.Context, lower string) (User, error)
@@ -277,6 +285,8 @@ type Querier interface {
 	InsertInvoice(ctx context.Context, arg InsertInvoiceParams) (Invoice, error)
 	// An instance a deployment leaves running as it is. It is already succeeded, since nothing is sent to it.
 	InsertKeptDeploymentTarget(ctx context.Context, arg InsertKeptDeploymentTargetParams) (DeploymentTarget, error)
+	// Starts at what is already there: a drain sends what comes after it was made.
+	InsertLogDrain(ctx context.Context, arg InsertLogDrainParams) (LogDrain, error)
 	InsertMail(ctx context.Context, arg InsertMailParams) (int64, error)
 	InsertNotebook(ctx context.Context, arg InsertNotebookParams) (Notebook, error)
 	InsertOrgKey(ctx context.Context, arg InsertOrgKeyParams) (OrgKey, error)
@@ -321,6 +331,7 @@ type Querier interface {
 	ListAlerts(ctx context.Context, orgID uuid.UUID) ([]Alert, error)
 	// Every alert, oldest check first (disabled ones only to show them as disabled).
 	ListAlertsToCheck(ctx context.Context) ([]Alert, error)
+	ListAllLogDrains(ctx context.Context) ([]LogDrain, error)
 	// The objects that hold a scope's rows of one table whose timestamps may fall in [from, to).
 	ListArchiveBatches(ctx context.Context, arg ListArchiveBatchesParams) ([]ArchiveBatch, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
@@ -347,6 +358,7 @@ type Querier interface {
 	ListDeploymentTargets(ctx context.Context, deploymentID uuid.UUID) ([]ListDeploymentTargetsRow, error)
 	ListDomains(ctx context.Context, arg ListDomainsParams) ([]Domain, error)
 	ListEdges(ctx context.Context) ([]Edge, error)
+	ListEnvVarAuthors(ctx context.Context, arg ListEnvVarAuthorsParams) ([]ListEnvVarAuthorsRow, error)
 	ListEnvVars(ctx context.Context, arg ListEnvVarsParams) ([]EnvVar, error)
 	ListEnvironments(ctx context.Context, arg ListEnvironmentsParams) ([]Environment, error)
 	ListEnvironmentsForBranch(ctx context.Context, arg ListEnvironmentsForBranchParams) ([]Environment, error)
@@ -367,6 +379,7 @@ type Querier interface {
 	ListLiveBuilds(ctx context.Context, arg ListLiveBuildsParams) ([]uuid.UUID, error)
 	// What the routers enforce: every service environment with a firewall (live configuration and Attack Mode).
 	ListLiveFirewalls(ctx context.Context) ([]ListLiveFirewallsRow, error)
+	ListLogDrains(ctx context.Context, orgID uuid.UUID) ([]LogDrain, error)
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
 	ListNotebooks(ctx context.Context, orgID uuid.UUID) ([]Notebook, error)
 	// Invitations to the person's e-mail address, to teams they are not in yet.
@@ -381,6 +394,8 @@ type Querier interface {
 	ListOrgMemberEmails(ctx context.Context, orgID uuid.UUID) ([]ListOrgMemberEmailsRow, error)
 	// The organization's live service environments with the names a request-log summary shows ("api · production").
 	ListOrgServiceEnvLabels(ctx context.Context, orgID uuid.UUID) ([]ListOrgServiceEnvLabelsRow, error)
+	// The personal access tokens that can act in this team: those scoped to it, and members' unscoped ones.
+	ListOrgTokens(ctx context.Context, orgID uuid.UUID) ([]ListOrgTokensRow, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
 	ListPendingSnapshots(ctx context.Context) ([]SandboxSnapshot, error)
 	ListPersistent(ctx context.Context, arg ListPersistentParams) ([]ListPersistentRow, error)
@@ -417,6 +432,7 @@ type Querier interface {
 	ListSandboxes(ctx context.Context, orgID uuid.UUID) ([]ListSandboxesRow, error)
 	ListServiceBuilds(ctx context.Context, arg ListServiceBuildsParams) ([]Build, error)
 	ListServiceEnvDeployments(ctx context.Context, arg ListServiceEnvDeploymentsParams) ([]Deployment, error)
+	ListServiceEnvIDsOfProjects(ctx context.Context, arg ListServiceEnvIDsOfProjectsParams) ([]uuid.UUID, error)
 	ListServiceEnvSettingsForProject(ctx context.Context, projectID uuid.UUID) ([]ServiceEnvSetting, error)
 	// Service environments with where they run, for one project or one id.
 	ListServiceEnvViews(ctx context.Context, arg ListServiceEnvViewsParams) ([]ListServiceEnvViewsRow, error)
@@ -427,6 +443,8 @@ type Querier interface {
 	// Oldest first, for following a stream: everything newer than the cursor.
 	ListServiceEventsAfter(ctx context.Context, arg ListServiceEventsAfterParams) ([]ServiceEvent, error)
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
+	ListSharedEnvVars(ctx context.Context, orgID uuid.UUID) ([]ListSharedEnvVarsRow, error)
+	ListSharedEnvVarsForServiceEnv(ctx context.Context, arg ListSharedEnvVarsForServiceEnvParams) ([]SharedEnvVar, error)
 	// Awake, running container services, with what decides whether they sleep: their settings, their plan, and when they
 	// were last busy (a request, their deployment, or their last wake).
 	ListSleepCandidates(ctx context.Context) ([]ListSleepCandidatesRow, error)
@@ -542,6 +560,7 @@ type Querier interface {
 	RevokeConnectionTokens(ctx context.Context, connectionID uuid.NullUUID) error
 	RevokeDeployHook(ctx context.Context, arg RevokeDeployHookParams) (int64, error)
 	RevokeEdge(ctx context.Context, name string) (int64, error)
+	RevokeOrgTokens(ctx context.Context, id uuid.UUID) (Org, error)
 	SandboxNameRunning(ctx context.Context, arg SandboxNameRunningParams) (bool, error)
 	SetAlertEnabled(ctx context.Context, arg SetAlertEnabledParams) (Alert, error)
 	SetAnalyticsEnabled(ctx context.Context, arg SetAnalyticsEnabledParams) (WebStat, error)
@@ -555,6 +574,7 @@ type Querier interface {
 	SetDefaultOrg(ctx context.Context, arg SetDefaultOrgParams) error
 	SetDeploymentProviderID(ctx context.Context, arg SetDeploymentProviderIDParams) error
 	SetDeploymentTargetStatus(ctx context.Context, arg SetDeploymentTargetStatusParams) error
+	SetDomainRedirect(ctx context.Context, arg SetDomainRedirectParams) (Domain, error)
 	SetFirewallDraft(ctx context.Context, arg SetFirewallDraftParams) (FirewallConfig, error)
 	// Issuing a new certificate revokes the old one: only the pinned fingerprint is accepted.
 	SetHostCert(ctx context.Context, arg SetHostCertParams) (Host, error)
@@ -563,11 +583,17 @@ type Querier interface {
 	SetHostResources(ctx context.Context, arg SetHostResourcesParams) error
 	SetInsightsEnabled(ctx context.Context, arg SetInsightsEnabledParams) (WebStat, error)
 	SetInstallationState(ctx context.Context, arg SetInstallationStateParams) error
+	SetLogDrainError(ctx context.Context, arg SetLogDrainErrorParams) error
+	SetLogDrainSent(ctx context.Context, arg SetLogDrainSentParams) error
 	SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (int64, error)
 	SetNotificationPrefs(ctx context.Context, arg SetNotificationPrefsParams) error
 	SetOrgKey(ctx context.Context, arg SetOrgKeyParams) error
 	SetOrgPlan(ctx context.Context, arg SetOrgPlanParams) (Org, error)
+	SetOrgVerifiedCommits(ctx context.Context, arg SetOrgVerifiedCommitsParams) (Org, error)
 	SetPaused(ctx context.Context, arg SetPausedParams) error
+	// The row is made when the project follows its team and has none yet.
+	SetProjectBypass(ctx context.Context, arg SetProjectBypassParams) (ProjectProtection, error)
+	SetProjectTrustedIPs(ctx context.Context, arg SetProjectTrustedIPsParams) (ProjectProtection, error)
 	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
 	SetPushStatus(ctx context.Context, arg SetPushStatusParams) error
 	SetRoutePosition(ctx context.Context, arg SetRoutePositionParams) error
@@ -620,6 +646,7 @@ type Querier interface {
 	UpdateHostSettings(ctx context.Context, arg UpdateHostSettingsParams) (Host, error)
 	UpdateNotebook(ctx context.Context, arg UpdateNotebookParams) (Notebook, error)
 	UpdateProjectRepo(ctx context.Context, arg UpdateProjectRepoParams) error
+	UpdateProjectSettings(ctx context.Context, arg UpdateProjectSettingsParams) (Project, error)
 	UpdateRedirect(ctx context.Context, arg UpdateRedirectParams) (CdnRedirect, error)
 	UpdateRoute(ctx context.Context, arg UpdateRouteParams) (CdnRoute, error)
 	UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) (Webhook, error)
@@ -634,9 +661,14 @@ type Querier interface {
 	UpsertServiceEnv(ctx context.Context, arg UpsertServiceEnvParams) (ServiceEnv, error)
 	// The version counts edits. An empty set of overrides is kept (as {}) so the history of edits stays.
 	UpsertServiceEnvSettings(ctx context.Context, arg UpsertServiceEnvSettingsParams) (ServiceEnvSetting, error)
+	UpsertSharedEnvVar(ctx context.Context, arg UpsertSharedEnvVarParams) (SharedEnvVar, error)
 	UpsertUserBySub(ctx context.Context, arg UpsertUserBySubParams) (User, error)
+	// What each project used per UTC day since a time: requests and bytes from the hourly rollups (and the raw points of
+	// the current hour), build time, and instance-hours with memory from the hourly resource rollups.
+	UsageHistory(ctx context.Context, arg UsageHistoryParams) ([]UsageHistoryRow, error)
 	// Spends a ticket: only the first caller with an unexpired one gets it.
 	UseShellTicket(ctx context.Context, tokenHash []byte) (ShellTicket, error)
+	UserNames(ctx context.Context, ids []uuid.UUID) ([]UserNamesRow, error)
 	// Fails with a unique violation when another claim of the name is already verified.
 	VerifyDomain(ctx context.Context, id uuid.UUID) (Domain, error)
 	// Wakes in the last 24 hours and their median time.

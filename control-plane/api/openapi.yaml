@@ -299,6 +299,37 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/GitHubRepoList" }
         default: { $ref: "#/components/responses/Problem" }
+
+  /api/v1/orgs/{org}/github/installations/{installation_id}/repos/{repo_id}/config:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: installation_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: repo_id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: inspectGitHubRepo
+      x-min-role: admin
+      tags: [github]
+      summary: The services a repository's transform.yaml declares, before importing it (admin)
+      description: |
+        Reads the file at the head of the default branch. A missing file or one with errors is a 200 that says so,
+        so the person can fix it or import anyway.
+      parameters:
+        - name: path
+          in: query
+          schema: { type: string, default: transform.yaml }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GitHubRepoConfig" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/projects:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -355,6 +386,23 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ProjectDetail" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateProject
+      x-min-role: admin
+      tags: [projects]
+      summary: A project's name and whether commits get a check (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateProjectRequest" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
         default: { $ref: "#/components/responses/Problem" }
     delete:
       operationId: archiveProject
@@ -1186,6 +1234,23 @@ paths:
       responses:
         "204": { description: removed }
         default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateDomain
+      x-min-role: admin
+      tags: [domains]
+      summary: Make a hostname redirect to another one of the same service, or serve again (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateDomainRequest" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Domain" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/domains/{domain_id}/verify:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -1234,6 +1299,72 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Deployment" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/shared-env:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+    get:
+      operationId: listSharedEnv
+      x-min-role: viewer
+      tags: [deployments]
+      summary: Variables the team shares with chosen projects (viewer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SharedEnvList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/shared-env/{key}:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: key
+        in: path
+        required: true
+        schema: { type: string, maxLength: 128, pattern: "^[A-Za-z_][A-Za-z0-9_]{0,127}$" }
+    put:
+      operationId: setSharedEnv
+      x-min-role: admin
+      tags: [deployments]
+      summary: Add or change a shared variable and the projects that get it (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetSharedEnvRequest" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SharedEnvVar" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteSharedEnv
+      x-min-role: admin
+      tags: [deployments]
+      summary: Remove a shared variable (admin)
+      responses:
+        "204": { description: removed }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/env-warnings:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listEnvWarnings
+      x-min-role: developer
+      tags: [deployments]
+      summary: Secrets that have the same value in production as in another environment (developer)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnvWarningList" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/audit:
     parameters:
       - $ref: "#/components/parameters/OrgSlug"
@@ -1251,6 +1382,134 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AuditList" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/usage/history:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+    get:
+      operationId: getUsageHistory
+      x-min-role: viewer
+      tags: [orgs]
+      summary: What each project used per day (viewer)
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 90, default: 30 }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsageHistory" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/security:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+    get:
+      operationId: getSecurity
+      x-min-role: admin
+      tags: [orgs]
+      summary: The team's security rules and the access tokens that reach it (admin)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Security" }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateSecurity
+      x-min-role: owner
+      tags: [orgs]
+      summary: Change the security rules (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateSecurityRequest" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Security" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/security/revoke-tokens:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+    post:
+      operationId: revokeTeamTokens
+      x-min-role: owner
+      tags: [orgs]
+      summary: Refuse every access token made before now (owner)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Security" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/security/tokens/{token_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: token_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      operationId: deleteTeamToken
+      x-min-role: admin
+      tags: [orgs]
+      summary: Delete a token that is scoped to this team (admin)
+      responses:
+        "204": { description: deleted }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/log-drains:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+    get:
+      operationId: listLogDrains
+      x-min-role: admin
+      tags: [orgs]
+      summary: Where runtime logs are sent (admin)
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LogDrainList" }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createLogDrain
+      x-min-role: admin
+      tags: [orgs]
+      summary: Send runtime logs to an HTTPS address (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateLogDrainRequest" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatedLogDrain" }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/log-drains/{drain_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: drain_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      operationId: deleteLogDrain
+      x-min-role: admin
+      tags: [orgs]
+      summary: Stop sending to an address (admin)
+      responses:
+        "204": { description: removed }
         default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/plan:
     parameters:
@@ -1323,6 +1582,16 @@ paths:
           schema: { type: array, items: { $ref: "#/components/schemas/EventKind" }, maxItems: 20 }
           style: form
           explode: true
+        - name: actor
+          in: query
+          description: Only what this person did
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
         - name: after
@@ -3289,6 +3558,33 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ProjectProtection" }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/orgs/{org}/projects/{project_id}/protection/bypass:
+    parameters:
+      - $ref: "#/components/parameters/OrgSlug"
+      - name: project_id
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: createProtectionBypass
+      x-min-role: admin
+      tags: [projects]
+      summary: Make a new bypass secret for automation, replacing any old one (admin)
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProtectionBypass" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteProtectionBypass
+      x-min-role: admin
+      tags: [projects]
+      summary: Revoke the bypass secret (admin)
+      responses:
+        "204": { description: revoked }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/orgs/{org}/projects/{project_id}/protection/links:
     post:
       operationId: createProtectionLink
@@ -4543,6 +4839,13 @@ components:
           items: { $ref: "#/components/schemas/OrgMembership" }
         auth_method: { type: string, enum: [session, jwt, api_key] }
         is_platform_admin: { type: boolean }
+        github:
+          type: object
+          nullable: true
+          required: [login]
+          description: "The GitHub account linked to this person; null when none is. Importing a repository needs one (link it at /auth/github/link)."
+          properties:
+            login: { type: string }
         default_org:
           type: string
           nullable: true
@@ -4602,6 +4905,91 @@ components:
         default_branch: { type: string }
         config_path: { type: string }
         created_at: { type: string, format: date-time }
+        display_name: { type: string, nullable: true, description: "A name of your own; null uses the repository's" }
+        commit_checks: { type: boolean, description: Whether pushed commits get a check run on GitHub }
+    UpdateProjectRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        display_name: { type: string, maxLength: 64, description: "Empty goes back to the repository's name" }
+        commit_checks: { type: boolean }
+    ProtectionBypass:
+      type: object
+      required: [secret]
+      properties:
+        secret: { type: string, description: Shown once }
+    UsageHistory:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [day, project_id, requests, bytes_in, bytes_out, build_minutes, instance_hours, memory_gb_hours]
+            properties:
+              day: { type: string, format: date }
+              project_id: { type: string, format: uuid }
+              requests: { type: integer, format: int64 }
+              bytes_in: { type: integer, format: int64 }
+              bytes_out: { type: integer, format: int64 }
+              build_minutes: { type: number, format: double }
+              instance_hours: { type: integer, format: int64 }
+              memory_gb_hours: { type: number, format: double }
+    TeamToken:
+      type: object
+      required: [id, name, owner, hint, scoped, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        owner: { type: string }
+        hint: { type: string }
+        scoped: { type: boolean, description: "Limited to this team, so the team may delete it" }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        expires_at: { type: string, format: date-time, nullable: true }
+    Security:
+      type: object
+      required: [require_verified_commits, tokens]
+      properties:
+        require_verified_commits: { type: boolean }
+        tokens_revoked_at: { type: string, format: date-time, nullable: true }
+        tokens: { type: array, items: { $ref: "#/components/schemas/TeamToken" } }
+    UpdateSecurityRequest:
+      type: object
+      additionalProperties: false
+      required: [require_verified_commits]
+      properties:
+        require_verified_commits: { type: boolean }
+    LogDrain:
+      type: object
+      required: [id, url, hint, projects, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        hint: { type: string }
+        projects: { type: array, items: { type: string, format: uuid }, description: Empty means every project }
+        created_at: { type: string, format: date-time }
+        last_sent_at: { type: string, format: date-time, nullable: true }
+        last_error: { type: string, nullable: true }
+    LogDrainList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/LogDrain" } }
+    CreateLogDrainRequest:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url: { type: string, maxLength: 2048 }
+        projects: { type: array, maxItems: 100, items: { type: string, format: uuid } }
+    CreatedLogDrain:
+      type: object
+      required: [drain, secret]
+      properties:
+        drain: { $ref: "#/components/schemas/LogDrain" }
+        secret: { type: string, description: "Signs every batch; shown once" }
     UpdateHostRequest:
       type: object
       additionalProperties: false
@@ -4776,6 +5164,7 @@ components:
         secret: { type: boolean }
         value: { type: string, nullable: true, description: "Null for secrets, always" }
         updated_at: { type: string, format: date-time }
+        updated_by: { type: string, description: "Who set it last, when known" }
     EnvState:
       type: object
       required: [version, vars]
@@ -4789,6 +5178,57 @@ components:
         vars:
           type: array
           items: { $ref: "#/components/schemas/EnvVar" }
+        shared:
+          type: array
+          description: The team's shared variables this service also gets (its own win over them)
+          items:
+            type: object
+            required: [key, secret]
+            properties:
+              key: { type: string }
+              secret: { type: boolean }
+    SharedEnvVar:
+      type: object
+      required: [key, secret, projects, updated_at]
+      properties:
+        key: { type: string }
+        secret: { type: boolean }
+        value: { type: string, nullable: true, description: "Null for secrets, always" }
+        projects: { type: array, items: { type: string, format: uuid } }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string }
+    SharedEnvList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/SharedEnvVar" } }
+    SetSharedEnvRequest:
+      type: object
+      additionalProperties: false
+      required: [secret, projects]
+      properties:
+        value: { type: string, maxLength: 4096, description: "Leave out to keep the current value" }
+        secret: { type: boolean }
+        projects: { type: array, maxItems: 200, items: { type: string, format: uuid } }
+    EnvWarningList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [service, key, environments]
+            properties:
+              service: { type: string }
+              key: { type: string }
+              environments: { type: array, items: { type: string }, description: "The environments sharing production's value" }
+    UpdateDomainRequest:
+      type: object
+      additionalProperties: false
+      required: [redirect_to]
+      properties:
+        redirect_to: { type: string, nullable: true, maxLength: 253, description: "A verified hostname of the same service, or null to serve again" }
     EnvSet:
       type: object
       required: [key, value]
@@ -4911,6 +5351,24 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/GitHubRepo" }
+    GitHubRepoConfig:
+      type: object
+      required: [found, path, services, errors]
+      properties:
+        found: { type: boolean, description: Whether the file exists on the default branch }
+        path: { type: string }
+        services:
+          type: array
+          items:
+            type: object
+            required: [name, type]
+            properties:
+              name: { type: string }
+              type: { type: string }
+        errors:
+          type: array
+          description: Why the file cannot be used, each with its line when known
+          items: { type: string }
     ImportProjectRequest:
       type: object
       required: [installation_id, repo_id]
@@ -5000,6 +5458,7 @@ components:
           $ref: "#/components/schemas/DomainDNS"
         created_at: { type: string, format: date-time }
         verified_at: { type: string, format: date-time, nullable: true }
+        redirect_to: { type: string, nullable: true, description: "The hostname this one redirects to" }
     DomainDNS:
       type: object
       description: What to publish in DNS for an unverified custom hostname.
@@ -5092,6 +5551,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         actor_user_id: { type: string, format: uuid, nullable: true }
+        actor_name: { type: string, description: The person's name when the actor is one }
         actor_kind: { type: string, enum: [user, api_key, system] }
         action: { type: string }
         target_kind: { type: string }
@@ -5287,6 +5747,7 @@ components:
         service_env_id: { type: string, format: uuid, nullable: true }
         actor_kind: { type: string, enum: [user, api_key, system] }
         actor_id: { type: string, format: uuid, nullable: true }
+        actor_name: { type: string }
         payload: { type: object, additionalProperties: true }
         created_at: { type: string, format: date-time }
     EventList:
@@ -7584,12 +8045,15 @@ components:
       properties:
         mode: { type: string, enum: [inherit, off, members, password] }
         password_set: { type: boolean }
+        bypass_set: { type: boolean, description: Whether automation has a bypass secret }
+        trusted_ips: { type: array, items: { type: string } }
     ProjectProtectionInput:
       type: object
       required: [mode]
       properties:
         mode: { type: string, enum: [inherit, off, members, password] }
         password: { type: string, minLength: 8, maxLength: 64 }
+        trusted_ips: { type: array, maxItems: 20, items: { type: string, maxLength: 64 }, description: "Addresses or CIDR ranges let through without asking; left out keeps them" }
     ProtectionLinkInput:
       type: object
       required: [host]

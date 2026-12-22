@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { del, get, patch, post } from "./client";
-import type { CreatedDeployHook, DeployHook, Environment } from "./types";
+import type { CreatedDeployHook, DeployHook, Environment, Project } from "./types";
 
 const p = (org: string, id: string) => `/api/v1/orgs/${encodeURIComponent(org)}/projects/${id}`;
 
@@ -18,6 +18,24 @@ export function useEnvironmentMutations(org: string, projectId: string) {
     remove: useMutation({ mutationFn: (id: string) => del(`${p(org, projectId)}/environments/${id}`), onSuccess: done }),
   };
 }
+
+export function useUpdateProject(org: string, projectId: string) {
+  const done = useRefresh(org, projectId);
+  return useMutation({ mutationFn: (b: { display_name?: string; commit_checks?: boolean }) => patch<Project>(p(org, projectId), b), onSuccess: done });
+}
+
+/** A secret that lets automation past deployment protection: made (and replaced) here, shown once. */
+export function useProtectionBypass(org: string, projectId: string) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ["protection", org, projectId] });
+  return {
+    create: useMutation({ mutationFn: () => post<{ secret: string }>(`${p(org, projectId)}/protection/bypass`), onSuccess: done }),
+    revoke: useMutation({ mutationFn: () => del(`${p(org, projectId)}/protection/bypass`), onSuccess: done }),
+  };
+}
+
+export const useShareableLink = (org: string, projectId: string) =>
+  useMutation({ mutationFn: (b: { host: string; hours: number }) => post<{ url: string; expires_at: string }>(`${p(org, projectId)}/protection/links`, b) });
 
 export function useArchiveProject(org: string, projectId: string) {
   const qc = useQueryClient();

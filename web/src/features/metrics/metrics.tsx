@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { ChevronRight } from "lucide-react";
 import { NavLink } from "@/components/app/nav-link";
 import { ChartCard } from "@/components/app/chart-card";
@@ -28,8 +29,9 @@ export function MetricsPage() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Instances" description="Resource use and traffic for the selected service." actions={<MetricsControls org={v.org} serviceEnvId={v.selected?.id} instance={v.instance} />} />
+      {v.q.isLoadingError && <LoadErrorCard query={v.q} what="metrics" />}
       <div className="grid gap-4 md:grid-cols-2">
-        {v.loading
+        {v.q.isLoadingError ? null : v.loading
           ? CHARTS.map((c) => <Skeleton key={c.id} className="h-60" />)
           : CHARTS.map((c) => (
               <ChartCard

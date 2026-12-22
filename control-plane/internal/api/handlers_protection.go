@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"html"
 	"net/http"
@@ -169,7 +170,29 @@ func (s *Server) projectOf(ctx context.Context, org uuid.UUID, raw string) (db.P
 }
 
 func projectProtectionView(p db.ProjectProtection) apigen.ProjectProtection {
-	return apigen.ProjectProtection{Mode: apigen.ProjectProtectionMode(p.Mode), PasswordSet: p.PasswordHash != nil}
+	bypass := p.BypassHash != nil
+	ips := p.TrustedIps
+	if ips == nil {
+		ips = []string{}
+	}
+	return apigen.ProjectProtection{Mode: apigen.ProjectProtectionMode(p.Mode), PasswordSet: p.PasswordHash != nil, BypassSet: &bypass, TrustedIps: &ips}
+}
+
+// trustedList checks the addresses and ranges and returns them in one form. A range that holds everything is refused:
+// turning protection off says that plainly.
+func trustedList(in []string) ([]string, error) {
+	out := []string{}
+	for _, s := range in {
+		if s = strings.TrimSpace(s); s == "" {
+			continue
+		}
+		n, err := protection.ParseTrusted(s)
+		if err != nil || n.Bits() == 0 {
+			return nil, titled(errUnprocessable("bad_address", s+" is not an address or a range such as 203.0.113.0/24."), "Bad address")
+		}
+		out = append(out, n.String())
+	}
+	return out, nil
 }
 
 func (s *Server) GetProjectProtection(ctx context.Context, req apigen.GetProjectProtectionRequestObject) (apigen.GetProjectProtectionResponseObject, error) {
@@ -209,6 +232,12 @@ func (s *Server) SetProjectProtection(ctx context.Context, req apigen.SetProject
 	if err := s.needProtection(ctx, a.Org.ID, mode); err != nil {
 		return nil, err
 	}
+	var trusted []string
+	if req.Body.TrustedIps != nil {
+		if trusted, err = trustedList(*req.Body.TrustedIps); err != nil {
+			return nil, err
+		}
+	}
 	var row db.ProjectProtection
 	err = s.Store.WithTx(ctx, func(q *db.Queries) error {
 		var current *string
@@ -224,6 +253,11 @@ func (s *Server) SetProjectProtection(ctx context.Context, req apigen.SetProject
 		row, err = q.UpsertProjectProtection(ctx, db.UpsertProjectProtectionParams{ProjectID: pr.ID, OrgID: a.Org.ID, Mode: mode, PasswordHash: hash})
 		if err != nil {
 			return err
+		}
+		if req.Body.TrustedIps != nil {
+			if row, err = q.SetProjectTrustedIPs(ctx, db.SetProjectTrustedIPsParams{ProjectID: pr.ID, TrustedIps: trusted}); err != nil {
+				return err
+			}
 		}
 		return s.audit(ctx, q, a.Org.ID, a.P, "protection.changed", "project", pr.ID.String(), map[string]any{
 			"mode": mode, "password_changed": req.Body.Password != nil && mode == protection.Password,
@@ -375,4 +409,50 @@ func protectionPage(w http.ResponseWriter, status int, title, text string) {
 	_, _ = w.Write([]byte(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">` +
 		`<title>` + html.EscapeString(title) + `</title><style>body{font:16px system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#222}</style></head>` +
 		`<body><h1>` + html.EscapeString(title) + `</h1><p>` + html.EscapeString(text) + `</p></body></html>`))
+}
+
+// CreateProtectionBypass makes the secret automation sends to get past protection, replacing any old one.
+func (s *Server) CreateProtectionBypass(ctx context.Context, req apigen.CreateProtectionBypassRequestObject) (apigen.CreateProtectionBypassResponseObject, error) {
+	a, err := s.requireOrg(ctx, req.Org, auth.RoleAdmin)
+	if err != nil {
+		return nil, err
+	}
+	pr, err := s.projectOf(ctx, a.Org.ID, req.ProjectId)
+	if err != nil {
+		return nil, err
+	}
+	secret := "tfb_" + rand.Text() + rand.Text()
+	hash := protection.HashBypass(secret)
+	err = s.Store.WithTx(ctx, func(q *db.Queries) error {
+		if _, err := q.SetProjectBypass(ctx, db.SetProjectBypassParams{ProjectID: pr.ID, OrgID: a.Org.ID, BypassHash: &hash}); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, a.Org.ID, a.P, "protection.bypass.created", "project", pr.ID.String(), nil)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return apigen.CreateProtectionBypass201JSONResponse(apigen.ProtectionBypass{Secret: secret}), nil
+}
+
+// DeleteProtectionBypass revokes the bypass secret.
+func (s *Server) DeleteProtectionBypass(ctx context.Context, req apigen.DeleteProtectionBypassRequestObject) (apigen.DeleteProtectionBypassResponseObject, error) {
+	a, err := s.requireOrg(ctx, req.Org, auth.RoleAdmin)
+	if err != nil {
+		return nil, err
+	}
+	pr, err := s.projectOf(ctx, a.Org.ID, req.ProjectId)
+	if err != nil {
+		return nil, err
+	}
+	err = s.Store.WithTx(ctx, func(q *db.Queries) error {
+		if _, err := q.SetProjectBypass(ctx, db.SetProjectBypassParams{ProjectID: pr.ID, OrgID: a.Org.ID}); err != nil {
+			return err
+		}
+		return s.audit(ctx, q, a.Org.ID, a.P, "protection.bypass.revoked", "project", pr.ID.String(), nil)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return apigen.DeleteProtectionBypass204Response{}, nil
 }

@@ -427,3 +427,18 @@ describe("mock edge traffic and plan limits", () => {
     expect(team.limits.pro_ranges).toBe(true);
   });
 });
+
+describe("chart legends and empty charts", () => {
+  it("has one legend entry per series, holding its value", () => {
+    render(<ChartCard title="Errors" data={[{ t: 1, a: 3 }, { t: 2, a: 1 }]} series={[{ key: "a", label: "Error", value: "4", color: "red" }]} legend />);
+    const card = screen.getByRole("region", { name: "Errors" });
+    expect(within(card).getAllByText("Error")).toHaveLength(1);
+    expect(within(card).getByRole("button", { name: "Error" })).toHaveAccessibleDescription("4");
+  });
+
+  it("says there is no data instead of drawing a line along zero", () => {
+    render(<ChartCard title="Errors" expandable data={[{ t: 1, a: 0 }, { t: 2, a: 0 }]} series={[{ key: "a", label: "Error", value: "0", color: "red" }]} />);
+    expect(screen.getByText("No data in this time range")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Expand Errors" })).not.toBeInTheDocument();
+  });
+});

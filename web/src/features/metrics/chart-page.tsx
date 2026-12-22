@@ -1,3 +1,4 @@
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useParams } from "@tanstack/react-router";
 import { ChevronLeft, FileQuestion } from "lucide-react";
 import { NavLink } from "@/components/app/nav-link";
@@ -29,7 +30,9 @@ export function MetricsChartPage() {
         <ChevronLeft className="size-4" strokeWidth={1.5} /> Instances
       </NavLink>
       <PageHeader title={def.title} description={def.description} actions={<MetricsControls org={v.org} serviceEnvId={v.selected?.id} instance={v.instance} />} />
-      {v.loading ? (
+      {v.q.isLoadingError ? (
+        <LoadErrorCard query={v.q} what="this chart" />
+      ) : v.loading ? (
         <Skeleton className="h-[460px]" />
       ) : (
         <div className="grid gap-4">

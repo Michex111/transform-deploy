@@ -1,7 +1,20 @@
-import { MOCK, mockFollowEvents, mockFollowLogs, mockLiveBuild, mockShell } from "@/api/mock";
+import { MOCK } from "@/api/mock-flag";
 import type { ShellEvents, ShellHandle } from "@/api/mock/shell";
 import type { ApiEvent, BuildLogLine, RuntimeLogLine, ShellTicket } from "@/api/types";
 import type { LogQuery } from "@/lib/logfilters";
+
+/** Start a mock stream once the mock has loaded, unless it was stopped before that. */
+function fromMock(start: (m: typeof import("@/api/mock")) => () => void): () => void {
+  let stop: (() => void) | undefined;
+  let stopped = false;
+  void import("@/api/mock").then((m) => {
+    if (!stopped) stop = start(m);
+  });
+  return () => {
+    stopped = true;
+    stop?.();
+  };
+}
 
 /**
  * Follow a running build's log as server-sent events: `log` carries a line, `end` closes the stream.
@@ -9,7 +22,7 @@ import type { LogQuery } from "@/lib/logfilters";
  * (callers de-duplicate on `seq` anyway). Returns a function that stops following.
  */
 export function followBuildLog(org: string, buildId: string, onLine: (l: BuildLogLine) => void, onEnd: () => void): () => void {
-  if (MOCK) return mockLiveBuild(buildId, onLine, onEnd);
+  if (MOCK) return fromMock((m) => m.mockLiveBuild(buildId, onLine, onEnd));
   const es = new EventSource(`/api/v1/orgs/${encodeURIComponent(org)}/builds/${encodeURIComponent(buildId)}/logs`);
   es.addEventListener("log", (e) => onLine(JSON.parse((e as MessageEvent<string>).data) as BuildLogLine));
   es.addEventListener("end", () => {
@@ -38,7 +51,7 @@ export function parseNdjson<T>(text: string): T[] {
  * reconnect resumes without gaps). Without `after` only new events arrive. Returns a function that stops following.
  */
 export function followEvents(org: string, kinds: string[], onEvent: (e: ApiEvent) => void, project?: string): () => void {
-  if (MOCK) return mockFollowEvents(kinds, onEvent, project);
+  if (MOCK) return fromMock((m) => m.mockFollowEvents(kinds, onEvent, project));
   const u = new URLSearchParams();
   if (project) u.append("project", project);
   for (const k of kinds) u.append("kind", k);
@@ -58,7 +71,7 @@ export function followLogs(org: string, serviceEnvId: string, f: Pick<LogQuery, 
     const u = new URLSearchParams();
     if (f.q) u.set("q", f.q);
     if (f.instance != null) u.set("instance", String(f.instance));
-    return mockFollowLogs(serviceEnvId, u, onLine);
+    return fromMock((m) => m.mockFollowLogs(serviceEnvId, u, onLine));
   }
   const ctl = new AbortController();
   let since = Math.floor(Date.now() / 1000);
@@ -103,7 +116,14 @@ export type { ShellEvents, ShellHandle };
  * standard input. The last message is `exit` or `error`, then the socket closes.
  */
 export function openShell(ticket: ShellTicket, size: { cols: number; rows: number }, ev: ShellEvents): ShellHandle {
-  if (MOCK) return mockShell(ticket, size, ev);
+  if (MOCK) {
+    let shell: ShellHandle | undefined;
+    const stop = fromMock((m) => {
+      shell = m.mockShell(ticket, size, ev);
+      return () => shell!.close();
+    });
+    return { send: (data) => shell?.send(data), resize: (cols, rows) => shell?.resize(cols, rows), close: stop };
+  }
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${ticket.path}?ticket=${encodeURIComponent(ticket.ticket)}`, "transform.shell.v1");
   ws.binaryType = "arraybuffer";
   const enc = new TextEncoder();

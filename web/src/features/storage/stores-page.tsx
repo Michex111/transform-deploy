@@ -1,3 +1,4 @@
+import { useCreateParam } from "@/lib/use-create-param";
 import { Database, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { useStores } from "@/api/blob";
@@ -26,6 +27,7 @@ export function StoresPage() {
   const [text, setText] = useState("");
   const [type, setType] = useState("all");
   const [step, setStep] = useState<"none" | "browse" | "create" | "connect">("none");
+  useCreateParam(() => setStep("browse"), s.canEdit);
   const limit = q.data?.limit;
   const rows = (q.data?.items ?? []).filter((x) => (type === "all" || type === "blob") && (!text.trim() || x.name.toLowerCase().includes(text.trim().toLowerCase())));
   const atLimit = !s.projectId && limit !== undefined && (q.data?.items.length ?? 0) >= limit;
@@ -38,11 +40,12 @@ export function StoresPage() {
         {s.projectId && <Button variant="secondary" disabled={!s.canEdit} onClick={() => setStep("connect")}>Connect Database</Button>}
         <Button variant="primary" disabled={!s.canEdit || atLimit} title={atLimit ? `Your plan allows ${limit} store${limit === 1 ? "" : "s"}.` : undefined} onClick={() => setStep("browse")}><Plus strokeWidth={1.5} /> Create Database</Button>
       </div>
-      <DataTable
+      <DataTable query={q} what="stores"
         rows={rows}
         getKey={(r) => r.id}
         loading={q.isLoading}
         onRowClick={(r) => s.go(s.storePath(r.id))}
+        rowHref={(r) => s.storePath(r.id)}
         empty={<EmptyState icon={<Database strokeWidth={1.5} />} title={text || type !== "all" ? "No stores match" : "No databases yet"}>{text || type !== "all" ? "Try another name or type." : s.projectId ? "Connect a database to this project or create a database to get started." : "Create a database to get started."}</EmptyState>}
         columns={[
           { id: "name", header: "Name", sort: (r) => r.name, cell: (r) => <span className="font-medium">{r.name}</span> },

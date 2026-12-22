@@ -1,3 +1,5 @@
+import { LoadError, LoadErrorCard } from "@/components/app/load-error";
+import { copyToast } from "@/lib/copy";
 import { useParams } from "@tanstack/react-router";
 import { Activity, AlertTriangle, ChevronDown, ChevronRight, Copy, Ellipsis, ExternalLink, Globe, Plus, Rocket, ScrollText, Undo2 } from "lucide-react";
 import { useState } from "react";
@@ -96,7 +98,7 @@ function InstancesCard({ org, se, isStatic, href }: { org: string; se: string; i
     <Card aria-label="Instances" role="region">
       <CardHeader><CardTitle>Instances</CardTitle><NavLink href={href} aria-label="Open Compute" className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg"><ChevronRight className="size-4" strokeWidth={1.5} /></NavLink></CardHeader>
       <div className="px-4 pb-4">
-        {q.isLoading ? <Skeleton className="h-16" /> : isStatic ? <p className="text-muted">A static site is served from the edge. It has no instances.</p> : d && d.instances.length > 0 ? (
+        {q.isLoadingError ? <LoadError query={q} what="instances" /> : q.isLoading ? <Skeleton className="h-16" /> : isStatic ? <p className="text-muted">A static site is served from the edge. It has no instances.</p> : d && d.instances.length > 0 ? (
           <>
             <div className="font-medium">{d.deployed} of {d.desired ?? d.deployed} running</div>
             <div className="text-muted">{d.instance_type} · {d.cpu} vCPU · {d.memory_bytes ? binarySize(d.memory_bytes) : "—"} each</div>
@@ -148,6 +150,7 @@ function ActivityCard({ org, projectId, se }: { org: string; projectId: string; 
     <Card aria-label="Recent activity" role="region">
       <CardHeader><CardTitle>Recent activity</CardTitle><NavLink href={paths.projectActivity(org, projectId)} className="text-muted hover:text-fg">View all</NavLink></CardHeader>
       <ul className="divide-y divide-line px-4 pb-2">
+        {q.isLoadingError && <li><LoadError query={q} what="recent activity" /></li>}
         {q.isLoading && <li className="py-2"><Skeleton className="h-4 w-2/3" /></li>}
         {items.map((e) => {
           const v = describeEvent(e);
@@ -159,7 +162,7 @@ function ActivityCard({ org, projectId, se }: { org: string; projectId: string; 
             </li>
           );
         })}
-        {!q.isLoading && items.length === 0 && <li className="py-2 text-muted">Nothing yet.</li>}
+        {!q.isLoading && !q.isLoadingError && items.length === 0 && <li className="py-2 text-muted">Nothing yet.</li>}
       </ul>
     </Card>
   );
@@ -225,21 +228,21 @@ export function ServiceOverviewPage() {
                 ? <Button variant="secondary" onClick={() => setRollingBack(true)}><Undo2 strokeWidth={1.5} /> Instant Rollback</Button>
                 : <Tooltip content="There is no earlier deployment to roll back to"><span><Button variant="secondary" disabled><Undo2 strokeWidth={1.5} /> Instant Rollback</Button></span></Tooltip>)}
               {live[0]
-                ? <SplitButton asChild menu={<><MenuLabel>Domains</MenuLabel>{live.map((d) => <MenuItem key={d.id} asChild><a href={d.url} target="_blank" rel="noreferrer">{d.hostname} <ExternalLink strokeWidth={1.5} /></a></MenuItem>)}<MenuSeparator /><MenuItem onSelect={() => void navigator.clipboard?.writeText(live[0]!.url!)}>Copy URL <Copy strokeWidth={1.5} /></MenuItem></>}><a href={live[0].url} target="_blank" rel="noreferrer">Visit</a></SplitButton>
+                ? <SplitButton asChild menu={<><MenuLabel>Domains</MenuLabel>{live.map((d) => <MenuItem key={d.id} asChild><a href={d.url} target="_blank" rel="noreferrer">{d.hostname} <ExternalLink strokeWidth={1.5} /></a></MenuItem>)}<MenuSeparator /><MenuItem onSelect={() => void copyToast(live[0]!.url!, "Copied the URL")}>Copy URL <Copy strokeWidth={1.5} /></MenuItem></>}><a href={live[0].url} target="_blank" rel="noreferrer">Visit</a></SplitButton>
                 : <Tooltip content="Add a domain to visit this service"><span><Button disabled>Visit</Button></span></Tooltip>}
               <Menu>
                 <MenuTrigger asChild><Button variant="secondary" size="icon" aria-label="More actions"><Ellipsis strokeWidth={1.5} /></Button></MenuTrigger>
                 <MenuContent>
                   <MenuItem asChild><NavLink href={paths.logs(org, projectId, se)}>View Logs <ScrollText strokeWidth={1.5} /></NavLink></MenuItem>
                   <MenuItem asChild><NavLink href={paths.deployment(org, projectId, se, current.id)}>View Deployment <Rocket strokeWidth={1.5} /></NavLink></MenuItem>
-                  <MenuItem onSelect={() => void navigator.clipboard?.writeText(current.sha)}>Copy commit SHA <Copy strokeWidth={1.5} /></MenuItem>
+                  <MenuItem onSelect={() => void copyToast(current.sha, "Copied the commit SHA")}>Copy commit SHA <Copy strokeWidth={1.5} /></MenuItem>
                 </MenuContent>
               </Menu>
             </div>
           )}
         </div>
 
-        {deps.isLoading || !selected ? (
+        {deps.isLoadingError ? <LoadErrorCard query={deps} what="deployments" /> : deps.isLoading || !selected ? (
           <div className="border-t border-line p-4"><Skeleton className="h-48" /></div>
         ) : !current ? (
           <div className="border-t border-line"><EmptyState icon={<Rocket />} title="Nothing is deployed yet">Push to <span className="font-mono">{branch}</span> to deploy this service{developer ? ", or start a deployment from Create New" : ""}.</EmptyState></div>

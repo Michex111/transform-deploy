@@ -1,4 +1,4 @@
-import { mockFetch, MOCK } from "./mock";
+import { MOCK } from "./mock-flag";
 
 /** An RFC 9457 problem, as the control plane reports every error. */
 export class ApiError extends Error {
@@ -6,6 +6,8 @@ export class ApiError extends Error {
     public status: number,
     public title: string,
     public detail?: string,
+    /** The server's machine-readable code, e.g. `not_deployed`. */
+    public code?: string,
   ) {
     super(detail ? `${title}: ${detail}` : title);
   }
@@ -22,7 +24,7 @@ export function loginUrl(returnTo = location.pathname + location.search) {
 }
 
 async function request(method: string, path: string, init?: { body?: unknown; accept?: string }): Promise<Response> {
-  if (MOCK) return mockFetch(method, path, init?.body);
+  if (MOCK) return (await import("./mock")).mockFetch(method, path, init?.body);
   const headers: Record<string, string> = { Accept: init?.accept ?? "application/json" };
   if (init?.body !== undefined) headers["Content-Type"] = "application/json";
   // Cookie sessions must send the CSRF token on unsafe methods (it comes from GET /api/v1/me).
@@ -40,15 +42,21 @@ async function check(res: Response): Promise<Response> {
   if (res.ok) return res;
   let title = res.statusText || "Request failed";
   let detail: string | undefined;
+  let code: string | undefined;
   try {
-    const p = (await res.json()) as { title?: string; detail?: string };
+    const p = (await res.json()) as { title?: string; detail?: string; code?: string };
     title = p.title ?? title;
     detail = p.detail;
+    code = p.code;
   } catch {
     /* not a problem document */
   }
-  throw new ApiError(res.status, title, detail);
+  throw new ApiError(res.status, title, detail, code);
 }
+
+/** Answers that are a state of things rather than a failure: asking again would not change them. */
+export const isNotDeployed = (e: unknown) => e instanceof ApiError && e.code === "not_deployed";
+export const isNoGitHub = (e: unknown) => e instanceof ApiError && e.code === "github_not_configured";
 
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await check(await request(method, path, { body }));

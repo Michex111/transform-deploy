@@ -30,11 +30,12 @@ export function DaemonsPage() {
   return (
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Daemons" description="Services in this project that run all the time." actions={<><EnvSelect envs={envs} value={env} onChange={(v) => set({ env: v })} /><TimeRange {...range} gates={gates} /></>} />
-      <DataTable<Daemon>
+      <DataTable<Daemon> query={q} what="daemons"
         rows={q.data?.items ?? []}
         getKey={(d) => d.service_env_id}
         loading={q.isLoading}
         onRowClick={(d) => void router.history.push(paths.service(org, projectId, d.service_env_id))}
+        rowHref={(d) => paths.service(org, projectId, d.service_env_id)}
         empty={<EmptyState icon={<Cog strokeWidth={1.5} />} title="No Daemons Configured">Container services in this project appear here once they are deployed.</EmptyState>}
         columns={[
           { id: "name", header: "Service", sort: (d) => d.service_name, cell: (d) => <span><span className="font-medium">{d.service_name}</span> <span className="text-muted">· {d.environment_name}</span></span> },

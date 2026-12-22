@@ -127,6 +127,10 @@ type Provider interface {
 	Repos(ctx context.Context, installationID int64) ([]Repo, error)
 	// Repo fetches one repository by id through the installation.
 	Repo(ctx context.Context, installationID, repoID int64) (Repo, error)
+	// CommitVerified reports whether the Git host could verify the commit's signature.
+	CommitVerified(ctx context.Context, installationID int64, repoFullName, sha string) (bool, error)
+	// File returns a file's content at a ref. ErrNotFound: no such file (or it is not a regular file, or too large).
+	File(ctx context.Context, installationID int64, repoFullName, ref, path string) ([]byte, error)
 	// BranchHead returns the commit a branch points at (ErrNotFound for a missing branch or an empty repository).
 	BranchHead(ctx context.Context, installationID int64, repoFullName, branch string) (sha string, err error)
 	// CommitOnBranch resolves a commit (a full or abbreviated id) and checks it is part of the branch's history,

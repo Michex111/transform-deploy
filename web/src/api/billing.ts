@@ -45,7 +45,7 @@ export function useSetProtection(org: string) {
 export const useProjectProtection = (org: string, projectId: string, enabled = true) => useQuery({ queryKey: ["protection", org, projectId], enabled: !!org && !!projectId && enabled, queryFn: () => get<ProjectProtection>(`${base(org)}/projects/${projectId}/protection`) });
 export function useSetProjectProtection(org: string, projectId: string) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (b: { mode: ProjectProtection["mode"]; password?: string }) => put<ProjectProtection>(`${base(org)}/projects/${projectId}/protection`, b), onSuccess: (p) => qc.setQueryData(["protection", org, projectId], p) });
+  return useMutation({ mutationFn: (b: { mode: ProjectProtection["mode"]; password?: string; trusted_ips?: string[] }) => put<ProjectProtection>(`${base(org)}/projects/${projectId}/protection`, b), onSuccess: (p) => qc.setQueryData(["protection", org, projectId], p) });
 }
 
 /** Deleting something big: the team, or a project with all its services. */

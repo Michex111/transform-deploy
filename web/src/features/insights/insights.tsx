@@ -1,3 +1,5 @@
+import { NoData } from "@/components/app/chart-card";
+import { LoadErrorCard } from "@/components/app/load-error";
 import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -63,6 +65,7 @@ function MetricCard({ m, active, onPick }: { m: MetricSummary; active: boolean; 
 function Trend({ d, metric }: { d: Insights; metric: MetricId }) {
   const lines = metric === "res" ? [{ v: 90, label: "Great" }, { v: 50, label: "Poor" }] : [{ v: METRIC_DEFS[metric].good, label: "Good" }, { v: METRIC_DEFS[metric].poor, label: "Poor" }];
   const data = d.series.map((s) => ({ t: s.t, value: s.value }));
+  if (!data.some((p) => p.value != null)) return <NoData height="13rem" />;
   return (
     <div role="img" aria-label={`${METRIC_LABEL[metric]} over time at P${d.pct}`} className="h-52">
       <ResponsiveContainer width="100%" height="100%">
@@ -152,7 +155,7 @@ export function SpeedInsightsPage() {
           )
         }
       />
-      {cfg.isLoading ? (
+      {cfg.isLoadingError ? <LoadErrorCard query={cfg} what="Speed Insights" /> : cfg.isLoading ? (
         <Skeleton className="h-64" />
       ) : !enabled ? (
         <GetStarted org={w.org} se={w.se} canAdmin={w.canAdmin} allowed={w.limits?.speed_insights ?? true} />

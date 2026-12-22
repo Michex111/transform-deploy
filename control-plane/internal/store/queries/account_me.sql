@@ -20,7 +20,7 @@ where t.user_id = $1 order by t.created_at desc, t.id;
 delete from personal_tokens where id = $1 and user_id = $2;
 
 -- name: GetPersonalTokenByHash :one
-select t.id, t.user_id, t.org_id, t.expires_at, u.identity_sub, u.disabled_at
+select t.id, t.user_id, t.org_id, t.expires_at, t.created_at, u.identity_sub, u.disabled_at
 from personal_tokens t join users u on u.id = t.user_id
 where t.token_hash = $1;
 

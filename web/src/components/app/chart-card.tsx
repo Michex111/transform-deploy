@@ -1,6 +1,6 @@
 import { Maximize2, X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -124,6 +124,10 @@ function Plot({ series, data, startLabel, endLabel, yFormat, height, markers, wi
   );
 }
 
+export function NoData({ height }: { height: number | string }) {
+  return <div className="flex items-center justify-center px-4 pb-3 text-center text-muted" style={{ height }}>No data in this time range</div>;
+}
+
 export function ChartCard({
   title,
   series,
@@ -162,44 +166,45 @@ export function ChartCard({
 }) {
   const [hidden, setHidden] = useState<string[]>([]);
   const [big, setBig] = useState(false);
+  const valueId = useId();
+  // Nothing but zeros and gaps says nothing as a line along the floor.
+  const empty = !data.some((d) => series.some((s) => Number.isFinite(d[s.key]) && d[s.key] !== 0));
   const shown = series.filter((s) => !hidden.includes(s.key));
   const plot = { series: shown, data, startLabel, endLabel, yFormat, markers, withDate };
   return (
     <Card role="region" aria-label={title}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <div className="flex items-center gap-2">
-          {legend && (
-            <div role="group" aria-label={`${title} series`} className="flex gap-1">
-              {series.map((s) => {
-                const on = !hidden.includes(s.key);
-                return (
-                  <button key={s.key} aria-pressed={on} onClick={() => setHidden(on ? [...hidden, s.key] : hidden.filter((k) => k !== s.key))} className={cn("flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs hover:bg-hover", !on && "text-faint line-through")}>
-                    <span aria-hidden className="size-2 rounded-full" style={{ background: on ? s.color : "var(--ds-gray-500)" }} />
-                    {s.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+        <div className="flex flex-wrap items-center gap-2">
           {onExplore && <Button variant="secondary" size="sm" onClick={onExplore}>Explore query</Button>}
           {action}
         </div>
       </CardHeader>
-      <div className="flex gap-6 px-4 pb-2">
-        {series.map((s) => (
-          <div key={s.key}>
-            <div className="text-muted">{s.label}</div>
-            <div className="num flex items-center gap-2 font-semibold">
-              <span aria-hidden className="size-2 rounded-full" style={{ background: s.color }} />
-              {s.value}
-            </div>
-          </div>
-        ))}
+      {/* One legend: each series with its value, and where the chart can hide series, the entry itself does it. */}
+      <div role={legend ? "group" : undefined} aria-label={legend ? `${title} series` : undefined} className={cn("flex flex-wrap gap-y-2 px-4 pb-2", legend ? "gap-x-2" : "gap-x-6")}>
+        {series.map((s, i) => {
+          const on = !hidden.includes(s.key);
+          const entry = (
+            <>
+              <span className="block text-muted">{s.label}</span>
+              <span id={`${valueId}-${i}`} className={cn("num flex items-center gap-2 font-semibold", !on && "text-faint line-through")}>
+                <span aria-hidden className="size-2 rounded-full" style={{ background: on ? s.color : "var(--ds-gray-500)" }} />
+                {s.value}
+              </span>
+            </>
+          );
+          return legend ? (
+            <button key={s.key} type="button" aria-label={s.label} aria-describedby={`${valueId}-${i}`} aria-pressed={on} onClick={() => setHidden(on ? [...hidden, s.key] : hidden.filter((k) => k !== s.key))} className="-my-1 rounded-md px-2 py-1 text-left first:-ml-2 hover:bg-hover">
+              {entry}
+            </button>
+          ) : (
+            <div key={s.key}>{entry}</div>
+          );
+        })}
         {stat}
       </div>
-      <Plot {...plot} height={height} />
-      {expandable && (
+      {empty ? <NoData height={height} /> : <Plot {...plot} height={height} />}
+      {expandable && !empty && (
         <div className="-mt-1 flex justify-center pb-2">
           <Button variant="ghost" size="icon" aria-label={`Expand ${title}`} onClick={() => setBig(true)}><Maximize2 strokeWidth={1.5} /></Button>
         </div>
@@ -208,7 +213,7 @@ export function ChartCard({
         <Dialog.Root open={big} onOpenChange={setBig}>
           <Dialog.Portal>
             <Dialog.Overlay className="td-overlay fixed inset-0 z-50 bg-black/50" />
-            <Dialog.Content className="td-dialog fixed left-1/2 top-[10vh] z-50 w-[min(960px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-4 shadow-popover outline-none">
+            <Dialog.Content className="td-dialog fixed left-1/2 top-[10vh] z-50 max-h-[calc(90vh-16px)] overflow-y-auto w-[min(960px,calc(100vw-32px))] -translate-x-1/2 rounded-lg bg-surface p-4 shadow-popover outline-none">
               <div className="mb-2 flex items-center justify-between">
                 <Dialog.Title className="text-lg font-semibold tracking-[var(--tracking-ui)]">{title}</Dialog.Title>
                 <Dialog.Close asChild><Button variant="ghost" size="icon" aria-label="Close"><X strokeWidth={1.5} /></Button></Dialog.Close>

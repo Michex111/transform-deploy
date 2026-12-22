@@ -92,7 +92,7 @@ export function ProjectHooksPage() {
     <div className="mx-auto max-w-5xl p-6">
       <PageHeader title="Deploy hooks" description="Addresses that deploy an environment when called."
         actions={admin ? <Button onClick={() => setCreating(true)}>Create Hook</Button> : <Tooltip content="Only admins can create hooks"><span><Button disabled>Create Hook</Button></span></Tooltip>} />
-      <DataTable columns={columns} rows={hooks.data ?? []} getKey={(h) => h.id} loading={hooks.isLoading} empty={<EmptyState icon={<Webhook />} title="No deploy hooks">Create one to deploy from CI or another service with a single request.</EmptyState>} />
+      <DataTable query={hooks} what="deploy hooks" columns={columns} rows={hooks.data ?? []} getKey={(h) => h.id} loading={hooks.isLoading} empty={<EmptyState icon={<Webhook />} title="No deploy hooks">Create one to deploy from CI or another service with a single request.</EmptyState>} />
       {creating && <CreateHookSheet org={org} projectId={projectId} environments={environments} onClose={() => setCreating(false)} />}
       <ConfirmDialog open={!!revoking} onOpenChange={(o) => !o && setRevoking(undefined)} tone="danger" confirmLabel="Revoke" title={`Revoke ${revoking?.name}?`}
         description="Its address stops working right away and answers 404. Anything that calls it will need a new hook."

@@ -30,7 +30,8 @@ export function OrgSettingsPanel({ onBack }: { onBack: () => void }) {
         { label: "General", href: paths.orgSettings(org), exact: true },
         ...(admin ? [{ label: "Billing", href: t("billing") }, { label: "Spend Management", href: t("spend") }, { label: "Invoices", href: t("invoices") }] : []),
         { label: "Members", href: paths.members(org) },
-        ...(admin ? [{ label: "Webhooks", href: t("webhooks") }, { label: "Deployment Protection", href: t("protection") }, { label: "Git", href: t("git") }] : []),
+        { label: "Shared Variables", href: paths.sharedEnv(org) },
+        ...(admin ? [{ label: "Webhooks", href: t("webhooks") }, { label: "Deployment Protection", href: t("protection") }, { label: "Git", href: t("git") }, { label: "Security", href: t("security") }, { label: "Log Drains", href: t("log-drains") }] : []),
         { label: "My Notifications", href: t("notifications") },
       ]}
     />

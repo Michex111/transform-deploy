@@ -108,7 +108,7 @@ export function CdnRedirects() {
         }
       />
       {locked && <div className="mb-4"><UpsellBanner><b>Upgrade to Pro to add redirects.</b> <span className="text-muted">Your plan does not include them.</span></UpsellBanner></div>}
-      <DataTable
+      <DataTable query={q} what="redirects"
         rows={list}
         getKey={(r) => r.id}
         loading={q.isLoading}

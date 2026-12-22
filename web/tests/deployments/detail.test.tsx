@@ -18,7 +18,7 @@ describe("tabs", () => {
 
     await user.click(within(strip).getByRole("link", { name: "Source" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`${BASE}/d-1/source`));
-    expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText("Source")).toBeInTheDocument();
+    expect(await within(screen.getByRole("navigation", { name: "Breadcrumb" })).findByText("Source")).toBeInTheDocument();
     expect(within(await tabs()).getByRole("link", { name: "Source" })).toHaveAttribute("aria-current", "page");
   });
 

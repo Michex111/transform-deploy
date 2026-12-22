@@ -17,13 +17,13 @@
 ## Contents
 
 - [account](#account) (15)
-- [orgs](#orgs) (11)
+- [orgs](#orgs) (19)
 - [members](#members) (4)
-- [github](#github) (2)
-- [projects](#projects) (9)
-- [deployments](#deployments) (26)
+- [github](#github) (3)
+- [projects](#projects) (12)
+- [deployments](#deployments) (30)
 - [builds](#builds) (4)
-- [domains](#domains) (4)
+- [domains](#domains) (5)
 - [events](#events) (1)
 - [platform](#platform) (2)
 - [observability](#observability) (11)
@@ -375,6 +375,124 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/audit' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
 ```
 
+### `GET /api/v1/orgs/{org}/usage/history`
+
+**What each project used per day (viewer)** · operationId `getUsageHistory` · role `viewer`
+
+**Query**
+
+| Name | Type | Required | Notes |
+|---|---|---|---|
+| `days` | integer |  |  |
+
+**Answer** `200`
+
+Schema: [UsageHistory](#schema-usagehistory)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/usage/history' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `GET /api/v1/orgs/{org}/security`
+
+**The team's security rules and the access tokens that reach it (admin)** · operationId `getSecurity` · role `admin`
+
+**Answer** `200`
+
+Schema: [Security](#schema-security)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/security' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `PATCH /api/v1/orgs/{org}/security`
+
+**Change the security rules (owner)** · operationId `updateSecurity` · role `owner`
+
+**Body**
+
+Schema: [UpdateSecurityRequest](#schema-updatesecurityrequest)
+
+**Answer** `200`
+
+Schema: [Security](#schema-security)
+
+```bash
+curl -X PATCH 'https://transform.example/api/v1/orgs/acme/security' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"require_verified_commits":false}'
+```
+
+### `POST /api/v1/orgs/{org}/security/revoke-tokens`
+
+**Refuse every access token made before now (owner)** · operationId `revokeTeamTokens` · role `owner`
+
+**Answer** `200`
+
+Schema: [Security](#schema-security)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/security/revoke-tokens' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `DELETE /api/v1/orgs/{org}/security/tokens/{token_id}`
+
+**Delete a token that is scoped to this team (admin)** · operationId `deleteTeamToken` · role `admin`
+
+**Answer** `204` deleted
+
+```bash
+curl -X DELETE 'https://transform.example/api/v1/orgs/acme/security/tokens/<token_id>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `GET /api/v1/orgs/{org}/log-drains`
+
+**Where runtime logs are sent (admin)** · operationId `listLogDrains` · role `admin`
+
+**Answer** `200`
+
+Schema: [LogDrainList](#schema-logdrainlist)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/log-drains' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/orgs/{org}/log-drains`
+
+**Send runtime logs to an HTTPS address (admin)** · operationId `createLogDrain` · role `admin`
+
+**Body**
+
+Schema: [CreateLogDrainRequest](#schema-createlogdrainrequest)
+
+**Answer** `201`
+
+Schema: [CreatedLogDrain](#schema-createdlogdrain)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/log-drains' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"string"}'
+```
+
+### `DELETE /api/v1/orgs/{org}/log-drains/{drain_id}`
+
+**Stop sending to an address (admin)** · operationId `deleteLogDrain` · role `admin`
+
+**Answer** `204` removed
+
+```bash
+curl -X DELETE 'https://transform.example/api/v1/orgs/acme/log-drains/<drain_id>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
 ### `GET /api/v1/orgs/{org}/plan`
 
 **The organization's plan with its limits, feature flags and the instance types it may use (viewer)** · operationId `getOrgPlan` · role `viewer`
@@ -552,6 +670,27 @@ curl -X GET 'https://transform.example/api/v1/orgs/acme/github/installations/<in
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
 ```
 
+### `GET /api/v1/orgs/{org}/github/installations/{installation_id}/repos/{repo_id}/config`
+
+**The services a repository's transform.yaml declares, before importing it (admin)** · operationId `inspectGitHubRepo` · role `admin`
+
+Reads the file at the head of the default branch. A missing file or one with errors is a 200 that says so, so the person can fix it or import anyway.
+
+**Query**
+
+| Name | Type | Required | Notes |
+|---|---|---|---|
+| `path` | string |  |  |
+
+**Answer** `200`
+
+Schema: [GitHubRepoConfig](#schema-githubrepoconfig)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/github/installations/<installation_id>/repos/<repo_id>/config' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
 ## projects
 
 **Used by:** Project pages, Settings → Environments and Hooks, Create New.
@@ -608,6 +747,25 @@ Schema: [ProjectDetail](#schema-projectdetail)
 ```bash
 curl -X GET 'https://transform.example/api/v1/orgs/acme/projects/<project_id>' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `PATCH /api/v1/orgs/{org}/projects/{project_id}`
+
+**A project's name and whether commits get a check (admin)** · operationId `updateProject` · role `admin`
+
+**Body**
+
+Schema: [UpdateProjectRequest](#schema-updateprojectrequest)
+
+**Answer** `200`
+
+Schema: [Project](#schema-project)
+
+```bash
+curl -X PATCH 'https://transform.example/api/v1/orgs/acme/projects/<project_id>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"display_name":"string","commit_checks":false}'
 ```
 
 ### `DELETE /api/v1/orgs/{org}/projects/{project_id}`
@@ -687,6 +845,30 @@ curl -X PATCH 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/
 
 ```bash
 curl -X DELETE 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/environments/<environment_id>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `POST /api/v1/orgs/{org}/projects/{project_id}/protection/bypass`
+
+**Make a new bypass secret for automation, replacing any old one (admin)** · operationId `createProtectionBypass` · role `admin`
+
+**Answer** `201`
+
+Schema: [ProtectionBypass](#schema-protectionbypass)
+
+```bash
+curl -X POST 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/protection/bypass' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `DELETE /api/v1/orgs/{org}/projects/{project_id}/protection/bypass`
+
+**Revoke the bypass secret (admin)** · operationId `deleteProtectionBypass` · role `admin`
+
+**Answer** `204` revoked
+
+```bash
+curl -X DELETE 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/protection/bypass' \
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
 ```
 
@@ -1141,6 +1323,62 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/deployments/<deployment
   -H "Authorization: Bearer $TRANSFORM_TOKEN"
 ```
 
+### `GET /api/v1/orgs/{org}/shared-env`
+
+**Variables the team shares with chosen projects (viewer)** · operationId `listSharedEnv` · role `viewer`
+
+**Answer** `200`
+
+Schema: [SharedEnvList](#schema-sharedenvlist)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/shared-env' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `PUT /api/v1/orgs/{org}/shared-env/{key}`
+
+**Add or change a shared variable and the projects that get it (admin)** · operationId `setSharedEnv` · role `admin`
+
+**Body**
+
+Schema: [SetSharedEnvRequest](#schema-setsharedenvrequest)
+
+**Answer** `200`
+
+Schema: [SharedEnvVar](#schema-sharedenvvar)
+
+```bash
+curl -X PUT 'https://transform.example/api/v1/orgs/acme/shared-env/<key>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"secret":false,"projects":["string"]}'
+```
+
+### `DELETE /api/v1/orgs/{org}/shared-env/{key}`
+
+**Remove a shared variable (admin)** · operationId `deleteSharedEnv` · role `admin`
+
+**Answer** `204` removed
+
+```bash
+curl -X DELETE 'https://transform.example/api/v1/orgs/acme/shared-env/<key>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
+### `GET /api/v1/orgs/{org}/projects/{project_id}/env-warnings`
+
+**Secrets that have the same value in production as in another environment (developer)** · operationId `listEnvWarnings` · role `developer`
+
+**Answer** `200`
+
+Schema: [EnvWarningList](#schema-envwarninglist)
+
+```bash
+curl -X GET 'https://transform.example/api/v1/orgs/acme/projects/<project_id>/env-warnings' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN"
+```
+
 ## builds
 
 **Used by:** Deployment detail (build log).
@@ -1246,6 +1484,25 @@ curl -X POST 'https://transform.example/api/v1/orgs/acme/service-envs/<service_e
   -d '{"hostname":"string"}'
 ```
 
+### `PATCH /api/v1/orgs/{org}/domains/{domain_id}`
+
+**Make a hostname redirect to another one of the same service, or serve again (admin)** · operationId `updateDomain` · role `admin`
+
+**Body**
+
+Schema: [UpdateDomainRequest](#schema-updatedomainrequest)
+
+**Answer** `200`
+
+Schema: [Domain](#schema-domain)
+
+```bash
+curl -X PATCH 'https://transform.example/api/v1/orgs/acme/domains/<domain_id>' \
+  -H "Authorization: Bearer $TRANSFORM_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"redirect_to":"string"}'
+```
+
 ### `DELETE /api/v1/orgs/{org}/domains/{domain_id}`
 
 **Stop serving a hostname of your own (admin). The platform's name for the service cannot be removed.** · operationId `deleteDomain` · role `admin`
@@ -1287,6 +1544,9 @@ The organization timeline, live and past.
 | `project` | string (uuid) |  | Only events of this project |
 | `service_env` | string (uuid) |  | Only events of this service environment |
 | `kind` | [EventKind](#schema-eventkind)[] |  | Only these kinds (repeat the parameter for several) |
+| `actor` | string (uuid) |  | Only what this person did |
+| `from` | string (date-time) |  |  |
+| `to` | string (date-time) |  |  |
 | `limit` | integer |  |  |
 | `cursor` | string |  | Opaque value from a previous response's next_cursor |
 | `after` | integer (int64) |  | Streaming only. Start after this event id; without it, and without Last-Event-ID, only new events are sent. |
@@ -3406,6 +3666,7 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `orgs` | [OrgMembership](#schema-orgmembership)[] | yes |  |
 | `auth_method` | `session` \| `jwt` \| `api_key` | yes |  |
 | `is_platform_admin` | boolean | yes |  |
+| `github` | object |  | The GitHub account linked to this person; null when none is. Importing a repository needs one (link it at /auth/github/link). |
 | `default_org` | string, nullable |  | Slug of the team the dashboard opens first; null opens the first team in the list. |
 | `csrf_token` | string |  | Present for cookie sessions. Send it as X-CSRF-Token on unsafe requests. |
 
@@ -3462,6 +3723,96 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `default_branch` | string | yes |  |
 | `config_path` | string | yes |  |
 | `created_at` | string (date-time) | yes |  |
+| `display_name` | string, nullable |  | A name of your own; null uses the repository's |
+| `commit_checks` | boolean |  | Whether pushed commits get a check run on GitHub |
+
+<a id="schema-updateprojectrequest"></a>
+### UpdateProjectRequest
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `display_name` | string |  | Empty goes back to the repository's name |
+| `commit_checks` | boolean |  |  |
+
+<a id="schema-protectionbypass"></a>
+### ProtectionBypass
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `secret` | string | yes | Shown once |
+
+<a id="schema-usagehistory"></a>
+### UsageHistory
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | object[] | yes |  |
+
+<a id="schema-teamtoken"></a>
+### TeamToken
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `name` | string | yes |  |
+| `owner` | string | yes |  |
+| `hint` | string | yes |  |
+| `scoped` | boolean | yes | Limited to this team, so the team may delete it |
+| `created_at` | string (date-time) | yes |  |
+| `last_used_at` | string (date-time), nullable |  |  |
+| `expires_at` | string (date-time), nullable |  |  |
+
+<a id="schema-security"></a>
+### Security
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `require_verified_commits` | boolean | yes |  |
+| `tokens_revoked_at` | string (date-time), nullable |  |  |
+| `tokens` | [TeamToken](#schema-teamtoken)[] | yes |  |
+
+<a id="schema-updatesecurityrequest"></a>
+### UpdateSecurityRequest
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `require_verified_commits` | boolean | yes |  |
+
+<a id="schema-logdrain"></a>
+### LogDrain
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string (uuid) | yes |  |
+| `url` | string | yes |  |
+| `hint` | string | yes |  |
+| `projects` | string (uuid)[] | yes | Empty means every project |
+| `created_at` | string (date-time) | yes |  |
+| `last_sent_at` | string (date-time), nullable |  |  |
+| `last_error` | string, nullable |  |  |
+
+<a id="schema-logdrainlist"></a>
+### LogDrainList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [LogDrain](#schema-logdrain)[] | yes |  |
+
+<a id="schema-createlogdrainrequest"></a>
+### CreateLogDrainRequest
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `url` | string | yes |  |
+| `projects` | string (uuid)[] |  |  |
+
+<a id="schema-createdlogdrain"></a>
+### CreatedLogDrain
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `drain` | [LogDrain](#schema-logdrain) | yes |  |
+| `secret` | string | yes | Signs every batch; shown once |
 
 <a id="schema-updatehostrequest"></a>
 ### UpdateHostRequest
@@ -3644,6 +3995,7 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `secret` | boolean | yes |  |
 | `value` | string, nullable |  | Null for secrets, always |
 | `updated_at` | string (date-time) | yes |  |
+| `updated_by` | string |  | Who set it last, when known |
 
 <a id="schema-envstate"></a>
 ### EnvState
@@ -3653,6 +4005,49 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `version` | integer (int64) | yes | Counts changes to the variables. |
 | `deployed_version` | integer (int64), nullable |  | The version the live deployment was started with; null when nothing is deployed. Less than `version` means the running service does not have the latest values yet. |
 | `vars` | [EnvVar](#schema-envvar)[] | yes |  |
+| `shared` | object[] |  | The team's shared variables this service also gets (its own win over them) |
+
+<a id="schema-sharedenvvar"></a>
+### SharedEnvVar
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `key` | string | yes |  |
+| `secret` | boolean | yes |  |
+| `value` | string, nullable |  | Null for secrets, always |
+| `projects` | string (uuid)[] | yes |  |
+| `updated_at` | string (date-time) | yes |  |
+| `updated_by` | string |  |  |
+
+<a id="schema-sharedenvlist"></a>
+### SharedEnvList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | [SharedEnvVar](#schema-sharedenvvar)[] | yes |  |
+
+<a id="schema-setsharedenvrequest"></a>
+### SetSharedEnvRequest
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `value` | string |  | Leave out to keep the current value |
+| `secret` | boolean | yes |  |
+| `projects` | string (uuid)[] | yes |  |
+
+<a id="schema-envwarninglist"></a>
+### EnvWarningList
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `items` | object[] | yes |  |
+
+<a id="schema-updatedomainrequest"></a>
+### UpdateDomainRequest
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `redirect_to` | string, nullable | yes | A verified hostname of the same service, or null to serve again |
 
 <a id="schema-envset"></a>
 ### EnvSet
@@ -3779,6 +4174,16 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 |---|---|---|---|
 | `items` | [GitHubRepo](#schema-githubrepo)[] | yes |  |
 
+<a id="schema-githubrepoconfig"></a>
+### GitHubRepoConfig
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `found` | boolean | yes | Whether the file exists on the default branch |
+| `path` | string | yes |  |
+| `services` | object[] | yes |  |
+| `errors` | string[] | yes | Why the file cannot be used, each with its line when known |
+
 <a id="schema-importprojectrequest"></a>
 ### ImportProjectRequest
 
@@ -3859,6 +4264,7 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `dns` | [DomainDNS](#schema-domaindns) |  |  |
 | `created_at` | string (date-time) | yes |  |
 | `verified_at` | string (date-time), nullable |  |  |
+| `redirect_to` | string, nullable |  | The hostname this one redirects to |
 
 <a id="schema-domaindns"></a>
 ### DomainDNS
@@ -3950,6 +4356,7 @@ What to publish in DNS for an unverified custom hostname.
 |---|---|---|---|
 | `id` | integer (int64) | yes |  |
 | `actor_user_id` | string (uuid), nullable |  |  |
+| `actor_name` | string |  | The person's name when the actor is one |
 | `actor_kind` | `user` \| `api_key` \| `system` | yes |  |
 | `action` | string | yes |  |
 | `target_kind` | string | yes |  |
@@ -4145,6 +4552,7 @@ Type: `deploy.started` \| `deploy.succeeded` \| `deploy.failed` \| `deploy.cance
 | `service_env_id` | string (uuid), nullable |  |  |
 | `actor_kind` | `user` \| `api_key` \| `system` | yes |  |
 | `actor_id` | string (uuid), nullable |  |  |
+| `actor_name` | string |  |  |
 | `payload` | map of  | yes |  |
 | `created_at` | string (date-time) | yes |  |
 
@@ -5258,6 +5666,8 @@ Type: `deploy.started` \| `deploy.succeeded` \| `deploy.failed` \| `instance.res
 |---|---|---|---|
 | `mode` | `inherit` \| `off` \| `members` \| `password` | yes |  |
 | `password_set` | boolean | yes |  |
+| `bypass_set` | boolean |  | Whether automation has a bypass secret |
+| `trusted_ips` | string[] |  |  |
 
 <a id="schema-projectprotectioninput"></a>
 ### ProjectProtectionInput
@@ -5266,6 +5676,7 @@ Type: `deploy.started` \| `deploy.succeeded` \| `deploy.failed` \| `instance.res
 |---|---|---|---|
 | `mode` | `inherit` \| `off` \| `members` \| `password` | yes |  |
 | `password` | string |  |  |
+| `trusted_ips` | string[] |  | Addresses or CIDR ranges let through without asking; left out keeps them |
 
 <a id="schema-protectionlinkinput"></a>
 ### ProtectionLinkInput

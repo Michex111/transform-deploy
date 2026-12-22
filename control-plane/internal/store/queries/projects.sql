@@ -14,3 +14,6 @@ select * from services where org_id = $1 and project_id = $2 order by name;
 
 -- name: ListEnvironments :many
 select * from environments where org_id = $1 and project_id = $2 order by name;
+
+-- name: UpdateProjectSettings :one
+update projects set display_name = $3, commit_checks = $4 where org_id = $1 and id = $2 returning *;

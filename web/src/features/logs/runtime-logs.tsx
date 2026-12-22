@@ -1,3 +1,5 @@
+import { isNotDeployed } from "@/api/client";
+import { LoadErrorCard } from "@/components/app/load-error";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { Activity, BarChart3, Download, Hammer, Pause, Play, RefreshCw, ScrollText, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -184,7 +186,9 @@ export function RuntimeLogsPage() {
         <div role="row" className="grid grid-cols-[110px_80px_1fr] gap-4 border-b border-line px-4 py-2 text-muted">
           <span role="columnheader">Time</span><span role="columnheader">Source</span><span role="columnheader">Message</span>
         </div>
-        {q.isLoading || !selected ? (
+        {isNotDeployed(q.error) ? (
+          <EmptyState icon={<ScrollText strokeWidth={1.5} />} title="Nothing is deployed yet">Runtime logs appear here once this service has been deployed.</EmptyState>
+        ) : q.isLoadingError ? <LoadErrorCard query={q} what="logs" /> : q.isLoading || !selected ? (
           [0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="px-4 py-2"><Skeleton className="h-4 w-full" /></div>)
         ) : rows.length === 0 ? (
           narrowed ? (

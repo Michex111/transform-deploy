@@ -7,14 +7,9 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RadioCards } from "@/components/ui/radio-card";
 import { Sheet } from "@/components/ui/sheet";
+import { copyToast } from "@/lib/copy";
 import { TOKEN_KINDS, isSecretVar, prefixError, type BlobEnvLocal, type BlobStore, type TokenKind } from "@/lib/blob";
 import { Modal, type Storage } from "./shared";
-
-/** Copy text and say so; the clipboard is missing in some browsers and in tests. */
-export function copyText(text: string, what = "Copied") {
-  void navigator.clipboard?.writeText(text);
-  toast.success(what);
-}
 
 /** Save text as a file. A no-op where the browser cannot make object URLs. */
 export function downloadText(name: string, text: string, type = "text/csv") {
@@ -58,12 +53,12 @@ export function RevealDialog({ title, description, items, filename, onDone }: { 
             <div className="flex items-center gap-1 rounded-md bg-[var(--ds-gray-100)] pl-3 shadow-[0_0_0_1px_var(--ds-alpha-400)]">
               <code className="min-w-0 flex-1 truncate py-2 font-mono text-[13px]" aria-label={i.label}>{i.secret && !shown ? "•".repeat(Math.min(i.value.length, 40)) : i.value}</code>
               {i.secret && <Button variant="ghost" size="icon" aria-label={shown ? "Hide secret" : "Show secret"} onClick={() => setShown((v) => !v)}>{shown ? <EyeOff strokeWidth={1.5} /> : <Eye strokeWidth={1.5} />}</Button>}
-              <Button variant="ghost" size="icon" aria-label={`Copy ${i.label}`} onClick={() => { copyText(i.value, `${i.label} copied`); setSaved(true); }}><Copy strokeWidth={1.5} /></Button>
+              <Button variant="ghost" size="icon" aria-label={`Copy ${i.label}`} onClick={() => void copyToast(i.value, `${i.label} copied`).then((ok) => ok && setSaved(true))}><Copy strokeWidth={1.5} /></Button>
             </div>
           </div>
         ))}
         <p role="note" className="flex items-start gap-2 text-amber"><TriangleAlert className="mt-0.5 size-4 shrink-0" strokeWidth={1.5} />This will not be shown again. Copy it or download it now.</p>
-        <Button variant="secondary" className="justify-self-start" onClick={() => { copyText(all, "Copied everything"); setSaved(true); }}><Copy strokeWidth={1.5} /> Copy all</Button>
+        <Button variant="secondary" className="justify-self-start" onClick={() => void copyToast(all, "Copied everything").then((ok) => ok && setSaved(true))}><Copy strokeWidth={1.5} /> Copy all</Button>
       </div>
     </Modal>
   );
@@ -98,7 +93,7 @@ export function EnvLocalSheet({ s, st, open, onOpenChange }: { s: Storage; st: B
       footer={
         made ? (
           <>
-            <Button variant="secondary" onClick={() => copyText(made.content, "Copied")}><Copy strokeWidth={1.5} /> Copy all</Button>
+            <Button variant="secondary" onClick={() => copyToast(made.content, "Copied")}><Copy strokeWidth={1.5} /> Copy all</Button>
             <Button variant="primary" onClick={() => close(false)}>Done</Button>
           </>
         ) : (
@@ -126,7 +121,7 @@ export function EnvLocalSheet({ s, st, open, onOpenChange }: { s: Storage; st: B
                 <span className="shrink-0 text-muted">{v.key}=</span>
                 <span className="min-w-0 flex-1 truncate" aria-label={`${v.key} value`}>{!made ? (v.value || "‹generated›") : hidden ? "•".repeat(24) : v.value}</span>
                 {made && v.secret && <Button variant="ghost" size="icon" aria-label={`${shown[v.key] ? "Hide" : "Show"} ${v.key}`} onClick={() => setShown((x) => ({ ...x, [v.key]: !x[v.key] }))}>{shown[v.key] ? <EyeOff strokeWidth={1.5} /> : <Eye strokeWidth={1.5} />}</Button>}
-                {made && <Button variant="ghost" size="icon" aria-label={`Copy ${v.key}`} onClick={() => copyText(`${v.key}=${v.value}`)}><Copy strokeWidth={1.5} /></Button>}
+                {made && <Button variant="ghost" size="icon" aria-label={`Copy ${v.key}`} onClick={() => copyToast(`${v.key}=${v.value}`)}><Copy strokeWidth={1.5} /></Button>}
               </div>
             );
           })}
