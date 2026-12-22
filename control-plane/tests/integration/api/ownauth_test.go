@@ -60,6 +60,25 @@ func TestOwnSignInStartsASession(t *testing.T) {
 	}
 }
 
+// The dashboard can be opened under another name than CP_PUBLIC_URL (localhost for 127.0.0.1, a forwarded
+// port). The browser then says the request is same-origin, and both signing in and later changes work.
+func TestOwnSignInUnderAnotherAddress(t *testing.T) {
+	app := ownApp(t)
+	b := app.NewBrowser()
+	other := []string{"Origin", "http://localhost:8081", "Sec-Fetch-Site", "same-origin"}
+	if r := login(b, "grace", ownPassword, other...); r.Status != 204 {
+		t.Fatalf("sign in: %d %s", r.Status, r.Body)
+	}
+	b.LoadCSRF()
+	if r := b.Do("DELETE", "/api/v1/session", nil, append([]string{"X-CSRF-Token", b.CSRF}, other...)...); r.Status != 204 {
+		t.Fatalf("sign out: %d %s", r.Status, r.Body)
+	}
+	// Without the browser's word for it, an unknown origin is still refused.
+	if r := login(b, "grace", ownPassword, "Origin", "http://localhost:8081"); r.Status != 403 || r.Code() != "csrf_origin" {
+		t.Errorf("no Sec-Fetch-Site: %d %s", r.Status, r.Body)
+	}
+}
+
 func TestOwnSignInRefusals(t *testing.T) {
 	app := ownApp(t)
 	app.IDP.AddAccount(fakeoidc.Account{Sub: "sub-off", Username: "off", Email: "off@example.test", Password: ownPassword, Inactive: true})
