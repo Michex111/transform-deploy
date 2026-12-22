@@ -59,6 +59,166 @@ tags:
   - name: protection
     description: 'Password or members-only access to non-production deployments'
 paths:
+  /api/v1/auth/login:
+    post:
+      operationId: authLogin
+      tags: [account]
+      summary: Sign in with an email or username and password; starts a dashboard session
+      description: Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+      x-min-role: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [login, password]
+              properties:
+                login: { type: string, minLength: 1, maxLength: 255 }
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "204":
+          description: "Signed in: the session cookie is set"
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/auth/register:
+    post:
+      operationId: authRegister
+      tags: [account]
+      summary: Create an account
+      description: Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+      x-min-role: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, email, password]
+              properties:
+                username: { type: string, minLength: 1, maxLength: 50 }
+                email: { type: string, minLength: 1, maxLength: 255 }
+                password: { type: string, minLength: 1, maxLength: 128 }
+                first_name: { type: string, maxLength: 50 }
+                last_name: { type: string, maxLength: 50 }
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email_verified]
+                properties:
+                  email_verified: { type: boolean }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/auth/verify-email:
+    post:
+      operationId: authVerifyEmail
+      tags: [account]
+      summary: Confirm an email address with the token from the email
+      description: Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+      x-min-role: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1, maxLength: 512 }
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [username, already_verified]
+                properties:
+                  username: { type: string }
+                  already_verified: { type: boolean }
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/auth/resend-verification:
+    post:
+      operationId: authResendVerification
+      tags: [account]
+      summary: Send the confirmation email again
+      description: Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+      x-min-role: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, minLength: 1, maxLength: 255 }
+      responses:
+        "202":
+          description: Done
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/auth/forgot-password:
+    post:
+      operationId: authForgotPassword
+      tags: [account]
+      summary: Send a password reset email
+      description: Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+      x-min-role: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, minLength: 1, maxLength: 255 }
+      responses:
+        "202":
+          description: Done
+        default: { $ref: "#/components/responses/Problem" }
+  /api/v1/auth/reset-password:
+    post:
+      operationId: authResetPassword
+      tags: [account]
+      summary: Set a new password with the token from the email
+      description: Needs no credentials. Only requests from the dashboard's own origin are accepted, and they are rate limited.
+      x-min-role: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, password]
+              properties:
+                token: { type: string, minLength: 1, maxLength: 512 }
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [username]
+                properties:
+                  username: { type: string }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/me:
     get:
       operationId: getMe
@@ -135,7 +295,8 @@ paths:
       summary: Create an organization; you become its owner
       description: |
         The slug may not be one the dashboard uses for its own top-level pages: `login`, `signup`, `design`, `home`,
-        `pricing`, `changelog`, `help`, `docs`, `account`, `api`, `auth`, `assets`, `healthz`, `status`. Those are 422.
+        `pricing`, `changelog`, `help`, `docs`, `account`, `api`, `auth`, `assets`, `healthz`, `status`,
+        `forgot-password`, `reset-password`, `verify-email`. Those are 422.
       requestBody:
         required: true
         content:

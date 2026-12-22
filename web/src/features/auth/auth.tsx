@@ -1,15 +1,16 @@
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useRouter, useSearch } from "@tanstack/react-router";
+import { useRef, useState } from "react";
+import { authApi } from "@/api/auth";
+import { ApiError } from "@/api/client";
 import { MOCK, MOCK_SESSION_KEY } from "@/api/mock-flag";
-import { GitHubMark, Logo } from "@/components/app/logo";
-import { ThemeToggle } from "@/components/app/theme-toggle";
+import { GitHubMark } from "@/components/app/logo";
 import { Button } from "@/components/ui/button";
-
-/** Where the browser goes to sign in: the control plane's own OIDC and GitHub routes. */
-export const authUrl = (provider: "identity" | "github", returnTo?: string) => {
-  const base = provider === "github" ? "/auth/github/login" : "/auth/login";
-  return returnTo ? `${base}?return_to=${encodeURIComponent(returnTo)}` : base;
-};
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { afterSignIn, isServerPath, localPath } from "./return-to";
+import { ResendButton } from "./resend";
+import { AuthShell, failureText, isEmail, linkClass, Notice, PasswordInput, SubmitButton, useAuthForm } from "./shell";
 
 /** What the control plane's `?github_error=<code>` means for the person who just came back from GitHub. */
 export const GITHUB_ERRORS: Record<string, string> = {
@@ -19,64 +20,155 @@ export const GITHUB_ERRORS: Record<string, string> = {
   github_conflict: "Your account is already linked to a different GitHub account.",
   installation_taken: "That GitHub installation belongs to another organization.",
   install_pending: "The GitHub App install is waiting for an organization owner to approve it.",
-  failed: "GitHub sign-in didn't complete. Try again, or continue with Transform ID.",
+  failed: "GitHub sign-in didn't complete. Try again, or use your Transform ID below.",
 };
 
-function AuthPage({ mode }: { mode: "login" | "signup" }) {
-  const { return_to, github_error } = useSearch({ strict: false }) as { return_to?: string; github_error?: string };
-  const navigate = useNavigate();
-  const signup = mode === "signup";
+/** Enter the app with the new session: whatever was cached belongs to the signed-out visitor. */
+function useEnter() {
+  const qc = useQueryClient();
+  const router = useRouter();
+  return (returnTo?: string) => {
+    const to = localPath(returnTo);
+    qc.clear();
+    // Some ways back are pages the control plane serves (linking GitHub, a protected deployment).
+    if (isServerPath(to)) afterSignIn.load(to);
+    else router.history.push(to);
+  };
+}
 
-  useEffect(() => {
-    document.title = signup ? "Sign up · Transform" : "Log in · Transform";
-  }, [signup]);
-
-  // In mock mode there is no identity provider: pretend the redirect came back signed in.
-  const go = (provider: "identity" | "github") => {
+function GitHubButton({ returnTo }: { returnTo?: string }) {
+  const enter = useEnter();
+  const go = () => {
+    // In mock mode there is no GitHub: pretend the redirect came back signed in.
     if (MOCK) {
       localStorage.setItem(MOCK_SESSION_KEY, "1");
-      void navigate({ to: return_to && return_to.startsWith("/") ? return_to : "/" });
-      return;
+      return enter(returnTo);
     }
-    location.assign(authUrl(provider, return_to));
+    afterSignIn.load(returnTo ? `/auth/github/login?return_to=${encodeURIComponent(returnTo)}` : "/auth/github/login");
   };
-
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center px-6">
-      <div className="absolute right-4 top-4"><ThemeToggle /></div>
-      <div className="w-full max-w-[360px]">
-        <Logo size={32} className="mx-auto mb-8" />
-        <h1 className="text-center text-2xl font-semibold leading-8 tracking-[var(--tracking-title)]">{signup ? "Create your Transform account" : "Log in to Transform"}</h1>
-        <p className="mt-2 text-center text-muted">{signup ? "Deploy from a GitHub repo in minutes." : "Welcome back."}</p>
-        {github_error && (
-          <p role="alert" className="mt-6 rounded-md bg-red/10 p-3 text-red">
-            {GITHUB_ERRORS[github_error] ?? GITHUB_ERRORS.failed}
-          </p>
-        )}
-        <div className="mt-8 space-y-3">
-          <Button size="lg" className="h-10 w-full" onClick={() => go("github")}>
-            <GitHubMark /> Continue with GitHub
-          </Button>
-          <div className="flex items-center gap-3 text-xs text-faint">
-            <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
-          </div>
-          <Button variant="primary" size="lg" className="h-10 w-full" onClick={() => go("identity")}>
-            Continue with Transform ID
-          </Button>
-        </div>
-        <p className="mt-6 text-center text-muted">
-          {signup ? (
-            <>Already have an account? <Link to="/login" search={{ return_to }} className="text-blue-text hover:underline">Log in</Link></>
-          ) : (
-            <>New to Transform? <Link to="/signup" search={{ return_to }} className="text-blue-text hover:underline">Sign up</Link></>
-          )}
-        </p>
-        {signup && <p className="mt-8 text-center text-xs text-faint">Accounts are created by Transform ID, our sign-in service. Continue with either option to register.</p>}
-        {MOCK && <p className="mt-8 text-center text-xs text-amber">Mock mode: no backend is called.</p>}
+    <>
+      <Button size="lg" className="mt-8 h-10 w-full" onClick={go}>
+        <GitHubMark /> Continue with GitHub
+      </Button>
+      <div className="mt-4 flex items-center gap-3 text-xs text-faint">
+        <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
       </div>
-    </div>
+    </>
   );
 }
 
-export const LoginPage = () => <AuthPage mode="login" />;
-export const SignupPage = () => <AuthPage mode="signup" />;
+export function LoginPage() {
+  const { return_to, github_error } = useSearch({ strict: false }) as { return_to?: string; github_error?: string };
+  const enter = useEnter();
+  const [name, setName] = useState("");
+  const form = useAuthForm(
+    (v) => ({ login: v.login ? undefined : "Enter your email or username.", password: v.password ? undefined : "Enter your password." }),
+    async (v) => {
+      setName(v.login!);
+      await authApi.login(v.login!, v.password!);
+      enter(return_to);
+    },
+  );
+  const unverified = form.failure instanceof ApiError && form.failure.code === "email_not_verified";
+
+  return (
+    <AuthShell
+      title="Log in to Transform"
+      tab="Log in"
+      lead="Welcome back."
+      footer={<>New to Transform? <Link to="/signup" search={{ return_to }} className={linkClass}>Sign up</Link></>}
+    >
+      {github_error && <Notice>{GITHUB_ERRORS[github_error] ?? GITHUB_ERRORS.failed}</Notice>}
+      <GitHubButton returnTo={return_to} />
+      <form {...form.props} className="mt-4 space-y-4">
+        <Field label="Email or username" error={form.errors.login}>
+          <Input name="login" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={255} wrapperClassName="h-10" />
+        </Field>
+        <Field label="Password" error={form.errors.password}>
+          <PasswordInput name="password" autoComplete="current-password" maxLength={128} />
+        </Field>
+        <p className="text-right"><Link to="/forgot-password" className={linkClass}>Forgot password?</Link></p>
+        {form.failure && <Notice>{failureText(form.failure)}</Notice>}
+        <SubmitButton busy={form.busy} busyLabel="Logging in…">Log In</SubmitButton>
+      </form>
+      {unverified && (isEmail(name)
+        ? <ResendButton email={name} />
+        : <p className="mt-4 text-center"><Link to="/verify-email" className={linkClass}>Send the link again</Link></p>)}
+    </AuthShell>
+  );
+}
+
+export function SignupPage() {
+  const { return_to } = useSearch({ strict: false }) as { return_to?: string };
+  const enter = useEnter();
+  const router = useRouter();
+  const [pending, setPending] = useState<string>();
+  const created = useRef(false);
+  const form = useAuthForm(
+    (v) => ({
+      email: isEmail(v.email!) ? undefined : "Enter your email address.",
+      username: v.username!.length >= 3 ? undefined : "Use at least 3 characters.",
+      password: v.password!.length >= 8 ? undefined : "Use at least 8 characters.",
+    }),
+    async (v) => {
+      const { email_verified } = await authApi.register({
+        username: v.username!, email: v.email!, password: v.password!,
+        ...(v.first_name && { first_name: v.first_name }), ...(v.last_name && { last_name: v.last_name }),
+      });
+      created.current = true;
+      if (!email_verified) return setPending(v.email);
+      try {
+        await authApi.login(v.username!, v.password!);
+      } catch {
+        // The account exists; signing in is what failed. Let them do that themselves.
+        return router.history.push("/login");
+      }
+      enter(return_to);
+    },
+  );
+
+  if (pending) {
+    return (
+      <AuthShell
+        title="Check your email"
+        lead={<>We sent a confirmation link to <span className="font-medium text-fg">{pending}</span>. Open it to finish signing up.</>}
+        footer={<Link to="/login" search={{ return_to }} className={linkClass}>Back to log in</Link>}
+      >
+        <ResendButton email={pending} justSent />
+      </AuthShell>
+    );
+  }
+
+  return (
+    <AuthShell
+      title="Create your Transform account"
+      tab="Sign up"
+      lead="Deploy from a GitHub repo in minutes."
+      footer={<>Already have an account? <Link to="/login" search={{ return_to }} className={linkClass}>Log in</Link></>}
+    >
+      <GitHubButton returnTo={return_to} />
+      <form {...form.props} className="mt-4 space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="First name" error={form.errors.first_name}>
+            <Input name="first_name" autoComplete="given-name" maxLength={50} wrapperClassName="h-10" />
+          </Field>
+          <Field label="Last name" error={form.errors.last_name}>
+            <Input name="last_name" autoComplete="family-name" maxLength={50} wrapperClassName="h-10" />
+          </Field>
+        </div>
+        <Field label="Email" error={form.errors.email}>
+          <Input name="email" type="email" autoComplete="email" maxLength={255} wrapperClassName="h-10" />
+        </Field>
+        <Field label="Username" error={form.errors.username}>
+          <Input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={50} wrapperClassName="h-10" />
+        </Field>
+        <Field label="Password" error={form.errors.password} hint="At least 8 characters.">
+          <PasswordInput name="password" autoComplete="new-password" maxLength={128} />
+        </Field>
+        {form.failure && <Notice>{failureText(form.failure)}</Notice>}
+        <SubmitButton busy={form.busy} busyLabel="Creating account…">Create Account</SubmitButton>
+      </form>
+    </AuthShell>
+  );
+}

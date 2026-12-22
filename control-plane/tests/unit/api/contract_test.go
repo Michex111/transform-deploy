@@ -33,6 +33,10 @@ func TestEveryOperationIsServedAndDeclaresItsRole(t *testing.T) {
 			}
 			role, _ := op.Extensions["x-min-role"].(string)
 			switch {
+			case strings.HasPrefix(path, "/api/v1/auth/"):
+				if role != "public" {
+					t.Errorf("%s: x-min-role %q (signing in needs none: public)", op.OperationID, role)
+				}
 			case strings.HasPrefix(path, "/api/v1/orgs/{org}") && !orgRoles[role] && role != "platform_admin":
 				t.Errorf("%s %s: x-min-role %q is not a role of the organization", method, path, role)
 			case !strings.HasPrefix(path, "/api/v1/orgs/{org}") && role != "user" && role != "platform_admin":

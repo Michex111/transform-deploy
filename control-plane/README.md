@@ -65,8 +65,10 @@ In development, `npm run dev` in `web/` proxies the same paths, WebSockets inclu
 
 ### Signing in and the API
 
-- **Browser:** `GET /auth/login` runs an authorization-code + PKCE login with transform-identity
-  and sets a session cookie. `GET /api/v1/me` returns the user, their organizations and the CSRF
+- **Browser:** the dashboard's own pages (`/login`, `/signup`, password reset) post to `/api/v1/auth/*`, which
+  forwards to transform-identity's account API and, on a correct password, sets a session cookie. The browser never
+  holds an identity token. `GET /auth/login` leads to `/login` (with `CP_HOSTED_LOGIN=true` it instead runs an
+  authorization-code + PKCE login on identity's page). `GET /api/v1/me` returns the user, their organizations and the CSRF
   token to send as `X-CSRF-Token` on `POST/PATCH/DELETE`.
 - **Scripts and the CLI:** `Authorization: Bearer <identity access token>` (must have audience
   `CP_IDENTITY_AUDIENCES` and the `api:full` scope) or an identity API key (`Authorization: Bearer
@@ -523,6 +525,9 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_DATABASE_URL` | required | |
 | `CP_SESSION_SECRET` | required | at least 32 bytes; seals the login-state cookie and derives CSRF tokens |
 | `CP_IDENTITY_ISSUER` | required | transform-identity's issuer URL |
+| `CP_IDENTITY_API_URL` | the issuer | where the dashboard's sign-in pages reach identity's account API. Set a private address that skips the public gateway: every sign-in arrives from the api's own address, which a per-address limit there would throttle |
+| `CP_IDENTITY_APP` | `deploy` | the name identity knows this dashboard by; identity's `APP_LINK_URLS` must map it to the dashboard's address, or its emails link elsewhere |
+| `CP_HOSTED_LOGIN` | `false` | send `/auth/login` to identity's own sign-in page instead of the dashboard's (for installs that do not serve the dashboard) |
 | `CP_OIDC_CLIENT_ID` / `_SECRET` | id required | the control plane's registered OAuth client |
 | `CP_IDENTITY_AUDIENCES` | `transform-cp` | accepted `aud` values of bearer tokens |
 | `CP_INTROSPECTION_CLIENT_ID` / `_SECRET` | unset | enables API keys; set both or neither |
@@ -581,6 +586,7 @@ All settings are `CP_*` environment variables; any secret can instead be read fr
 | `CP_RATE_ANON_PER_MIN` / `_BURST` | `120` / `30` | requests a client address may make to the unauthenticated endpoints (sign-in, registry token, deploy hooks, CLI config); `0` turns the class off |
 | `CP_RATE_API_PER_MIN` / `_BURST` | `1200` / `200` | authenticated requests per user |
 | `CP_RATE_HEAVY_PER_MIN` / `_BURST` | `60` / `20` | costly operations (deploys, imports, shell tickets, settings, domains) per user |
+| `CP_RATE_LOGIN_PER_MIN` / `_BURST` | `10` / `10` | sign-in, sign-up and password requests, per client address and per account |
 | `CP_RATE_AUTH_FAIL_PER_MIN` / `_BURST` | `30` / `10` | requests with bad credentials per client address; past it the address is refused before its credentials are checked |
 | `CP_REDIS_URL` / `CP_RATE_REDIS_TIMEOUT` | unset / `50ms` | share the rate limits between api replicas through Redis (`redis://`, a secret); the longest one call may take before the request is allowed under the local limit |
 | `CP_TRUSTED_PROXIES` | unset | CIDRs of the load balancers whose `X-Forwarded-For` is believed (the rightmost address that is not one of them is the client); **set it behind a balancer** |

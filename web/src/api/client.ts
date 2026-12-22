@@ -8,6 +8,8 @@ export class ApiError extends Error {
     public detail?: string,
     /** The server's machine-readable code, e.g. `not_deployed`. */
     public code?: string,
+    /** Which request fields the server would not accept, and why. */
+    public errors?: { field: string; message: string }[],
   ) {
     super(detail ? `${title}: ${detail}` : title);
   }
@@ -17,11 +19,6 @@ let csrf: string | undefined;
 export const setCsrf = (t: string | undefined) => {
   csrf = t;
 };
-
-/** Where to send someone who is not signed in. The control plane validates `return_to` itself. */
-export function loginUrl(returnTo = location.pathname + location.search) {
-  return `/auth/login?return_to=${encodeURIComponent(returnTo)}`;
-}
 
 async function request(method: string, path: string, init?: { body?: unknown; accept?: string }): Promise<Response> {
   if (MOCK) return (await import("./mock")).mockFetch(method, path, init?.body);
@@ -43,15 +40,17 @@ async function check(res: Response): Promise<Response> {
   let title = res.statusText || "Request failed";
   let detail: string | undefined;
   let code: string | undefined;
+  let errors: ApiError["errors"];
   try {
-    const p = (await res.json()) as { title?: string; detail?: string; code?: string };
+    const p = (await res.json()) as { title?: string; detail?: string; code?: string; errors?: ApiError["errors"] };
     title = p.title ?? title;
     detail = p.detail;
     code = p.code;
+    errors = p.errors;
   } catch {
     /* not a problem document */
   }
-  throw new ApiError(res.status, title, detail, code);
+  throw new ApiError(res.status, title, detail, code, errors);
 }
 
 /** Answers that are a state of things rather than a failure: asking again would not change them. */
@@ -60,7 +59,9 @@ export const isNoGitHub = (e: unknown) => e instanceof ApiError && e.code === "g
 
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await check(await request(method, path, { body }));
-  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+  // 204 and 202 answers may have no body.
+  const text = res.status === 204 ? "" : await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 export async function apiText(path: string): Promise<string> {

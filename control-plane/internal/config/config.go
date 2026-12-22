@@ -27,9 +27,17 @@ type Config struct {
 	MaxBodyBytes int64
 
 	// Identity (transform-identity) as the OIDC provider.
-	IssuerURL           string
-	Audiences           []string // accepted `aud` values for bearer tokens
-	OIDCClientID        string
+	IssuerURL    string
+	Audiences    []string // accepted `aud` values for bearer tokens
+	OIDCClientID string
+	// IdentityAPIURL is where identity's account API is reached (CP_IDENTITY_API_URL), for a private address
+	// that skips the public gateway and its per-address limit. Empty means the issuer.
+	IdentityAPIURL string
+	// IdentityApp is the name this dashboard is known by to identity (CP_IDENTITY_APP), so that the emails it
+	// sends link here. It must be a key of identity's APP_LINK_URLS.
+	IdentityApp string
+	// HostedLogin sends people to identity's own sign-in page instead of the dashboard's (CP_HOSTED_LOGIN).
+	HostedLogin         bool
 	OIDCClientSecret    string
 	IntrospectClientID  string
 	IntrospectSecret    string
@@ -122,6 +130,9 @@ func Load(get Getenv) (*Config, error) {
 		DatabaseURL:         r.secret("CP_DATABASE_URL"),
 		IssuerURL:           strings.TrimRight(r.str("CP_IDENTITY_ISSUER", ""), "/"),
 		Audiences:           r.list("CP_IDENTITY_AUDIENCES", "transform-cp"),
+		IdentityAPIURL:      strings.TrimRight(r.str("CP_IDENTITY_API_URL", ""), "/"),
+		IdentityApp:         r.str("CP_IDENTITY_APP", "deploy"),
+		HostedLogin:         r.boolean("CP_HOSTED_LOGIN", false),
 		OIDCClientID:        r.str("CP_OIDC_CLIENT_ID", ""),
 		OIDCClientSecret:    r.secret("CP_OIDC_CLIENT_SECRET"),
 		IntrospectClientID:  r.str("CP_INTROSPECTION_CLIENT_ID", ""),
