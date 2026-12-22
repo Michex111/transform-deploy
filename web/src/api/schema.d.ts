@@ -180,7 +180,7 @@ export interface paths {
          * Create an organization; you become its owner
          * @description The slug may not be one the dashboard uses for its own top-level pages: `login`, `signup`, `design`, `home`,
          *     `pricing`, `changelog`, `help`, `docs`, `account`, `api`, `auth`, `assets`, `healthz`, `status`,
-         *     `forgot-password`, `reset-password`, `verify-email`. Those are 422.
+         *     `forgot-password`, `reset-password`, `verify-email`, `new-team`. Those are 422.
          */
         post: operations["createOrg"];
         delete?: never;

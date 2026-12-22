@@ -438,7 +438,7 @@ curl -X GET 'https://transform.example/api/v1/orgs' \
 
 **Create an organization; you become its owner** · operationId `createOrg` · role `user`
 
-The slug may not be one the dashboard uses for its own top-level pages: `login`, `signup`, `design`, `home`, `pricing`, `changelog`, `help`, `docs`, `account`, `api`, `auth`, `assets`, `healthz`, `status`, `forgot-password`, `reset-password`, `verify-email`. Those are 422.
+The slug may not be one the dashboard uses for its own top-level pages: `login`, `signup`, `design`, `home`, `pricing`, `changelog`, `help`, `docs`, `account`, `api`, `auth`, `assets`, `healthz`, `status`, `forgot-password`, `reset-password`, `verify-email`, `new-team`. Those are 422.
 
 **Body**
 

@@ -41,6 +41,13 @@ route("GET", "/api/v1/me", () => {
   return json({ ...db.me, github: gh ? { login: gh.label } : null });
 }, 80);
 route("GET", "/api/v1/orgs", () => json({ items: [db.org] }));
+route("POST", "/api/v1/orgs", ({ body }) => {
+  const { name, slug } = body as { name: string; slug: string };
+  if (slug === db.org.slug) return new Response(JSON.stringify({ title: "Conflict", status: 409, detail: "that slug is already in use", code: "slug_taken" }), { status: 409 });
+  const org = { ...db.org, id: crypto.randomUUID(), name, slug };
+  db.me.orgs = [...db.me.orgs, { org, role: "owner" }];
+  return json(org, 201);
+});
 route("GET", `${O}/projects`, () => json({ items: db.projects }));
 route("GET", `${O}/projects/{id}`, ({ p }) => {
   const pr = db.projects.find((x) => x.id === p[1]);
