@@ -427,7 +427,7 @@ func (s *Server) verifySigV4(r *http.Request) (string, error) {
 		for i, x := range v {
 			vals[i] = strings.Join(strings.Fields(x), " ")
 		}
-		ch.WriteString(name + ":" + strings.Join(vals, ",") + "\n")
+		fmt.Fprintf(&ch, "%s:%s\n", name, strings.Join(vals, ","))
 	}
 	payload := r.Header.Get("X-Amz-Content-Sha256")
 	if payload == "" {
