@@ -49,10 +49,12 @@ func toEvent(r db.ServiceEvent) apigen.Event {
 }
 
 type eventFilter struct {
-	org     uuid.UUID
-	project uuid.NullUUID
-	env     uuid.NullUUID
-	kinds   []string
+	org      uuid.UUID
+	project  uuid.NullUUID
+	env      uuid.NullUUID
+	kinds    []string
+	actor    uuid.NullUUID
+	from, to *time.Time
 }
 
 func filterOf(org uuid.UUID, p apigen.ListEventsParams) eventFilter {
@@ -68,6 +70,10 @@ func filterOf(org uuid.UUID, p apigen.ListEventsParams) eventFilter {
 			f.kinds = append(f.kinds, string(k))
 		}
 	}
+	if p.Actor != nil {
+		f.actor = uuid.NullUUID{UUID: *p.Actor, Valid: true}
+	}
+	f.from, f.to = p.From, p.To
 	return f
 }
 
@@ -89,7 +95,7 @@ func (s *Server) ListEvents(ctx context.Context, req apigen.ListEventsRequestObj
 	}
 	limit := pageLimit(req.Params.Limit)
 	rows, err := s.Store.ListServiceEvents(ctx, db.ListServiceEventsParams{
-		OrgID: f.org, ProjectID: f.project, ServiceEnvID: f.env, Kinds: f.kinds, Before: before, Lim: limit + 1,
+		OrgID: f.org, ProjectID: f.project, ServiceEnvID: f.env, Kinds: f.kinds, ActorID: f.actor, FromTime: f.from, ToTime: f.to, Before: before, Lim: limit + 1,
 	})
 	if err != nil {
 		return nil, err
@@ -102,6 +108,9 @@ func (s *Server) ListEvents(ctx context.Context, req apigen.ListEventsRequestObj
 	items := make([]apigen.Event, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, toEvent(row))
+	}
+	if err := s.nameActors(ctx, items); err != nil {
+		return nil, err
 	}
 	return apigen.ListEvents200JSONResponse{Items: items, NextCursor: next}, nil
 }
@@ -212,4 +221,41 @@ func (e *eventStream) VisitListEventsResponse(w http.ResponseWriter) error {
 			}
 		}
 	}
+}
+
+// userNames looks up display names for the people among ids.
+func (s *Server) userNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := map[uuid.UUID]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.Store.UserNames(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.ID] = r.Name
+	}
+	return out, nil
+}
+
+func (s *Server) nameActors(ctx context.Context, items []apigen.Event) error {
+	var ids []uuid.UUID
+	for _, e := range items {
+		if e.ActorId != nil && e.ActorKind == apigen.EventActorKindUser {
+			ids = append(ids, *e.ActorId)
+		}
+	}
+	names, err := s.userNames(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		if items[i].ActorId != nil {
+			if n := names[*items[i].ActorId]; n != "" {
+				items[i].ActorName = &n
+			}
+		}
+	}
+	return nil
 }

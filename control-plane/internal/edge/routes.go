@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -26,14 +27,59 @@ type Route struct {
 	Static       bool
 	Suspended    bool   // stopped by a person (or its organization was): answered with 503
 	OrgSuspended bool   // the whole organization is suspended
-	OrgRate      int    // requests a second the routers serve for the organization together (0: no limit)
-	Upstream     string // host:port of a container service (the first of Upstreams)
-	SitePrefix   string // object key prefix of a static site
+	SpendPaused  bool   // the organization reached its spend limit and asked to be paused
+	Sleeping     bool   // idle and paused: the next request wakes it (the Sleep stage holds it meanwhile)
+	RedirectTo   string // another hostname of the same service this one only redirects to
+	// Sandbox is a port of a running sandbox (<id>-<port>.<sandbox domain>): it has no service environment, so
+	// no platform area's configuration applies and nothing is recorded in the request log.
+	Sandbox    bool
+	OrgRate    int    // requests a second the routers serve for the organization together (0: no limit)
+	Upstream   string // host:port of a container service (the first of Upstreams)
+	SitePrefix string // object key prefix of a static site
 	// Upstreams is every instance of a container service that takes requests, in instance order. A
 	// service with one instance has one. Instances being replaced are not in it.
 	Upstreams []string
+	// ProjectID, Environment and IsDefault say which deployment this is: the environment's name, and whether it is the
+	// one on the project's default branch (production).
+	ProjectID   uuid.UUID
+	Environment string
+	IsDefault   bool
+	// Env is what the platform areas configured for the service environment (firewall, redirects, protection, ...),
+	// shared by all its hostnames. Nil means nothing is configured.
+	Env *EnvConfig
 	// rr is the round-robin position; it is a pointer so a Route can be copied.
 	rr *atomic.Uint64
+}
+
+// EnvConfig is what the platform areas configured for one service environment, loaded with the routes so that a
+// change takes effect without a deployment. Each area (a ConfigSource) owns one part, by name.
+type EnvConfig struct {
+	ServiceEnvID uuid.UUID
+	parts        map[string]any
+}
+
+// NewEnvConfig makes a configuration with the given parts (tests build routes with it).
+func NewEnvConfig(serviceEnv uuid.UUID, parts map[string]any) *EnvConfig {
+	if parts == nil {
+		parts = map[string]any{}
+	}
+	return &EnvConfig{ServiceEnvID: serviceEnv, parts: parts}
+}
+
+// Part returns an area's configuration, or nil.
+func (c *EnvConfig) Part(name string) any {
+	if c == nil {
+		return nil
+	}
+	return c.parts[name]
+}
+
+// ConfigSource loads one area's configuration for every service environment that has one. A source keeps compiled
+// state (regular expressions, address sets) across reloads itself, keyed by a version it stores, because a reload
+// happens whenever any tenant changes anything.
+type ConfigSource interface {
+	Name() string
+	Load(ctx context.Context, st *store.Store) (map[uuid.UUID]any, error)
 }
 
 // candidates is the upstreams in the order a request should try them: round-robin, so that
@@ -117,6 +163,10 @@ type Loader struct {
 	Every       time.Duration
 	// Debounce merges a burst of notifications into one reload.
 	Debounce time.Duration
+	// Sources are the platform areas whose configuration is loaded with the routes.
+	Sources []ConfigSource
+	// SandboxDomain is where sandboxes' ports are served; empty serves none.
+	SandboxDomain string
 
 	table  atomic.Pointer[Table]
 	loaded atomic.Int64 // unix nanos of the last good load
@@ -140,11 +190,13 @@ func (l *Loader) OnLoad(f func(*Table)) { l.onLoad = f }
 
 // Reload reads every route and swaps the table in. On failure the old table stays.
 func (l *Loader) Reload(ctx context.Context) error {
+	// The table is as old as the moment its read began: a wake the sleep stage was told of after that is newer.
+	at := time.Now()
 	rows, err := l.Store.ListRoutes(ctx)
 	if err != nil {
 		return fmt.Errorf("load routes: %w", err)
 	}
-	t := &Table{routes: make(map[string]*Route, len(rows)), At: time.Now()}
+	t := &Table{routes: make(map[string]*Route, len(rows)), At: at}
 	for _, r := range rows {
 		// A service with several instances has a row for each; they follow one another.
 		if prev, ok := t.routes[r.Hostname]; ok && !prev.Static && !prev.Suspended {
@@ -156,11 +208,15 @@ func (l *Loader) Reload(ctx context.Context) error {
 		rt := &Route{
 			Host: r.Hostname, Custom: r.Kind == "custom", OrgID: r.OrgID, ServiceEnvID: r.ServiceEnvID,
 			Org: r.OrgSlug, Service: r.ServiceName, Static: r.ServiceType == "static", rr: new(atomic.Uint64),
-			OrgRate: int(max(r.OrgRate, 0)),
+			OrgRate: int(max(r.OrgRate, 0)), ProjectID: r.ProjectID, Environment: r.EnvironmentName, IsDefault: r.IsDefault,
+			Sleeping: r.Sleeping,
+		}
+		if r.RedirectTo != nil {
+			rt.RedirectTo = *r.RedirectTo
 		}
 		switch {
 		case r.Suspended:
-			rt.Suspended, rt.OrgSuspended = true, r.OrgSuspended
+			rt.Suspended, rt.OrgSuspended, rt.SpendPaused = true, r.OrgSuspended, r.SpendPaused
 		case rt.Static:
 			rt.SitePrefix = SiteKeyPrefix(l.SitesPrefix, r.OrgID, r.ServiceEnvID)
 		default:
@@ -172,10 +228,62 @@ func (l *Loader) Reload(ctx context.Context) error {
 		}
 		t.routes[r.Hostname] = rt
 	}
+	if l.SandboxDomain != "" {
+		if err := l.sandboxRoutes(ctx, t); err != nil {
+			return err
+		}
+	}
+	// Every area's configuration is loaded with the routes; if one cannot be read, the old table stays whole rather
+	// than serving routes without, say, their firewall.
+	envs := map[uuid.UUID]*EnvConfig{}
+	for _, rt := range t.routes {
+		if rt.Sandbox {
+			continue
+		}
+		if envs[rt.ServiceEnvID] == nil {
+			envs[rt.ServiceEnvID] = NewEnvConfig(rt.ServiceEnvID, nil)
+		}
+		rt.Env = envs[rt.ServiceEnvID]
+	}
+	for _, src := range l.Sources {
+		parts, err := src.Load(ctx, l.Store)
+		if err != nil {
+			return fmt.Errorf("load %s: %w", src.Name(), err)
+		}
+		for id, part := range parts {
+			if e := envs[id]; e != nil {
+				e.parts[src.Name()] = part
+			}
+		}
+	}
 	l.table.Store(t)
 	l.loaded.Store(time.Now().UnixNano())
 	if l.onLoad != nil {
 		l.onLoad(t)
+	}
+	return nil
+}
+
+// sandboxRoutes adds a route for every port of every running sandbox: <32 hex digits of its id>-<port>.<domain>.
+// An organization that is suspended keeps the names, answered with 503.
+func (l *Loader) sandboxRoutes(ctx context.Context, t *Table) error {
+	rows, err := l.Store.ListSandboxRoutes(ctx)
+	if err != nil {
+		return fmt.Errorf("load sandbox routes: %w", err)
+	}
+	for _, r := range rows {
+		host := strings.ReplaceAll(r.ID.String(), "-", "") + "-" + strconv.Itoa(int(r.ContainerPort)) + "." + l.SandboxDomain
+		rt := &Route{Host: host, OrgID: r.OrgID, Org: r.OrgSlug, Service: "sandbox", Sandbox: true, rr: new(atomic.Uint64)}
+		if r.OrgSuspended {
+			rt.Suspended, rt.OrgSuspended = true, true
+		} else {
+			if r.HostIp == nil {
+				continue
+			}
+			rt.Upstream = net.JoinHostPort(r.HostIp.String(), strconv.Itoa(int(r.HostPort)))
+			rt.Upstreams = []string{rt.Upstream}
+		}
+		t.routes[host] = rt
 	}
 	return nil
 }

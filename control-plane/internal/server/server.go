@@ -9,12 +9,14 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"time"
 
 	"strings"
 	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/api"
 	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/background"
 	"transform-deploy/control-plane/internal/blob"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/deploy"
@@ -26,13 +28,18 @@ import (
 	"transform-deploy/control-plane/internal/jobs"
 	"transform-deploy/control-plane/internal/logstore"
 	"transform-deploy/control-plane/internal/metricstore"
+	"transform-deploy/control-plane/internal/notify"
 	"transform-deploy/control-plane/internal/opsmetrics"
 	"transform-deploy/control-plane/internal/pipeline"
 	"transform-deploy/control-plane/internal/pki"
+	"transform-deploy/control-plane/internal/protection"
 	"transform-deploy/control-plane/internal/registry"
+	"transform-deploy/control-plane/internal/requestlog"
 	"transform-deploy/control-plane/internal/retention"
+	"transform-deploy/control-plane/internal/sandbox"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
+	"transform-deploy/control-plane/internal/web"
 	"transform-deploy/core/gitmirror"
 )
 
@@ -64,6 +71,11 @@ type App struct {
 	Events *events.Bus
 	// Retention archives and deletes expired timeline, audit and host events.
 	Retention *retention.Runner
+	// RequestLog is what the edge routers served (internal/requestlog).
+	RequestLog *requestlog.Store
+	// Background runs the periodic tasks of the platform areas (internal/background). Run starts it; tests call
+	// RunOnce or RunAll instead.
+	Background *background.Runner
 
 	stopEvents context.CancelFunc
 	rates      *api.Rates
@@ -115,7 +127,11 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		}
 		_, _ = w.Write([]byte("ready\n"))
 	})
-	mux.HandleFunc("GET /auth/login", login.Start)
+	if cfg.HostedLogin {
+		mux.HandleFunc("GET /auth/login", login.Start)
+	} else {
+		mux.HandleFunc("GET /auth/login", ownLoginPage)
+	}
 	mux.HandleFunc("GET /auth/callback", login.Callback)
 
 	app := &App{Cfg: cfg, Log: log, Store: st}
@@ -124,7 +140,20 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 	mux.HandleFunc("POST /hooks/deploy/{token}", apiServer.DeployHook)
 	// Routers report here with a token of their own (see `transform-cp edges`); keep the path off the internet.
 	mux.HandleFunc("POST /internal/edge/metrics", apiServer.EdgeMetrics)
+	mux.HandleFunc("POST /internal/edge/requests", apiServer.EdgeRequests)
+	mux.HandleFunc("POST /internal/edge/firewall", apiServer.EdgeFirewall)
+	mux.HandleFunc("POST "+api.OTLPPath, apiServer.IngestTraces)
+	mux.HandleFunc("POST /internal/edge/vitals", apiServer.EdgeVitals)
+	mux.HandleFunc("POST /internal/edge/wake", apiServer.EdgeWake)
+	mux.HandleFunc("/blob/v1/", apiServer.BlobAPI)
+	mux.Handle("/s3/", apiServer.S3API("/s3"))
 	app.API = apiServer
+	identityAPI := cfg.IdentityAPIURL
+	if identityAPI == "" {
+		identityAPI = cfg.IssuerURL
+	}
+	apiServer.Identity = &auth.Identity{Provider: provider, BaseURL: identityAPI, App: cfg.IdentityApp}
+	apiServer.Verifier = authn.Verifier
 	app.Events = &events.Bus{Pool: st.Pool, Log: log}
 	apiServer.Events = app.Events
 	if cfg.GitHub.Enabled() {
@@ -186,13 +215,55 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		AuditRetention: cfg.Limits.AuditRetention, HostEventRetention: cfg.Limits.HostEventRetention,
 		WithoutArchive: cfg.Limits.RetentionWithoutArchive,
 	}
+	app.Background = &background.Runner{Pool: st.Pool, Log: log}
+	apiServer.Background = app.Background
+	apiServer.Billing = cfg.Billing.ProviderImpl()
+	apiServer.RegisterBillingTasks(app.Background)
+	apiServer.RegisterWebhookTasks(app.Background)
+	apiServer.RegisterFirewallTasks(app.Background)
+	apiServer.RegisterCdnTasks(app.Background)
+	apiServer.RegisterAlertTasks(app.Background)
+	apiServer.RegisterTraceTasks(app.Background)
+	apiServer.RegisterWebStatsTasks(app.Background)
+	apiServer.RegisterSleepTasks(app.Background)
+	apiServer.RegisterSandboxTasks(app.Background)
+	apiServer.RegisterDeletionTasks(app.Background)
+	apiServer.RegisterLogDrainTasks(app.Background)
+	// A payment provider says a checkout completed or a subscription ended; the body is signed (CP_BILLING_WEBHOOK_SECRET).
+	mux.HandleFunc("POST /webhooks/billing", apiServer.BillingWebhook)
+	mux.HandleFunc("GET "+protection.AuthorizePath, apiServer.ProtectionAuthorize)
+	app.RequestLog = requestlog.New(st.Pool)
+	apiServer.RequestLog = app.RequestLog
+	app.Background.Add(background.Task{Name: "request-log", Every: 15 * time.Minute, Run: func(ctx context.Context) error {
+		rep, err := app.RequestLog.Maintain(ctx, requestlog.PlanRetention(entitlements.StoreSource{Q: st.Queries}),
+			requestlog.Thinning{RawDays: cfg.RequestLog.RawDays, PerHour: cfg.RequestLog.SamplePerHour})
+		if rep.Thinned+rep.Deleted > 0 || rep.Dropped > 0 {
+			log.InfoContext(ctx, "request log maintained", "sampled_days", rep.Sampled, "thinned", rep.Thinned, "deleted", rep.Deleted, "dropped", rep.Dropped)
+		}
+		return err
+	}})
+	if cfg.Mail.Enabled() {
+		sender := &notify.Sender{Q: st.Queries, Mail: cfg.Mail, Log: log}
+		app.Background.Add(background.Task{Name: "mail", Every: 30 * time.Second, Run: sender.RunOnce})
+	}
 	apiHandler, err := apiServer.Handler()
 	if err != nil {
 		return nil, fmt.Errorf("api handler: %w", err)
 	}
 	// The terminal connection upgrades to a WebSocket, which the generated handlers cannot do.
 	mux.Handle("GET /api/v1/orgs/{org}/service-envs/{service_env_id}/shell", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(http.HandlerFunc(apiServer.ShellSocket))))
+	mux.Handle("GET /api/v1/orgs/{org}/sandboxes/{sandbox_id}/shell", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(http.HandlerFunc(apiServer.SandboxShellSocket))))
+	// Sign-in, sign-up and password reset are what you do before you have credentials.
+	mux.Handle("POST /api/v1/auth/", apiHandler)
 	mux.Handle("/api/", api.Authenticate(authn, cfg, log, apiServer.Rates, apiServer.Rates.LimitUser(apiHandler)))
+	if cfg.WebDir != "" {
+		// The dashboard, at every path no other handler takes.
+		dash, err := web.Handler(cfg.WebDir)
+		if err != nil {
+			return nil, err
+		}
+		mux.Handle("/", dash)
+	}
 
 	if app.Gateway != nil {
 		app.Gateway.Register(app.Metrics.Registry)
@@ -201,9 +272,33 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store) (*App, error) {
 		if strings.HasPrefix(r.URL.Path, "/webhooks/") {
 			return githubhook.MaxBody // the handler enforces and reports this itself
 		}
+		if r.URL.Path == "/internal/edge/requests" {
+			return api.MaxRequestLogBody // batches of request records; the handler enforces this itself
+		}
+		if isBlobUpload(r, cfg) {
+			return api.MaxBlobObject // objects; the handlers enforce what the plan allows
+		}
+		if r.URL.Path == "/internal/edge/vitals" {
+			return 4 << 20 // batches of Speed Insights reports; the handler enforces this itself
+		}
+		if r.URL.Path == api.OTLPPath {
+			return api.MaxOTLPBody // trace exports; the handler enforces this itself
+		}
 		return cfg.MaxBodyBytes
 	}
-	app.Handler = api.Observe(log, app.Metrics, api.LimitBodyBy(limit, apiServer.Rates.LimitAnon(mux)))
+	var root http.Handler = mux
+	if h := cfg.BlobStores.S3Host; h != "" {
+		// The S3-compatible API at the root of its own host (virtual hosts are not supported: path style only).
+		s3 := apiServer.S3API("")
+		root = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.EqualFold(hostOnly(r.Host), h) {
+				s3.ServeHTTP(w, r)
+				return
+			}
+			mux.ServeHTTP(w, r)
+		})
+	}
+	app.Handler = uploadDeadline(cfg, api.Observe(log, app.Metrics, api.LimitBodyBy(limit, apiServer.Rates.LimitAnon(root))))
 	return app, nil
 }
 
@@ -219,12 +314,24 @@ func (a *App) setupDeploy(apiServer *api.Server) error {
 		vault = secrets.New(a.Store, ring)
 	}
 	a.Vault, apiServer.Vault = vault, vault
-	if a.Jobs == nil || a.Gateway == nil {
-		return nil
-	}
 	ticketSecret, err := registry.TicketSecret(a.Cfg.SessionSecret)
 	if err != nil {
 		return err
+	}
+	if a.Gateway != nil {
+		if _, err := sandbox.ParseRuntimes(a.Cfg.Sandboxes.Runtimes); err != nil {
+			return err
+		}
+		// Placement counts services and sandboxes alike, whether or not deployments are configured here.
+		hosts := &deploy.Deployer{Catalog: a.Cfg.InstanceTypes}
+		apiServer.Sandboxes = &sandbox.Agent{
+			Store: a.Store, Gateway: a.Gateway, Hosts: hosts.Candidates, Registry: a.Cfg.Registry.Addr,
+			Tickets: registry.Tickets{Secret: ticketSecret}, PortMin: a.Cfg.Deploy.PortMin, PortMax: a.Cfg.Deploy.PortMax,
+			Pids: a.Cfg.Deploy.ContainerPids, StartTimeout: a.Cfg.Sandboxes.StartTimeout,
+		}
+	}
+	if a.Jobs == nil || a.Gateway == nil {
+		return nil
 	}
 	cfg := a.Cfg.Deploy
 	if cfg.SitesBucket == "" {
@@ -398,6 +505,7 @@ func (a *App) Run(ctx context.Context) error {
 	}
 	go a.pruneLoop(ctx)
 	go a.retentionLoop(ctx)
+	a.Background.Start(ctx)
 	a.StartEvents(ctx)
 	errc := make(chan error, len(servers))
 	for _, s := range servers {
@@ -455,4 +563,40 @@ func (a *App) StopEvents(ctx context.Context) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+// isBlobUpload is a request whose body is a blob: the data plane, the S3-compatible API, or a file sent through the API.
+func isBlobUpload(r *http.Request, cfg *config.Config) bool {
+	return strings.HasPrefix(r.URL.Path, "/blob/v1/") || strings.HasPrefix(r.URL.Path, "/s3/") ||
+		(cfg.BlobStores.S3Host != "" && strings.EqualFold(hostOnly(r.Host), cfg.BlobStores.S3Host)) || api.IsBlobFileUpload(r)
+}
+
+// uploadDeadline gives a request that carries a blob CP_BLOB_UPLOAD_TIMEOUT to send it, instead of the server's
+// read timeout, which is meant for API calls and would cut off any file that takes longer than that to arrive.
+func uploadDeadline(cfg *config.Config, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ContentLength != 0 && isBlobUpload(r, cfg) {
+			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(cfg.BlobStores.UploadTimeout))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// hostOnly is a Host header without its port.
+func hostOnly(h string) string {
+	if host, _, err := net.SplitHostPort(h); err == nil {
+		return host
+	}
+	return h
+}
+
+// ownLoginPage keeps /auth/login working for everything that sends people there (protected deployments,
+// linking GitHub): it leads to the dashboard's sign-in page with the same way back.
+func ownLoginPage(w http.ResponseWriter, r *http.Request) {
+	to := "/login"
+	if back := auth.SafeReturnTo(r.URL.Query().Get("return_to")); back != "/" {
+		to += "?return_to=" + url.QueryEscape(back)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, to, http.StatusFound)
 }

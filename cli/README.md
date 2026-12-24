@@ -35,6 +35,7 @@ transform deploy api              # deploy only the api service; the others are 
 transform deploy --sha 3fa9c1e    # an older commit that is in the branch's history (not one from another branch)
 transform deploy-hooks create ci  # an address that deploys production when called; shown once, keep it secret
 transform deploy-hooks            # the hooks (never their addresses); revoke <name> --yes stops one for good
+transform protection link api-staging-acme.apps.example.com --hours 48  # lets one person open a protected preview
 transform deploys api             # recent deployments
 transform rollback api            # back to the last good build (--to <deployment id>)
 transform logs api -f             # running output; --build for the latest build's log
@@ -107,6 +108,23 @@ the reason.
 only the names. Command changes redeploy without rebuilding. `suspend` and `delete` stop the container;
 `delete` and `environments remove` ask first (`--yes` skips the question; without a terminal and without
 `--yes` they refuse). A deleted service that is still in `transform.yaml` stays deleted until `restore`.
+
+## Sandboxes
+
+Short-lived, hardened machines for code you do not trust yet (a coding agent, a script, what a model wrote). They
+belong to the organization, so no link is needed.
+
+```bash
+id=$(transform sandbox create --runtime node22 --repo https://github.com/acme/app --timeout 1h --port 3000)
+transform sandbox exec $id -- npm test         # one command in /workspace; its exit status is the command's
+transform sandbox shell $id                    # a terminal; `~.` at the start of a line disconnects
+transform sandbox snapshot $id --name deps     # keep its files; `create --snapshot <id>` starts from them
+transform sandbox extend $id 30m               # more time, up to the plan's longest
+transform sandbox stop $id                     # stop it (list, logs, get, delete, snapshots, delete-snapshot too)
+```
+
+`create` waits until the sandbox is ready (`--no-wait` does not) and prints its id; `--env KEY=VALUE` and
+`--secret KEY=VALUE` set variables that every command and shell sees. A running sandbox can be named instead of its id.
 
 ## Notes
 

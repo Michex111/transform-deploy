@@ -1,11 +1,8 @@
 package edge
 
 import (
-	"net"
 	"net/http"
-	"net/netip"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -39,7 +36,7 @@ type Limits struct {
 
 // Allow decides whether a request to rt from the client is let through. When it is not, scope says
 // which limit refused it ("organization" or "client") and retry how long to wait.
-func (l *Limits) Allow(rt *Route, r *http.Request) (ok bool, retry time.Duration, scope string) {
+func (l *Limits) Allow(rt *Route, r *http.Request, skipClient bool) (ok bool, retry time.Duration, scope string) {
 	if l == nil {
 		return true, 0, ""
 	}
@@ -49,7 +46,7 @@ func (l *Limits) Allow(rt *Route, r *http.Request) (ok bool, retry time.Duration
 			return false, retry, "organization"
 		}
 	}
-	if l.ClientPerSec > 0 {
+	if l.ClientPerSec > 0 && !skipClient {
 		if cl := l.clientLimiter(); cl != nil {
 			if ok, retry := cl.Take(clip(rt.Host, 253) + "|" + l.clientIP(r)); !ok {
 				return false, retry, "client"
@@ -94,14 +91,8 @@ func (l *Limits) clientLimiter() *ratelimit.Limiter {
 // clientIP is the address the request came from. Behind a balancer we trust, it is the last entry of
 // X-Forwarded-For (what the balancer saw), never the first (what the client claims).
 func (l *Limits) clientIP(r *http.Request) string {
-	if l.TrustForwarded {
-		parts := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
-		if a, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil {
-			return a.Unmap().String()
-		}
-	}
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
+	if a := ClientIP(r, l.TrustForwarded); a.IsValid() {
+		return a.String()
 	}
 	return r.RemoteAddr
 }

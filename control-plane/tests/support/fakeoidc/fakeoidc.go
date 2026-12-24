@@ -55,6 +55,7 @@ type Server struct {
 	mu           sync.Mutex
 	keys         []*signingKey // keys[0] signs by default
 	users        map[string]User
+	acct         accounts
 	loginAs      string
 	clients      map[string]*client
 	codes        map[string]*codeGrant
@@ -126,6 +127,7 @@ func New(t testing.TB) *Server {
 	s := &Server{
 		t:            t,
 		users:        map[string]User{},
+		acct:         accounts{byName: map[string]*Account{}},
 		clients:      map[string]*client{},
 		codes:        map[string]*codeGrant{},
 		refresh:      map[string]*refreshGrant{},
@@ -142,6 +144,7 @@ func New(t testing.TB) *Server {
 	mux.HandleFunc("POST /oauth/token", s.token)
 	mux.HandleFunc("POST /oauth/introspect", s.introspect)
 	mux.HandleFunc("POST /oauth/register", s.register)
+	s.accountRoutes(mux)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.hits[r.URL.Path]++

@@ -2,22 +2,29 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
 )
 
 // reservedSlugs cannot be organization slugs: the slug becomes part of service
 // hostnames, and these would look like platform infrastructure.
+// The dashboard also serves pages at the root (/login, /pricing, /account, ...), which an organization's page
+// (/{org}) must not hide: those names are in the list too (the union of this list and the createOrg contract).
 var reservedSlugs = []string{
-	"admin", "api", "app", "assets", "auth", "billing", "cdn", "dashboard", "docs", "git", "help",
-	"internal", "login", "mail", "metrics", "platform", "registry", "root", "static", "status",
-	"support", "system", "transform", "www",
+	"account", "admin", "api", "app", "assets", "auth", "billing", "cdn", "changelog", "dashboard", "design", "docs",
+	"forgot-password",
+	"git", "healthz", "help", "home", "internal", "login", "mail", "metrics", "new-team", "platform", "pricing", "registry", "reset-password",
+	"root", "signup", "static", "status", "support", "system", "transform", "verify-email", "www",
 }
 
 func isReserved(slug string) bool { return slices.Contains(reservedSlugs, strings.ToLower(slug)) }
@@ -45,6 +52,9 @@ func (s *Server) GetMe(ctx context.Context, _ apigen.GetMeRequestObject) (apigen
 		IsPlatformAdmin: admin,
 	}
 	for _, o := range orgs {
+		if !p.InScope(o.ID) {
+			continue
+		}
 		out.Orgs = append(out.Orgs, apigen.OrgMembership{
 			Org:  apigen.Org{Id: o.ID, Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt, SuspendedAt: o.SuspendedAt, SuspendedReason: o.SuspendedReason},
 			Role: apigen.Role(o.Role),
@@ -52,6 +62,16 @@ func (s *Server) GetMe(ctx context.Context, _ apigen.GetMeRequestObject) (apigen
 	}
 	if p.Method == auth.MethodSession {
 		out.CsrfToken = &p.CSRF
+	}
+	if u.GithubLogin != nil && *u.GithubLogin != "" {
+		out.Github = &struct {
+			Login string `json:"login"`
+		}{Login: *u.GithubLogin}
+	}
+	if slug, err := s.Store.GetDefaultOrgSlug(ctx, p.UserID); err == nil && p.OrgScope == uuid.Nil {
+		out.DefaultOrg = &slug
+	} else if err != nil && !errors.Is(store.NotFound(err), store.ErrNotFound) {
+		return nil, err
 	}
 	return apigen.GetMe200JSONResponse(out), nil
 }
@@ -89,6 +109,9 @@ func (s *Server) ListOrgs(ctx context.Context, _ apigen.ListOrgsRequestObject) (
 	}
 	items := make([]apigen.OrgMembership, 0, len(rows))
 	for _, o := range rows {
+		if !p.InScope(o.ID) {
+			continue
+		}
 		items = append(items, apigen.OrgMembership{
 			Org:  apigen.Org{Id: o.ID, Slug: o.Slug, Name: o.Name, CreatedAt: o.CreatedAt, SuspendedAt: o.SuspendedAt, SuspendedReason: o.SuspendedReason},
 			Role: apigen.Role(o.Role),
@@ -101,6 +124,9 @@ func (s *Server) CreateOrg(ctx context.Context, req apigen.CreateOrgRequestObjec
 	p, err := principal(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if p.OrgScope != uuid.Nil {
+		return nil, errForbidden("token_scope", "this token is limited to one team and cannot create another")
 	}
 	name := strings.TrimSpace(req.Body.Name)
 	if name == "" {
@@ -115,7 +141,9 @@ func (s *Server) CreateOrg(ctx context.Context, req apigen.CreateOrgRequestObjec
 		return nil, e
 	}
 	if isReserved(slug) {
-		return nil, errConflict("slug_reserved", "that slug is reserved")
+		e := errUnprocessable("slug_reserved", "that slug is reserved")
+		e.Fields = []FieldError{{Field: "slug", Message: "reserved"}}
+		return nil, e
 	}
 
 	var out db.Org
@@ -191,6 +219,23 @@ func (s *Server) ListAudit(ctx context.Context, req apigen.ListAuditRequestObjec
 		}
 		_ = unmarshalJSON(r.Metadata, &e.Metadata)
 		items = append(items, e)
+	}
+	var ids []uuid.UUID
+	for _, e := range items {
+		if e.ActorUserId != nil {
+			ids = append(ids, *e.ActorUserId)
+		}
+	}
+	names, err := s.userNames(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		if items[i].ActorUserId != nil {
+			if n := names[*items[i].ActorUserId]; n != "" {
+				items[i].ActorName = &n
+			}
+		}
 	}
 	return apigen.ListAudit200JSONResponse{Items: items, NextCursor: next}, nil
 }

@@ -927,3 +927,298 @@ Quotas beyond entitlements, rate limits, backups, Grafana, the threat model (add
    - a builder token can't push to another org's repository;
    - containers of different orgs can't reach each other's networks.
 4. Manual run: `make dev`, log in through the local transform-identity, connect a test repo via a GitHub App in a dev org, push, and watch the timeline and the live logs in the dashboard. Then `curl` the edge URL.
+
+---
+
+## Round 5: everything the dashboard establishes (Phases 24 to 43)
+
+### Context
+The dashboard (`../web`) was built against an in-browser mock, and its whole contract was written into `api/openapi.yaml`:
+182 operations, 118 of them marked `planned` (tag plus `x-status: planned`) and excluded from code generation, so this
+server answers them `404`. **The web app is the source of truth for what the system does.** Round 5 makes every one of the
+182 operations real, with real backing behaviour: the edge records every request and evaluates a firewall, redirects,
+routing rules, a cache and deployment protection; services sleep and wake; traces are ingested over OTLP; blob stores,
+sandboxes, personal access tokens, billing, outgoing webhooks and hard deletes exist. Where the spec and the dashboard
+disagree, the dashboard's code wins (what it sends and what it reads) and the spec is corrected to match it.
+
+Facts that shape the plan (each was checked by running or reading code at `c608993`):
+- `make gen` fails on the committed spec (`duplicate typename 'InsightsMetric'`); one `x-go-type-name` fixes it and then all
+  182 operations generate and compile. The committed `apigen` is still the old 64-operation spec.
+- Plans: this server seeds `free/starter/pro` with instance types `free/starter/standard/pro`; the dashboard, its docs,
+  its pricing page and `Business_strategy.md` use `hobby/team/scale` (Team is shown as "Pro") with `nano/small/medium/large`
+  and other numbers. About 140 references in `tests/` and 40 in `../cli/tests` name the old ids.
+- The spec rejects things the dashboard sends: notebook input with one field, `events?kind=alert.fired`, seven trace
+  filters, the redirect import answer (`{added, skipped}`), blob bytes. Two role mismatches.
+- The edge only counts requests in aggregate. No request log, firewall, cache, redirects, protection, wake hold, beacon or
+  trace ingest exists. The agent cannot pause a container. No tables exist for blob stores, sandboxes, PATs, billing,
+  webhooks or protection. River runs only when GitHub is configured, and loops started in `App.Run` never run in tests.
+- Not possible on every machine: Firecracker needs `/dev/kvm` and `internal/microvm` only runs builds (no shell, ports or
+  snapshots); no billing provider, GeoIP database, SMTP server or transform-identity source is in the repository.
+
+### Decisions (taken once; every phase follows them)
+| # | Rule |
+|---|---|
+| D1 | Plans become `hobby`, `team`, `scale`; instance types `nano` (0.25 CPU / 256 MiB), `small` (0.5 / 512 MiB), `medium` (1 / 1 GiB), `large` (2 / 4 GiB); every number from the dashboard's catalogue (`web/src/api/mock/{data,platform,blob,account-seed}.ts`, checked against `web/docs/reference/limits.md`). One migration renames stored plan ids and instance types. |
+| D2 | Plan refusals: the status each operation's spec text names; where it names none, a missing feature is `402 plan_required` (with `feature`, `required_plan`) and a count at its limit is `409 plan_limit`. Notebooks and alerts on a plan with none are `403`. The `detail` is the dashboard mock's sentence. |
+| D3 | New ids are UUIDs on the wire; a malformed or unknown id is the resource's `404`. |
+| D4 | Validation is `400` (`422` where the spec says so, e.g. a reserved org slug; the reserved list is the union of the spec's and `reservedSlugs`). |
+| D5 | Sandboxes are hardened containers on hosts, driven through the host agent behind `sandbox.Runtime`. A Firecracker runtime is a second implementation selected by config where KVM exists. Docs and threat model say "hardened container". |
+| D6 | Sleep is owned by the api role: an advisory-locked loop sleeps a service after `after_min` with no finished request and no in-flight request (the edge reports in-flight counts). One `Wake(ctx, serviceEnv)` serves `POST wake` and the edge's wake signal, and is the only clock for wake time. Hobby may pick any value up to `sleep_after_max_min`; turning sleep off without `always_on` is `402`. |
+| D7 | Only `alert.fired` joins `EventKind`. The eleven webhook kinds go through a webhook outbox: the five shared timeline kinds are copied into it, and `service.sleeping`, `service.woke`, `alert.resolved`, `usage.threshold`, `member.added`, `member.removed` are emitted into it by their owners. |
+| D8 | Background work is plain loops under `pg_try_advisory_lock`, registered in one list, each with an exported `RunOnce(ctx)` that tests call. Nothing new depends on River. |
+| D9 | Mail: `notify.Mailer` with an SMTP implementation (`CP_SMTP_*`) and a default that logs and writes `mail_outbox`. |
+| D10 | Billing: `billing.Provider{Checkout, Portal, Cancel, PaymentMethod, Invoices, HandleWebhook}`. The default `Manual` provider applies the plan through the same transaction as `SetOrgPlan`, numbers and renders invoices (PDF) itself and returns the dashboard's return URLs; it charges nothing, and the docs say so. `spent_cents` = metered usage × `CP_BILLING_RATES` (empty, so 0). Spend pause is its own org state, not operator suspension, and billing stays writable while paused. |
+| D11 | Edge → api: one authenticated internal API with the per-router token (`/internal/edge/metrics` plus `requests`, `beacons`, `firewall`, `wake`), each with its own rate class and body limit. Edge-evaluated configuration rides the route snapshot, versioned per service env. One shared edge secret signs challenge and protection cookies. |
+| D12 | Blob data plane on the api role, outside `/api/v1` (no 1 MiB cap, no 30 s read timeout): `PUT/GET/HEAD/DELETE /blob/v1/{store_id}/{pathname...}` and list with `Bearer trf_blob_…`; an S3-compatible front with SigV4 at `/s3/{store_id}/...`. `PUT stores/{id}/blobs` keeps the dashboard's JSON meaning and gains `application/octet-stream` for bytes. |
+| D13 | Shareable protection links: the contract has only the switch. The edge accepts a signed, expiring link parameter that sets the protection cookie; links are minted by the CLI; revoking is turning the switch off or rotating the org's key. |
+| D14 | PATs: `trf_pat_` + 32 alphanumerics, SHA-256 at rest, `Principal.Method = api_key`, an org scope enforced in `requireOrg`; managing tokens needs a session or a JWT. |
+| D15 | Invites (approved 2026-12-21): no operation creates one. `addMember` for an e-mail with no account keeps answering `404`, records an invite for that e-mail, org and role, and says so in `detail`; the invite appears in `GET /me/invites` after that person signs in, and `acceptInvite` adds the membership. |
+
+What stays honest where this repository cannot be complete, with the working default behind each interface:
+billing (`Manual`); metered spend (no rates, so 0); micro-VM sandboxes (container runtime; Firecracker where KVM exists);
+sandbox images (`CP_SANDBOX_IMAGE_<RUNTIME>`, unconfigured runtime is `503`); transform-identity (GitHub linking is real,
+e-mail and Google are shown from the session's claims and linked at the identity site; `deleteMe` disables the local
+account); GeoIP and ASN (`edge.Geo`: trusted headers from a fronting proxy, else empty, shown as Unknown; a MaxMind-format
+reader behind `CP_EDGE_GEOIP_FILE`); verified bots (`edge.Bots`: embedded user-agent table, `verified` only for embedded
+ranges); DNS and TLS (single-label names under the platform domain so the wildcard certificate covers them:
+`<id>-<port>--sbx.<domain>`, `<store>--blob.<domain>`, `s3-<region>.<domain>`, `otel.<domain>`); mail (log and outbox);
+the bot challenge (a JavaScript proof-of-work interstitial, called "browser check"); request-log volume (Postgres with short
+raw retention and weighted down-sampling, exact totals stay in `request_metrics`). Excluded by the web app itself: Flags, AI
+Gateway, the AI assistants, the OWASP ruleset, drag-reorder of firewall rules, the dotted CDN map, custom analytics events,
+account-level billing pages, a per-person notification inbox.
+
+### Rules for shared files
+- Generated files are never merged by hand (`internal/api/apigen`, `internal/store/db`, `gen/`, `web/src/api/schema.d.ts`,
+  `api/API_REFERENCE.md`): take either side and regenerate (`make gen`, `npm run gen:api`, `npm run docs:api`).
+- After Phase 24 a phase edits only its own operations in `openapi.yaml`, and removes their `planned` tag and `x-status`
+  when they are done. Shape changes go through Phase 24.
+- One migration file per phase with the number below; one query file per phase; one handler file per tag (Phase 24 creates
+  it with stubs); one config file per phase with settings, plus the operator-docs lines `tests/unit/docs` checks.
+- Wiring (`internal/server/server.go`, `api.Server` fields, the edge stage list, the route loader list, background tasks)
+  gets one registration point per kind in Phases 26 and 27; a phase adds one line to each it needs.
+- Tests live under `tests/` only. Product observability tests do not go in `tests/*/observability` (the operator's
+  Prometheus rules own it).
+
+### Foundation (sequential)
+#### Phase 24: Contract baseline
+**Phase 24 status: DONE.** All 182 operations are generated and routed; the 118 still marked `planned` answer
+`501 not_implemented` from `internal/api/stubs_<tag>.go`, and `tests/unit/api/planned_test.go` fails when a mark and a stub
+disagree. The spec parses under strict YAML (ten flow-mapping descriptions quoted). Builder integration tests cannot run on
+a kernel without IPv6 sysctls (runc refuses the builder's `disable_ipv6`); every other integration package passes.
+`openapi.yaml`: `x-go-type-name: InsightsMetricName` on `Insights.properties.metric`; quote the description that contains
+`?ticket=` so strict YAML parsers read the file; the seven `listTraces` filter parameters; `importRedirects` answers
+`{added, skipped}`; optional notebook fields; `alert.fired` in `EventKind`; `format: double` on sums and percentiles;
+`from`/`to` on `BlobUsage`; the dashboard's action names in `ActionValue` (`ratelimit`, `response_header`,
+`request_header`); roles of `removePersistentAction` and `getTracingConfig` as the dashboard calls them; an
+`application/octet-stream` body on `putBlob`. `oapi-codegen.yaml`: `always-prefix-enum-values: true`, and remove
+`exclude-tags` (the `planned` marks stay as the progress ledger). `make gen`; fix the renamed disk constants; one stub
+file per tag answering `501 not_implemented`; `wake_p50`, `wake_p95`, `wakes` in `metricstore.Catalog`; `alert.fired` in
+`internal/events`. Web: `npm run gen:api`, `npm run docs:api`.
+
+#### Phase 25: Plans and limits (migration 00027)
+**Phase 25 status: DONE.** Organizations moved free→hobby, starter→team, pro→scale; instance overrides moved to
+`nano/small/medium/large`, and the old size names stay readable as aliases (`compute.Catalog`), so an older
+`transform.yaml` keeps deploying. `getPlatformLimits` and `getOrgUsage` are served. Tests of retention mechanics pin the
+retention they exercise (`w.retentionDays`) instead of depending on catalogue numbers, which `plans_test.go` checks.
+D1 in one change: plans, instance catalogue, every `PlatformLimits` key, blob per-store limits, `sandbox_max_min`,
+`always_on`, `sleep_after_max_min`, `deployment_protection` in `entitlements.Limits`; the 409 helper (D2); the reserved
+slug union and 422; `getPlatformLimits` and `getOrgUsage` (new queries for instances and the largest disk); every test and
+CLI test that names an old plan or instance type.
+
+#### Phase 26: Background runner, outbox, mail, seeders (migration 00028)
+**Phase 26 status: DONE.** `internal/background` (advisory-locked loops, `RunOnce`/`RunAll`, `support.WithBackground`),
+`webhook_outbox` with `webhooks.Emit` and the copy of shared timeline kinds in `events.Record`, `mail_outbox` with
+`notify.Queue` and an SMTP `Sender` task (`CP_SMTP_*`), and `tests/support/seed.go`. The system-actor audit helper and the
+409 helper are written with their first caller (kept out until then so nothing unused ships).
+`internal/background` (D8) with `RunOnce`; the webhook outbox and `webhooks.Emit` (D7); `notify.Mailer` and `mail_outbox`
+(D9); a system-actor audit helper; `tests/support/seed.go` (`SeedOrg`, `SetPlan`, `SeedProject`, `SeedServiceEnv`) moved out
+of `tests/integration/api`; a `StartApp` option to run background tasks.
+
+#### Phase 27: Edge skeleton, rules engine and request log (migration 00029)
+**Phase 27 status: DONE.** `internal/rules` (27a); the request log from router to summary (27b: `requestlog.Record`,
+`Telemetry.AddRecord`, `POST /internal/edge/requests`, `edge_requests` by day with weighted thinning and plan retention,
+`getEdgeSummary`, `getObservabilitySummary`); the stage skeleton (27c: `edge.Exchange`, `Stage`, the fixed order in
+`internal/edge/stages.go`, `Route.{ProjectID, Environment, IsDefault, Env}`, `Loader.Sources` with the old table kept on
+any failure, `SystemHosts`, `Exchange.SetResponseHeader`). Geo: trusted headers only; bots: embedded table.
+`edge.Route` gains project, environment, default-environment flag and a versioned `Env` config; the loader takes a list of
+config loaders and keeps the old table on any error. `Handler.ServeHTTP` becomes a fixed order of nil-able stages, each
+implemented by one phase in its own file: system hosts, firewall, protection, reserved `/_transform/` paths, redirects,
+routing, cache, sleep, upstream. A per-request exchange carries client facts (`ip` honouring `TrustForwarded`, country,
+ASN, bot, scheme, protocol) from `Geo` and `Bots`, TTFB and byte counters, and in-flight counts per service env.
+`internal/rules`: conditions, operators, RE2 compile with the dashboard's error sentences, path patterns (`:name`, `*`),
+shared by firewall, CDN and observability. Request records (the columns every reader needs: time, org, service env,
+weight `w`, host, path, route, method, status, ms, ttfb, bytes in/out, cache, ip, country, asn, as_name, ua, bot name,
+category and verified, referrer, five UTM values, router, firewall action and rule) go to a bounded buffer and to
+`POST /internal/edge/requests`; `internal/requestlog` stores them in day partitions without foreign keys, keeps raw rows for
+a configurable window, down-samples older ones with a weight, and expires them by `metrics_retention_days`. Every reader
+sums `w`. `getEdgeSummary` and `getObservabilitySummary` prove the store end to end.
+
+#### Phase 28: Core, proto and agent baseline (parallel with 27)
+**Phase 28 status: DONE.** `core/spec`: `run.sleep.{enabled,after}` (kind `bool` added), with `Default` and `Live` on
+`Setting`, `NeedsDeploy`, `SleepConfig`; kept out of the runtime spec and release key (tested). The control plane deploys
+nothing for a sleep-only change and refuses what the plan lacks with the dashboard's sentences; the CLI says the change took
+effect. Proto: `SleepContainer` 21, `WakeContainer` 22, `SnapshotContainer` 23, `WakeResult` 6, `SnapshotResult` 7,
+`ExecStart.env` 6 and `workdir` 7; the gateway accepts and keeps them and forwards the exec fields across replicas;
+capabilities may number 32. The agent pauses and resumes containers (`sleep` capability, tested against Docker) and answers
+`snapshot_container` UNIMPLEMENTED until Phase 40, which also adds the sandbox app-name prefix with its callers.
+`core/spec`: `run.sleep.enabled` (new kind `bool`) and `run.sleep.after`, with defaults, applied live, kept out of the
+release key. `proto/deployer.proto`, once: `SleepContainer = 21`, `WakeContainer = 22`, `SnapshotContainer = 23` in the
+command payload, `CommandResult.detail` `wake = 6`, `snapshot = 7`, `ExecStart.env = 6`, `workdir = 7`, capabilities
+`sleep`, `sandbox`. The gateway's `commandKind`, `resultJSON`, peer exec and `fakeagent` accept them; the agent answers
+them unimplemented until Phases 38 and 40. A second app-name prefix for sandboxes in `ParseApp` and its callers.
+
+### Features (parallel after the foundation; each owns its files)
+| Phase | Scope | Migration | After |
+|---|---|---|---|
+| 29 Account | `updateMe`, `deleteMe`, tokens, invites (D15), identities, notification prefs; PAT bearer (D14); CLI `login --token` | 00030 | 24, 26 |
+| 30 Billing | billing, checkout, portal, cancel, spend and pause, invoices and PDF; usage-threshold task | 00031 | 25, 26 |
+| 31 Webhooks and notifications | webhooks (6); delivery worker over the outbox, HMAC signature, SSRF dial guard, delivery log; mail per preference | 00032 | 26 (29 for prefs) |
+| 32 Protection | org and project protection; edge stage (password form, members round trip, signed cookie, link parameter); CLI link minting | 00033 | 25, 27 |
+| 33 Firewall | config draft, publish, discard, attack mode, traffic, bots, audit, persistent actions; edge stage in the dashboard's decision order, rate-limit counters, browser check, persistent actions reported back | 00034 | 25, 27 |
+| 34 CDN | summary, purge, redirects, import, routing rules, order, history; edge stages redirects, routing, cache (Cache-Tag index, purge by tag, path prefix or all) | 00035 | 25, 27 |
+| 35 Observability | query engine, notebooks, alerts; alert task every minute; `alert.fired`, `alert.resolved` | 00036 | 25, 26, 27 |
+| 36 Traces | OTLP/HTTP ingest (protobuf and JSON, gzip) with a token per service env; span store with retention; search grammar and facets; trace read; tracing config | 00037 | 24, 26, 27 |
+| 37 Analytics and Speed Insights | config, analytics from the request log (page view, visitor, session, bounce, UA parsing, UTM), `/_transform/insights.js` and the beacon, percentiles and RES scoring | 00038 | 25, 27 |
+| 38 Sleep and wake | settings without a deployment, idle task, edge hold and wake signal, agent pause and resume, `POST wake`, sleep state in instances and service envs, wake series, CLI `transform wake` | 00039 | 25, 27, 28 |
+| 39 Blob stores | stores, regions from config, objects and folders, streamed upload, tokens, S3 keys, connections writing env vars, rotation with overlap, usage counters, `env-local`, data plane and S3 front (D12) | 00040 | 25, 26, 27 |
+| 40 Sandboxes | runtime interface and agent backend (D5), ports through the edge, shell socket, env, extend, snapshots to the registry, expiry task, logs, usage; CLI `transform sandbox` create, exec, shell, snapshot, stop | 00041 | 25, 26, 27, 28 |
+| 41 Views and the embedded dashboard | `listDisks`, `listDaemons` (restarts inside `from`/`to`); `internal/web` serves the built dashboard with an SPA fallback; `web/vite.config.ts` proxies the api port with WebSockets | none | 25 |
+| 42 Delete | `deleteOrg`, `deleteProject`: mark, clean hosts, registry, blob prefixes and volumes, then delete rows | 00042 | 26 (reads 30, 33, 39, 40 tables) |
+| 43 Integration | remove the last `planned` marks and the tag; rewrite `web/tests/contract/openapi.test.ts`; an RBAC matrix test over all 182 operations; a test that replays the mock's routes against this server; README, threat model, runbook, `web/API_REQUESTS.md`, `web/docs/reference/rest-api.md` | none | all |
+
+Contention after the foundation: `internal/server/server.go` (one line from 30, 32, 36, 39, 40, 41);
+`queries/edge.sql` and the loader list (each phase adds its own query; only 30, 38 and 40 change `ListRoutes`, in that
+order); `handlers_instances.go` (38, 41); `requireOrg` (29, 30).
+
+### Feature status
+- **Phase 29: DONE.** `internal/api/handlers_me.go` (13 operations), `internal/auth/pat.go` (`trf_pat_` bearer, `Principal.OrgScope`
+  enforced in `requireOrg`, `GetMe`, `ListOrgs`, `CreateOrg`), invitations recorded by `addMember` (D15) and mailed,
+  `member.added`/`member.removed` emitted to the webhook outbox, CLI `login --token`. E-mail and Google sign-in methods are
+  transform-identity's: listed from the account's e-mail and linked at the identity site.
+
+- **Phase 30: DONE.** `internal/billing` (`Provider` with `Manual` and `External`, webhook signatures, `Rates`, invoice PDF),
+  `handlers_billing.go` (9 operations), `POST /webhooks/billing`, migration 00031 (prices on plans, `billing_accounts`, `invoices`,
+  `usage_alerts`), tasks `billing-spend` (period, alerts, pause and lift) and `usage-threshold` (80% of services, domains, builds a
+  day), spend pause at the edge (`Route.SpendPaused`, 503).
+
+- **Phase 31: DONE.** Migration 00032 (`webhooks`, `webhook_deliveries`), `handlers_webhooks.go` (6 operations; secrets sealed
+  with the vault, 10 a team, 422 and 409 with the dashboard's sentences), `webhook_tasks.go` (`webhook-dispatch`: outbox to
+  deliveries and mail per preferences for `deploy.failed` and `alert.fired`, sends with backoff 1m/5m/30m/2h; `webhook-prune`),
+  `internal/webhooks/deliver.go` (envelope, HMAC, the public-address dial guard, no proxy or redirects), `CP_WEBHOOK_*`.
+
+- **Phase 32: DONE.** Migration 00033 (`platform_keys`, `org_protection`, `project_protection`, route notifications),
+  `internal/protection` (argon2id, purpose-bound HMAC tokens, `Policy.Admits`), `handlers_protection.go` (4 operations plus
+  `createProtectionLink`, and `GET /protection/authorize` for the members round trip), the router's `ProtectionSource` and
+  `ProtectionStage` (password form, members redirect and callback, links, cookie removed before the service),
+  `CP_EDGE_API_ORIGIN`, CLI `transform protection link`. D13 as built: the api mints links (the CLI asks it), because
+  only the api and the routers hold the key.
+
+- **Phase 33: DONE.** Migration 00034 (`firewall_configs`, `firewall_audit`, `firewall_persistent`, route notifications),
+  `internal/firewall` (checks and change sentences ported from the dashboard, the decision engine in Execution Order),
+  `handlers_firewall.go` (10 operations), `requestlog.FirewallTraffic` and `FirewallBots`, the router's `FirewallSource`,
+  `FirewallStage` and `ChallengeStage` (browser check with a proof of work, tested by running its script in Node),
+  persistent actions reported by routers and enforced by all, system bypasses that skip the per-client limit, and
+  limit refusals recorded as `rate_limited` by "System Rules".
+
+- **Phase 34: DONE.** Migration 00035 (`cdn_redirects`, `cdn_routes`, `cdn_history`, `cdn_purges`, route notifications),
+  `internal/cdn` (checks from the dashboard, the compiled router, the bounded edge cache with tags and purges),
+  `handlers_cdn.go` (14 operations), `requestlog.CdnSummary`, the router's `CdnSource` (purges applied in order, once),
+  `RedirectStage`, `RoutingStage` (guarded external rewrites) and `CacheStage`, `CP_EDGE_CACHE_MB`.
+
+- **Phase 35: DONE.** Migration 00036 (`notebooks`, `alerts`), `requestlog.Run` (metrics, aggregations, breakdowns, filters
+  as parameterised SQL over fixed expressions), `handlers_observability.go` (10 operations; plan gates as the read-only
+  Query page draws them), the `alerts` task (alert.fired through events.Record, alert.resolved through the outbox).
+
+- **Phase 36: DONE.** Migration 00037 (`spans`), `internal/traces` (stateless ingest tokens, OTLP protobuf and JSON with
+  hex ids, the search grammar), `POST /otlp/v1/traces`, `handlers_traces.go` (3 operations), `spans-prune`,
+  `CP_OTLP_ENDPOINT`; tested by exporting with the OpenTelemetry SDK's HTTP exporter.
+
+- **Phase 37: DONE.** Migration 00038 (`web_stats`, `web_vitals`), `requestlog.Analytics` (page views, visitors, sessions and
+  bounces, thirteen cards with the dashboard's UA parsing, filters), `internal/webstats` (scores, RES, summaries, the
+  beacon script and its checks), the router's `WebSource` and `BeaconStage`, `Telemetry.AddVital`, `POST
+  /internal/edge/vitals`, `handlers_webstats.go` (6 operations), `vitals-prune`.
+
+- **Phase 38: DONE.** Migration 00039 (`service_envs.slept_at` with route notifications, `service_wakes`), the `sleep` task
+  (settings from the base spec and overrides, the plan's caps), `Wake` (one per service and replica, the hosts' answers
+  awaited), `POST /internal/edge/wake`, `wakeServiceEnv`, sleep state on service environments and instances, the wake
+  series, the router's `SleepStage` (requests held while the service wakes); tested end to end in the deploy suite.
+
+- **Phase 39: DONE.** Migration 00040 (stores, objects as the index, connections, hashed tokens, sealed S3 keys, hourly
+  usage), `handlers_blobstores.go` (21 operations; connections write sealed variables), `blob_dataplane.go` (`/blob/v1` with
+  tokens and public reads, an S3-compatible API with SigV4 and aws-chunked bodies at `/s3` or `CP_BLOB_S3_HOST`),
+  `CP_BLOB_REGIONS`, `CP_BLOB_PUBLIC_URL`; tested with minio-go as the S3 client.
+- **Phase 40: DONE.** Migration 00041 (sandboxes, their ports, log and snapshots; shell tickets for sandboxes).
+  `internal/sandbox`: the dashboard's checks, sealed variables, and `Runtime` with the agent backend (placement shared with
+  services, ports from the hosts' range, derived command ids). 13 operations, the sandbox shell socket (the service shell's
+  session code, shared), the `sandboxes` task (timeouts, starts and snapshots nobody waited for), routes at
+  `<id>-<port>.<CP_SANDBOX_DOMAIN>`, usage from metrics reports, `x-<id>` app names in the gateway. Agent: the sandbox
+  hardening profile, `AGENT_SANDBOX_RUNTIME`, exec variables and directory (`exec_env`), `snapshot_container` (commit,
+  push, remove). CLI `transform sandbox`. Tested against a scripted host, and end to end with the real agent, a real
+  registry and the router.
+- **Phase 41: DONE.** `listDisks` (every disk with data, as the service's disk page shows it, with totals and the plan's
+  cap) and `listDaemons` (a project's active container services from their instances page: running and desired,
+  state, the live release, restarts, crashes and OOM kills in the window; sorted). `internal/web` serves `CP_WEB_DIR`
+  with an SPA fallback that never shadows the control plane's paths; `web/vite.config.ts` proxies `/api` with
+  WebSockets, `/auth`, `/blob` and `/protection`.
+- **Phase 42: DONE.** Migration 00042 (`deleting_at`, `deletion_stopped_at` on projects and orgs). `deleteProject` (admin,
+  the repository's name) and `deleteOrg` (owner, the slug; a paid plan is canceled first) mark, which hides them from
+  every lookup and from the routers; the `deletions` task cancels deployments, removes containers and sandboxes, has
+  disks deleted through the disk janitor and waits for it (a day at most), deletes object storage by prefix
+  (`blob.PrefixDeleter`: build and runtime logs, sites, blob stores, archives) and the unkeyed rows, then the rows. The
+  last planned operations are served, and the 501 helper is gone.
+- **Phase 43: DONE.** No operation, tag or description is planned any more; the 64 older operations declare
+  `x-min-role` (`user` and `platform_admin` outside an organization). `tests/unit/api/contract_test.go` replaces the
+  planned ledger (and `api/unplan.py` is gone); `tests/integration/api/rbac_matrix_test.go` builds a valid body for every
+  organization operation from its schema and checks every role below its own is refused and its own is not (157
+  operations). `web/tests/contract/openapi.test.ts` checks every mock route is an operation, nothing is planned and every
+  operation names its role. README, runbook (sandboxes, deletions, registry garbage collection), threat model,
+  `web/API_REQUESTS.md`, `web/docs/reference/rest-api.md` and the generated API reference say what is now true. The
+  real-agent tests run against the release agent (`cargo build --release` in `host-agent`). The dashboard's build is
+  served by this server and crawled in Chromium (`tests/integration/api/dashboard_test.go`, `testdata/crawl.mjs`): 79
+  pages from the organization, a project, a service and the account, with no request the server does not know, refuses
+  as malformed or fails on, and no page error.
+
+### Phase 44: wake in milliseconds
+
+The site says a sleeping service wakes in milliseconds (Business_strategy.md §1, §9: **MEASURE** before printing a number).
+What a visitor pays is the time from the router receiving the request to the request reaching the woken container. The
+benchmark (`tests/integration/deploy/wake_bench_realagent_test.go`: real router, control plane, gateway, release agent
+and Docker; cold request minus the warm one after it) measured it before this phase: **p50 301.6 ms** over 8 cycles,
+while the control plane recorded 53 ms. Docker's own unpause is about 9 ms on the same machine. Where the time went:
+
+| Step | Before | After |
+|---|---|---|
+| Router asks the control plane | POST, answered 202 at once | POST that answers when the hosts have resumed it |
+| Control plane waits for the agent's result | polls the command row every 50 ms | woken by the result itself (in-process); polls every 10 ms only for a session on another replica |
+| Agent | inspect (ownership), inspect (state), unpause | one inspect, unpause |
+| Router learns it is awake | `MarkAwake` NOTIFY, 200 ms debounce, full route reload, 50 ms poll | the answer to its POST |
+
+Also a bug found by the benchmark: the router asked once per service per 10 s, so a service that fell asleep again within
+10 s of a wake was never asked to wake and its next visitor waited 30 s for a 503. The ask is now single-flight per sleep
+episode: one call in flight, shared by every request that arrives meanwhile; the next request after it ends may ask again.
+
+The router keeps a woken service's held route (a paused container keeps its address and port) and trusts the answer
+over a table loaded before it; a table loaded after the wake is believed (it may say asleep again). Old control planes
+answer 202: the router then waits for the table as before. The control plane records what it measured
+(`service_wakes.ms`, from the ask to the hosts' confirmation); the benchmark records what the visitor waited.
+Target: p50 at or under 38 ms.
+
+- **Phase 44: DONE.** All four changes above, the rate limit (wake asks were counted against the router's report bucket,
+  120 a minute with a burst of 10, so the 41st wake in a burst was refused: they have their own, 1,200 a minute with a
+  burst of 100, and skip the "last seen" write), and router unit tests for the shared ask, the immediate second wake, the
+  202 fallback and a failed wake. Benchmark, 200 wakes on a 4-CPU development container: wake cost **p50 20.8 ms, p95
+  27.1 ms, max 35.4 ms** (cold time to first byte p50 22.2 ms against 1.3 ms warm); the control plane recorded p50 16 ms.
+  Every one of the 200 was under 38 ms. Not measured: production hosts under load, more than one replica (an answer
+  from another replica's session is read every 10 ms), more than one instance per service.
+
+Not in this phase: waking on the TLS ClientHello (SNI) so the wake overlaps the handshake,
+and thawing the cgroup directly instead of through Docker.
+
+### Verification (every phase)
+- `make lint test` and `DOCKER_TESTS=1` integration tests in `control-plane`; `go test ./...` and lint in `../core` and
+  `../cli` when touched; `cargo clippy --all-targets -- -D warnings && cargo test` in `../host-agent` when touched;
+  `npm run typecheck && npm test && npm run build` in `../web`.
+- Each operation is tested for its role, another org's id (404), its plan gate and the dashboard's error sentences.
+- Mutation checks on every security rule added: token hashing and compares, org scoping of request records, spans and
+  blobs, signed cookies, SigV4, webhook signatures, the SSRF guard.
+- Phase 43 runs the dashboard against this server and opens every route (done: the dashboard crawl test).

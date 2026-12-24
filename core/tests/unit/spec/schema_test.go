@@ -122,6 +122,8 @@ func TestSchemaKeysMatchTheGoTypes(t *testing.T) {
 		"Run":       props(run),
 		"Health":    props(defs["health"]),
 		"Resources": props(run["properties"].(map[string]any)["resources"]),
+		"Disk":      props(run["properties"].(map[string]any)["disk"]),
+		"Sleep":     props(run["properties"].(map[string]any)["sleep"]),
 	}
 	for typeName, schemaKeys := range want {
 		goKeys := spec.YAMLKeys(typeName)

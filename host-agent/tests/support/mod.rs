@@ -153,6 +153,8 @@ pub fn test_config(addr: SocketAddr) -> Config {
         exec_max: Duration::from_secs(7200),
         private_ip: None,
         labels: Default::default(),
+        sandboxes: true,
+        sandbox_runtime: None,
     }
 }
 

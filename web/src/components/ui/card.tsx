@@ -6,7 +6,7 @@ export function Card({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("rounded-md bg-surface shadow-card", className)} {...p} />;
 }
 export function CardHeader({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex h-12 items-center justify-between px-4", className)} {...p} />;
+  return <div className={cn("flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2", className)} {...p} />;
 }
 export function CardTitle({ className, ...p }: HTMLAttributes<HTMLHeadingElement>) {
   return <h3 className={cn("text-sm font-semibold tracking-[var(--tracking-ui)]", className)} {...p} />;

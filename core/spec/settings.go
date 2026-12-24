@@ -18,7 +18,12 @@ import (
 type Setting struct {
 	Key  string
 	Doc  string
-	Kind string // string, int or number: what the value looks like
+	Kind string // string, int, number or bool: what the value looks like
+	// Default is what is in force when neither transform.yaml nor an override sets it ("" for none).
+	Default string
+	// Live settings take effect as soon as they change, without a deployment (the edge and the control plane read
+	// them); a change of only live settings deploys nothing.
+	Live bool
 	// For reports whether the service has this setting at all (a build command is for static sites).
 	For func(*Service) bool
 	// Get is the current value as text; "" means not set.
@@ -149,6 +154,58 @@ var settings = []Setting{
 		Doc: "memory the container may use, like 512Mi or 1Gi",
 		Get: func(s *Service) string { return s.Run.Resources.Memory },
 		Set: func(s *Service, v string) error { s.Run.Resources.Memory = v; return nil }},
+	{Key: "run.sleep.enabled", Kind: "bool", For: isContainer, Default: "true", Live: true,
+		Doc: "Sleep when no request has come for a while, and wake on the next one. A plan without always-on cannot turn this off.",
+		Get: func(s *Service) string {
+			if s.Run.Sleep == nil || s.Run.Sleep.Enabled == nil {
+				return ""
+			}
+			return strconv.FormatBool(*s.Run.Sleep.Enabled)
+		},
+		Set: func(s *Service, v string) error {
+			b, err := strconv.ParseBool(v)
+			if err != nil || (v != "true" && v != "false") {
+				return fmt.Errorf("%q is not true or false", v)
+			}
+			sl := Sleep{}
+			if s.Run.Sleep != nil {
+				sl = *s.Run.Sleep
+			}
+			sl.Enabled = &b
+			s.Run.Sleep = &sl
+			return nil
+		}},
+	{Key: "run.sleep.after", Kind: "int", For: isContainer, Default: strconv.Itoa(DefaultSleepAfterMin), Live: true,
+		Doc: "Minutes without a request before the service sleeps: 5, 10, 15, 30 or 60, within the plan",
+		Get: func(s *Service) string {
+			if s.Run.Sleep == nil || s.Run.Sleep.After == 0 {
+				return ""
+			}
+			return strconv.Itoa(s.Run.Sleep.After)
+		},
+		Set: func(s *Service, v string) error {
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				return fmt.Errorf("%q is not a whole number", v)
+			}
+			sl := Sleep{}
+			if s.Run.Sleep != nil {
+				sl = *s.Run.Sleep
+			}
+			sl.After = n
+			s.Run.Sleep = &sl
+			return nil
+		}},
+}
+
+// NeedsDeploy reports whether changing these settings needs a deployment: false when every key is live (or unknown).
+func NeedsDeploy(keys []string) bool {
+	for _, k := range keys {
+		if st, ok := SettingFor(k); ok && !st.Live {
+			return true
+		}
+	}
+	return false
 }
 
 // Settings lists the settings that can be overridden, in a stable order.
@@ -186,6 +243,10 @@ func ApplyOverrides(name string, base *Service, overrides map[string]string) (*S
 	if base.Run.Health != nil {
 		h := *base.Run.Health
 		cp.Run.Health = &h
+	}
+	if base.Run.Sleep != nil {
+		sl := *base.Run.Sleep
+		cp.Run.Sleep = &sl
 	}
 	keys := make([]string, 0, len(overrides))
 	for k := range overrides {
@@ -261,7 +322,7 @@ func Describe(base *Service, overrides map[string]string) []SettingValue {
 		case v.Value != "":
 			v.From = FromFile
 		default:
-			v.From = FromDefault
+			v.Value, v.From = st.Default, FromDefault
 		}
 		out = append(out, v)
 	}

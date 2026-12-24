@@ -94,6 +94,15 @@
             "size": { "type": ["string", "integer"], "description": "Bytes, or a size such as 10Gi. At least 1Gi. It can be made larger later, never smaller." }
           }
         },
+        "sleep": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Whether the service sleeps when idle, and after how many minutes without a request. It changes without a deployment.",
+          "properties": {
+            "enabled": { "type": "boolean", "description": "Default true. A plan without always-on cannot turn this off." },
+            "after": { "enum": [5, 10, 15, 30, 60], "description": "Idle minutes before the service sleeps. Default 15." }
+          }
+        },
         "health": { "$ref": "#/$defs/health" },
         "resources": {
           "type": "object",

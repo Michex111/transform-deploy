@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#000"/>
+  <defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#0070f3" stop-opacity=".5"/><stop offset=".55" stop-color="#0d9488" stop-opacity=".2"/><stop offset="1" stop-color="#0d9488" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="900" cy="315" r="300" fill="url(#g)"/>
+  <rect x="840" y="255" width="120" height="120" rx="24" fill="#0a0a0a" stroke="#333"/>
+  <circle cx="936" cy="353" r="5" fill="#0d9488"/>
+  <rect x="80" y="96" width="14" height="8" rx="2" fill="#ededed"/><rect x="84" y="106" width="14" height="8" rx="2" fill="#ededed" opacity=".6"/>
+  <text x="108" y="114" font-family="Geist, Helvetica, Arial, sans-serif" font-size="26" font-weight="600" fill="#ededed">Transform</text>
+  <text x="80" y="300" font-family="Geist, Helvetica, Arial, sans-serif" font-size="84" fill="#ededed" letter-spacing="-4">Ship it free.</text>
+  <text x="80" y="390" font-family="Geist, Helvetica, Arial, sans-serif" font-size="84" fill="#ededed" letter-spacing="-4">It wakes in milliseconds.</text>
+</svg>

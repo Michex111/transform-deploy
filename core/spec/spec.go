@@ -82,6 +82,39 @@ type Run struct {
 	// Disk is storage that outlives deployments: a volume mounted into the container. A service with a
 	// disk runs one instance, on the host that holds the volume.
 	Disk *Disk `yaml:"disk" json:"disk"`
+	// Sleep says whether an idle service sleeps and after how long. Nil means the platform's default (it sleeps after
+	// 15 minutes). It is applied by the edge and the control plane as soon as it changes, without a deployment, so it
+	// is not part of the runtime spec or the release key.
+	Sleep *Sleep `yaml:"sleep" json:"sleep"`
+}
+
+// Sleep is when an idle container service is put to sleep: its container is paused, and the next request wakes it.
+type Sleep struct {
+	// Enabled is nil for the default (on).
+	Enabled *bool `yaml:"enabled" json:"enabled"`
+	// After is the idle minutes before it sleeps, one of SleepAfterChoices; 0 means DefaultSleepAfterMin.
+	After int `yaml:"after" json:"after"`
+}
+
+// Sleep defaults and choices (web/docs/run/sleep-and-wake.md).
+const DefaultSleepAfterMin = 15
+
+// SleepAfterChoices are the idle times a service may sleep after, in minutes.
+var SleepAfterChoices = []int{5, 10, 15, 30, 60}
+
+// SleepConfig is whether the service sleeps when idle and after how many minutes, with the defaults applied. The
+// plan's caps (always-on, the longest wait) are the control plane's, applied on top.
+func (s *Service) SleepConfig() (enabled bool, afterMin int) {
+	enabled, afterMin = true, DefaultSleepAfterMin
+	if sl := s.Run.Sleep; sl != nil {
+		if sl.Enabled != nil {
+			enabled = *sl.Enabled
+		}
+		if sl.After != 0 {
+			afterMin = sl.After
+		}
+	}
+	return enabled, afterMin
 }
 
 // Disk is a persistent volume. Size is like Resources.Memory: "10Gi", or bytes.

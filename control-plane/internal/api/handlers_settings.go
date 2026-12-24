@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sort"
+	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -12,6 +14,7 @@ import (
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
 	"transform-deploy/control-plane/internal/compute"
+	"transform-deploy/control-plane/internal/entitlements"
 	"transform-deploy/control-plane/internal/events"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
@@ -109,9 +112,10 @@ func (s *Server) UpdateServiceSettings(ctx context.Context, req apigen.UpdateSer
 	}
 
 	// A service that has been deployed is re-resolved at the head of its branch. The head is asked for
-	// first: if GitHub cannot say, nothing has been changed yet.
+	// first: if GitHub cannot say, nothing has been changed yet. Settings the edge and the control plane read
+	// themselves (sleep) need no deployment.
 	var head string
-	redeploy := se.LastDeployedSha != nil
+	redeploy := se.LastDeployedSha != nil && spec.NeedsDeploy(append(keysOf(set), unset...))
 	if redeploy {
 		if s.GitHub == nil || s.Jobs == nil {
 			return nil, errUnavailable("the GitHub integration is not configured")
@@ -168,6 +172,9 @@ func (s *Server) UpdateServiceSettings(ctx context.Context, req apigen.UpdateSer
 			if err := s.diskNotSmaller(ctx, q, se.ID, eff); err != nil {
 				return err
 			}
+			if err := s.sleepAllowed(ctx, a.Org.ID, set); err != nil {
+				return err
+			}
 		}
 		raw, _ := json.Marshal(overrides)
 		if _, err := q.UpsertServiceEnvSettings(ctx, db.UpsertServiceEnvSettingsParams{
@@ -221,4 +228,39 @@ func keysOf(m map[string]string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// sleepAllowed refuses the sleep settings the plan does not allow, as the dashboard words it: turning sleep off needs
+// always-on, and the longest wait is the plan's. A setting the plan stops allowing later (a downgrade) is capped where it
+// is read, not refused here.
+func (s *Server) sleepAllowed(ctx context.Context, org uuid.UUID, set map[string]string) error {
+	if v, ok := set["run.sleep.enabled"]; ok && v == "false" {
+		if err := s.plans().Require(ctx, org, entitlements.FeatureAlwaysOn); err != nil {
+			if re, ok := entitlements.IsRequired(err); ok {
+				e := errPlanRequired(re)
+				e.Detail = "Always-on is part of Pro. Your plan's services sleep when idle."
+				return e
+			}
+			return err
+		}
+	}
+	if v, ok := set["run.sleep.after"]; ok {
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			return nil // ApplyOverrides already refused it
+		}
+		if err := s.plans().Limit(ctx, org, entitlements.LimitSleepAfterMin, n); err != nil {
+			if re, ok := entitlements.IsRequired(err); ok {
+				p, perr := s.plans().PlanOf(ctx, org)
+				if perr != nil {
+					return perr
+				}
+				e := errPlanRequired(re)
+				e.Detail = fmt.Sprintf("Your plan allows sleeping after at most %d minutes.", p.Limits.SleepAfterMaxMin)
+				return e
+			}
+			return err
+		}
+	}
+	return nil
 }

@@ -29,10 +29,10 @@ func (p plansByOrg) Plans(context.Context) ([]entitlements.Plan, error) { return
 
 func checker() (entitlements.Checker, uuid.UUID, uuid.UUID) {
 	free, starter := uuid.New(), uuid.New()
-	src := plansByOrg{of: map[uuid.UUID]string{free: "free", starter: "starter"}, plans: []entitlements.Plan{
-		{ID: "free", Rank: 10, Limits: entitlements.Limits{MaxInstances: 1, InstanceTypes: []string{"free"}}},
-		{ID: "starter", Rank: 20, Limits: entitlements.Limits{MaxInstances: 2, InstanceTypes: []string{"free", "starter"}}},
-		{ID: "pro", Rank: 30, Limits: entitlements.Limits{MaxInstances: 10, InstanceTypes: []string{"free", "starter", "standard", "pro"}}},
+	src := plansByOrg{of: map[uuid.UUID]string{free: "hobby", starter: "team"}, plans: []entitlements.Plan{
+		{ID: "hobby", Rank: 10, Limits: entitlements.Limits{MaxInstances: 1, InstanceTypes: []string{"nano"}}},
+		{ID: "team", Rank: 20, Limits: entitlements.Limits{MaxInstances: 2, InstanceTypes: []string{"nano", "small"}}},
+		{ID: "scale", Rank: 30, Limits: entitlements.Limits{MaxInstances: 10, InstanceTypes: []string{"nano", "small", "medium", "large"}}},
 	}}
 	return entitlements.New(src), free, starter
 }
@@ -51,19 +51,19 @@ func TestAServiceMayAskOnlyForWhatItsPlanAndTheCatalogOffer(t *testing.T) {
 	if err := cat.Check(ctx, plans, free, compute.Want{Instances: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err := cat.Check(ctx, plans, free, compute.Want{Type: "free", Instances: 1}); err != nil {
+	if err := cat.Check(ctx, plans, free, compute.Want{Type: "nano", Instances: 1}); err != nil {
 		t.Fatal(err)
 	}
-	if err := cat.Check(ctx, plans, free, compute.Want{Instances: 2}); required(err) != "starter" {
+	if err := cat.Check(ctx, plans, free, compute.Want{Instances: 2}); required(err) != "team" {
 		t.Fatalf("%v", err)
 	}
-	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "standard"}); required(err) != "pro" {
+	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "medium"}); required(err) != "scale" {
 		t.Fatalf("%v", err)
 	}
-	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "starter", Instances: 2}); err != nil {
+	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "small", Instances: 2}); err != nil {
 		t.Fatal(err)
 	}
-	if err := cat.Check(ctx, plans, starter, compute.Want{Instances: 3}); required(err) != "pro" {
+	if err := cat.Check(ctx, plans, starter, compute.Want{Instances: 3}); required(err) != "scale" {
 		t.Fatalf("%v", err)
 	}
 	var ie *compute.InvalidError
@@ -71,13 +71,13 @@ func TestAServiceMayAskOnlyForWhatItsPlanAndTheCatalogOffer(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 	// Limits must fit the size they run in.
-	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "starter", Memory: 1 << 30}); !errors.As(err, &ie) {
+	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "small", Memory: 1 << 30}); !errors.As(err, &ie) {
 		t.Fatalf("%v", err)
 	}
-	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "starter", CPU: 2}); !errors.As(err, &ie) {
+	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "small", CPU: 2}); !errors.As(err, &ie) {
 		t.Fatalf("%v", err)
 	}
-	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "starter", CPU: 0.5, Memory: 256 << 20}); err != nil {
+	if err := cat.Check(ctx, plans, starter, compute.Want{Type: "small", CPU: 0.5, Memory: 256 << 20}); err != nil {
 		t.Fatal(err)
 	}
 	// Limits alone, with no size, are not for the catalog to judge.
@@ -86,14 +86,14 @@ func TestAServiceMayAskOnlyForWhatItsPlanAndTheCatalogOffer(t *testing.T) {
 	}
 	// No catalog means the built-in one.
 	var none *compute.Catalog
-	if err := none.Check(ctx, plans, free, compute.Want{Type: "free"}); err != nil {
+	if err := none.Check(ctx, plans, free, compute.Want{Type: "nano"}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestWantReadsTheRunSection(t *testing.T) {
-	w := compute.WantOf(spec.Run{InstanceType: "starter", Instances: 3, Resources: spec.Resources{CPU: 0.5, Memory: "512Mi"}})
-	if w.Type != "starter" || w.Instances != 3 || w.CPU != 0.5 || w.Memory != 512<<20 {
+	w := compute.WantOf(spec.Run{InstanceType: "small", Instances: 3, Resources: spec.Resources{CPU: 0.5, Memory: "512Mi"}})
+	if w.Type != "small" || w.Instances != 3 || w.CPU != 0.5 || w.Memory != 512<<20 {
 		t.Fatalf("%+v", w)
 	}
 	if w := compute.WantOf(spec.Run{}); w.Instances != 1 || w.Type != "" {
@@ -103,10 +103,10 @@ func TestWantReadsTheRunSection(t *testing.T) {
 
 func TestADiskNeedsAPlanThatHasThemAndIsCappedInWholeGibibytesPerDisk(t *testing.T) {
 	free, starter, pro := uuid.New(), uuid.New(), uuid.New()
-	src := plansByOrg{of: map[uuid.UUID]string{free: "free", starter: "starter", pro: "pro"}, plans: []entitlements.Plan{
-		{ID: "free", Rank: 10, Limits: entitlements.Limits{MaxInstances: 1, DiskMaxGB: 0}},
-		{ID: "starter", Rank: 20, Limits: entitlements.Limits{MaxInstances: 2, DiskMaxGB: 10}},
-		{ID: "pro", Rank: 30, Limits: entitlements.Limits{MaxInstances: 10, DiskMaxGB: entitlements.Unlimited}},
+	src := plansByOrg{of: map[uuid.UUID]string{free: "hobby", starter: "team", pro: "scale"}, plans: []entitlements.Plan{
+		{ID: "hobby", Rank: 10, Limits: entitlements.Limits{MaxInstances: 1, DiskMaxGB: 0}},
+		{ID: "team", Rank: 20, Limits: entitlements.Limits{MaxInstances: 2, DiskMaxGB: 10}},
+		{ID: "scale", Rank: 30, Limits: entitlements.Limits{MaxInstances: 10, DiskMaxGB: entitlements.Unlimited}},
 	}}
 	plans, ctx, cat := entitlements.New(src), context.Background(), compute.Default()
 	required := func(err error) string {
@@ -120,7 +120,7 @@ func TestADiskNeedsAPlanThatHasThemAndIsCappedInWholeGibibytesPerDisk(t *testing
 	if err := cat.Check(ctx, plans, free, compute.Want{Instances: 1}); err != nil {
 		t.Fatalf("no disk on free: %v", err)
 	}
-	if err := cat.Check(ctx, plans, free, compute.Want{Instances: 1, DiskBytes: gi}); required(err) != "starter" {
+	if err := cat.Check(ctx, plans, free, compute.Want{Instances: 1, DiskBytes: gi}); required(err) != "team" {
 		t.Fatalf("a disk on free: %v", err)
 	} else if re, _ := entitlements.IsRequired(err); re.What != "disk" {
 		t.Fatalf("a plan without disks should be refused for the feature, not for a size of 0: %q", re.What)
@@ -128,7 +128,7 @@ func TestADiskNeedsAPlanThatHasThemAndIsCappedInWholeGibibytesPerDisk(t *testing
 	if err := cat.Check(ctx, plans, starter, compute.Want{Instances: 1, DiskBytes: 10 * gi}); err != nil {
 		t.Fatalf("10Gi on starter: %v", err)
 	}
-	if err := cat.Check(ctx, plans, starter, compute.Want{Instances: 1, DiskBytes: 10*gi + 1}); required(err) != "pro" {
+	if err := cat.Check(ctx, plans, starter, compute.Want{Instances: 1, DiskBytes: 10*gi + 1}); required(err) != "scale" {
 		t.Fatalf("10Gi and a byte on starter (counts as 11): %v", err)
 	}
 	if err := cat.Check(ctx, plans, pro, compute.Want{Instances: 1, DiskBytes: 1 << 44}); err != nil {
@@ -144,5 +144,26 @@ func TestADiskNeedsAPlanThatHasThemAndIsCappedInWholeGibibytesPerDisk(t *testing
 	}
 	if w := compute.WantOf(spec.Run{}); w.DiskBytes != 0 {
 		t.Fatalf("%d", w.DiskBytes)
+	}
+}
+
+// A transform.yaml written for the first catalogue still names its sizes; they are read as the sizes that replaced
+// them, and the plan is asked about the new name.
+func TestOldInstanceTypeNamesAreReadAsTheirReplacements(t *testing.T) {
+	plans, free, _ := checker()
+	cat := compute.Default()
+	for old, now := range map[string]string{"free": "nano", "starter": "small", "standard": "medium", "pro": "large"} {
+		got, ok := cat.Get(old)
+		if !ok || got.ID != now {
+			t.Errorf("%s: got %+v %v, want %s", old, got, ok, now)
+		}
+	}
+	if err := cat.Check(context.Background(), plans, free, compute.Want{Type: "free", Instances: 1}); err != nil {
+		t.Fatalf("an old name allowed by the plan under its new name was refused: %v", err)
+	}
+	for _, t2 := range cat.All() {
+		if t2.ID == "free" || t2.ID == "starter" {
+			t.Errorf("old names are not offered: %s", t2.ID)
+		}
 	}
 }

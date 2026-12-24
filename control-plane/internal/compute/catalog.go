@@ -17,21 +17,24 @@ type InstanceType struct {
 
 // Catalog is the set of instance types, smallest first. The zero value is empty.
 type Catalog struct {
-	types []InstanceType
-	byID  map[string]InstanceType
+	types   []InstanceType
+	byID    map[string]InstanceType
+	aliases map[string]string
 }
 
-// Default returns the built-in catalog.
+// Default returns the built-in catalog: the sizes the dashboard and the pricing page offer.
 func Default() *Catalog {
 	c, err := NewCatalog([]InstanceType{
-		{ID: "free", Name: "Free", CPU: 0.1, Memory: 256 << 20},
-		{ID: "starter", Name: "Starter", CPU: 0.5, Memory: 512 << 20},
-		{ID: "standard", Name: "Standard", CPU: 1, Memory: 2 << 30},
-		{ID: "pro", Name: "Pro", CPU: 2, Memory: 4 << 30},
+		{ID: "nano", Name: "Nano", CPU: 0.25, Memory: 256 << 20},
+		{ID: "small", Name: "Small", CPU: 0.5, Memory: 512 << 20},
+		{ID: "medium", Name: "Medium", CPU: 1, Memory: 1 << 30},
+		{ID: "large", Name: "Large", CPU: 2, Memory: 4 << 30},
 	})
 	if err != nil {
 		panic(err)
 	}
+	// The names of the first catalogue, which transform.yaml files written before it may still use.
+	c.aliases = map[string]string{"free": "nano", "starter": "small", "standard": "medium", "pro": "large"}
 	return c
 }
 
@@ -76,9 +79,14 @@ func NewCatalog(types []InstanceType) (*Catalog, error) {
 	return c, nil
 }
 
-// Get returns the type with that id.
+// Get returns the type with that id, or with the id an old name stands for.
 func (c *Catalog) Get(id string) (InstanceType, bool) {
 	t, ok := c.byID[id]
+	if !ok && c.aliases != nil {
+		if to, aliased := c.aliases[id]; aliased {
+			t, ok = c.byID[to]
+		}
+	}
 	return t, ok
 }
 

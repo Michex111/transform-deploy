@@ -61,6 +61,13 @@ struct Cli {
     /// Scheduling labels this host announces, `key=value,key=value`.
     #[arg(long, env = "AGENT_LABELS")]
     labels: Option<String>,
+    /// OCI runtime for sandbox containers (for example gVisor's `runsc`, registered with Docker). Default:
+    /// Docker's own, with the sandbox hardening profile.
+    #[arg(long, env = "AGENT_SANDBOX_RUNTIME")]
+    sandbox_runtime: Option<String>,
+    /// Turn off sandboxes (the "sandbox" and "snapshot" capabilities). On by default.
+    #[arg(long, env = "AGENT_SANDBOXES", num_args = 0..=1, default_missing_value = "true")]
+    sandboxes: Option<bool>,
 }
 
 #[derive(Deserialize, Default)]
@@ -82,6 +89,8 @@ struct File {
     exec: Option<bool>,
     private_ip: Option<IpAddr>,
     labels: Option<BTreeMap<String, String>>,
+    sandbox_runtime: Option<String>,
+    sandboxes: Option<bool>,
 }
 
 #[derive(Clone, Debug)]
@@ -114,6 +123,10 @@ pub struct Config {
     pub private_ip: Option<IpAddr>,
     /// Announced to the control plane for scheduling.
     pub labels: BTreeMap<String, String>,
+    /// Sandboxes run here (the "sandbox" and "snapshot" capabilities).
+    pub sandboxes: bool,
+    /// The OCI runtime sandbox containers use; `None` = Docker's default.
+    pub sandbox_runtime: Option<String>,
 }
 
 /// `key=value,key=value`. Keys and values are letters, digits and `._/-`, at most 63 characters.
@@ -182,6 +195,8 @@ impl Config {
             exec_idle: Duration::from_secs(cli.exec_idle_secs.or(file.exec_idle_secs).unwrap_or(1800)),
             exec_max: Duration::from_secs(cli.exec_max_secs.or(file.exec_max_secs).unwrap_or(7200)),
             private_ip: cli.private_ip.or(file.private_ip),
+            sandboxes: cli.sandboxes.or(file.sandboxes).unwrap_or(true),
+            sandbox_runtime: cli.sandbox_runtime.or(file.sandbox_runtime).filter(|r| !r.is_empty()),
             labels: match cli.labels {
                 Some(l) => parse_labels(&l)?,
                 None => match file.labels {

@@ -163,7 +163,7 @@ func (q *Queries) CreateInstallation(ctx context.Context, arg CreateInstallation
 const createProject = `-- name: CreateProject :one
 insert into projects (org_id, installation_id, provider, repo_id, full_name, default_branch, config_path)
 values ($1, $2, $3, $4, $5, $6, $7)
-returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at
+returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at, display_name, commit_checks
 `
 
 type CreateProjectParams struct {
@@ -198,6 +198,10 @@ func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (P
 		&i.ConfigPath,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
+		&i.DisplayName,
+		&i.CommitChecks,
 	)
 	return i, err
 }
@@ -400,7 +404,7 @@ func (q *Queries) GetInstallationByProviderID(ctx context.Context, arg GetInstal
 }
 
 const getOrgByID = `-- name: GetOrgByID :one
-select id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by from orgs where id = $1
+select id, slug, name, created_by, created_at, plan_id, suspended_at, suspended_reason, suspended_by, deleting_at, deletion_stopped_at, require_verified_commits, tokens_revoked_at from orgs where id = $1
 `
 
 func (q *Queries) GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error) {
@@ -416,12 +420,16 @@ func (q *Queries) GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error) {
 		&i.SuspendedAt,
 		&i.SuspendedReason,
 		&i.SuspendedBy,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
+		&i.RequireVerifiedCommits,
+		&i.TokensRevokedAt,
 	)
 	return i, err
 }
 
 const getProjectByID = `-- name: GetProjectByID :one
-select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at from projects where id = $1
+select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at, display_name, commit_checks from projects where id = $1
 `
 
 func (q *Queries) GetProjectByID(ctx context.Context, id uuid.UUID) (Project, error) {
@@ -438,12 +446,16 @@ func (q *Queries) GetProjectByID(ctx context.Context, id uuid.UUID) (Project, er
 		&i.ConfigPath,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
+		&i.DisplayName,
+		&i.CommitChecks,
 	)
 	return i, err
 }
 
 const getProjectByRepo = `-- name: GetProjectByRepo :one
-select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at from projects where provider = $1 and repo_id = $2 and archived_at is null
+select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at, display_name, commit_checks from projects where provider = $1 and repo_id = $2 and archived_at is null
 `
 
 type GetProjectByRepoParams struct {
@@ -465,12 +477,16 @@ func (q *Queries) GetProjectByRepo(ctx context.Context, arg GetProjectByRepoPara
 		&i.ConfigPath,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
+		&i.DisplayName,
+		&i.CommitChecks,
 	)
 	return i, err
 }
 
 const getProjectByRepoAny = `-- name: GetProjectByRepoAny :one
-select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at from projects where provider = $1 and repo_id = $2
+select id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at, display_name, commit_checks from projects where provider = $1 and repo_id = $2
 `
 
 type GetProjectByRepoAnyParams struct {
@@ -493,6 +509,10 @@ func (q *Queries) GetProjectByRepoAny(ctx context.Context, arg GetProjectByRepoA
 		&i.ConfigPath,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
+		&i.DisplayName,
+		&i.CommitChecks,
 	)
 	return i, err
 }
@@ -566,7 +586,7 @@ func (q *Queries) GetPushForProject(ctx context.Context, arg GetPushForProjectPa
 }
 
 const getServiceEnvForDecision = `-- name: GetServiceEnvForDecision :one
-select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances from service_envs where service_id = $1 and environment_id = $2
+select id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances, slept_at from service_envs where service_id = $1 and environment_id = $2
 `
 
 type GetServiceEnvForDecisionParams struct {
@@ -594,12 +614,13 @@ func (q *Queries) GetServiceEnvForDecision(ctx context.Context, arg GetServiceEn
 		&i.SuspendedAt,
 		&i.DeletedAt,
 		&i.DeployedInstances,
+		&i.SleptAt,
 	)
 	return i, err
 }
 
 const getUserByGitHubID = `-- name: GetUserByGitHubID :one
-select id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login from users where github_user_id = $1
+select id, identity_sub, username, email, display_name, github_user_id, created_at, last_login_at, disabled_at, github_login, default_org_id, github_linked_at from users where github_user_id = $1
 `
 
 func (q *Queries) GetUserByGitHubID(ctx context.Context, githubUserID *int64) (User, error) {
@@ -616,6 +637,8 @@ func (q *Queries) GetUserByGitHubID(ctx context.Context, githubUserID *int64) (U
 		&i.LastLoginAt,
 		&i.DisabledAt,
 		&i.GithubLogin,
+		&i.DefaultOrgID,
+		&i.GithubLinkedAt,
 	)
 	return i, err
 }
@@ -755,7 +778,7 @@ func (q *Queries) InsertPush(ctx context.Context, arg InsertPushParams) (Push, e
 }
 
 const linkGitHubAccount = `-- name: LinkGitHubAccount :execrows
-update users set github_user_id = $2, github_login = $3
+update users set github_user_id = $2, github_login = $3, github_linked_at = coalesce(github_linked_at, now())
 where id = $1 and (github_user_id is null or github_user_id = $2)
 `
 
@@ -1008,7 +1031,7 @@ func (q *Queries) ListPushes(ctx context.Context, arg ListPushesParams) ([]Push,
 }
 
 const listServiceEnvsForProject = `-- name: ListServiceEnvsForProject :many
-select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, se.suspended_at, se.deleted_at, se.deployed_instances, s.name as service_name, e.name as environment_name
+select se.id, se.org_id, se.project_id, se.service_id, se.environment_id, se.deployed_release_key, se.deployed_content_key, se.last_deployed_sha, se.current_build_id, se.current_deployment_id, se.env_version, se.created_at, se.base_spec, se.suspended_at, se.deleted_at, se.deployed_instances, se.slept_at, s.name as service_name, e.name as environment_name
 from service_envs se
 join services s on s.id = se.service_id
 join environments e on e.id = se.environment_id
@@ -1037,6 +1060,7 @@ type ListServiceEnvsForProjectRow struct {
 	SuspendedAt         *time.Time
 	DeletedAt           *time.Time
 	DeployedInstances   int32
+	SleptAt             *time.Time
 	ServiceName         string
 	EnvironmentName     string
 }
@@ -1067,6 +1091,7 @@ func (q *Queries) ListServiceEnvsForProject(ctx context.Context, arg ListService
 			&i.SuspendedAt,
 			&i.DeletedAt,
 			&i.DeployedInstances,
+			&i.SleptAt,
 			&i.ServiceName,
 			&i.EnvironmentName,
 		); err != nil {
@@ -1136,7 +1161,7 @@ const reviveProject = `-- name: ReviveProject :one
 update projects
 set archived_at = null, installation_id = $3, full_name = $4, default_branch = $5, config_path = $6
 where org_id = $1 and id = $2
-returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at
+returning id, org_id, installation_id, provider, repo_id, full_name, default_branch, config_path, created_at, archived_at, deleting_at, deletion_stopped_at, display_name, commit_checks
 `
 
 type ReviveProjectParams struct {
@@ -1169,6 +1194,10 @@ func (q *Queries) ReviveProject(ctx context.Context, arg ReviveProjectParams) (P
 		&i.ConfigPath,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.DeletingAt,
+		&i.DeletionStoppedAt,
+		&i.DisplayName,
+		&i.CommitChecks,
 	)
 	return i, err
 }
@@ -1333,7 +1362,7 @@ func (q *Queries) UpsertService(ctx context.Context, arg UpsertServiceParams) (S
 const upsertServiceEnv = `-- name: UpsertServiceEnv :one
 insert into service_envs (org_id, project_id, service_id, environment_id) values ($1, $2, $3, $4)
 on conflict (service_id, environment_id) do update set service_id = excluded.service_id
-returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances
+returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances, slept_at
 `
 
 type UpsertServiceEnvParams struct {
@@ -1368,6 +1397,7 @@ func (q *Queries) UpsertServiceEnv(ctx context.Context, arg UpsertServiceEnvPara
 		&i.SuspendedAt,
 		&i.DeletedAt,
 		&i.DeployedInstances,
+		&i.SleptAt,
 	)
 	return i, err
 }

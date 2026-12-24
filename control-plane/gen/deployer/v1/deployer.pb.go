@@ -131,7 +131,7 @@ func (x LogChunk_Stream) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LogChunk_Stream.Descriptor instead.
 func (LogChunk_Stream) EnumDescriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{33, 0}
+	return file_deployer_proto_rawDescGZIP(), []int{38, 0}
 }
 
 type ContainerEvent_Kind int32
@@ -186,7 +186,7 @@ func (x ContainerEvent_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ContainerEvent_Kind.Descriptor instead.
 func (ContainerEvent_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{38, 0}
+	return file_deployer_proto_rawDescGZIP(), []int{43, 0}
 }
 
 type ControlMessage struct {
@@ -206,6 +206,9 @@ type ControlMessage struct {
 	//	*ControlMessage_ExecInput
 	//	*ControlMessage_ExecResize
 	//	*ControlMessage_RemoveVolume
+	//	*ControlMessage_SleepContainer
+	//	*ControlMessage_WakeContainer
+	//	*ControlMessage_SnapshotContainer
 	Payload       isControlMessage_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -354,6 +357,33 @@ func (x *ControlMessage) GetRemoveVolume() *RemoveVolume {
 	return nil
 }
 
+func (x *ControlMessage) GetSleepContainer() *SleepContainer {
+	if x != nil {
+		if x, ok := x.Payload.(*ControlMessage_SleepContainer); ok {
+			return x.SleepContainer
+		}
+	}
+	return nil
+}
+
+func (x *ControlMessage) GetWakeContainer() *WakeContainer {
+	if x != nil {
+		if x, ok := x.Payload.(*ControlMessage_WakeContainer); ok {
+			return x.WakeContainer
+		}
+	}
+	return nil
+}
+
+func (x *ControlMessage) GetSnapshotContainer() *SnapshotContainer {
+	if x != nil {
+		if x, ok := x.Payload.(*ControlMessage_SnapshotContainer); ok {
+			return x.SnapshotContainer
+		}
+	}
+	return nil
+}
+
 type isControlMessage_Payload interface {
 	isControlMessage_Payload()
 }
@@ -402,6 +432,18 @@ type ControlMessage_RemoveVolume struct {
 	RemoveVolume *RemoveVolume `protobuf:"bytes,20,opt,name=remove_volume,json=removeVolume,proto3,oneof"`
 }
 
+type ControlMessage_SleepContainer struct {
+	SleepContainer *SleepContainer `protobuf:"bytes,21,opt,name=sleep_container,json=sleepContainer,proto3,oneof"`
+}
+
+type ControlMessage_WakeContainer struct {
+	WakeContainer *WakeContainer `protobuf:"bytes,22,opt,name=wake_container,json=wakeContainer,proto3,oneof"`
+}
+
+type ControlMessage_SnapshotContainer struct {
+	SnapshotContainer *SnapshotContainer `protobuf:"bytes,23,opt,name=snapshot_container,json=snapshotContainer,proto3,oneof"`
+}
+
 func (*ControlMessage_DeployContainer) isControlMessage_Payload() {}
 
 func (*ControlMessage_StopContainer) isControlMessage_Payload() {}
@@ -423,6 +465,12 @@ func (*ControlMessage_ExecInput) isControlMessage_Payload() {}
 func (*ControlMessage_ExecResize) isControlMessage_Payload() {}
 
 func (*ControlMessage_RemoveVolume) isControlMessage_Payload() {}
+
+func (*ControlMessage_SleepContainer) isControlMessage_Payload() {}
+
+func (*ControlMessage_WakeContainer) isControlMessage_Payload() {}
+
+func (*ControlMessage_SnapshotContainer) isControlMessage_Payload() {}
 
 type PortMapping struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1104,6 +1152,161 @@ func (x *StopContainer) GetRemove() bool {
 	return false
 }
 
+// Puts an idle service to sleep: its container is paused (frozen with its memory), so waking it is a resume,
+// not a cold start. Its port stays allocated. Needs the "sleep" capability. A paused container's own events
+// are not reported as crashes.
+type SleepContainer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	App           string                 `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SleepContainer) Reset() {
+	*x = SleepContainer{}
+	mi := &file_deployer_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SleepContainer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SleepContainer) ProtoMessage() {}
+
+func (x *SleepContainer) ProtoReflect() protoreflect.Message {
+	mi := &file_deployer_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SleepContainer.ProtoReflect.Descriptor instead.
+func (*SleepContainer) Descriptor() ([]byte, []int) {
+	return file_deployer_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SleepContainer) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+// Wakes a sleeping service: the container is resumed. The answer's detail is a WakeResult. Waking a container
+// that is not asleep succeeds and says so (wake_ms 0). Needs the "sleep" capability.
+type WakeContainer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	App           string                 `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WakeContainer) Reset() {
+	*x = WakeContainer{}
+	mi := &file_deployer_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WakeContainer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WakeContainer) ProtoMessage() {}
+
+func (x *WakeContainer) ProtoReflect() protoreflect.Message {
+	mi := &file_deployer_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WakeContainer.ProtoReflect.Descriptor instead.
+func (*WakeContainer) Descriptor() ([]byte, []int) {
+	return file_deployer_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *WakeContainer) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+// Saves a container's filesystem as an image and pushes it to the platform registry (a sandbox snapshot).
+// The answer's detail is a SnapshotResult. Needs the "snapshot" capability.
+type SnapshotContainer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	App           string                 `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
+	Image         string                 `protobuf:"bytes,2,opt,name=image,proto3" json:"image,omitempty"`                                   // where to push: registry/repository:tag
+	RegistryAuth  string                 `protobuf:"bytes,3,opt,name=registry_auth,json=registryAuth,proto3" json:"registry_auth,omitempty"` // base64 JSON {username,password,serveraddress}, as DeployContainer's
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotContainer) Reset() {
+	*x = SnapshotContainer{}
+	mi := &file_deployer_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotContainer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotContainer) ProtoMessage() {}
+
+func (x *SnapshotContainer) ProtoReflect() protoreflect.Message {
+	mi := &file_deployer_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotContainer.ProtoReflect.Descriptor instead.
+func (*SnapshotContainer) Descriptor() ([]byte, []int) {
+	return file_deployer_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SnapshotContainer) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+func (x *SnapshotContainer) GetImage() string {
+	if x != nil {
+		return x.Image
+	}
+	return ""
+}
+
+func (x *SnapshotContainer) GetRegistryAuth() string {
+	if x != nil {
+		return x.RegistryAuth
+	}
+	return ""
+}
+
 type ContainerStatus struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	App           string                 `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
@@ -1113,7 +1316,7 @@ type ContainerStatus struct {
 
 func (x *ContainerStatus) Reset() {
 	*x = ContainerStatus{}
-	mi := &file_deployer_proto_msgTypes[11]
+	mi := &file_deployer_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1125,7 +1328,7 @@ func (x *ContainerStatus) String() string {
 func (*ContainerStatus) ProtoMessage() {}
 
 func (x *ContainerStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[11]
+	mi := &file_deployer_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1138,7 +1341,7 @@ func (x *ContainerStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerStatus.ProtoReflect.Descriptor instead.
 func (*ContainerStatus) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{11}
+	return file_deployer_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ContainerStatus) GetApp() string {
@@ -1160,7 +1363,7 @@ type StreamLogs struct {
 
 func (x *StreamLogs) Reset() {
 	*x = StreamLogs{}
-	mi := &file_deployer_proto_msgTypes[12]
+	mi := &file_deployer_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1172,7 +1375,7 @@ func (x *StreamLogs) String() string {
 func (*StreamLogs) ProtoMessage() {}
 
 func (x *StreamLogs) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[12]
+	mi := &file_deployer_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1185,7 +1388,7 @@ func (x *StreamLogs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamLogs.ProtoReflect.Descriptor instead.
 func (*StreamLogs) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{12}
+	return file_deployer_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *StreamLogs) GetApp() string {
@@ -1228,7 +1431,7 @@ type S3Target struct {
 
 func (x *S3Target) Reset() {
 	*x = S3Target{}
-	mi := &file_deployer_proto_msgTypes[13]
+	mi := &file_deployer_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1240,7 +1443,7 @@ func (x *S3Target) String() string {
 func (*S3Target) ProtoMessage() {}
 
 func (x *S3Target) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[13]
+	mi := &file_deployer_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1253,7 +1456,7 @@ func (x *S3Target) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use S3Target.ProtoReflect.Descriptor instead.
 func (*S3Target) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{13}
+	return file_deployer_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *S3Target) GetBucket() string {
@@ -1296,7 +1499,7 @@ type DeployStaticSite struct {
 
 func (x *DeployStaticSite) Reset() {
 	*x = DeployStaticSite{}
-	mi := &file_deployer_proto_msgTypes[14]
+	mi := &file_deployer_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1308,7 +1511,7 @@ func (x *DeployStaticSite) String() string {
 func (*DeployStaticSite) ProtoMessage() {}
 
 func (x *DeployStaticSite) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[14]
+	mi := &file_deployer_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1321,7 +1524,7 @@ func (x *DeployStaticSite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployStaticSite.ProtoReflect.Descriptor instead.
 func (*DeployStaticSite) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{14}
+	return file_deployer_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeployStaticSite) GetSite() string {
@@ -1363,13 +1566,15 @@ type ExecStart struct {
 	Tty           bool                   `protobuf:"varint,3,opt,name=tty,proto3" json:"tty,omitempty"`        // a pseudo-terminal: one combined output stream, echo, line editing, signals from the keyboard
 	Cols          uint32                 `protobuf:"varint,4,opt,name=cols,proto3" json:"cols,omitempty"`      // the terminal's size; 0 = 80
 	Rows          uint32                 `protobuf:"varint,5,opt,name=rows,proto3" json:"rows,omitempty"`      // 0 = 24
+	Env           []string               `protobuf:"bytes,6,rep,name=env,proto3" json:"env,omitempty"`         // KEY=VALUE for this command only (a sandbox's variables); needs "exec_env"
+	Workdir       string                 `protobuf:"bytes,7,opt,name=workdir,proto3" json:"workdir,omitempty"` // where the command starts; empty = the image's; needs "exec_env"
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ExecStart) Reset() {
 	*x = ExecStart{}
-	mi := &file_deployer_proto_msgTypes[15]
+	mi := &file_deployer_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1381,7 +1586,7 @@ func (x *ExecStart) String() string {
 func (*ExecStart) ProtoMessage() {}
 
 func (x *ExecStart) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[15]
+	mi := &file_deployer_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1394,7 +1599,7 @@ func (x *ExecStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecStart.ProtoReflect.Descriptor instead.
 func (*ExecStart) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{15}
+	return file_deployer_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ExecStart) GetApp() string {
@@ -1432,6 +1637,20 @@ func (x *ExecStart) GetRows() uint32 {
 	return 0
 }
 
+func (x *ExecStart) GetEnv() []string {
+	if x != nil {
+		return x.Env
+	}
+	return nil
+}
+
+func (x *ExecStart) GetWorkdir() string {
+	if x != nil {
+		return x.Workdir
+	}
+	return ""
+}
+
 // Bytes for a running ExecStart's standard input. It has no reply of its own. Input for a command
 // that is not running is dropped.
 type ExecInput struct {
@@ -1445,7 +1664,7 @@ type ExecInput struct {
 
 func (x *ExecInput) Reset() {
 	*x = ExecInput{}
-	mi := &file_deployer_proto_msgTypes[16]
+	mi := &file_deployer_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1457,7 +1676,7 @@ func (x *ExecInput) String() string {
 func (*ExecInput) ProtoMessage() {}
 
 func (x *ExecInput) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[16]
+	mi := &file_deployer_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1470,7 +1689,7 @@ func (x *ExecInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecInput.ProtoReflect.Descriptor instead.
 func (*ExecInput) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{16}
+	return file_deployer_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ExecInput) GetTargetRequestId() string {
@@ -1506,7 +1725,7 @@ type ExecResize struct {
 
 func (x *ExecResize) Reset() {
 	*x = ExecResize{}
-	mi := &file_deployer_proto_msgTypes[17]
+	mi := &file_deployer_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1518,7 +1737,7 @@ func (x *ExecResize) String() string {
 func (*ExecResize) ProtoMessage() {}
 
 func (x *ExecResize) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[17]
+	mi := &file_deployer_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1531,7 +1750,7 @@ func (x *ExecResize) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecResize.ProtoReflect.Descriptor instead.
 func (*ExecResize) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{17}
+	return file_deployer_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ExecResize) GetTargetRequestId() string {
@@ -1565,7 +1784,7 @@ type Cancel struct {
 
 func (x *Cancel) Reset() {
 	*x = Cancel{}
-	mi := &file_deployer_proto_msgTypes[18]
+	mi := &file_deployer_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1577,7 +1796,7 @@ func (x *Cancel) String() string {
 func (*Cancel) ProtoMessage() {}
 
 func (x *Cancel) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[18]
+	mi := &file_deployer_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1590,7 +1809,7 @@ func (x *Cancel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cancel.ProtoReflect.Descriptor instead.
 func (*Cancel) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{18}
+	return file_deployer_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Cancel) GetTargetRequestId() string {
@@ -1609,7 +1828,7 @@ type Ack struct {
 
 func (x *Ack) Reset() {
 	*x = Ack{}
-	mi := &file_deployer_proto_msgTypes[19]
+	mi := &file_deployer_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1621,7 +1840,7 @@ func (x *Ack) String() string {
 func (*Ack) ProtoMessage() {}
 
 func (x *Ack) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[19]
+	mi := &file_deployer_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1634,7 +1853,7 @@ func (x *Ack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ack.ProtoReflect.Descriptor instead.
 func (*Ack) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{19}
+	return file_deployer_proto_rawDescGZIP(), []int{22}
 }
 
 type AgentMessage struct {
@@ -1660,7 +1879,7 @@ type AgentMessage struct {
 
 func (x *AgentMessage) Reset() {
 	*x = AgentMessage{}
-	mi := &file_deployer_proto_msgTypes[20]
+	mi := &file_deployer_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1672,7 +1891,7 @@ func (x *AgentMessage) String() string {
 func (*AgentMessage) ProtoMessage() {}
 
 func (x *AgentMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[20]
+	mi := &file_deployer_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1685,7 +1904,7 @@ func (x *AgentMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentMessage.ProtoReflect.Descriptor instead.
 func (*AgentMessage) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{20}
+	return file_deployer_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AgentMessage) GetRequestId() string {
@@ -1883,7 +2102,7 @@ type ManagedApp struct {
 
 func (x *ManagedApp) Reset() {
 	*x = ManagedApp{}
-	mi := &file_deployer_proto_msgTypes[21]
+	mi := &file_deployer_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1895,7 +2114,7 @@ func (x *ManagedApp) String() string {
 func (*ManagedApp) ProtoMessage() {}
 
 func (x *ManagedApp) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[21]
+	mi := &file_deployer_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1908,7 +2127,7 @@ func (x *ManagedApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManagedApp.ProtoReflect.Descriptor instead.
 func (*ManagedApp) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{21}
+	return file_deployer_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ManagedApp) GetApp() string {
@@ -1952,7 +2171,7 @@ type HostInfo struct {
 
 func (x *HostInfo) Reset() {
 	*x = HostInfo{}
-	mi := &file_deployer_proto_msgTypes[22]
+	mi := &file_deployer_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1964,7 +2183,7 @@ func (x *HostInfo) String() string {
 func (*HostInfo) ProtoMessage() {}
 
 func (x *HostInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[22]
+	mi := &file_deployer_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1977,7 +2196,7 @@ func (x *HostInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostInfo.ProtoReflect.Descriptor instead.
 func (*HostInfo) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{22}
+	return file_deployer_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *HostInfo) GetCpus() uint32 {
@@ -2023,7 +2242,7 @@ type Hello struct {
 
 func (x *Hello) Reset() {
 	*x = Hello{}
-	mi := &file_deployer_proto_msgTypes[23]
+	mi := &file_deployer_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2035,7 +2254,7 @@ func (x *Hello) String() string {
 func (*Hello) ProtoMessage() {}
 
 func (x *Hello) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[23]
+	mi := &file_deployer_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2048,7 +2267,7 @@ func (x *Hello) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hello.ProtoReflect.Descriptor instead.
 func (*Hello) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{23}
+	return file_deployer_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Hello) GetAgentId() string {
@@ -2103,7 +2322,7 @@ type Heartbeat struct {
 
 func (x *Heartbeat) Reset() {
 	*x = Heartbeat{}
-	mi := &file_deployer_proto_msgTypes[24]
+	mi := &file_deployer_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2115,7 +2334,7 @@ func (x *Heartbeat) String() string {
 func (*Heartbeat) ProtoMessage() {}
 
 func (x *Heartbeat) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[24]
+	mi := &file_deployer_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2128,7 +2347,7 @@ func (x *Heartbeat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Heartbeat.ProtoReflect.Descriptor instead.
 func (*Heartbeat) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{24}
+	return file_deployer_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Heartbeat) GetUnixMs() int64 {
@@ -2153,7 +2372,7 @@ type CommandAccepted struct {
 
 func (x *CommandAccepted) Reset() {
 	*x = CommandAccepted{}
-	mi := &file_deployer_proto_msgTypes[25]
+	mi := &file_deployer_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2165,7 +2384,7 @@ func (x *CommandAccepted) String() string {
 func (*CommandAccepted) ProtoMessage() {}
 
 func (x *CommandAccepted) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[25]
+	mi := &file_deployer_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2178,7 +2397,7 @@ func (x *CommandAccepted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandAccepted.ProtoReflect.Descriptor instead.
 func (*CommandAccepted) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{25}
+	return file_deployer_proto_rawDescGZIP(), []int{28}
 }
 
 type Progress struct {
@@ -2191,7 +2410,7 @@ type Progress struct {
 
 func (x *Progress) Reset() {
 	*x = Progress{}
-	mi := &file_deployer_proto_msgTypes[26]
+	mi := &file_deployer_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2203,7 +2422,7 @@ func (x *Progress) String() string {
 func (*Progress) ProtoMessage() {}
 
 func (x *Progress) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[26]
+	mi := &file_deployer_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2216,7 +2435,7 @@ func (x *Progress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Progress.ProtoReflect.Descriptor instead.
 func (*Progress) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{26}
+	return file_deployer_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *Progress) GetPhase() string {
@@ -2243,7 +2462,7 @@ type DeployResult struct {
 
 func (x *DeployResult) Reset() {
 	*x = DeployResult{}
-	mi := &file_deployer_proto_msgTypes[27]
+	mi := &file_deployer_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2255,7 +2474,7 @@ func (x *DeployResult) String() string {
 func (*DeployResult) ProtoMessage() {}
 
 func (x *DeployResult) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[27]
+	mi := &file_deployer_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2268,7 +2487,7 @@ func (x *DeployResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeployResult.ProtoReflect.Descriptor instead.
 func (*DeployResult) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{27}
+	return file_deployer_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *DeployResult) GetContainerId() string {
@@ -2297,7 +2516,7 @@ type StatusResult struct {
 
 func (x *StatusResult) Reset() {
 	*x = StatusResult{}
-	mi := &file_deployer_proto_msgTypes[28]
+	mi := &file_deployer_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2309,7 +2528,7 @@ func (x *StatusResult) String() string {
 func (*StatusResult) ProtoMessage() {}
 
 func (x *StatusResult) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[28]
+	mi := &file_deployer_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2322,7 +2541,7 @@ func (x *StatusResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusResult.ProtoReflect.Descriptor instead.
 func (*StatusResult) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{28}
+	return file_deployer_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *StatusResult) GetExists() bool {
@@ -2364,7 +2583,7 @@ type StaticSiteResult struct {
 
 func (x *StaticSiteResult) Reset() {
 	*x = StaticSiteResult{}
-	mi := &file_deployer_proto_msgTypes[29]
+	mi := &file_deployer_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2376,7 +2595,7 @@ func (x *StaticSiteResult) String() string {
 func (*StaticSiteResult) ProtoMessage() {}
 
 func (x *StaticSiteResult) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[29]
+	mi := &file_deployer_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2389,7 +2608,7 @@ func (x *StaticSiteResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StaticSiteResult.ProtoReflect.Descriptor instead.
 func (*StaticSiteResult) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{29}
+	return file_deployer_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *StaticSiteResult) GetUploaded() uint32 {
@@ -2423,6 +2642,8 @@ type CommandResult struct {
 	//	*CommandResult_Status
 	//	*CommandResult_StaticSite
 	//	*CommandResult_Exec
+	//	*CommandResult_Wake
+	//	*CommandResult_Snapshot
 	Detail        isCommandResult_Detail `protobuf_oneof:"detail"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2430,7 +2651,7 @@ type CommandResult struct {
 
 func (x *CommandResult) Reset() {
 	*x = CommandResult{}
-	mi := &file_deployer_proto_msgTypes[30]
+	mi := &file_deployer_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2442,7 +2663,7 @@ func (x *CommandResult) String() string {
 func (*CommandResult) ProtoMessage() {}
 
 func (x *CommandResult) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[30]
+	mi := &file_deployer_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2455,7 +2676,7 @@ func (x *CommandResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandResult.ProtoReflect.Descriptor instead.
 func (*CommandResult) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{30}
+	return file_deployer_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CommandResult) GetSummary() string {
@@ -2508,6 +2729,24 @@ func (x *CommandResult) GetExec() *ExecResult {
 	return nil
 }
 
+func (x *CommandResult) GetWake() *WakeResult {
+	if x != nil {
+		if x, ok := x.Detail.(*CommandResult_Wake); ok {
+			return x.Wake
+		}
+	}
+	return nil
+}
+
+func (x *CommandResult) GetSnapshot() *SnapshotResult {
+	if x != nil {
+		if x, ok := x.Detail.(*CommandResult_Snapshot); ok {
+			return x.Snapshot
+		}
+	}
+	return nil
+}
+
 type isCommandResult_Detail interface {
 	isCommandResult_Detail()
 }
@@ -2528,6 +2767,14 @@ type CommandResult_Exec struct {
 	Exec *ExecResult `protobuf:"bytes,5,opt,name=exec,proto3,oneof"`
 }
 
+type CommandResult_Wake struct {
+	Wake *WakeResult `protobuf:"bytes,6,opt,name=wake,proto3,oneof"`
+}
+
+type CommandResult_Snapshot struct {
+	Snapshot *SnapshotResult `protobuf:"bytes,7,opt,name=snapshot,proto3,oneof"`
+}
+
 func (*CommandResult_Deploy) isCommandResult_Detail() {}
 
 func (*CommandResult_Status) isCommandResult_Detail() {}
@@ -2535,6 +2782,106 @@ func (*CommandResult_Status) isCommandResult_Detail() {}
 func (*CommandResult_StaticSite) isCommandResult_Detail() {}
 
 func (*CommandResult_Exec) isCommandResult_Detail() {}
+
+func (*CommandResult_Wake) isCommandResult_Detail() {}
+
+func (*CommandResult_Snapshot) isCommandResult_Detail() {}
+
+type WakeResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WakeMs        uint32                 `protobuf:"varint,1,opt,name=wake_ms,json=wakeMs,proto3" json:"wake_ms,omitempty"` // how long resuming took; 0 when it was not asleep
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WakeResult) Reset() {
+	*x = WakeResult{}
+	mi := &file_deployer_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WakeResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WakeResult) ProtoMessage() {}
+
+func (x *WakeResult) ProtoReflect() protoreflect.Message {
+	mi := &file_deployer_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WakeResult.ProtoReflect.Descriptor instead.
+func (*WakeResult) Descriptor() ([]byte, []int) {
+	return file_deployer_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *WakeResult) GetWakeMs() uint32 {
+	if x != nil {
+		return x.WakeMs
+	}
+	return 0
+}
+
+type SnapshotResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SizeBytes     uint64                 `protobuf:"varint,1,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"` // the image's size
+	Digest        string                 `protobuf:"bytes,2,opt,name=digest,proto3" json:"digest,omitempty"`                         // what the registry stored (sha256:...)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotResult) Reset() {
+	*x = SnapshotResult{}
+	mi := &file_deployer_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotResult) ProtoMessage() {}
+
+func (x *SnapshotResult) ProtoReflect() protoreflect.Message {
+	mi := &file_deployer_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotResult.ProtoReflect.Descriptor instead.
+func (*SnapshotResult) Descriptor() ([]byte, []int) {
+	return file_deployer_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *SnapshotResult) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *SnapshotResult) GetDigest() string {
+	if x != nil {
+		return x.Digest
+	}
+	return ""
+}
 
 type ExecResult struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2545,7 +2892,7 @@ type ExecResult struct {
 
 func (x *ExecResult) Reset() {
 	*x = ExecResult{}
-	mi := &file_deployer_proto_msgTypes[31]
+	mi := &file_deployer_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2557,7 +2904,7 @@ func (x *ExecResult) String() string {
 func (*ExecResult) ProtoMessage() {}
 
 func (x *ExecResult) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[31]
+	mi := &file_deployer_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2570,7 +2917,7 @@ func (x *ExecResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecResult.ProtoReflect.Descriptor instead.
 func (*ExecResult) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{31}
+	return file_deployer_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ExecResult) GetExitCode() int32 {
@@ -2591,7 +2938,7 @@ type CommandError struct {
 
 func (x *CommandError) Reset() {
 	*x = CommandError{}
-	mi := &file_deployer_proto_msgTypes[32]
+	mi := &file_deployer_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2603,7 +2950,7 @@ func (x *CommandError) String() string {
 func (*CommandError) ProtoMessage() {}
 
 func (x *CommandError) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[32]
+	mi := &file_deployer_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2616,7 +2963,7 @@ func (x *CommandError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandError.ProtoReflect.Descriptor instead.
 func (*CommandError) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{32}
+	return file_deployer_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *CommandError) GetCode() ErrorCode {
@@ -2651,7 +2998,7 @@ type LogChunk struct {
 
 func (x *LogChunk) Reset() {
 	*x = LogChunk{}
-	mi := &file_deployer_proto_msgTypes[33]
+	mi := &file_deployer_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2663,7 +3010,7 @@ func (x *LogChunk) String() string {
 func (*LogChunk) ProtoMessage() {}
 
 func (x *LogChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[33]
+	mi := &file_deployer_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2676,7 +3023,7 @@ func (x *LogChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogChunk.ProtoReflect.Descriptor instead.
 func (*LogChunk) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{33}
+	return file_deployer_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *LogChunk) GetStream() LogChunk_Stream {
@@ -2714,7 +3061,7 @@ type HostMetrics struct {
 
 func (x *HostMetrics) Reset() {
 	*x = HostMetrics{}
-	mi := &file_deployer_proto_msgTypes[34]
+	mi := &file_deployer_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2726,7 +3073,7 @@ func (x *HostMetrics) String() string {
 func (*HostMetrics) ProtoMessage() {}
 
 func (x *HostMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[34]
+	mi := &file_deployer_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2739,7 +3086,7 @@ func (x *HostMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostMetrics.ProtoReflect.Descriptor instead.
 func (*HostMetrics) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{34}
+	return file_deployer_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *HostMetrics) GetCpuPct() float64 {
@@ -2800,7 +3147,7 @@ type ContainerMetrics struct {
 
 func (x *ContainerMetrics) Reset() {
 	*x = ContainerMetrics{}
-	mi := &file_deployer_proto_msgTypes[35]
+	mi := &file_deployer_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2812,7 +3159,7 @@ func (x *ContainerMetrics) String() string {
 func (*ContainerMetrics) ProtoMessage() {}
 
 func (x *ContainerMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[35]
+	mi := &file_deployer_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2825,7 +3172,7 @@ func (x *ContainerMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerMetrics.ProtoReflect.Descriptor instead.
 func (*ContainerMetrics) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{35}
+	return file_deployer_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ContainerMetrics) GetApp() string {
@@ -2894,7 +3241,7 @@ type VolumeUsage struct {
 
 func (x *VolumeUsage) Reset() {
 	*x = VolumeUsage{}
-	mi := &file_deployer_proto_msgTypes[36]
+	mi := &file_deployer_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2906,7 +3253,7 @@ func (x *VolumeUsage) String() string {
 func (*VolumeUsage) ProtoMessage() {}
 
 func (x *VolumeUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[36]
+	mi := &file_deployer_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2919,7 +3266,7 @@ func (x *VolumeUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VolumeUsage.ProtoReflect.Descriptor instead.
 func (*VolumeUsage) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{36}
+	return file_deployer_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *VolumeUsage) GetName() string {
@@ -2946,7 +3293,7 @@ type Metrics struct {
 
 func (x *Metrics) Reset() {
 	*x = Metrics{}
-	mi := &file_deployer_proto_msgTypes[37]
+	mi := &file_deployer_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2958,7 +3305,7 @@ func (x *Metrics) String() string {
 func (*Metrics) ProtoMessage() {}
 
 func (x *Metrics) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[37]
+	mi := &file_deployer_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2971,7 +3318,7 @@ func (x *Metrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Metrics.ProtoReflect.Descriptor instead.
 func (*Metrics) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{37}
+	return file_deployer_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *Metrics) GetHost() *HostMetrics {
@@ -3006,7 +3353,7 @@ type ContainerEvent struct {
 
 func (x *ContainerEvent) Reset() {
 	*x = ContainerEvent{}
-	mi := &file_deployer_proto_msgTypes[38]
+	mi := &file_deployer_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3018,7 +3365,7 @@ func (x *ContainerEvent) String() string {
 func (*ContainerEvent) ProtoMessage() {}
 
 func (x *ContainerEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[38]
+	mi := &file_deployer_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3031,7 +3378,7 @@ func (x *ContainerEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerEvent.ProtoReflect.Descriptor instead.
 func (*ContainerEvent) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{38}
+	return file_deployer_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ContainerEvent) GetApp() string {
@@ -3089,7 +3436,7 @@ type LogRecord struct {
 
 func (x *LogRecord) Reset() {
 	*x = LogRecord{}
-	mi := &file_deployer_proto_msgTypes[39]
+	mi := &file_deployer_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3101,7 +3448,7 @@ func (x *LogRecord) String() string {
 func (*LogRecord) ProtoMessage() {}
 
 func (x *LogRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[39]
+	mi := &file_deployer_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3114,7 +3461,7 @@ func (x *LogRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogRecord.ProtoReflect.Descriptor instead.
 func (*LogRecord) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{39}
+	return file_deployer_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *LogRecord) GetStream() LogChunk_Stream {
@@ -3152,7 +3499,7 @@ type LogBatch struct {
 
 func (x *LogBatch) Reset() {
 	*x = LogBatch{}
-	mi := &file_deployer_proto_msgTypes[40]
+	mi := &file_deployer_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3164,7 +3511,7 @@ func (x *LogBatch) String() string {
 func (*LogBatch) ProtoMessage() {}
 
 func (x *LogBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[40]
+	mi := &file_deployer_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3177,7 +3524,7 @@ func (x *LogBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogBatch.ProtoReflect.Descriptor instead.
 func (*LogBatch) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{40}
+	return file_deployer_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *LogBatch) GetApp() string {
@@ -3219,7 +3566,7 @@ type ExecOutput struct {
 
 func (x *ExecOutput) Reset() {
 	*x = ExecOutput{}
-	mi := &file_deployer_proto_msgTypes[41]
+	mi := &file_deployer_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3231,7 +3578,7 @@ func (x *ExecOutput) String() string {
 func (*ExecOutput) ProtoMessage() {}
 
 func (x *ExecOutput) ProtoReflect() protoreflect.Message {
-	mi := &file_deployer_proto_msgTypes[41]
+	mi := &file_deployer_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3244,7 +3591,7 @@ func (x *ExecOutput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecOutput.ProtoReflect.Descriptor instead.
 func (*ExecOutput) Descriptor() ([]byte, []int) {
-	return file_deployer_proto_rawDescGZIP(), []int{41}
+	return file_deployer_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ExecOutput) GetStream() LogChunk_Stream {
@@ -3265,7 +3612,7 @@ var File_deployer_proto protoreflect.FileDescriptor
 
 const file_deployer_proto_rawDesc = "" +
 	"\n" +
-	"\x0edeployer.proto\x12\vdeployer.v1\"\xe5\x05\n" +
+	"\x0edeployer.proto\x12\vdeployer.v1\"\xc3\a\n" +
 	"\x0eControlMessage\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12I\n" +
@@ -3284,7 +3631,10 @@ const file_deployer_proto_rawDesc = "" +
 	"exec_input\x18\x12 \x01(\v2\x16.deployer.v1.ExecInputH\x00R\texecInput\x12:\n" +
 	"\vexec_resize\x18\x13 \x01(\v2\x17.deployer.v1.ExecResizeH\x00R\n" +
 	"execResize\x12@\n" +
-	"\rremove_volume\x18\x14 \x01(\v2\x19.deployer.v1.RemoveVolumeH\x00R\fremoveVolumeB\t\n" +
+	"\rremove_volume\x18\x14 \x01(\v2\x19.deployer.v1.RemoveVolumeH\x00R\fremoveVolume\x12F\n" +
+	"\x0fsleep_container\x18\x15 \x01(\v2\x1b.deployer.v1.SleepContainerH\x00R\x0esleepContainer\x12C\n" +
+	"\x0ewake_container\x18\x16 \x01(\v2\x1a.deployer.v1.WakeContainerH\x00R\rwakeContainer\x12O\n" +
+	"\x12snapshot_container\x18\x17 \x01(\v2\x1e.deployer.v1.SnapshotContainerH\x00R\x11snapshotContainerB\t\n" +
 	"\apayload\"j\n" +
 	"\vPortMapping\x12\x1b\n" +
 	"\thost_port\x18\x01 \x01(\rR\bhostPort\x12%\n" +
@@ -3340,7 +3690,15 @@ const file_deployer_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"9\n" +
 	"\rStopContainer\x12\x10\n" +
 	"\x03app\x18\x01 \x01(\tR\x03app\x12\x16\n" +
-	"\x06remove\x18\x02 \x01(\bR\x06remove\"#\n" +
+	"\x06remove\x18\x02 \x01(\bR\x06remove\"\"\n" +
+	"\x0eSleepContainer\x12\x10\n" +
+	"\x03app\x18\x01 \x01(\tR\x03app\"!\n" +
+	"\rWakeContainer\x12\x10\n" +
+	"\x03app\x18\x01 \x01(\tR\x03app\"`\n" +
+	"\x11SnapshotContainer\x12\x10\n" +
+	"\x03app\x18\x01 \x01(\tR\x03app\x12\x14\n" +
+	"\x05image\x18\x02 \x01(\tR\x05image\x12#\n" +
+	"\rregistry_auth\x18\x03 \x01(\tR\fregistryAuth\"#\n" +
 	"\x0fContainerStatus\x12\x10\n" +
 	"\x03app\x18\x01 \x01(\tR\x03app\"i\n" +
 	"\n" +
@@ -3359,13 +3717,15 @@ const file_deployer_proto_rawDesc = "" +
 	"\x04site\x18\x01 \x01(\tR\x04site\x12!\n" +
 	"\fartifact_url\x18\x02 \x01(\tR\vartifactUrl\x12\x16\n" +
 	"\x06sha256\x18\x03 \x01(\tR\x06sha256\x12-\n" +
-	"\x06target\x18\x04 \x01(\v2\x15.deployer.v1.S3TargetR\x06target\"q\n" +
+	"\x06target\x18\x04 \x01(\v2\x15.deployer.v1.S3TargetR\x06target\"\x9d\x01\n" +
 	"\tExecStart\x12\x10\n" +
 	"\x03app\x18\x01 \x01(\tR\x03app\x12\x18\n" +
 	"\acommand\x18\x02 \x03(\tR\acommand\x12\x10\n" +
 	"\x03tty\x18\x03 \x01(\bR\x03tty\x12\x12\n" +
 	"\x04cols\x18\x04 \x01(\rR\x04cols\x12\x12\n" +
-	"\x04rows\x18\x05 \x01(\rR\x04rows\"]\n" +
+	"\x04rows\x18\x05 \x01(\rR\x04rows\x12\x10\n" +
+	"\x03env\x18\x06 \x03(\tR\x03env\x12\x18\n" +
+	"\aworkdir\x18\a \x01(\tR\aworkdir\"]\n" +
 	"\tExecInput\x12*\n" +
 	"\x11target_request_id\x18\x01 \x01(\tR\x0ftargetRequestId\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\x12\x10\n" +
@@ -3435,15 +3795,24 @@ const file_deployer_proto_rawDesc = "" +
 	"\x10StaticSiteResult\x12\x1a\n" +
 	"\buploaded\x18\x01 \x01(\rR\buploaded\x12\x18\n" +
 	"\adeleted\x18\x02 \x01(\rR\adeleted\x12\x1c\n" +
-	"\tunchanged\x18\x03 \x01(\rR\tunchanged\"\x8e\x02\n" +
+	"\tunchanged\x18\x03 \x01(\rR\tunchanged\"\xf8\x02\n" +
 	"\rCommandResult\x12\x18\n" +
 	"\asummary\x18\x01 \x01(\tR\asummary\x123\n" +
 	"\x06deploy\x18\x02 \x01(\v2\x19.deployer.v1.DeployResultH\x00R\x06deploy\x123\n" +
 	"\x06status\x18\x03 \x01(\v2\x19.deployer.v1.StatusResultH\x00R\x06status\x12@\n" +
 	"\vstatic_site\x18\x04 \x01(\v2\x1d.deployer.v1.StaticSiteResultH\x00R\n" +
 	"staticSite\x12-\n" +
-	"\x04exec\x18\x05 \x01(\v2\x17.deployer.v1.ExecResultH\x00R\x04execB\b\n" +
-	"\x06detail\")\n" +
+	"\x04exec\x18\x05 \x01(\v2\x17.deployer.v1.ExecResultH\x00R\x04exec\x12-\n" +
+	"\x04wake\x18\x06 \x01(\v2\x17.deployer.v1.WakeResultH\x00R\x04wake\x129\n" +
+	"\bsnapshot\x18\a \x01(\v2\x1b.deployer.v1.SnapshotResultH\x00R\bsnapshotB\b\n" +
+	"\x06detail\"%\n" +
+	"\n" +
+	"WakeResult\x12\x17\n" +
+	"\awake_ms\x18\x01 \x01(\rR\x06wakeMs\"G\n" +
+	"\x0eSnapshotResult\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x01 \x01(\x04R\tsizeBytes\x12\x16\n" +
+	"\x06digest\x18\x02 \x01(\tR\x06digest\")\n" +
 	"\n" +
 	"ExecResult\x12\x1b\n" +
 	"\texit_code\x18\x01 \x01(\x05R\bexitCode\"l\n" +
@@ -3541,7 +3910,7 @@ func file_deployer_proto_rawDescGZIP() []byte {
 }
 
 var file_deployer_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_deployer_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
+var file_deployer_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_deployer_proto_goTypes = []any{
 	(ErrorCode)(0),            // 0: deployer.v1.ErrorCode
 	(LogChunk_Stream)(0),      // 1: deployer.v1.LogChunk.Stream
@@ -3557,97 +3926,107 @@ var file_deployer_proto_goTypes = []any{
 	(*VolumeMount)(nil),       // 11: deployer.v1.VolumeMount
 	(*RemoveVolume)(nil),      // 12: deployer.v1.RemoveVolume
 	(*StopContainer)(nil),     // 13: deployer.v1.StopContainer
-	(*ContainerStatus)(nil),   // 14: deployer.v1.ContainerStatus
-	(*StreamLogs)(nil),        // 15: deployer.v1.StreamLogs
-	(*S3Target)(nil),          // 16: deployer.v1.S3Target
-	(*DeployStaticSite)(nil),  // 17: deployer.v1.DeployStaticSite
-	(*ExecStart)(nil),         // 18: deployer.v1.ExecStart
-	(*ExecInput)(nil),         // 19: deployer.v1.ExecInput
-	(*ExecResize)(nil),        // 20: deployer.v1.ExecResize
-	(*Cancel)(nil),            // 21: deployer.v1.Cancel
-	(*Ack)(nil),               // 22: deployer.v1.Ack
-	(*AgentMessage)(nil),      // 23: deployer.v1.AgentMessage
-	(*ManagedApp)(nil),        // 24: deployer.v1.ManagedApp
-	(*HostInfo)(nil),          // 25: deployer.v1.HostInfo
-	(*Hello)(nil),             // 26: deployer.v1.Hello
-	(*Heartbeat)(nil),         // 27: deployer.v1.Heartbeat
-	(*CommandAccepted)(nil),   // 28: deployer.v1.CommandAccepted
-	(*Progress)(nil),          // 29: deployer.v1.Progress
-	(*DeployResult)(nil),      // 30: deployer.v1.DeployResult
-	(*StatusResult)(nil),      // 31: deployer.v1.StatusResult
-	(*StaticSiteResult)(nil),  // 32: deployer.v1.StaticSiteResult
-	(*CommandResult)(nil),     // 33: deployer.v1.CommandResult
-	(*ExecResult)(nil),        // 34: deployer.v1.ExecResult
-	(*CommandError)(nil),      // 35: deployer.v1.CommandError
-	(*LogChunk)(nil),          // 36: deployer.v1.LogChunk
-	(*HostMetrics)(nil),       // 37: deployer.v1.HostMetrics
-	(*ContainerMetrics)(nil),  // 38: deployer.v1.ContainerMetrics
-	(*VolumeUsage)(nil),       // 39: deployer.v1.VolumeUsage
-	(*Metrics)(nil),           // 40: deployer.v1.Metrics
-	(*ContainerEvent)(nil),    // 41: deployer.v1.ContainerEvent
-	(*LogRecord)(nil),         // 42: deployer.v1.LogRecord
-	(*LogBatch)(nil),          // 43: deployer.v1.LogBatch
-	(*ExecOutput)(nil),        // 44: deployer.v1.ExecOutput
-	nil,                       // 45: deployer.v1.DeployContainer.EnvEntry
-	nil,                       // 46: deployer.v1.DeployContainer.LabelsEntry
-	nil,                       // 47: deployer.v1.HostInfo.LabelsEntry
+	(*SleepContainer)(nil),    // 14: deployer.v1.SleepContainer
+	(*WakeContainer)(nil),     // 15: deployer.v1.WakeContainer
+	(*SnapshotContainer)(nil), // 16: deployer.v1.SnapshotContainer
+	(*ContainerStatus)(nil),   // 17: deployer.v1.ContainerStatus
+	(*StreamLogs)(nil),        // 18: deployer.v1.StreamLogs
+	(*S3Target)(nil),          // 19: deployer.v1.S3Target
+	(*DeployStaticSite)(nil),  // 20: deployer.v1.DeployStaticSite
+	(*ExecStart)(nil),         // 21: deployer.v1.ExecStart
+	(*ExecInput)(nil),         // 22: deployer.v1.ExecInput
+	(*ExecResize)(nil),        // 23: deployer.v1.ExecResize
+	(*Cancel)(nil),            // 24: deployer.v1.Cancel
+	(*Ack)(nil),               // 25: deployer.v1.Ack
+	(*AgentMessage)(nil),      // 26: deployer.v1.AgentMessage
+	(*ManagedApp)(nil),        // 27: deployer.v1.ManagedApp
+	(*HostInfo)(nil),          // 28: deployer.v1.HostInfo
+	(*Hello)(nil),             // 29: deployer.v1.Hello
+	(*Heartbeat)(nil),         // 30: deployer.v1.Heartbeat
+	(*CommandAccepted)(nil),   // 31: deployer.v1.CommandAccepted
+	(*Progress)(nil),          // 32: deployer.v1.Progress
+	(*DeployResult)(nil),      // 33: deployer.v1.DeployResult
+	(*StatusResult)(nil),      // 34: deployer.v1.StatusResult
+	(*StaticSiteResult)(nil),  // 35: deployer.v1.StaticSiteResult
+	(*CommandResult)(nil),     // 36: deployer.v1.CommandResult
+	(*WakeResult)(nil),        // 37: deployer.v1.WakeResult
+	(*SnapshotResult)(nil),    // 38: deployer.v1.SnapshotResult
+	(*ExecResult)(nil),        // 39: deployer.v1.ExecResult
+	(*CommandError)(nil),      // 40: deployer.v1.CommandError
+	(*LogChunk)(nil),          // 41: deployer.v1.LogChunk
+	(*HostMetrics)(nil),       // 42: deployer.v1.HostMetrics
+	(*ContainerMetrics)(nil),  // 43: deployer.v1.ContainerMetrics
+	(*VolumeUsage)(nil),       // 44: deployer.v1.VolumeUsage
+	(*Metrics)(nil),           // 45: deployer.v1.Metrics
+	(*ContainerEvent)(nil),    // 46: deployer.v1.ContainerEvent
+	(*LogRecord)(nil),         // 47: deployer.v1.LogRecord
+	(*LogBatch)(nil),          // 48: deployer.v1.LogBatch
+	(*ExecOutput)(nil),        // 49: deployer.v1.ExecOutput
+	nil,                       // 50: deployer.v1.DeployContainer.EnvEntry
+	nil,                       // 51: deployer.v1.DeployContainer.LabelsEntry
+	nil,                       // 52: deployer.v1.HostInfo.LabelsEntry
 }
 var file_deployer_proto_depIdxs = []int32{
 	10, // 0: deployer.v1.ControlMessage.deploy_container:type_name -> deployer.v1.DeployContainer
 	13, // 1: deployer.v1.ControlMessage.stop_container:type_name -> deployer.v1.StopContainer
-	14, // 2: deployer.v1.ControlMessage.container_status:type_name -> deployer.v1.ContainerStatus
-	15, // 3: deployer.v1.ControlMessage.stream_logs:type_name -> deployer.v1.StreamLogs
-	17, // 4: deployer.v1.ControlMessage.deploy_static_site:type_name -> deployer.v1.DeployStaticSite
-	21, // 5: deployer.v1.ControlMessage.cancel:type_name -> deployer.v1.Cancel
-	22, // 6: deployer.v1.ControlMessage.ack:type_name -> deployer.v1.Ack
-	18, // 7: deployer.v1.ControlMessage.exec_start:type_name -> deployer.v1.ExecStart
-	19, // 8: deployer.v1.ControlMessage.exec_input:type_name -> deployer.v1.ExecInput
-	20, // 9: deployer.v1.ControlMessage.exec_resize:type_name -> deployer.v1.ExecResize
+	17, // 2: deployer.v1.ControlMessage.container_status:type_name -> deployer.v1.ContainerStatus
+	18, // 3: deployer.v1.ControlMessage.stream_logs:type_name -> deployer.v1.StreamLogs
+	20, // 4: deployer.v1.ControlMessage.deploy_static_site:type_name -> deployer.v1.DeployStaticSite
+	24, // 5: deployer.v1.ControlMessage.cancel:type_name -> deployer.v1.Cancel
+	25, // 6: deployer.v1.ControlMessage.ack:type_name -> deployer.v1.Ack
+	21, // 7: deployer.v1.ControlMessage.exec_start:type_name -> deployer.v1.ExecStart
+	22, // 8: deployer.v1.ControlMessage.exec_input:type_name -> deployer.v1.ExecInput
+	23, // 9: deployer.v1.ControlMessage.exec_resize:type_name -> deployer.v1.ExecResize
 	12, // 10: deployer.v1.ControlMessage.remove_volume:type_name -> deployer.v1.RemoveVolume
-	6,  // 11: deployer.v1.HealthCheck.http:type_name -> deployer.v1.HttpCheck
-	7,  // 12: deployer.v1.HealthCheck.tcp:type_name -> deployer.v1.TcpCheck
-	8,  // 13: deployer.v1.HealthCheck.docker:type_name -> deployer.v1.DockerHealthCheck
-	45, // 14: deployer.v1.DeployContainer.env:type_name -> deployer.v1.DeployContainer.EnvEntry
-	4,  // 15: deployer.v1.DeployContainer.ports:type_name -> deployer.v1.PortMapping
-	9,  // 16: deployer.v1.DeployContainer.health:type_name -> deployer.v1.HealthCheck
-	5,  // 17: deployer.v1.DeployContainer.resources:type_name -> deployer.v1.Resources
-	46, // 18: deployer.v1.DeployContainer.labels:type_name -> deployer.v1.DeployContainer.LabelsEntry
-	11, // 19: deployer.v1.DeployContainer.volumes:type_name -> deployer.v1.VolumeMount
-	16, // 20: deployer.v1.DeployStaticSite.target:type_name -> deployer.v1.S3Target
-	26, // 21: deployer.v1.AgentMessage.hello:type_name -> deployer.v1.Hello
-	27, // 22: deployer.v1.AgentMessage.heartbeat:type_name -> deployer.v1.Heartbeat
-	28, // 23: deployer.v1.AgentMessage.accepted:type_name -> deployer.v1.CommandAccepted
-	29, // 24: deployer.v1.AgentMessage.progress:type_name -> deployer.v1.Progress
-	33, // 25: deployer.v1.AgentMessage.result:type_name -> deployer.v1.CommandResult
-	35, // 26: deployer.v1.AgentMessage.error:type_name -> deployer.v1.CommandError
-	36, // 27: deployer.v1.AgentMessage.log_chunk:type_name -> deployer.v1.LogChunk
-	40, // 28: deployer.v1.AgentMessage.metrics:type_name -> deployer.v1.Metrics
-	41, // 29: deployer.v1.AgentMessage.container_event:type_name -> deployer.v1.ContainerEvent
-	43, // 30: deployer.v1.AgentMessage.log_batch:type_name -> deployer.v1.LogBatch
-	44, // 31: deployer.v1.AgentMessage.exec_output:type_name -> deployer.v1.ExecOutput
-	47, // 32: deployer.v1.HostInfo.labels:type_name -> deployer.v1.HostInfo.LabelsEntry
-	24, // 33: deployer.v1.Hello.apps:type_name -> deployer.v1.ManagedApp
-	25, // 34: deployer.v1.Hello.host:type_name -> deployer.v1.HostInfo
-	30, // 35: deployer.v1.CommandResult.deploy:type_name -> deployer.v1.DeployResult
-	31, // 36: deployer.v1.CommandResult.status:type_name -> deployer.v1.StatusResult
-	32, // 37: deployer.v1.CommandResult.static_site:type_name -> deployer.v1.StaticSiteResult
-	34, // 38: deployer.v1.CommandResult.exec:type_name -> deployer.v1.ExecResult
-	0,  // 39: deployer.v1.CommandError.code:type_name -> deployer.v1.ErrorCode
-	1,  // 40: deployer.v1.LogChunk.stream:type_name -> deployer.v1.LogChunk.Stream
-	39, // 41: deployer.v1.ContainerMetrics.volumes:type_name -> deployer.v1.VolumeUsage
-	37, // 42: deployer.v1.Metrics.host:type_name -> deployer.v1.HostMetrics
-	38, // 43: deployer.v1.Metrics.containers:type_name -> deployer.v1.ContainerMetrics
-	2,  // 44: deployer.v1.ContainerEvent.kind:type_name -> deployer.v1.ContainerEvent.Kind
-	1,  // 45: deployer.v1.LogRecord.stream:type_name -> deployer.v1.LogChunk.Stream
-	42, // 46: deployer.v1.LogBatch.records:type_name -> deployer.v1.LogRecord
-	1,  // 47: deployer.v1.ExecOutput.stream:type_name -> deployer.v1.LogChunk.Stream
-	23, // 48: deployer.v1.ControlPlane.Session:input_type -> deployer.v1.AgentMessage
-	3,  // 49: deployer.v1.ControlPlane.Session:output_type -> deployer.v1.ControlMessage
-	49, // [49:50] is the sub-list for method output_type
-	48, // [48:49] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	14, // 11: deployer.v1.ControlMessage.sleep_container:type_name -> deployer.v1.SleepContainer
+	15, // 12: deployer.v1.ControlMessage.wake_container:type_name -> deployer.v1.WakeContainer
+	16, // 13: deployer.v1.ControlMessage.snapshot_container:type_name -> deployer.v1.SnapshotContainer
+	6,  // 14: deployer.v1.HealthCheck.http:type_name -> deployer.v1.HttpCheck
+	7,  // 15: deployer.v1.HealthCheck.tcp:type_name -> deployer.v1.TcpCheck
+	8,  // 16: deployer.v1.HealthCheck.docker:type_name -> deployer.v1.DockerHealthCheck
+	50, // 17: deployer.v1.DeployContainer.env:type_name -> deployer.v1.DeployContainer.EnvEntry
+	4,  // 18: deployer.v1.DeployContainer.ports:type_name -> deployer.v1.PortMapping
+	9,  // 19: deployer.v1.DeployContainer.health:type_name -> deployer.v1.HealthCheck
+	5,  // 20: deployer.v1.DeployContainer.resources:type_name -> deployer.v1.Resources
+	51, // 21: deployer.v1.DeployContainer.labels:type_name -> deployer.v1.DeployContainer.LabelsEntry
+	11, // 22: deployer.v1.DeployContainer.volumes:type_name -> deployer.v1.VolumeMount
+	19, // 23: deployer.v1.DeployStaticSite.target:type_name -> deployer.v1.S3Target
+	29, // 24: deployer.v1.AgentMessage.hello:type_name -> deployer.v1.Hello
+	30, // 25: deployer.v1.AgentMessage.heartbeat:type_name -> deployer.v1.Heartbeat
+	31, // 26: deployer.v1.AgentMessage.accepted:type_name -> deployer.v1.CommandAccepted
+	32, // 27: deployer.v1.AgentMessage.progress:type_name -> deployer.v1.Progress
+	36, // 28: deployer.v1.AgentMessage.result:type_name -> deployer.v1.CommandResult
+	40, // 29: deployer.v1.AgentMessage.error:type_name -> deployer.v1.CommandError
+	41, // 30: deployer.v1.AgentMessage.log_chunk:type_name -> deployer.v1.LogChunk
+	45, // 31: deployer.v1.AgentMessage.metrics:type_name -> deployer.v1.Metrics
+	46, // 32: deployer.v1.AgentMessage.container_event:type_name -> deployer.v1.ContainerEvent
+	48, // 33: deployer.v1.AgentMessage.log_batch:type_name -> deployer.v1.LogBatch
+	49, // 34: deployer.v1.AgentMessage.exec_output:type_name -> deployer.v1.ExecOutput
+	52, // 35: deployer.v1.HostInfo.labels:type_name -> deployer.v1.HostInfo.LabelsEntry
+	27, // 36: deployer.v1.Hello.apps:type_name -> deployer.v1.ManagedApp
+	28, // 37: deployer.v1.Hello.host:type_name -> deployer.v1.HostInfo
+	33, // 38: deployer.v1.CommandResult.deploy:type_name -> deployer.v1.DeployResult
+	34, // 39: deployer.v1.CommandResult.status:type_name -> deployer.v1.StatusResult
+	35, // 40: deployer.v1.CommandResult.static_site:type_name -> deployer.v1.StaticSiteResult
+	39, // 41: deployer.v1.CommandResult.exec:type_name -> deployer.v1.ExecResult
+	37, // 42: deployer.v1.CommandResult.wake:type_name -> deployer.v1.WakeResult
+	38, // 43: deployer.v1.CommandResult.snapshot:type_name -> deployer.v1.SnapshotResult
+	0,  // 44: deployer.v1.CommandError.code:type_name -> deployer.v1.ErrorCode
+	1,  // 45: deployer.v1.LogChunk.stream:type_name -> deployer.v1.LogChunk.Stream
+	44, // 46: deployer.v1.ContainerMetrics.volumes:type_name -> deployer.v1.VolumeUsage
+	42, // 47: deployer.v1.Metrics.host:type_name -> deployer.v1.HostMetrics
+	43, // 48: deployer.v1.Metrics.containers:type_name -> deployer.v1.ContainerMetrics
+	2,  // 49: deployer.v1.ContainerEvent.kind:type_name -> deployer.v1.ContainerEvent.Kind
+	1,  // 50: deployer.v1.LogRecord.stream:type_name -> deployer.v1.LogChunk.Stream
+	47, // 51: deployer.v1.LogBatch.records:type_name -> deployer.v1.LogRecord
+	1,  // 52: deployer.v1.ExecOutput.stream:type_name -> deployer.v1.LogChunk.Stream
+	26, // 53: deployer.v1.ControlPlane.Session:input_type -> deployer.v1.AgentMessage
+	3,  // 54: deployer.v1.ControlPlane.Session:output_type -> deployer.v1.ControlMessage
+	54, // [54:55] is the sub-list for method output_type
+	53, // [53:54] is the sub-list for method input_type
+	53, // [53:53] is the sub-list for extension type_name
+	53, // [53:53] is the sub-list for extension extendee
+	0,  // [0:53] is the sub-list for field type_name
 }
 
 func init() { file_deployer_proto_init() }
@@ -3667,13 +4046,16 @@ func file_deployer_proto_init() {
 		(*ControlMessage_ExecInput)(nil),
 		(*ControlMessage_ExecResize)(nil),
 		(*ControlMessage_RemoveVolume)(nil),
+		(*ControlMessage_SleepContainer)(nil),
+		(*ControlMessage_WakeContainer)(nil),
+		(*ControlMessage_SnapshotContainer)(nil),
 	}
 	file_deployer_proto_msgTypes[6].OneofWrappers = []any{
 		(*HealthCheck_Http)(nil),
 		(*HealthCheck_Tcp)(nil),
 		(*HealthCheck_Docker)(nil),
 	}
-	file_deployer_proto_msgTypes[20].OneofWrappers = []any{
+	file_deployer_proto_msgTypes[23].OneofWrappers = []any{
 		(*AgentMessage_Hello)(nil),
 		(*AgentMessage_Heartbeat)(nil),
 		(*AgentMessage_Accepted)(nil),
@@ -3686,11 +4068,13 @@ func file_deployer_proto_init() {
 		(*AgentMessage_LogBatch)(nil),
 		(*AgentMessage_ExecOutput)(nil),
 	}
-	file_deployer_proto_msgTypes[30].OneofWrappers = []any{
+	file_deployer_proto_msgTypes[33].OneofWrappers = []any{
 		(*CommandResult_Deploy)(nil),
 		(*CommandResult_Status)(nil),
 		(*CommandResult_StaticSite)(nil),
 		(*CommandResult_Exec)(nil),
+		(*CommandResult_Wake)(nil),
+		(*CommandResult_Snapshot)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -3698,7 +4082,7 @@ func file_deployer_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_deployer_proto_rawDesc), len(file_deployer_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   45,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

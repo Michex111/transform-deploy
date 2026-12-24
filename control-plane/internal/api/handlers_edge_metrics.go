@@ -48,47 +48,8 @@ func HashEdgeToken(token string) []byte { return hashHookToken(token) }
 // believed no further than the token: each service environment must exist, its organization is read from the
 // database, and the time is ours.
 func (s *Server) EdgeMetrics(w http.ResponseWriter, r *http.Request) {
-	if blocked, retry := s.Rates.authBlocked(r); blocked {
-		s.Rates.count(classAuthFail)
-		writeProblem(w, r, tooMany(retry))
+	if _, ok := s.authenticateEdge(w, r, ""); !ok {
 		return
-	}
-	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || got == "" {
-		s.Rates.authFailed(r)
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	edge, err := s.Store.GetEdgeByTokenHash(r.Context(), HashEdgeToken(got))
-	known := err == nil
-	if err != nil && !errors.Is(store.NotFound(err), store.ErrNotFound) {
-		s.Log.ErrorContext(r.Context(), "edge metrics: look up the router", "err", err)
-		http.Error(w, "unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	if !known {
-		legacy := s.Cfg.Edge.IngestLegacy && s.Cfg.Edge.IngestToken != "" &&
-			subtle.ConstantTimeCompare([]byte(got), []byte(s.Cfg.Edge.IngestToken)) == 1
-		if !legacy {
-			s.Rates.authFailed(r)
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		if s.Metrics != nil {
-			s.Metrics.edgeLegacy.Inc()
-		}
-		if s.legacyWarn() {
-			s.Log.WarnContext(r.Context(), "a router reports with the shared ingest token; give each router its own with `transform-cp edges add` and set CP_EDGE_INGEST_LEGACY=false")
-		}
-	} else {
-		if ok, retry := take(r.Context(), s.Rates.edgeIngest, edge.ID.String()); !ok {
-			s.Rates.count("edge_ingest")
-			writeProblem(w, r, tooMany(retry))
-			return
-		}
-		if err := s.Store.TouchEdge(r.Context(), edge.ID); err != nil {
-			s.Log.ErrorContext(r.Context(), "edge metrics: record the report", "err", err)
-		}
 	}
 	var batch metricstore.IngestBatch
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxIngestBody))
@@ -148,6 +109,72 @@ func (s *Server) EdgeMetrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.replyEdgesLive(w, r)
+}
+
+// edgeCaller is a router that proved who it is.
+type edgeCaller struct {
+	ID   uuid.UUID // zero for the legacy shared token
+	Name string    // the router's name ("" for the legacy shared token)
+}
+
+// authenticateEdge checks a router's credential on an internal edge route, and its rate on the route's own bucket
+// (stream names the bucket: "" for the metrics report, "requests" for the request log, ...). On failure it has answered
+// and ok is false.
+func (s *Server) authenticateEdge(w http.ResponseWriter, r *http.Request, stream string) (edgeCaller, bool) {
+	if blocked, retry := s.Rates.authBlocked(r); blocked {
+		s.Rates.count(classAuthFail)
+		writeProblem(w, r, tooMany(retry))
+		return edgeCaller{}, false
+	}
+	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || got == "" {
+		s.Rates.authFailed(r)
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return edgeCaller{}, false
+	}
+	edge, err := s.Store.GetEdgeByTokenHash(r.Context(), HashEdgeToken(got))
+	known := err == nil
+	if err != nil && !errors.Is(store.NotFound(err), store.ErrNotFound) {
+		s.Log.ErrorContext(r.Context(), "edge ingest: look up the router", "err", err)
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return edgeCaller{}, false
+	}
+	if !known {
+		legacy := s.Cfg.Edge.IngestLegacy && s.Cfg.Edge.IngestToken != "" &&
+			subtle.ConstantTimeCompare([]byte(got), []byte(s.Cfg.Edge.IngestToken)) == 1
+		if !legacy {
+			s.Rates.authFailed(r)
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return edgeCaller{}, false
+		}
+		if s.Metrics != nil {
+			s.Metrics.edgeLegacy.Inc()
+		}
+		if s.legacyWarn() {
+			s.Log.WarnContext(r.Context(), "a router reports with the shared ingest token; give each router its own with `transform-cp edges add` and set CP_EDGE_INGEST_LEGACY=false")
+		}
+		return edgeCaller{}, true
+	}
+	key := edge.ID.String()
+	if stream != "" {
+		key += ":" + stream
+	}
+	bucket, class := s.Rates.edgeIngest, "edge_ingest"
+	if stream == "wake" {
+		bucket, class = s.Rates.edgeWake, "edge_wake"
+	}
+	if ok, retry := take(r.Context(), bucket, key); !ok {
+		s.Rates.count(class)
+		writeProblem(w, r, tooMany(retry))
+		return edgeCaller{}, false
+	}
+	if stream == "wake" {
+		return edgeCaller{ID: edge.ID, Name: edge.Name}, true // a visitor is waiting; the router's reports say it is alive
+	}
+	if err := s.Store.TouchEdge(r.Context(), edge.ID); err != nil {
+		s.Log.ErrorContext(r.Context(), "edge ingest: record the report", "err", err)
+	}
+	return edgeCaller{ID: edge.ID, Name: edge.Name}, true
 }
 
 // legacyWarn is true at most once a minute, so that the warning about the shared token does not fill the log.

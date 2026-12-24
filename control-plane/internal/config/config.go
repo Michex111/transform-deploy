@@ -27,9 +27,17 @@ type Config struct {
 	MaxBodyBytes int64
 
 	// Identity (transform-identity) as the OIDC provider.
-	IssuerURL           string
-	Audiences           []string // accepted `aud` values for bearer tokens
-	OIDCClientID        string
+	IssuerURL    string
+	Audiences    []string // accepted `aud` values for bearer tokens
+	OIDCClientID string
+	// IdentityAPIURL is where identity's account API is reached (CP_IDENTITY_API_URL), for a private address
+	// that skips the public gateway and its per-address limit. Empty means the issuer.
+	IdentityAPIURL string
+	// IdentityApp is the name this dashboard is known by to identity (CP_IDENTITY_APP), so that the emails it
+	// sends link here. It must be a key of identity's APP_LINK_URLS.
+	IdentityApp string
+	// HostedLogin sends people to identity's own sign-in page instead of the dashboard's (CP_HOSTED_LOGIN).
+	HostedLogin         bool
 	OIDCClientSecret    string
 	IntrospectClientID  string
 	IntrospectSecret    string
@@ -53,12 +61,23 @@ type Config struct {
 	CSRFHeaderName      string
 	GitHub              GitHub
 	MirrorDir           string // blobless git mirrors live here
+	WebDir              string // the built dashboard (web/dist) to serve at /; empty serves none
 	Gateway             Gateway
 	Registry            Registry
 	Deploy              Deploy
 	Edge                Edge
 	Blob                Blob
 	Limits              Limits
+	Mail                Mail
+	RequestLog          RequestLog
+	Billing             Billing
+	Webhooks            Webhooks
+	// OTLPEndpoint is where apps are told to send traces (CP_OTLP_ENDPOINT); empty is this server's /otlp/v1/traces.
+	OTLPEndpoint string
+	// BlobStores is how organizations' blob stores are offered.
+	BlobStores BlobStores
+	// Sandboxes is how organizations' sandboxes are run.
+	Sandboxes Sandboxes
 	// InstanceTypes is the catalog of service sizes (CP_INSTANCE_TYPES, a JSON array; built-in if unset).
 	InstanceTypes        *compute.Catalog
 	LoginStateCookieName string
@@ -111,6 +130,9 @@ func Load(get Getenv) (*Config, error) {
 		DatabaseURL:         r.secret("CP_DATABASE_URL"),
 		IssuerURL:           strings.TrimRight(r.str("CP_IDENTITY_ISSUER", ""), "/"),
 		Audiences:           r.list("CP_IDENTITY_AUDIENCES", "transform-cp"),
+		IdentityAPIURL:      strings.TrimRight(r.str("CP_IDENTITY_API_URL", ""), "/"),
+		IdentityApp:         r.str("CP_IDENTITY_APP", "deploy"),
+		HostedLogin:         r.boolean("CP_HOSTED_LOGIN", false),
 		OIDCClientID:        r.str("CP_OIDC_CLIENT_ID", ""),
 		OIDCClientSecret:    r.secret("CP_OIDC_CLIENT_SECRET"),
 		IntrospectClientID:  r.str("CP_INTROSPECTION_CLIENT_ID", ""),
@@ -132,6 +154,7 @@ func Load(get Getenv) (*Config, error) {
 		AutoMigrate:         r.boolean("CP_AUTO_MIGRATE", r.str("CP_ENV", "development") == "development"),
 	}
 	c.MirrorDir = r.str("CP_MIRROR_DIR", "")
+	c.WebDir = r.str("CP_WEB_DIR", "")
 	c.GitHub = GitHub{
 		AppID:         int64(r.integer("CP_GITHUB_APP_ID", 0)),
 		AppSlug:       r.str("CP_GITHUB_APP_SLUG", ""),
@@ -162,6 +185,13 @@ func Load(get Getenv) (*Config, error) {
 	c.Deploy = r.loadDeploy()
 	c.Edge = r.loadEdge()
 	c.Limits = r.loadLimits()
+	c.Mail = r.loadMail()
+	c.RequestLog = r.loadRequestLog()
+	c.Billing = r.loadBilling()
+	c.Webhooks = r.loadWebhooks()
+	c.OTLPEndpoint = r.str("CP_OTLP_ENDPOINT", "")
+	c.BlobStores = r.loadBlobStores()
+	c.Sandboxes = r.loadSandboxes(c.Edge.Domain)
 	c.InstanceTypes = r.loadInstanceTypes()
 	pub := r.str("CP_PUBLIC_URL", "")
 	lvl := r.str("CP_LOG_LEVEL", "info")
@@ -232,6 +262,10 @@ func Load(get Getenv) (*Config, error) {
 	errs = append(errs, c.Registry.validate(c.AllowInsecureHTTP, false)...)
 	errs = append(errs, c.Blob.validate()...)
 	errs = append(errs, c.Deploy.validate()...)
+	errs = append(errs, c.Mail.validate()...)
+	errs = append(errs, c.RequestLog.validate()...)
+	errs = append(errs, c.Billing.validate()...)
+	errs = append(errs, c.Webhooks.validate()...)
 	errs = append(errs, c.Edge.validateDomain()...)
 	if c.MirrorDir == "" {
 		if c.Env == "production" && c.GitHub.Enabled() {

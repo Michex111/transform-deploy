@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"transform-deploy/control-plane/internal/store/db"
+	"transform-deploy/control-plane/internal/webhooks"
 )
 
 // Kind names what happened. Kinds are dotted, lower case: <subject>.<what happened>.
@@ -43,6 +44,8 @@ const (
 
 	ShellOpened Kind = "shell.opened"
 	ShellClosed Kind = "shell.closed"
+
+	AlertFired Kind = "alert.fired"
 )
 
 // kinds is the registry: every Kind and what it means, for the API's documentation and for
@@ -74,6 +77,8 @@ var kinds = map[Kind]string{
 
 	ShellOpened: "A person opened a shell in an instance (who and which instance; never what was typed)",
 	ShellClosed: "A shell ended (how long it was open and how it ended; never what was typed)",
+
+	AlertFired: "An observability alert rule started firing (the rule, the value over its window and the threshold are in the payload)",
 }
 
 // Kinds returns every registered kind, sorted.
@@ -159,6 +164,19 @@ func Record(ctx context.Context, w Writer, e Event) (int64, error) {
 	})
 	if err != nil {
 		return 0, err
+	}
+	// The kinds webhooks share with the timeline go to the outbox in the same transaction. A Writer that cannot (a test
+	// double) records the timeline alone.
+	if ow, ok := w.(webhooks.Writer); ok && webhooks.FromTimeline(string(e.Kind)) {
+		var pid uuid.UUID
+		if row.ProjectID.Valid {
+			pid = row.ProjectID.UUID
+		}
+		if err := webhooks.Emit(ctx, ow, webhooks.Event{
+			OrgID: e.OrgID, Kind: webhooks.Kind(e.Kind), ProjectID: pid, ServiceEnvID: e.ServiceEnvID, Payload: payload,
+		}); err != nil {
+			return 0, err
+		}
 	}
 	return row.ID, nil
 }

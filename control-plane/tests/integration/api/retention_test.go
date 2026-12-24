@@ -56,8 +56,8 @@ func newRetRig(t *testing.T) *retRig {
 	}
 	must(w.app.Store.Pool.QueryRow(r.ctx, `select id from orgs where slug = 'alpha'`).Scan(&r.alpha))
 	must(w.app.Store.Pool.QueryRow(r.ctx, `select id from orgs where slug = 'bravo'`).Scan(&r.bravo))
-	// alpha stays on the free plan (30 days), bravo is on starter (90 days).
-	_, err = w.app.Store.Pool.Exec(r.ctx, `update orgs set plan_id = 'starter' where id = $1`, r.bravo)
+	// alpha stays on Hobby (7 days), bravo is on Pro (team, 30 days).
+	_, err = w.app.Store.Pool.Exec(r.ctx, `update orgs set plan_id = 'team' where id = $1`, r.bravo)
 	must(err)
 	return r
 }
@@ -141,8 +141,8 @@ func matches(m *dto.Metric, want map[string]string) bool {
 
 func TestEachOrganizationKeepsItsTimelineForAsLongAsItsPlanSaysAndTheRestIsArchivedFirst(t *testing.T) {
 	r := newRetRig(t)
-	a10, a40, a100 := r.event(r.alpha, "a10", 10), r.event(r.alpha, "a40", 40), r.event(r.alpha, "a100", 100)
-	b40, b100 := r.event(r.bravo, "b40", 40), r.event(r.bravo, "b100", 100)
+	a10, a40, a100 := r.event(r.alpha, "a5", 5), r.event(r.alpha, "a10", 10), r.event(r.alpha, "a100", 100)
+	b40, b100 := r.event(r.bravo, "b20", 20), r.event(r.bravo, "b40", 40)
 
 	rep, err := r.run.Run(r.ctx)
 	if err != nil {
@@ -154,8 +154,8 @@ func TestEachOrganizationKeepsItsTimelineForAsLongAsItsPlanSaysAndTheRestIsArchi
 	for name, c := range map[string]struct {
 		id   int64
 		keep bool
-	}{"alpha 10 days (free keeps 30)": {a10, true}, "alpha 40 days": {a40, false}, "alpha 100 days": {a100, false},
-		"bravo 40 days (starter keeps 90)": {b40, true}, "bravo 100 days": {b100, false}} {
+	}{"alpha 5 days (hobby keeps 7)": {a10, true}, "alpha 10 days": {a40, false}, "alpha 100 days": {a100, false},
+		"bravo 20 days (team keeps 30)": {b40, true}, "bravo 40 days": {b100, false}} {
 		if r.exists("service_events", c.id) != c.keep {
 			t.Errorf("%s: kept=%v, want %v", name, !c.keep, c.keep)
 		}
@@ -165,10 +165,10 @@ func TestEachOrganizationKeepsItsTimelineForAsLongAsItsPlanSaysAndTheRestIsArchi
 	for _, row := range r.fetch(r.alpha.String(), "service_events") {
 		got[int64(row["id"].(float64))] = row["payload"].(map[string]any)["n"].(string)
 	}
-	if len(got) != 2 || got[a40] != "a40" || got[a100] != "a100" {
+	if len(got) != 2 || got[a40] != "a10" || got[a100] != "a100" {
 		t.Fatalf("alpha's archive: %v", got)
 	}
-	if rows := r.fetch(r.bravo.String(), "service_events"); len(rows) != 1 || rows[0]["payload"].(map[string]any)["n"] != "b100" || rows[0]["org_id"] != r.bravo.String() {
+	if rows := r.fetch(r.bravo.String(), "service_events"); len(rows) != 1 || rows[0]["payload"].(map[string]any)["n"] != "b40" || rows[0]["org_id"] != r.bravo.String() {
 		t.Fatalf("bravo's archive: %v", rows)
 	}
 	if rows := r.fetch(retention.Platform, "service_events"); len(rows) != 0 {
@@ -192,7 +192,7 @@ func TestEachOrganizationKeepsItsTimelineForAsLongAsItsPlanSaysAndTheRestIsArchi
 func TestAPlanThatSaysNothingKeepsEverything(t *testing.T) {
 	r := newRetRig(t)
 	for _, v := range []string{"0", "-1"} {
-		if _, err := r.w.app.Store.Pool.Exec(r.ctx, `update plans set limits = jsonb_set(limits, '{event_retention_days}', $1::jsonb) where id = 'free'`, v); err != nil {
+		if _, err := r.w.app.Store.Pool.Exec(r.ctx, `update plans set limits = jsonb_set(limits, '{event_retention_days}', $1::jsonb) where id = 'hobby'`, v); err != nil {
 			t.Fatal(err)
 		}
 		id := r.event(r.alpha, "ancient", 3000)
@@ -200,7 +200,7 @@ func TestAPlanThatSaysNothingKeepsEverything(t *testing.T) {
 			t.Fatalf("a plan with %s days lost history: %+v %v", v, rep, err)
 		}
 	}
-	if _, err := r.w.app.Store.Pool.Exec(r.ctx, `update plans set limits = limits - 'event_retention_days' where id = 'free'`); err != nil {
+	if _, err := r.w.app.Store.Pool.Exec(r.ctx, `update plans set limits = limits - 'event_retention_days' where id = 'hobby'`); err != nil {
 		t.Fatal(err)
 	}
 	if rep, err := r.run.Run(r.ctx); err != nil || rep.Deleted != 0 {

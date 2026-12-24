@@ -11,7 +11,7 @@ import (
 func TestABuildQuotaThatIsSpentRecordsWhyInsteadOfBuilding(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()
-	if _, err := w.app.Store.Pool.Exec(ctx, `update plans set limits = jsonb_set(limits, '{builds_per_day}', '1') where id = 'free'`); err != nil {
+	if _, err := w.app.Store.Pool.Exec(ctx, `update plans set limits = jsonb_set(limits, '{builds_per_day}', '1') where id = 'hobby'`); err != nil {
 		t.Fatal(err)
 	}
 	_, p := w.pushHead(zero)
@@ -19,7 +19,7 @@ func TestABuildQuotaThatIsSpentRecordsWhyInsteadOfBuilding(t *testing.T) {
 		t.Fatalf("%d builds were started on a plan of 1 a day", n)
 	}
 	refused := w.count(`select count(*) from decisions where push_id = $1 and outcome = 'error'
-		and reason like 'not built: the Free plan allows 1 builds in 24 hours and 1 have started; the starter plan allows more'`, p.ID)
+		and reason like 'not built: the Hobby plan allows 1 builds in 24 hours and 1 have started; the team plan allows more'`, p.ID)
 	if refused < 1 {
 		t.Fatalf("the refused services should say why: %v", w.outcomes(p))
 	}
@@ -44,7 +44,7 @@ func TestACustomDomainBeyondThePlansOrganizationLimitIsRefusedWithThePlanThatAll
 	w := newWorld(t, withEnv("CP_EDGE_DOMAIN", platformDomain))
 	h := w.addHost("host-1", capacity(8, 16384))
 	_, _ = w.deployAPI(h, http.NotFoundHandler())
-	if _, err := w.app.Store.Pool.Exec(context.Background(), `update plans set limits = jsonb_set(limits, '{max_domains}', '2') where id = 'free'`); err != nil {
+	if _, err := w.app.Store.Pool.Exec(context.Background(), `update plans set limits = jsonb_set(limits, '{max_domains}', '2') where id = 'hobby'`); err != nil {
 		t.Fatal(err)
 	}
 	se := w.serviceEnv("api")
@@ -55,7 +55,7 @@ func TestACustomDomainBeyondThePlansOrganizationLimitIsRefusedWithThePlanThatAll
 		}
 	}
 	r := w.owner.Do("POST", base, map[string]string{"hostname": "three.customer.example.org"})
-	if r.Status != 402 || r.Code() != "plan_required" || !strings.Contains(r.Body, `"feature":"domains"`) || !strings.Contains(r.Body, `"required_plan":"starter"`) {
+	if r.Status != 402 || r.Code() != "plan_required" || !strings.Contains(r.Body, `"feature":"domains"`) || !strings.Contains(r.Body, `"required_plan":"team"`) {
 		t.Fatalf("%d %s", r.Status, r.Body)
 	}
 	// Removing one makes room again: the limit counts what the organization has now.

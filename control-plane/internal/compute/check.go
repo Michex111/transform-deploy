@@ -66,7 +66,7 @@ func (c *Catalog) Check(ctx context.Context, plans entitlements.Checker, org uui
 			return &InvalidError{Msg: fmt.Sprintf("run.resources do not fit the %s instance type (%.2g cores, %d MiB); leave them out to use the type's own, or pick a larger type",
 				t.ID, t.CPU, t.Memory>>20)}
 		}
-		if err := plans.InstanceType(ctx, org, w.Type); err != nil {
+		if err := plans.InstanceType(ctx, org, t.ID); err != nil {
 			return err
 		}
 	}

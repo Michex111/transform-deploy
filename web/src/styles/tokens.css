@@ -1,6 +1,6 @@
 /*
  * Design tokens. Dark values are measured on a signed-in vercel.com dashboard (see ../../DESIGN.md);
- * light values are the published Geist light scale and are NOT yet verified against the live site.
+ * light values were read from the live site's CSS variables on 2026-12-20 (phase 29): gray 100 to 1000, alpha, blue-900, red-900.
  * Everything below is ours: no Vercel assets, only the same grayscale logic and spacing.
  */
 :root,
@@ -52,19 +52,19 @@
   --ds-gray-600: hsl(0 0% 66%);
   --ds-gray-700: hsl(0 0% 56%);
   --ds-gray-800: hsl(0 0% 49%);
-  --ds-gray-900: hsl(0 0% 40%);
+  --ds-gray-900: hsl(0 0% 30%);
   --ds-gray-1000: hsl(0 0% 9%);
   --ds-alpha-100: #0000000d;
   --ds-alpha-200: #00000014;
-  --ds-alpha-400: #0000001f;
+  --ds-alpha-400: #00000014;
   --ds-ring: rgb(0 0 0 / 0.08);
   --ds-divider: rgb(0 0 0 / 0.08);
   --ds-chart-grid: #ebebeb;
   --ds-chart-axis: #d4d4d4;
   --ds-chart-tick: #8f8f8f;
-  --ds-blue-900: hsl(212 100% 40%);
-  --ds-red-900: hsl(358 75% 45%);
+  --ds-blue-900: hsl(211 100% 42%);
+  --ds-red-900: hsl(358 66% 48%);
   --ds-log-time: #8f8f8f;
-  --ds-shadow-card: 0 0 0 1px var(--ds-ring), 0 1px 2px rgb(0 0 0 / 0.04);
+  --ds-shadow-card: 0 0 0 1px var(--ds-ring), 0 2px 2px rgb(0 0 0 / 0.04);
   --ds-shadow-popover: 0 0 0 1px var(--ds-ring), 0 8px 30px rgb(0 0 0 / 0.12);
 }

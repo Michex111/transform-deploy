@@ -10,6 +10,7 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -23,6 +24,63 @@ import (
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for AlertInputOp.
+const (
+	AlertInputOpGt AlertInputOp = "gt"
+	AlertInputOpLt AlertInputOp = "lt"
+)
+
+// Valid indicates whether the value is a known member of the AlertInputOp enum.
+func (e AlertInputOp) Valid() bool {
+	switch e {
+	case AlertInputOpGt:
+		return true
+	case AlertInputOpLt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertRuleOp.
+const (
+	AlertRuleOpGt AlertRuleOp = "gt"
+	AlertRuleOpLt AlertRuleOp = "lt"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleOp enum.
+func (e AlertRuleOp) Valid() bool {
+	switch e {
+	case AlertRuleOpGt:
+		return true
+	case AlertRuleOpLt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertRuleState.
+const (
+	AlertRuleStateDisabled AlertRuleState = "disabled"
+	AlertRuleStateFiring   AlertRuleState = "firing"
+	AlertRuleStateOk       AlertRuleState = "ok"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleState enum.
+func (e AlertRuleState) Valid() bool {
+	switch e {
+	case AlertRuleStateDisabled:
+		return true
+	case AlertRuleStateFiring:
+		return true
+	case AlertRuleStateOk:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for AuditEntryActorKind.
 const (
@@ -39,6 +97,246 @@ func (e AuditEntryActorKind) Valid() bool {
 	case AuditEntryActorKindSystem:
 		return true
 	case AuditEntryActorKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BillingInterval.
+const (
+	BillingIntervalMonth BillingInterval = "month"
+	BillingIntervalYear  BillingInterval = "year"
+)
+
+// Valid indicates whether the value is a known member of the BillingInterval enum.
+func (e BillingInterval) Valid() bool {
+	switch e {
+	case BillingIntervalMonth:
+		return true
+	case BillingIntervalYear:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlobAccessKeyStatus.
+const (
+	BlobAccessKeyStatusActive  BlobAccessKeyStatus = "active"
+	BlobAccessKeyStatusRevoked BlobAccessKeyStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the BlobAccessKeyStatus enum.
+func (e BlobAccessKeyStatus) Valid() bool {
+	switch e {
+	case BlobAccessKeyStatusActive:
+		return true
+	case BlobAccessKeyStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlobConnectionTokenKind.
+const (
+	BlobConnectionTokenKindReadOnly  BlobConnectionTokenKind = "read_only"
+	BlobConnectionTokenKindReadWrite BlobConnectionTokenKind = "read_write"
+)
+
+// Valid indicates whether the value is a known member of the BlobConnectionTokenKind enum.
+func (e BlobConnectionTokenKind) Valid() bool {
+	switch e {
+	case BlobConnectionTokenKindReadOnly:
+		return true
+	case BlobConnectionTokenKindReadWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlobConnectionInputTokenKind.
+const (
+	BlobConnectionInputTokenKindReadOnly  BlobConnectionInputTokenKind = "read_only"
+	BlobConnectionInputTokenKindReadWrite BlobConnectionInputTokenKind = "read_write"
+)
+
+// Valid indicates whether the value is a known member of the BlobConnectionInputTokenKind enum.
+func (e BlobConnectionInputTokenKind) Valid() bool {
+	switch e {
+	case BlobConnectionInputTokenKindReadOnly:
+		return true
+	case BlobConnectionInputTokenKindReadWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlobEnvLocalInputTokenKind.
+const (
+	BlobEnvLocalInputTokenKindReadOnly  BlobEnvLocalInputTokenKind = "read_only"
+	BlobEnvLocalInputTokenKindReadWrite BlobEnvLocalInputTokenKind = "read_write"
+)
+
+// Valid indicates whether the value is a known member of the BlobEnvLocalInputTokenKind enum.
+func (e BlobEnvLocalInputTokenKind) Valid() bool {
+	switch e {
+	case BlobEnvLocalInputTokenKindReadOnly:
+		return true
+	case BlobEnvLocalInputTokenKindReadWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlobStoreAccess.
+const (
+	BlobStoreAccessPrivate BlobStoreAccess = "private"
+	BlobStoreAccessPublic  BlobStoreAccess = "public"
+)
+
+// Valid indicates whether the value is a known member of the BlobStoreAccess enum.
+func (e BlobStoreAccess) Valid() bool {
+	switch e {
+	case BlobStoreAccessPrivate:
+		return true
+	case BlobStoreAccessPublic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlobStoreInputAccess.
+const (
+	BlobStoreInputAccessPrivate BlobStoreInputAccess = "private"
+	BlobStoreInputAccessPublic  BlobStoreInputAccess = "public"
+)
+
+// Valid indicates whether the value is a known member of the BlobStoreInputAccess enum.
+func (e BlobStoreInputAccess) Valid() bool {
+	switch e {
+	case BlobStoreInputAccessPrivate:
+		return true
+	case BlobStoreInputAccessPublic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlobStorePatchAccess.
+const (
+	BlobStorePatchAccessPrivate BlobStorePatchAccess = "private"
+	BlobStorePatchAccessPublic  BlobStorePatchAccess = "public"
+)
+
+// Valid indicates whether the value is a known member of the BlobStorePatchAccess enum.
+func (e BlobStorePatchAccess) Valid() bool {
+	switch e {
+	case BlobStorePatchAccessPrivate:
+		return true
+	case BlobStorePatchAccessPublic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlobTokenKind.
+const (
+	BlobTokenKindReadOnly  BlobTokenKind = "read_only"
+	BlobTokenKindReadWrite BlobTokenKind = "read_write"
+)
+
+// Valid indicates whether the value is a known member of the BlobTokenKind enum.
+func (e BlobTokenKind) Valid() bool {
+	switch e {
+	case BlobTokenKindReadOnly:
+		return true
+	case BlobTokenKindReadWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlobTokenStatus.
+const (
+	BlobTokenStatusActive  BlobTokenStatus = "active"
+	BlobTokenStatusRevoked BlobTokenStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the BlobTokenStatus enum.
+func (e BlobTokenStatus) Valid() bool {
+	switch e {
+	case BlobTokenStatusActive:
+		return true
+	case BlobTokenStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlobTokenInputKind.
+const (
+	BlobTokenInputKindReadOnly  BlobTokenInputKind = "read_only"
+	BlobTokenInputKindReadWrite BlobTokenInputKind = "read_write"
+)
+
+// Valid indicates whether the value is a known member of the BlobTokenInputKind enum.
+func (e BlobTokenInputKind) Valid() bool {
+	switch e {
+	case BlobTokenInputKindReadOnly:
+		return true
+	case BlobTokenInputKindReadWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotSettingsAi.
+const (
+	BotSettingsAiAllow BotSettingsAi = "allow"
+	BotSettingsAiDeny  BotSettingsAi = "deny"
+	BotSettingsAiLog   BotSettingsAi = "log"
+)
+
+// Valid indicates whether the value is a known member of the BotSettingsAi enum.
+func (e BotSettingsAi) Valid() bool {
+	switch e {
+	case BotSettingsAiAllow:
+		return true
+	case BotSettingsAiDeny:
+		return true
+	case BotSettingsAiLog:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BotSettingsProtection.
+const (
+	BotSettingsProtectionChallenge BotSettingsProtection = "challenge"
+	BotSettingsProtectionLog       BotSettingsProtection = "log"
+	BotSettingsProtectionOff       BotSettingsProtection = "off"
+)
+
+// Valid indicates whether the value is a known member of the BotSettingsProtection enum.
+func (e BotSettingsProtection) Valid() bool {
+	switch e {
+	case BotSettingsProtectionChallenge:
+		return true
+	case BotSettingsProtectionLog:
+		return true
+	case BotSettingsProtectionOff:
 		return true
 	default:
 		return false
@@ -108,6 +406,24 @@ func (e BuildStatus) Valid() bool {
 	}
 }
 
+// Defines values for CheckoutInputInterval.
+const (
+	CheckoutInputIntervalMonth CheckoutInputInterval = "month"
+	CheckoutInputIntervalYear  CheckoutInputInterval = "year"
+)
+
+// Valid indicates whether the value is a known member of the CheckoutInputInterval enum.
+func (e CheckoutInputInterval) Valid() bool {
+	switch e {
+	case CheckoutInputIntervalMonth:
+		return true
+	case CheckoutInputIntervalYear:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectInfoType.
 const (
 	ConnectInfoTypeContainer ConnectInfoType = "container"
@@ -120,6 +436,30 @@ func (e ConnectInfoType) Valid() bool {
 	case ConnectInfoTypeContainer:
 		return true
 	case ConnectInfoTypeStatic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DaemonState.
+const (
+	DaemonStateBuilding DaemonState = "building"
+	DaemonStateDegraded DaemonState = "degraded"
+	DaemonStateRunning  DaemonState = "running"
+	DaemonStateStopped  DaemonState = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the DaemonState enum.
+func (e DaemonState) Valid() bool {
+	switch e {
+	case DaemonStateBuilding:
+		return true
+	case DaemonStateDegraded:
+		return true
+	case DaemonStateRunning:
+		return true
+	case DaemonStateStopped:
 		return true
 	default:
 		return false
@@ -206,16 +546,16 @@ func (e DeploymentTrigger) Valid() bool {
 
 // Defines values for DiskStateLimit.
 const (
-	Hard DiskStateLimit = "hard"
-	Soft DiskStateLimit = "soft"
+	DiskStateLimitHard DiskStateLimit = "hard"
+	DiskStateLimitSoft DiskStateLimit = "soft"
 )
 
 // Valid indicates whether the value is a known member of the DiskStateLimit enum.
 func (e DiskStateLimit) Valid() bool {
 	switch e {
-	case Hard:
+	case DiskStateLimitHard:
 		return true
-	case Soft:
+	case DiskStateLimitSoft:
 		return true
 	default:
 		return false
@@ -263,16 +603,16 @@ func (e DiskStateStatus) Valid() bool {
 
 // Defines values for DiskStateWarning.
 const (
-	Full       DiskStateWarning = "full"
-	NearlyFull DiskStateWarning = "nearly_full"
+	DiskStateWarningFull       DiskStateWarning = "full"
+	DiskStateWarningNearlyFull DiskStateWarning = "nearly_full"
 )
 
 // Valid indicates whether the value is a known member of the DiskStateWarning enum.
 func (e DiskStateWarning) Valid() bool {
 	switch e {
-	case Full:
+	case DiskStateWarningFull:
 		return true
-	case NearlyFull:
+	case DiskStateWarningNearlyFull:
 		return true
 	default:
 		return false
@@ -281,16 +621,91 @@ func (e DiskStateWarning) Valid() bool {
 
 // Defines values for DomainKind.
 const (
-	Custom   DomainKind = "custom"
-	Platform DomainKind = "platform"
+	DomainKindCustom   DomainKind = "custom"
+	DomainKindPlatform DomainKind = "platform"
 )
 
 // Valid indicates whether the value is a known member of the DomainKind enum.
 func (e DomainKind) Valid() bool {
 	switch e {
-	case Custom:
+	case DomainKindCustom:
 		return true
-	case Platform:
+	case DomainKindPlatform:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveRowLimit.
+const (
+	DriveRowLimitHard DriveRowLimit = "hard"
+	DriveRowLimitSoft DriveRowLimit = "soft"
+)
+
+// Valid indicates whether the value is a known member of the DriveRowLimit enum.
+func (e DriveRowLimit) Valid() bool {
+	switch e {
+	case DriveRowLimitHard:
+		return true
+	case DriveRowLimitSoft:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveRowOrigin.
+const (
+	DriveRowOriginOverride      DriveRowOrigin = "override"
+	DriveRowOriginTransformYaml DriveRowOrigin = "transform.yaml"
+)
+
+// Valid indicates whether the value is a known member of the DriveRowOrigin enum.
+func (e DriveRowOrigin) Valid() bool {
+	switch e {
+	case DriveRowOriginOverride:
+		return true
+	case DriveRowOriginTransformYaml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveRowStatus.
+const (
+	DriveRowStatusActive   DriveRowStatus = "active"
+	DriveRowStatusRemoved  DriveRowStatus = "removed"
+	DriveRowStatusRemoving DriveRowStatus = "removing"
+)
+
+// Valid indicates whether the value is a known member of the DriveRowStatus enum.
+func (e DriveRowStatus) Valid() bool {
+	switch e {
+	case DriveRowStatusActive:
+		return true
+	case DriveRowStatusRemoved:
+		return true
+	case DriveRowStatusRemoving:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveRowWarning.
+const (
+	DriveRowWarningFull       DriveRowWarning = "full"
+	DriveRowWarningNearlyFull DriveRowWarning = "nearly_full"
+)
+
+// Valid indicates whether the value is a known member of the DriveRowWarning enum.
+func (e DriveRowWarning) Valid() bool {
+	switch e {
+	case DriveRowWarningFull:
+		return true
+	case DriveRowWarningNearlyFull:
 		return true
 	default:
 		return false
@@ -320,79 +735,133 @@ func (e EventActorKind) Valid() bool {
 
 // Defines values for EventKind.
 const (
-	DeployCanceled      EventKind = "deploy.canceled"
-	DeployFailed        EventKind = "deploy.failed"
-	DeploySkipped       EventKind = "deploy.skipped"
-	DeployStarted       EventKind = "deploy.started"
-	DeploySucceeded     EventKind = "deploy.succeeded"
-	DiskFull            EventKind = "disk.full"
-	DiskHostUnavailable EventKind = "disk.host_unavailable"
-	DiskNearlyFull      EventKind = "disk.nearly_full"
-	DiskRemoved         EventKind = "disk.removed"
-	InstanceCrashed     EventKind = "instance.crashed"
-	InstanceOom         EventKind = "instance.oom"
-	InstanceRestarted   EventKind = "instance.restarted"
-	InstanceUnhealthy   EventKind = "instance.unhealthy"
-	OrgPlanChanged      EventKind = "org.plan_changed"
-	OrgResumed          EventKind = "org.resumed"
-	OrgSuspended        EventKind = "org.suspended"
-	ServiceDeleted      EventKind = "service.deleted"
-	ServiceRestored     EventKind = "service.restored"
-	ServiceResumed      EventKind = "service.resumed"
-	ServiceSuspended    EventKind = "service.suspended"
-	SettingsChanged     EventKind = "settings.changed"
-	ShellClosed         EventKind = "shell.closed"
-	ShellOpened         EventKind = "shell.opened"
+	EventKindAlertFired          EventKind = "alert.fired"
+	EventKindDeployCanceled      EventKind = "deploy.canceled"
+	EventKindDeployFailed        EventKind = "deploy.failed"
+	EventKindDeploySkipped       EventKind = "deploy.skipped"
+	EventKindDeployStarted       EventKind = "deploy.started"
+	EventKindDeploySucceeded     EventKind = "deploy.succeeded"
+	EventKindDiskFull            EventKind = "disk.full"
+	EventKindDiskHostUnavailable EventKind = "disk.host_unavailable"
+	EventKindDiskNearlyFull      EventKind = "disk.nearly_full"
+	EventKindDiskRemoved         EventKind = "disk.removed"
+	EventKindInstanceCrashed     EventKind = "instance.crashed"
+	EventKindInstanceOom         EventKind = "instance.oom"
+	EventKindInstanceRestarted   EventKind = "instance.restarted"
+	EventKindInstanceUnhealthy   EventKind = "instance.unhealthy"
+	EventKindOrgPlanChanged      EventKind = "org.plan_changed"
+	EventKindOrgResumed          EventKind = "org.resumed"
+	EventKindOrgSuspended        EventKind = "org.suspended"
+	EventKindServiceDeleted      EventKind = "service.deleted"
+	EventKindServiceRestored     EventKind = "service.restored"
+	EventKindServiceResumed      EventKind = "service.resumed"
+	EventKindServiceSuspended    EventKind = "service.suspended"
+	EventKindSettingsChanged     EventKind = "settings.changed"
+	EventKindShellClosed         EventKind = "shell.closed"
+	EventKindShellOpened         EventKind = "shell.opened"
 )
 
 // Valid indicates whether the value is a known member of the EventKind enum.
 func (e EventKind) Valid() bool {
 	switch e {
-	case DeployCanceled:
+	case EventKindAlertFired:
 		return true
-	case DeployFailed:
+	case EventKindDeployCanceled:
 		return true
-	case DeploySkipped:
+	case EventKindDeployFailed:
 		return true
-	case DeployStarted:
+	case EventKindDeploySkipped:
 		return true
-	case DeploySucceeded:
+	case EventKindDeployStarted:
 		return true
-	case DiskFull:
+	case EventKindDeploySucceeded:
 		return true
-	case DiskHostUnavailable:
+	case EventKindDiskFull:
 		return true
-	case DiskNearlyFull:
+	case EventKindDiskHostUnavailable:
 		return true
-	case DiskRemoved:
+	case EventKindDiskNearlyFull:
 		return true
-	case InstanceCrashed:
+	case EventKindDiskRemoved:
 		return true
-	case InstanceOom:
+	case EventKindInstanceCrashed:
 		return true
-	case InstanceRestarted:
+	case EventKindInstanceOom:
 		return true
-	case InstanceUnhealthy:
+	case EventKindInstanceRestarted:
 		return true
-	case OrgPlanChanged:
+	case EventKindInstanceUnhealthy:
 		return true
-	case OrgResumed:
+	case EventKindOrgPlanChanged:
 		return true
-	case OrgSuspended:
+	case EventKindOrgResumed:
 		return true
-	case ServiceDeleted:
+	case EventKindOrgSuspended:
 		return true
-	case ServiceRestored:
+	case EventKindServiceDeleted:
 		return true
-	case ServiceResumed:
+	case EventKindServiceRestored:
 		return true
-	case ServiceSuspended:
+	case EventKindServiceResumed:
 		return true
-	case SettingsChanged:
+	case EventKindServiceSuspended:
 		return true
-	case ShellClosed:
+	case EventKindSettingsChanged:
 		return true
-	case ShellOpened:
+	case EventKindShellClosed:
+		return true
+	case EventKindShellOpened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FwAuditEntryKind.
+const (
+	FwAuditEntryKindAttackMode FwAuditEntryKind = "attack_mode"
+	FwAuditEntryKindBots       FwAuditEntryKind = "bots"
+	FwAuditEntryKindBypass     FwAuditEntryKind = "bypass"
+	FwAuditEntryKindIpBlock    FwAuditEntryKind = "ip_block"
+	FwAuditEntryKindPublish    FwAuditEntryKind = "publish"
+	FwAuditEntryKindRule       FwAuditEntryKind = "rule"
+)
+
+// Valid indicates whether the value is a known member of the FwAuditEntryKind enum.
+func (e FwAuditEntryKind) Valid() bool {
+	switch e {
+	case FwAuditEntryKindAttackMode:
+		return true
+	case FwAuditEntryKindBots:
+		return true
+	case FwAuditEntryKindBypass:
+		return true
+	case FwAuditEntryKindIpBlock:
+		return true
+	case FwAuditEntryKindPublish:
+		return true
+	case FwAuditEntryKindRule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FwConfigKnownBadBots.
+const (
+	FwConfigKnownBadBotsDeny FwConfigKnownBadBots = "deny"
+	FwConfigKnownBadBotsLog  FwConfigKnownBadBots = "log"
+	FwConfigKnownBadBotsOff  FwConfigKnownBadBots = "off"
+)
+
+// Valid indicates whether the value is a known member of the FwConfigKnownBadBots enum.
+func (e FwConfigKnownBadBots) Valid() bool {
+	switch e {
+	case FwConfigKnownBadBotsDeny:
+		return true
+	case FwConfigKnownBadBotsLog:
+		return true
+	case FwConfigKnownBadBotsOff:
 		return true
 	default:
 		return false
@@ -437,22 +906,22 @@ func (e GitHubInstallationState) Valid() bool {
 
 // Defines values for HostOverrides.
 const (
-	Cpus      HostOverrides = "cpus"
-	Labels    HostOverrides = "labels"
-	MemTotal  HostOverrides = "mem_total"
-	PrivateIp HostOverrides = "private_ip"
+	HostOverridesCpus      HostOverrides = "cpus"
+	HostOverridesLabels    HostOverrides = "labels"
+	HostOverridesMemTotal  HostOverrides = "mem_total"
+	HostOverridesPrivateIp HostOverrides = "private_ip"
 )
 
 // Valid indicates whether the value is a known member of the HostOverrides enum.
 func (e HostOverrides) Valid() bool {
 	switch e {
-	case Cpus:
+	case HostOverridesCpus:
 		return true
-	case Labels:
+	case HostOverridesLabels:
 		return true
-	case MemTotal:
+	case HostOverridesMemTotal:
 		return true
-	case PrivateIp:
+	case HostOverridesPrivateIp:
 		return true
 	default:
 		return false
@@ -483,6 +952,195 @@ func (e HostStatus) Valid() bool {
 	}
 }
 
+// Defines values for IdentityProvider.
+const (
+	IdentityProviderEmail  IdentityProvider = "email"
+	IdentityProviderGithub IdentityProvider = "github"
+	IdentityProviderGoogle IdentityProvider = "google"
+)
+
+// Valid indicates whether the value is a known member of the IdentityProvider enum.
+func (e IdentityProvider) Valid() bool {
+	switch e {
+	case IdentityProviderEmail:
+		return true
+	case IdentityProviderGithub:
+		return true
+	case IdentityProviderGoogle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdentityListAvailable.
+const (
+	IdentityListAvailableEmail  IdentityListAvailable = "email"
+	IdentityListAvailableGithub IdentityListAvailable = "github"
+	IdentityListAvailableGoogle IdentityListAvailable = "google"
+)
+
+// Valid indicates whether the value is a known member of the IdentityListAvailable enum.
+func (e IdentityListAvailable) Valid() bool {
+	switch e {
+	case IdentityListAvailableEmail:
+		return true
+	case IdentityListAvailableGithub:
+		return true
+	case IdentityListAvailableGoogle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InsightsDevice.
+const (
+	InsightsDeviceDesktop InsightsDevice = "desktop"
+	InsightsDeviceMobile  InsightsDevice = "mobile"
+)
+
+// Valid indicates whether the value is a known member of the InsightsDevice enum.
+func (e InsightsDevice) Valid() bool {
+	switch e {
+	case InsightsDeviceDesktop:
+		return true
+	case InsightsDeviceMobile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InsightsMetricName.
+const (
+	InsightsMetricNameCls  InsightsMetricName = "cls"
+	InsightsMetricNameFcp  InsightsMetricName = "fcp"
+	InsightsMetricNameInp  InsightsMetricName = "inp"
+	InsightsMetricNameLcp  InsightsMetricName = "lcp"
+	InsightsMetricNameRes  InsightsMetricName = "res"
+	InsightsMetricNameTtfb InsightsMetricName = "ttfb"
+)
+
+// Valid indicates whether the value is a known member of the InsightsMetricName enum.
+func (e InsightsMetricName) Valid() bool {
+	switch e {
+	case InsightsMetricNameCls:
+		return true
+	case InsightsMetricNameFcp:
+		return true
+	case InsightsMetricNameInp:
+		return true
+	case InsightsMetricNameLcp:
+		return true
+	case InsightsMetricNameRes:
+		return true
+	case InsightsMetricNameTtfb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InsightsPct.
+const (
+	InsightsPctN75 InsightsPct = 75
+	InsightsPctN90 InsightsPct = 90
+	InsightsPctN95 InsightsPct = 95
+	InsightsPctN99 InsightsPct = 99
+)
+
+// Valid indicates whether the value is a known member of the InsightsPct enum.
+func (e InsightsPct) Valid() bool {
+	switch e {
+	case InsightsPctN75:
+		return true
+	case InsightsPctN90:
+		return true
+	case InsightsPctN95:
+		return true
+	case InsightsPctN99:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InsightsMetricId.
+const (
+	InsightsMetricIdCls  InsightsMetricId = "cls"
+	InsightsMetricIdFcp  InsightsMetricId = "fcp"
+	InsightsMetricIdInp  InsightsMetricId = "inp"
+	InsightsMetricIdLcp  InsightsMetricId = "lcp"
+	InsightsMetricIdRes  InsightsMetricId = "res"
+	InsightsMetricIdTtfb InsightsMetricId = "ttfb"
+)
+
+// Valid indicates whether the value is a known member of the InsightsMetricId enum.
+func (e InsightsMetricId) Valid() bool {
+	switch e {
+	case InsightsMetricIdCls:
+		return true
+	case InsightsMetricIdFcp:
+		return true
+	case InsightsMetricIdInp:
+		return true
+	case InsightsMetricIdLcp:
+		return true
+	case InsightsMetricIdRes:
+		return true
+	case InsightsMetricIdTtfb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InviteRole.
+const (
+	InviteRoleAdmin     InviteRole = "admin"
+	InviteRoleDeveloper InviteRole = "developer"
+	InviteRoleOwner     InviteRole = "owner"
+	InviteRoleViewer    InviteRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the InviteRole enum.
+func (e InviteRole) Valid() bool {
+	switch e {
+	case InviteRoleAdmin:
+		return true
+	case InviteRoleDeveloper:
+		return true
+	case InviteRoleOwner:
+		return true
+	case InviteRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvoiceStatus.
+const (
+	InvoiceStatusOpen InvoiceStatus = "open"
+	InvoiceStatusPaid InvoiceStatus = "paid"
+	InvoiceStatusVoid InvoiceStatus = "void"
+)
+
+// Valid indicates whether the value is a known member of the InvoiceStatus enum.
+func (e InvoiceStatus) Valid() bool {
+	switch e {
+	case InvoiceStatusOpen:
+		return true
+	case InvoiceStatusPaid:
+		return true
+	case InvoiceStatusVoid:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MeAuthMethod.
 const (
 	MeAuthMethodApiKey  MeAuthMethod = "api_key"
@@ -506,52 +1164,97 @@ func (e MeAuthMethod) Valid() bool {
 
 // Defines values for MetricSeriesName.
 const (
-	Cpu         MetricSeriesName = "cpu"
-	LatencyP50  MetricSeriesName = "latency_p50"
-	LatencyP95  MetricSeriesName = "latency_p95"
-	LatencyP99  MetricSeriesName = "latency_p99"
-	Memory      MetricSeriesName = "memory"
-	MemoryLimit MetricSeriesName = "memory_limit"
-	NetworkRx   MetricSeriesName = "network_rx"
-	NetworkTx   MetricSeriesName = "network_tx"
-	Requests    MetricSeriesName = "requests"
-	Restarts    MetricSeriesName = "restarts"
-	Status2xx   MetricSeriesName = "status_2xx"
-	Status3xx   MetricSeriesName = "status_3xx"
-	Status4xx   MetricSeriesName = "status_4xx"
-	Status5xx   MetricSeriesName = "status_5xx"
+	MetricSeriesNameCpu         MetricSeriesName = "cpu"
+	MetricSeriesNameLatencyP50  MetricSeriesName = "latency_p50"
+	MetricSeriesNameLatencyP95  MetricSeriesName = "latency_p95"
+	MetricSeriesNameLatencyP99  MetricSeriesName = "latency_p99"
+	MetricSeriesNameMemory      MetricSeriesName = "memory"
+	MetricSeriesNameMemoryLimit MetricSeriesName = "memory_limit"
+	MetricSeriesNameNetworkRx   MetricSeriesName = "network_rx"
+	MetricSeriesNameNetworkTx   MetricSeriesName = "network_tx"
+	MetricSeriesNameRequests    MetricSeriesName = "requests"
+	MetricSeriesNameRestarts    MetricSeriesName = "restarts"
+	MetricSeriesNameStatus2xx   MetricSeriesName = "status_2xx"
+	MetricSeriesNameStatus3xx   MetricSeriesName = "status_3xx"
+	MetricSeriesNameStatus4xx   MetricSeriesName = "status_4xx"
+	MetricSeriesNameStatus5xx   MetricSeriesName = "status_5xx"
+	MetricSeriesNameWakeP50     MetricSeriesName = "wake_p50"
+	MetricSeriesNameWakeP95     MetricSeriesName = "wake_p95"
+	MetricSeriesNameWakes       MetricSeriesName = "wakes"
 )
 
 // Valid indicates whether the value is a known member of the MetricSeriesName enum.
 func (e MetricSeriesName) Valid() bool {
 	switch e {
-	case Cpu:
+	case MetricSeriesNameCpu:
 		return true
-	case LatencyP50:
+	case MetricSeriesNameLatencyP50:
 		return true
-	case LatencyP95:
+	case MetricSeriesNameLatencyP95:
 		return true
-	case LatencyP99:
+	case MetricSeriesNameLatencyP99:
 		return true
-	case Memory:
+	case MetricSeriesNameMemory:
 		return true
-	case MemoryLimit:
+	case MetricSeriesNameMemoryLimit:
 		return true
-	case NetworkRx:
+	case MetricSeriesNameNetworkRx:
 		return true
-	case NetworkTx:
+	case MetricSeriesNameNetworkTx:
 		return true
-	case Requests:
+	case MetricSeriesNameRequests:
 		return true
-	case Restarts:
+	case MetricSeriesNameRestarts:
 		return true
-	case Status2xx:
+	case MetricSeriesNameStatus2xx:
 		return true
-	case Status3xx:
+	case MetricSeriesNameStatus3xx:
 		return true
-	case Status4xx:
+	case MetricSeriesNameStatus4xx:
 		return true
-	case Status5xx:
+	case MetricSeriesNameStatus5xx:
+		return true
+	case MetricSeriesNameWakeP50:
+		return true
+	case MetricSeriesNameWakeP95:
+		return true
+	case MetricSeriesNameWakes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PersistentActionAction.
+const (
+	PersistentActionActionChallenge PersistentActionAction = "challenge"
+	PersistentActionActionDeny      PersistentActionAction = "deny"
+)
+
+// Valid indicates whether the value is a known member of the PersistentActionAction enum.
+func (e PersistentActionAction) Valid() bool {
+	switch e {
+	case PersistentActionActionChallenge:
+		return true
+	case PersistentActionActionDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PersistentActionType.
+const (
+	PersistentActionTypeRateLimit PersistentActionType = "rate_limit"
+	PersistentActionTypeRule      PersistentActionType = "rule"
+)
+
+// Valid indicates whether the value is a known member of the PersistentActionType enum.
+func (e PersistentActionType) Valid() bool {
+	switch e {
+	case PersistentActionTypeRateLimit:
+		return true
+	case PersistentActionTypeRule:
 		return true
 	default:
 		return false
@@ -560,13 +1263,181 @@ func (e MetricSeriesName) Valid() bool {
 
 // Defines values for ProjectProvider.
 const (
-	Github ProjectProvider = "github"
+	ProjectProviderGithub ProjectProvider = "github"
 )
 
 // Valid indicates whether the value is a known member of the ProjectProvider enum.
 func (e ProjectProvider) Valid() bool {
 	switch e {
-	case Github:
+	case ProjectProviderGithub:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectProtectionMode.
+const (
+	ProjectProtectionModeInherit  ProjectProtectionMode = "inherit"
+	ProjectProtectionModeMembers  ProjectProtectionMode = "members"
+	ProjectProtectionModeOff      ProjectProtectionMode = "off"
+	ProjectProtectionModePassword ProjectProtectionMode = "password"
+)
+
+// Valid indicates whether the value is a known member of the ProjectProtectionMode enum.
+func (e ProjectProtectionMode) Valid() bool {
+	switch e {
+	case ProjectProtectionModeInherit:
+		return true
+	case ProjectProtectionModeMembers:
+		return true
+	case ProjectProtectionModeOff:
+		return true
+	case ProjectProtectionModePassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectProtectionInputMode.
+const (
+	ProjectProtectionInputModeInherit  ProjectProtectionInputMode = "inherit"
+	ProjectProtectionInputModeMembers  ProjectProtectionInputMode = "members"
+	ProjectProtectionInputModeOff      ProjectProtectionInputMode = "off"
+	ProjectProtectionInputModePassword ProjectProtectionInputMode = "password"
+)
+
+// Valid indicates whether the value is a known member of the ProjectProtectionInputMode enum.
+func (e ProjectProtectionInputMode) Valid() bool {
+	switch e {
+	case ProjectProtectionInputModeInherit:
+		return true
+	case ProjectProtectionInputModeMembers:
+		return true
+	case ProjectProtectionInputModeOff:
+		return true
+	case ProjectProtectionInputModePassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProtectionMode.
+const (
+	ProtectionModeMembers  ProtectionMode = "members"
+	ProtectionModeOff      ProtectionMode = "off"
+	ProtectionModePassword ProtectionMode = "password"
+)
+
+// Valid indicates whether the value is a known member of the ProtectionMode enum.
+func (e ProtectionMode) Valid() bool {
+	switch e {
+	case ProtectionModeMembers:
+		return true
+	case ProtectionModeOff:
+		return true
+	case ProtectionModePassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProtectionInputMode.
+const (
+	ProtectionInputModeMembers  ProtectionInputMode = "members"
+	ProtectionInputModeOff      ProtectionInputMode = "off"
+	ProtectionInputModePassword ProtectionInputMode = "password"
+)
+
+// Valid indicates whether the value is a known member of the ProtectionInputMode enum.
+func (e ProtectionInputMode) Valid() bool {
+	switch e {
+	case ProtectionInputModeMembers:
+		return true
+	case ProtectionInputModeOff:
+		return true
+	case ProtectionInputModePassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurgeKind.
+const (
+	PurgeKindAll  PurgeKind = "all"
+	PurgeKindPath PurgeKind = "path"
+	PurgeKindTag  PurgeKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the PurgeKind enum.
+func (e PurgeKind) Valid() bool {
+	switch e {
+	case PurgeKindAll:
+		return true
+	case PurgeKindPath:
+		return true
+	case PurgeKindTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurgeLayer.
+const (
+	PurgeLayerEdge   PurgeLayer = "edge"
+	PurgeLayerOrigin PurgeLayer = "origin"
+)
+
+// Valid indicates whether the value is a known member of the PurgeLayer enum.
+func (e PurgeLayer) Valid() bool {
+	switch e {
+	case PurgeLayerEdge:
+		return true
+	case PurgeLayerOrigin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurgeInputKind.
+const (
+	PurgeInputKindAll  PurgeInputKind = "all"
+	PurgeInputKindPath PurgeInputKind = "path"
+	PurgeInputKindTag  PurgeInputKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the PurgeInputKind enum.
+func (e PurgeInputKind) Valid() bool {
+	switch e {
+	case PurgeInputKindAll:
+		return true
+	case PurgeInputKindPath:
+		return true
+	case PurgeInputKindTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurgeInputLayer.
+const (
+	PurgeInputLayerEdge   PurgeInputLayer = "edge"
+	PurgeInputLayerOrigin PurgeInputLayer = "origin"
+)
+
+// Valid indicates whether the value is a known member of the PurgeInputLayer enum.
+func (e PurgeInputLayer) Valid() bool {
+	switch e {
+	case PurgeInputLayerEdge:
+		return true
+	case PurgeInputLayerOrigin:
 		return true
 	default:
 		return false
@@ -621,24 +1492,165 @@ func (e PushStatus) Valid() bool {
 	}
 }
 
+// Defines values for RedirectStatus.
+const (
+	RedirectStatusN301 RedirectStatus = 301
+	RedirectStatusN302 RedirectStatus = 302
+	RedirectStatusN307 RedirectStatus = 307
+	RedirectStatusN308 RedirectStatus = 308
+)
+
+// Valid indicates whether the value is a known member of the RedirectStatus enum.
+func (e RedirectStatus) Valid() bool {
+	switch e {
+	case RedirectStatusN301:
+		return true
+	case RedirectStatusN302:
+		return true
+	case RedirectStatusN307:
+		return true
+	case RedirectStatusN308:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RedirectInputStatus.
+const (
+	RedirectInputStatusN301 RedirectInputStatus = 301
+	RedirectInputStatusN302 RedirectInputStatus = 302
+	RedirectInputStatusN307 RedirectInputStatus = 307
+	RedirectInputStatusN308 RedirectInputStatus = 308
+)
+
+// Valid indicates whether the value is a known member of the RedirectInputStatus enum.
+func (e RedirectInputStatus) Valid() bool {
+	switch e {
+	case RedirectInputStatusN301:
+		return true
+	case RedirectInputStatusN302:
+		return true
+	case RedirectInputStatusN307:
+		return true
+	case RedirectInputStatusN308:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
-	Admin     Role = "admin"
-	Developer Role = "developer"
-	Owner     Role = "owner"
-	Viewer    Role = "viewer"
+	RoleAdmin     Role = "admin"
+	RoleDeveloper Role = "developer"
+	RoleOwner     Role = "owner"
+	RoleViewer    Role = "viewer"
 )
 
 // Valid indicates whether the value is a known member of the Role enum.
 func (e Role) Valid() bool {
 	switch e {
-	case Admin:
+	case RoleAdmin:
 		return true
-	case Developer:
+	case RoleDeveloper:
 		return true
-	case Owner:
+	case RoleOwner:
 		return true
-	case Viewer:
+	case RoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SandboxStatus.
+const (
+	SandboxStatusRunning SandboxStatus = "running"
+	SandboxStatusStopped SandboxStatus = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the SandboxStatus enum.
+func (e SandboxStatus) Valid() bool {
+	switch e {
+	case SandboxStatusRunning:
+		return true
+	case SandboxStatusStopped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SandboxStoppedReason.
+const (
+	SandboxStoppedReasonRequested SandboxStoppedReason = "requested"
+	SandboxStoppedReasonTimeout   SandboxStoppedReason = "timeout"
+)
+
+// Valid indicates whether the value is a known member of the SandboxStoppedReason enum.
+func (e SandboxStoppedReason) Valid() bool {
+	switch e {
+	case SandboxStoppedReasonRequested:
+		return true
+	case SandboxStoppedReasonTimeout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SandboxExtendInputMinutes.
+const (
+	SandboxExtendInputMinutesN15 SandboxExtendInputMinutes = 15
+	SandboxExtendInputMinutesN30 SandboxExtendInputMinutes = 30
+	SandboxExtendInputMinutesN60 SandboxExtendInputMinutes = 60
+)
+
+// Valid indicates whether the value is a known member of the SandboxExtendInputMinutes enum.
+func (e SandboxExtendInputMinutes) Valid() bool {
+	switch e {
+	case SandboxExtendInputMinutesN15:
+		return true
+	case SandboxExtendInputMinutesN30:
+		return true
+	case SandboxExtendInputMinutesN60:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SandboxLogLineStream.
+const (
+	SandboxLogLineStreamStderr SandboxLogLineStream = "stderr"
+	SandboxLogLineStreamStdout SandboxLogLineStream = "stdout"
+)
+
+// Valid indicates whether the value is a known member of the SandboxLogLineStream enum.
+func (e SandboxLogLineStream) Valid() bool {
+	switch e {
+	case SandboxLogLineStreamStderr:
+		return true
+	case SandboxLogLineStreamStdout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SandboxUsageSandboxesStatus.
+const (
+	SandboxUsageSandboxesStatusRunning SandboxUsageSandboxesStatus = "running"
+	SandboxUsageSandboxesStatusStopped SandboxUsageSandboxesStatus = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the SandboxUsageSandboxesStatus enum.
+func (e SandboxUsageSandboxesStatus) Valid() bool {
+	switch e {
+	case SandboxUsageSandboxesStatusRunning:
+		return true
+	case SandboxUsageSandboxesStatusStopped:
 		return true
 	default:
 		return false
@@ -740,19 +1752,436 @@ func (e SettingValueFrom) Valid() bool {
 
 // Defines values for SettingValueKind.
 const (
-	Int    SettingValueKind = "int"
-	Number SettingValueKind = "number"
-	String SettingValueKind = "string"
+	SettingValueKindBool   SettingValueKind = "bool"
+	SettingValueKindInt    SettingValueKind = "int"
+	SettingValueKindNumber SettingValueKind = "number"
+	SettingValueKindString SettingValueKind = "string"
 )
 
 // Valid indicates whether the value is a known member of the SettingValueKind enum.
 func (e SettingValueKind) Valid() bool {
 	switch e {
-	case Int:
+	case SettingValueKindBool:
 		return true
-	case Number:
+	case SettingValueKindInt:
 		return true
-	case String:
+	case SettingValueKindNumber:
+		return true
+	case SettingValueKindString:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpanKind.
+const (
+	SpanKindClient   SpanKind = "client"
+	SpanKindConsumer SpanKind = "consumer"
+	SpanKindInternal SpanKind = "internal"
+	SpanKindProducer SpanKind = "producer"
+	SpanKindServer   SpanKind = "server"
+)
+
+// Valid indicates whether the value is a known member of the SpanKind enum.
+func (e SpanKind) Valid() bool {
+	switch e {
+	case SpanKindClient:
+		return true
+	case SpanKindConsumer:
+		return true
+	case SpanKindInternal:
+		return true
+	case SpanKindProducer:
+		return true
+	case SpanKindServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpanStatus.
+const (
+	SpanStatusError SpanStatus = "error"
+	SpanStatusOk    SpanStatus = "ok"
+)
+
+// Valid indicates whether the value is a known member of the SpanStatus enum.
+func (e SpanStatus) Valid() bool {
+	switch e {
+	case SpanStatusError:
+		return true
+	case SpanStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpendInputAlerts.
+const (
+	SpendInputAlertsN100 SpendInputAlerts = 100
+	SpendInputAlertsN50  SpendInputAlerts = 50
+	SpendInputAlertsN75  SpendInputAlerts = 75
+)
+
+// Valid indicates whether the value is a known member of the SpendInputAlerts enum.
+func (e SpendInputAlerts) Valid() bool {
+	switch e {
+	case SpendInputAlertsN100:
+		return true
+	case SpendInputAlertsN50:
+		return true
+	case SpendInputAlertsN75:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpendSettingsAlerts.
+const (
+	SpendSettingsAlertsN100 SpendSettingsAlerts = 100
+	SpendSettingsAlertsN50  SpendSettingsAlerts = 50
+	SpendSettingsAlertsN75  SpendSettingsAlerts = 75
+)
+
+// Valid indicates whether the value is a known member of the SpendSettingsAlerts enum.
+func (e SpendSettingsAlerts) Valid() bool {
+	switch e {
+	case SpendSettingsAlertsN100:
+		return true
+	case SpendSettingsAlertsN50:
+		return true
+	case SpendSettingsAlertsN75:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TraceListList.
+const (
+	TraceListListSpans  TraceListList = "spans"
+	TraceListListTraces TraceListList = "traces"
+)
+
+// Valid indicates whether the value is a known member of the TraceListList enum.
+func (e TraceListList) Valid() bool {
+	switch e {
+	case TraceListListSpans:
+		return true
+	case TraceListListTraces:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebhookEventKind.
+const (
+	WebhookEventKindAlertFired        WebhookEventKind = "alert.fired"
+	WebhookEventKindAlertResolved     WebhookEventKind = "alert.resolved"
+	WebhookEventKindDeployFailed      WebhookEventKind = "deploy.failed"
+	WebhookEventKindDeployStarted     WebhookEventKind = "deploy.started"
+	WebhookEventKindDeploySucceeded   WebhookEventKind = "deploy.succeeded"
+	WebhookEventKindInstanceRestarted WebhookEventKind = "instance.restarted"
+	WebhookEventKindMemberAdded       WebhookEventKind = "member.added"
+	WebhookEventKindMemberRemoved     WebhookEventKind = "member.removed"
+	WebhookEventKindServiceSleeping   WebhookEventKind = "service.sleeping"
+	WebhookEventKindServiceWoke       WebhookEventKind = "service.woke"
+	WebhookEventKindUsageThreshold    WebhookEventKind = "usage.threshold"
+)
+
+// Valid indicates whether the value is a known member of the WebhookEventKind enum.
+func (e WebhookEventKind) Valid() bool {
+	switch e {
+	case WebhookEventKindAlertFired:
+		return true
+	case WebhookEventKindAlertResolved:
+		return true
+	case WebhookEventKindDeployFailed:
+		return true
+	case WebhookEventKindDeployStarted:
+		return true
+	case WebhookEventKindDeploySucceeded:
+		return true
+	case WebhookEventKindInstanceRestarted:
+		return true
+	case WebhookEventKindMemberAdded:
+		return true
+	case WebhookEventKindMemberRemoved:
+		return true
+	case WebhookEventKindServiceSleeping:
+		return true
+	case WebhookEventKindServiceWoke:
+		return true
+	case WebhookEventKindUsageThreshold:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetObservabilitySummaryParamsGroup.
+const (
+	GetObservabilitySummaryParamsGroupAsName   GetObservabilitySummaryParamsGroup = "as_name"
+	GetObservabilitySummaryParamsGroupBot      GetObservabilitySummaryParamsGroup = "bot"
+	GetObservabilitySummaryParamsGroupCache    GetObservabilitySummaryParamsGroup = "cache"
+	GetObservabilitySummaryParamsGroupCountry  GetObservabilitySummaryParamsGroup = "country"
+	GetObservabilitySummaryParamsGroupHost     GetObservabilitySummaryParamsGroup = "host"
+	GetObservabilitySummaryParamsGroupIp       GetObservabilitySummaryParamsGroup = "ip"
+	GetObservabilitySummaryParamsGroupMethod   GetObservabilitySummaryParamsGroup = "method"
+	GetObservabilitySummaryParamsGroupPath     GetObservabilitySummaryParamsGroup = "path"
+	GetObservabilitySummaryParamsGroupReferrer GetObservabilitySummaryParamsGroup = "referrer"
+	GetObservabilitySummaryParamsGroupRoute    GetObservabilitySummaryParamsGroup = "route"
+	GetObservabilitySummaryParamsGroupRouter   GetObservabilitySummaryParamsGroup = "router"
+	GetObservabilitySummaryParamsGroupService  GetObservabilitySummaryParamsGroup = "service"
+	GetObservabilitySummaryParamsGroupStatus   GetObservabilitySummaryParamsGroup = "status"
+	GetObservabilitySummaryParamsGroupUa       GetObservabilitySummaryParamsGroup = "ua"
+)
+
+// Valid indicates whether the value is a known member of the GetObservabilitySummaryParamsGroup enum.
+func (e GetObservabilitySummaryParamsGroup) Valid() bool {
+	switch e {
+	case GetObservabilitySummaryParamsGroupAsName:
+		return true
+	case GetObservabilitySummaryParamsGroupBot:
+		return true
+	case GetObservabilitySummaryParamsGroupCache:
+		return true
+	case GetObservabilitySummaryParamsGroupCountry:
+		return true
+	case GetObservabilitySummaryParamsGroupHost:
+		return true
+	case GetObservabilitySummaryParamsGroupIp:
+		return true
+	case GetObservabilitySummaryParamsGroupMethod:
+		return true
+	case GetObservabilitySummaryParamsGroupPath:
+		return true
+	case GetObservabilitySummaryParamsGroupReferrer:
+		return true
+	case GetObservabilitySummaryParamsGroupRoute:
+		return true
+	case GetObservabilitySummaryParamsGroupRouter:
+		return true
+	case GetObservabilitySummaryParamsGroupService:
+		return true
+	case GetObservabilitySummaryParamsGroupStatus:
+		return true
+	case GetObservabilitySummaryParamsGroupUa:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetEdgeSummaryParamsGroup.
+const (
+	GetEdgeSummaryParamsGroupAsName   GetEdgeSummaryParamsGroup = "as_name"
+	GetEdgeSummaryParamsGroupBot      GetEdgeSummaryParamsGroup = "bot"
+	GetEdgeSummaryParamsGroupCache    GetEdgeSummaryParamsGroup = "cache"
+	GetEdgeSummaryParamsGroupCountry  GetEdgeSummaryParamsGroup = "country"
+	GetEdgeSummaryParamsGroupHost     GetEdgeSummaryParamsGroup = "host"
+	GetEdgeSummaryParamsGroupIp       GetEdgeSummaryParamsGroup = "ip"
+	GetEdgeSummaryParamsGroupMethod   GetEdgeSummaryParamsGroup = "method"
+	GetEdgeSummaryParamsGroupPath     GetEdgeSummaryParamsGroup = "path"
+	GetEdgeSummaryParamsGroupReferrer GetEdgeSummaryParamsGroup = "referrer"
+	GetEdgeSummaryParamsGroupRoute    GetEdgeSummaryParamsGroup = "route"
+	GetEdgeSummaryParamsGroupRouter   GetEdgeSummaryParamsGroup = "router"
+	GetEdgeSummaryParamsGroupStatus   GetEdgeSummaryParamsGroup = "status"
+	GetEdgeSummaryParamsGroupUa       GetEdgeSummaryParamsGroup = "ua"
+)
+
+// Valid indicates whether the value is a known member of the GetEdgeSummaryParamsGroup enum.
+func (e GetEdgeSummaryParamsGroup) Valid() bool {
+	switch e {
+	case GetEdgeSummaryParamsGroupAsName:
+		return true
+	case GetEdgeSummaryParamsGroupBot:
+		return true
+	case GetEdgeSummaryParamsGroupCache:
+		return true
+	case GetEdgeSummaryParamsGroupCountry:
+		return true
+	case GetEdgeSummaryParamsGroupHost:
+		return true
+	case GetEdgeSummaryParamsGroupIp:
+		return true
+	case GetEdgeSummaryParamsGroupMethod:
+		return true
+	case GetEdgeSummaryParamsGroupPath:
+		return true
+	case GetEdgeSummaryParamsGroupReferrer:
+		return true
+	case GetEdgeSummaryParamsGroupRoute:
+		return true
+	case GetEdgeSummaryParamsGroupRouter:
+		return true
+	case GetEdgeSummaryParamsGroupStatus:
+		return true
+	case GetEdgeSummaryParamsGroupUa:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListFirewallAuditParamsKind.
+const (
+	ListFirewallAuditParamsKindAttackMode ListFirewallAuditParamsKind = "attack_mode"
+	ListFirewallAuditParamsKindBots       ListFirewallAuditParamsKind = "bots"
+	ListFirewallAuditParamsKindBypass     ListFirewallAuditParamsKind = "bypass"
+	ListFirewallAuditParamsKindIpBlock    ListFirewallAuditParamsKind = "ip_block"
+	ListFirewallAuditParamsKindPublish    ListFirewallAuditParamsKind = "publish"
+	ListFirewallAuditParamsKindRule       ListFirewallAuditParamsKind = "rule"
+)
+
+// Valid indicates whether the value is a known member of the ListFirewallAuditParamsKind enum.
+func (e ListFirewallAuditParamsKind) Valid() bool {
+	switch e {
+	case ListFirewallAuditParamsKindAttackMode:
+		return true
+	case ListFirewallAuditParamsKindBots:
+		return true
+	case ListFirewallAuditParamsKindBypass:
+		return true
+	case ListFirewallAuditParamsKindIpBlock:
+		return true
+	case ListFirewallAuditParamsKindPublish:
+		return true
+	case ListFirewallAuditParamsKindRule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListPersistentActionsParamsType.
+const (
+	ListPersistentActionsParamsTypeRateLimit ListPersistentActionsParamsType = "rate_limit"
+	ListPersistentActionsParamsTypeRule      ListPersistentActionsParamsType = "rule"
+)
+
+// Valid indicates whether the value is a known member of the ListPersistentActionsParamsType enum.
+func (e ListPersistentActionsParamsType) Valid() bool {
+	switch e {
+	case ListPersistentActionsParamsTypeRateLimit:
+		return true
+	case ListPersistentActionsParamsTypeRule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListPersistentActionsParamsAction.
+const (
+	ListPersistentActionsParamsActionChallenge ListPersistentActionsParamsAction = "challenge"
+	ListPersistentActionsParamsActionDeny      ListPersistentActionsParamsAction = "deny"
+)
+
+// Valid indicates whether the value is a known member of the ListPersistentActionsParamsAction enum.
+func (e ListPersistentActionsParamsAction) Valid() bool {
+	switch e {
+	case ListPersistentActionsParamsActionChallenge:
+		return true
+	case ListPersistentActionsParamsActionDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetInsightsParamsDevice.
+const (
+	GetInsightsParamsDeviceDesktop GetInsightsParamsDevice = "desktop"
+	GetInsightsParamsDeviceMobile  GetInsightsParamsDevice = "mobile"
+)
+
+// Valid indicates whether the value is a known member of the GetInsightsParamsDevice enum.
+func (e GetInsightsParamsDevice) Valid() bool {
+	switch e {
+	case GetInsightsParamsDeviceDesktop:
+		return true
+	case GetInsightsParamsDeviceMobile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetInsightsParamsMetric.
+const (
+	GetInsightsParamsMetricCls  GetInsightsParamsMetric = "cls"
+	GetInsightsParamsMetricFcp  GetInsightsParamsMetric = "fcp"
+	GetInsightsParamsMetricInp  GetInsightsParamsMetric = "inp"
+	GetInsightsParamsMetricLcp  GetInsightsParamsMetric = "lcp"
+	GetInsightsParamsMetricRes  GetInsightsParamsMetric = "res"
+	GetInsightsParamsMetricTtfb GetInsightsParamsMetric = "ttfb"
+)
+
+// Valid indicates whether the value is a known member of the GetInsightsParamsMetric enum.
+func (e GetInsightsParamsMetric) Valid() bool {
+	switch e {
+	case GetInsightsParamsMetricCls:
+		return true
+	case GetInsightsParamsMetricFcp:
+		return true
+	case GetInsightsParamsMetricInp:
+		return true
+	case GetInsightsParamsMetricLcp:
+		return true
+	case GetInsightsParamsMetricRes:
+		return true
+	case GetInsightsParamsMetricTtfb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetInsightsParamsPct.
+const (
+	GetInsightsParamsPctN75 GetInsightsParamsPct = 75
+	GetInsightsParamsPctN90 GetInsightsParamsPct = 90
+	GetInsightsParamsPctN95 GetInsightsParamsPct = 95
+	GetInsightsParamsPctN99 GetInsightsParamsPct = 99
+)
+
+// Valid indicates whether the value is a known member of the GetInsightsParamsPct enum.
+func (e GetInsightsParamsPct) Valid() bool {
+	switch e {
+	case GetInsightsParamsPctN75:
+		return true
+	case GetInsightsParamsPctN90:
+		return true
+	case GetInsightsParamsPctN95:
+		return true
+	case GetInsightsParamsPctN99:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetInsightsParamsNav.
+const (
+	GetInsightsParamsNavAll  GetInsightsParamsNav = "all"
+	GetInsightsParamsNavHard GetInsightsParamsNav = "hard"
+	GetInsightsParamsNavSoft GetInsightsParamsNav = "soft"
+)
+
+// Valid indicates whether the value is a known member of the GetInsightsParamsNav enum.
+func (e GetInsightsParamsNav) Valid() bool {
+	switch e {
+	case GetInsightsParamsNavAll:
+		return true
+	case GetInsightsParamsNavHard:
+		return true
+	case GetInsightsParamsNavSoft:
 		return true
 	default:
 		return false
@@ -761,16 +2190,16 @@ func (e SettingValueKind) Valid() bool {
 
 // Defines values for GetServiceEnvLogsParamsSource.
 const (
-	Live   GetServiceEnvLogsParamsSource = "live"
-	Stored GetServiceEnvLogsParamsSource = "stored"
+	GetServiceEnvLogsParamsSourceLive   GetServiceEnvLogsParamsSource = "live"
+	GetServiceEnvLogsParamsSourceStored GetServiceEnvLogsParamsSource = "stored"
 )
 
 // Valid indicates whether the value is a known member of the GetServiceEnvLogsParamsSource enum.
 func (e GetServiceEnvLogsParamsSource) Valid() bool {
 	switch e {
-	case Live:
+	case GetServiceEnvLogsParamsSourceLive:
 		return true
-	case Stored:
+	case GetServiceEnvLogsParamsSourceStored:
 		return true
 	default:
 		return false
@@ -779,20 +2208,45 @@ func (e GetServiceEnvLogsParamsSource) Valid() bool {
 
 // Defines values for GetServiceEnvLogsParamsStream.
 const (
-	Stderr GetServiceEnvLogsParamsStream = "stderr"
-	Stdout GetServiceEnvLogsParamsStream = "stdout"
+	GetServiceEnvLogsParamsStreamStderr GetServiceEnvLogsParamsStream = "stderr"
+	GetServiceEnvLogsParamsStreamStdout GetServiceEnvLogsParamsStream = "stdout"
 )
 
 // Valid indicates whether the value is a known member of the GetServiceEnvLogsParamsStream enum.
 func (e GetServiceEnvLogsParamsStream) Valid() bool {
 	switch e {
-	case Stderr:
+	case GetServiceEnvLogsParamsStreamStderr:
 		return true
-	case Stdout:
+	case GetServiceEnvLogsParamsStreamStdout:
 		return true
 	default:
 		return false
 	}
+}
+
+// Defines values for ListTracesParamsList.
+const (
+	ListTracesParamsListSpans  ListTracesParamsList = "spans"
+	ListTracesParamsListTraces ListTracesParamsList = "traces"
+)
+
+// Valid indicates whether the value is a known member of the ListTracesParamsList enum.
+func (e ListTracesParamsList) Valid() bool {
+	switch e {
+	case ListTracesParamsListSpans:
+		return true
+	case ListTracesParamsListTraces:
+		return true
+	default:
+		return false
+	}
+}
+
+// ActionValue defines model for ActionValue.
+type ActionValue struct {
+	// Action Firewall: log, deny, challenge, bypass, ratelimit, redirect. Routing rules: rewrite, redirect, status, response_header, request_header, request_query.
+	Action string            `json:"action"`
+	Params map[string]string `json:"params"`
 }
 
 // AddMemberRequest defines model for AddMemberRequest.
@@ -801,10 +2255,85 @@ type AddMemberRequest struct {
 	Role  Role   `json:"role"`
 }
 
+// AlertInput defines model for AlertInput.
+type AlertInput struct {
+	Name      string       `json:"name"`
+	Op        AlertInputOp `json:"op"`
+	Query     QuerySpec    `json:"query"`
+	Threshold float64      `json:"threshold"`
+	WindowMin int          `json:"window_min"`
+}
+
+// AlertInputOp defines model for AlertInput.Op.
+type AlertInputOp string
+
+// AlertPatch defines model for AlertPatch.
+type AlertPatch struct {
+	Enabled bool `json:"enabled"`
+}
+
+// AlertRule defines model for AlertRule.
+type AlertRule struct {
+	CreatedAt   time.Time      `json:"created_at"`
+	Enabled     bool           `json:"enabled"`
+	Id          string         `json:"id"`
+	LastFiredAt *time.Time     `json:"last_fired_at,omitempty"`
+	Name        string         `json:"name"`
+	Op          AlertRuleOp    `json:"op"`
+	Query       QuerySpec      `json:"query"`
+	State       AlertRuleState `json:"state"`
+	Threshold   float64        `json:"threshold"`
+
+	// Value The number over the window when last checked
+	Value     *float64 `json:"value,omitempty"`
+	WindowMin int      `json:"window_min"`
+}
+
+// AlertRuleOp defines model for AlertRule.Op.
+type AlertRuleOp string
+
+// AlertRuleState defines model for AlertRule.State.
+type AlertRuleState string
+
+// Analytics defines model for Analytics.
+type Analytics struct {
+	// From Unix time, seconds
+	From     int64     `json:"from"`
+	Previous KpiTotals `json:"previous"`
+
+	// Rows Keyed by dimension: page, route, hostname, referrer, utm_source, utm_medium, utm_campaign, utm_term, utm_content, country, device, browser, os. A UTM dimension lists only visits that carried the parameter.
+	Rows map[string][]struct {
+		Key      string `json:"key"`
+		Visitors int64  `json:"visitors"`
+	} `json:"rows"`
+	Series []struct {
+		// BounceRate 0 to 1
+		BounceRate float64 `json:"bounce_rate"`
+		PageViews  int64   `json:"page_views"`
+		T          int64   `json:"t"`
+		Visitors   int64   `json:"visitors"`
+	} `json:"series"`
+
+	// To Unix time, seconds
+	To     int64     `json:"to"`
+	Totals KpiTotals `json:"totals"`
+}
+
+// AttackModeInput defines model for AttackModeInput.
+type AttackModeInput struct {
+	Enabled bool `json:"enabled"`
+
+	// Hours Duration; 0 or absent means until turned off
+	Hours *int `json:"hours,omitempty"`
+}
+
 // AuditEntry defines model for AuditEntry.
 type AuditEntry struct {
-	Action      string              `json:"action"`
-	ActorKind   AuditEntryActorKind `json:"actor_kind"`
+	Action    string              `json:"action"`
+	ActorKind AuditEntryActorKind `json:"actor_kind"`
+
+	// ActorName The person's name when the actor is one
+	ActorName   *string             `json:"actor_name,omitempty"`
 	ActorUserId *openapi_types.UUID `json:"actor_user_id"`
 	CreatedAt   time.Time           `json:"created_at"`
 	Id          int64               `json:"id"`
@@ -821,6 +2350,308 @@ type AuditList struct {
 	Items      []AuditEntry `json:"items"`
 	NextCursor *string      `json:"next_cursor"`
 }
+
+// Billing defines model for Billing.
+type Billing struct {
+	BillingEmail  string          `json:"billing_email"`
+	Catalog       []CatalogPlan   `json:"catalog"`
+	Interval      BillingInterval `json:"interval"`
+	PaymentMethod *PaymentMethod  `json:"payment_method,omitempty"`
+	Plan          string          `json:"plan"`
+	PlanName      string          `json:"plan_name"`
+	PriceCents    int             `json:"price_cents"`
+	RenewsAt      *time.Time      `json:"renews_at"`
+}
+
+// BillingInterval defines model for Billing.Interval.
+type BillingInterval string
+
+// BillingPatch defines model for BillingPatch.
+type BillingPatch struct {
+	BillingEmail openapi_types.Email `json:"billing_email"`
+}
+
+// BlobAccessKey defines model for BlobAccessKey.
+type BlobAccessKey struct {
+	// AccessKeyId Public, 20 characters, starts with TKIA
+	AccessKeyId string `json:"access_key_id"`
+
+	// ConnectionId The connection that created it, if any
+	ConnectionId *string    `json:"connection_id"`
+	CreatedAt    time.Time  `json:"created_at"`
+	Id           string     `json:"id"`
+	LastUsedAt   *time.Time `json:"last_used_at"`
+	Name         string     `json:"name"`
+	ProjectName  *string    `json:"project_name"`
+
+	// SecretHint The last 4 characters of the secret access key
+	SecretHint string              `json:"secret_hint"`
+	Status     BlobAccessKeyStatus `json:"status"`
+}
+
+// BlobAccessKeyStatus defines model for BlobAccessKey.Status.
+type BlobAccessKeyStatus string
+
+// BlobAccessKeyCreated defines model for BlobAccessKeyCreated.
+type BlobAccessKeyCreated struct {
+	Key BlobAccessKey `json:"key"`
+
+	// SecretAccessKey 40 characters. Shown once.
+	SecretAccessKey string `json:"secret_access_key"`
+}
+
+// BlobAccessKeyInput defines model for BlobAccessKeyInput.
+type BlobAccessKeyInput struct {
+	Name string `json:"name"`
+}
+
+// BlobConnection defines model for BlobConnection.
+type BlobConnection struct {
+	// Environments The environments of the project whose services received the variables
+	Environments []string `json:"environments"`
+	Id           string   `json:"id"`
+	Prefix       string   `json:"prefix"`
+	ProjectId    string   `json:"project_id"`
+	ProjectName  string   `json:"project_name"`
+
+	// S3 Whether the S3 variables were written too
+	S3 bool `json:"s3"`
+
+	// TokenKind Which token the connection wrote; null when it wrote none
+	TokenKind *BlobConnectionTokenKind `json:"token_kind"`
+
+	// Vars Names of the variables written to the project's services
+	Vars []string `json:"vars"`
+}
+
+// BlobConnectionTokenKind Which token the connection wrote; null when it wrote none
+type BlobConnectionTokenKind string
+
+// BlobConnectionInput defines model for BlobConnectionInput.
+type BlobConnectionInput struct {
+	// Environments Names of the project's environments to write to; all of them when omitted. Must not be empty when given.
+	Environments *[]string `json:"environments,omitempty"`
+	Prefix       string    `json:"prefix"`
+	ProjectId    string    `json:"project_id"`
+
+	// S3 Also write the S3 variables (default false; needs the admin role)
+	S3 *bool `json:"s3,omitempty"`
+
+	// Token Write a token variable (default true)
+	Token *bool `json:"token,omitempty"`
+
+	// TokenKind Default read_write
+	TokenKind *BlobConnectionInputTokenKind `json:"token_kind,omitempty"`
+}
+
+// BlobConnectionInputTokenKind Default read_write
+type BlobConnectionInputTokenKind string
+
+// BlobCredentials defines model for BlobCredentials.
+type BlobCredentials struct {
+	AccessKeys []BlobAccessKey `json:"access_keys"`
+	Tokens     []BlobToken     `json:"tokens"`
+}
+
+// BlobEnvLocal defines model for BlobEnvLocal.
+type BlobEnvLocal struct {
+	// Content The same variables as a ready-to-paste .env file
+	Content string `json:"content"`
+	Vars    []struct {
+		Key    string `json:"key"`
+		Secret bool   `json:"secret"`
+		Value  string `json:"value"`
+	} `json:"vars"`
+}
+
+// BlobEnvLocalInput defines model for BlobEnvLocalInput.
+type BlobEnvLocalInput struct {
+	Prefix string `json:"prefix"`
+
+	// S3 Include S3 credentials (admin only)
+	S3        *bool                      `json:"s3,omitempty"`
+	TokenKind BlobEnvLocalInputTokenKind `json:"token_kind"`
+}
+
+// BlobEnvLocalInputTokenKind defines model for BlobEnvLocalInput.TokenKind.
+type BlobEnvLocalInputTokenKind string
+
+// BlobLimits defines model for BlobLimits.
+type BlobLimits struct {
+	AdvancedOps   int64 `json:"advanced_ops"`
+	SimpleOps     int64 `json:"simple_ops"`
+	StorageBytes  int64 `json:"storage_bytes"`
+	TransferBytes int64 `json:"transfer_bytes"`
+}
+
+// BlobListing defines model for BlobListing.
+type BlobListing struct {
+	// Folders One level down, each ending in /
+	Folders []string     `json:"folders"`
+	Items   []BlobObject `json:"items"`
+	Prefix  string       `json:"prefix"`
+}
+
+// BlobObject defines model for BlobObject.
+type BlobObject struct {
+	ContentType string    `json:"content_type"`
+	Pathname    string    `json:"pathname"`
+	Size        int64     `json:"size"`
+	UploadedAt  time.Time `json:"uploaded_at"`
+	Url         string    `json:"url"`
+}
+
+// BlobPutInput defines model for BlobPutInput.
+type BlobPutInput struct {
+	ContentType *string `json:"content_type,omitempty"`
+	Pathname    string  `json:"pathname"`
+	Size        int64   `json:"size"`
+}
+
+// BlobRegion defines model for BlobRegion.
+type BlobRegion struct {
+	Id    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// BlobRotateInput defines model for BlobRotateInput.
+type BlobRotateInput struct {
+	DelayDays *int `json:"delay_days,omitempty"`
+}
+
+// BlobRotateResult defines model for BlobRotateResult.
+type BlobRotateResult struct {
+	OldTokenValidUntil *time.Time `json:"old_token_valid_until"`
+	RotatedAt          time.Time  `json:"rotated_at"`
+}
+
+// BlobStore defines model for BlobStore.
+type BlobStore struct {
+	Access      BlobStoreAccess  `json:"access"`
+	AdvancedOps int64            `json:"advanced_ops"`
+	Connections []BlobConnection `json:"connections"`
+	CreatedAt   time.Time        `json:"created_at"`
+	Id          string           `json:"id"`
+	Limits      BlobLimits       `json:"limits"`
+	Name        string           `json:"name"`
+	Objects     int64            `json:"objects"`
+	Region      string           `json:"region"`
+
+	// S3Endpoint The S3-compatible endpoint; the bucket is the store's id
+	S3Endpoint     string     `json:"s3_endpoint"`
+	SimpleOps      int64      `json:"simple_ops"`
+	Size           int64      `json:"size"`
+	TokenRotatedAt *time.Time `json:"token_rotated_at"`
+	TransferBytes  int64      `json:"transfer_bytes"`
+}
+
+// BlobStoreAccess defines model for BlobStore.Access.
+type BlobStoreAccess string
+
+// BlobStoreDelete defines model for BlobStoreDelete.
+type BlobStoreDelete struct {
+	// Confirm The store's name, then the phrase "delete my blob"
+	Confirm []string `json:"confirm"`
+}
+
+// BlobStoreInput defines model for BlobStoreInput.
+type BlobStoreInput struct {
+	Access  BlobStoreInputAccess `json:"access"`
+	Connect *BlobConnectionInput `json:"connect,omitempty"`
+	Name    string               `json:"name"`
+	Region  string               `json:"region"`
+}
+
+// BlobStoreInputAccess defines model for BlobStoreInput.Access.
+type BlobStoreInputAccess string
+
+// BlobStorePatch defines model for BlobStorePatch.
+type BlobStorePatch struct {
+	Access *BlobStorePatchAccess `json:"access,omitempty"`
+	Name   *string               `json:"name,omitempty"`
+}
+
+// BlobStorePatchAccess defines model for BlobStorePatch.Access.
+type BlobStorePatchAccess string
+
+// BlobToken defines model for BlobToken.
+type BlobToken struct {
+	ConnectionId *string    `json:"connection_id"`
+	CreatedAt    time.Time  `json:"created_at"`
+	ExpiresAt    *time.Time `json:"expires_at"`
+
+	// Hint The last 4 characters of the token
+	Hint        string          `json:"hint"`
+	Id          string          `json:"id"`
+	Kind        BlobTokenKind   `json:"kind"`
+	LastUsedAt  *time.Time      `json:"last_used_at"`
+	Name        string          `json:"name"`
+	ProjectName *string         `json:"project_name"`
+	Status      BlobTokenStatus `json:"status"`
+}
+
+// BlobTokenKind defines model for BlobToken.Kind.
+type BlobTokenKind string
+
+// BlobTokenStatus defines model for BlobToken.Status.
+type BlobTokenStatus string
+
+// BlobTokenCreated defines model for BlobTokenCreated.
+type BlobTokenCreated struct {
+	Token BlobToken `json:"token"`
+
+	// Value The whole token, `trf_blob_rw_...` or `trf_blob_ro_...`. Shown once.
+	Value string `json:"value"`
+}
+
+// BlobTokenInput defines model for BlobTokenInput.
+type BlobTokenInput struct {
+	// ExpiresInDays Omit or null for a token that does not expire
+	ExpiresInDays *int               `json:"expires_in_days"`
+	Kind          BlobTokenInputKind `json:"kind"`
+	Name          *string            `json:"name,omitempty"`
+}
+
+// BlobTokenInputKind defines model for BlobTokenInput.Kind.
+type BlobTokenInputKind string
+
+// BlobUsage defines model for BlobUsage.
+type BlobUsage struct {
+	// From Unix time, seconds
+	From   int64 `json:"from"`
+	Series []struct {
+		Advanced    int64 `json:"advanced"`
+		Simple      int64 `json:"simple"`
+		T           int64 `json:"t"`
+		TransferIn  int64 `json:"transfer_in"`
+		TransferOut int64 `json:"transfer_out"`
+	} `json:"series"`
+	Stores []struct {
+		Advanced    int64    `json:"advanced"`
+		Id          string   `json:"id"`
+		Name        string   `json:"name"`
+		Series      *[]int64 `json:"series,omitempty"`
+		Simple      int64    `json:"simple"`
+		Size        int64    `json:"size"`
+		TransferIn  int64    `json:"transfer_in"`
+		TransferOut int64    `json:"transfer_out"`
+	} `json:"stores"`
+
+	// To Unix time, seconds
+	To int64 `json:"to"`
+}
+
+// BotSettings defines model for BotSettings.
+type BotSettings struct {
+	Ai         BotSettingsAi         `json:"ai"`
+	Protection BotSettingsProtection `json:"protection"`
+}
+
+// BotSettingsAi defines model for BotSettings.Ai.
+type BotSettingsAi string
+
+// BotSettingsProtection defines model for BotSettings.Protection.
+type BotSettingsProtection string
 
 // Build defines model for Build.
 type Build struct {
@@ -859,9 +2690,104 @@ type BuildList struct {
 	Items []Build `json:"items"`
 }
 
+// CatalogPlan defines model for CatalogPlan.
+type CatalogPlan struct {
+	// AnnualPriceCents Per team per month when paid yearly
+	AnnualPriceCents int    `json:"annual_price_cents"`
+	Name             string `json:"name"`
+
+	// Plan The plan id
+	Plan string `json:"plan"`
+
+	// PriceCents Per team per month
+	PriceCents int `json:"price_cents"`
+}
+
+// CdnShare defines model for CdnShare.
+type CdnShare struct {
+	Name     string `json:"name"`
+	Requests int64  `json:"requests"`
+
+	// Share 0 to 1
+	Share float64 `json:"share"`
+}
+
+// CdnSummary defines model for CdnSummary.
+type CdnSummary struct {
+	Caching struct {
+		BypassSeries []int64 `json:"bypass_series"`
+		Bypasses     int64   `json:"bypasses"`
+		HitRate      float64 `json:"hit_rate"`
+		HitSeries    []int64 `json:"hit_series"`
+		Hits         int64   `json:"hits"`
+		MissSeries   []int64 `json:"miss_series"`
+		Misses       int64   `json:"misses"`
+	} `json:"caching"`
+
+	// From Unix time, seconds
+	From     int64      `json:"from"`
+	Hosts    []CdnShare `json:"hosts"`
+	Requests struct {
+		ErrorRate float64   `json:"error_rate"`
+		Errors    []int64   `json:"errors"`
+		Series    []int64   `json:"series"`
+		Total     int64     `json:"total"`
+		Ttfb      []float64 `json:"ttfb"`
+		TtfbP90   float64   `json:"ttfb_p90"`
+	} `json:"requests"`
+	Routers []CdnShare `json:"routers"`
+	Static  struct {
+		Bytes    int64   `json:"bytes"`
+		Requests int64   `json:"requests"`
+		Series   []int64 `json:"series"`
+		Top      []struct {
+			Bytes    int64  `json:"bytes"`
+			Path     string `json:"path"`
+			Requests int64  `json:"requests"`
+		} `json:"top"`
+	} `json:"static"`
+
+	// To Unix time, seconds
+	To int64 `json:"to"`
+}
+
+// CheckoutInput defines model for CheckoutInput.
+type CheckoutInput struct {
+	Interval CheckoutInputInterval `json:"interval"`
+
+	// Plan A paid plan id
+	Plan string `json:"plan"`
+}
+
+// CheckoutInputInterval defines model for CheckoutInput.Interval.
+type CheckoutInputInterval string
+
+// Condition defines model for Condition.
+type Condition struct {
+	// Attr Attribute id, e.g. path, method, ip, country, header
+	Attr string `json:"attr"`
+	Id   string `json:"id"`
+
+	// Key Header, query or cookie name, for attributes that take one
+	Key *string `json:"key,omitempty"`
+
+	// Op eq, neq, in, nin, contains, ncontains, starts, ends, regex, exists
+	Op    string `json:"op"`
+	Value string `json:"value"`
+}
+
+// ConditionGroups Groups are ORed; the conditions inside a group are ANDed
+type ConditionGroups = [][]Condition
+
+// ConfirmInput defines model for ConfirmInput.
+type ConfirmInput struct {
+	// Confirm What must be typed to confirm: a slug, a username or a name, as the operation says
+	Confirm string `json:"confirm"`
+}
+
 // ConnectInfo defines model for ConnectInfo.
 type ConnectInfo struct {
-	// DeployHookUrl What a hook's address looks like
+	// DeployHookUrl What a hook's address looks like, with the token left for the person who created it to fill in.
 	DeployHookUrl *string `json:"deploy_hook_url"`
 
 	// DeployHooks The environment's deploy hooks; null for roles that may not see them.
@@ -879,7 +2805,7 @@ type ConnectInfo struct {
 	Snippets []ConnectSnippet `json:"snippets"`
 	Type     ConnectInfoType  `json:"type"`
 
-	// Url Where the service is reached (its platform name
+	// Url Where the service is reached (its platform name, else its first verified domain).
 	Url *string `json:"url"`
 }
 
@@ -915,6 +2841,12 @@ type CreateEnvironmentRequest struct {
 	Name         string             `json:"name"`
 }
 
+// CreateLogDrainRequest defines model for CreateLogDrainRequest.
+type CreateLogDrainRequest struct {
+	Projects *[]openapi_types.UUID `json:"projects,omitempty"`
+	Url      string                `json:"url"`
+}
+
 // CreateOrgRequest defines model for CreateOrgRequest.
 type CreateOrgRequest struct {
 	Name string `json:"name"`
@@ -936,6 +2868,32 @@ type CreatedDeployHook struct {
 	// Url The address to call (POST). It is shown only now.
 	Url string `json:"url"`
 }
+
+// CreatedLogDrain defines model for CreatedLogDrain.
+type CreatedLogDrain struct {
+	Drain LogDrain `json:"drain"`
+
+	// Secret Signs every batch; shown once
+	Secret string `json:"secret"`
+}
+
+// Daemon defines model for Daemon.
+type Daemon struct {
+	EnvironmentName  string      `json:"environment_name"`
+	InstanceType     *string     `json:"instance_type"`
+	InstancesDesired int         `json:"instances_desired"`
+	InstancesRunning int         `json:"instances_running"`
+	LastDeployAt     *time.Time  `json:"last_deploy_at"`
+	LastDeploySha    *string     `json:"last_deploy_sha"`
+	Restarts         int         `json:"restarts"`
+	RunningSince     *time.Time  `json:"running_since"`
+	ServiceEnvId     string      `json:"service_env_id"`
+	ServiceName      string      `json:"service_name"`
+	State            DaemonState `json:"state"`
+}
+
+// DaemonState defines model for Daemon.State.
+type DaemonState string
 
 // Decision defines model for Decision.
 type Decision struct {
@@ -959,7 +2917,7 @@ type DeployHook struct {
 	CreatedAt   time.Time `json:"created_at"`
 	Environment string    `json:"environment"`
 
-	// Hint The last characters of the token
+	// Hint The last characters of the token, to tell hooks apart
 	Hint       string             `json:"hint"`
 	Id         openapi_types.UUID `json:"id"`
 	LastUsedAt *time.Time         `json:"last_used_at"`
@@ -1040,7 +2998,7 @@ type DeploymentTarget struct {
 	HostId     openapi_types.UUID `json:"host_id"`
 	HostName   string             `json:"host_name"`
 
-	// Instance Which copy of the service this is
+	// Instance Which copy of the service this is, from 0.
 	Instance int `json:"instance"`
 
 	// Kept The instance already ran this release and was left as it was.
@@ -1080,7 +3038,7 @@ type DiskState struct {
 	Status *DiskStateStatus `json:"status"`
 	UsedAt *time.Time       `json:"used_at"`
 
-	// UsedBytes What it holds
+	// UsedBytes What it holds, as last measured by its host.
 	UsedBytes *int64            `json:"used_bytes"`
 	Warning   *DiskStateWarning `json:"warning"`
 }
@@ -1107,6 +3065,9 @@ type Domain struct {
 	Id       openapi_types.UUID `json:"id"`
 	Kind     DomainKind         `json:"kind"`
 
+	// RedirectTo The hostname this one redirects to
+	RedirectTo *string `json:"redirect_to"`
+
 	// Url Where the service is reached (verified names only)
 	Url        *string    `json:"url,omitempty"`
 	Verified   bool       `json:"verified"`
@@ -1129,6 +3090,120 @@ type DomainList struct {
 	Items []Domain `json:"items"`
 }
 
+// DriveList defines model for DriveList.
+type DriveList struct {
+	Items []DriveRow `json:"items"`
+
+	// LimitGb The plan's cap for one disk
+	LimitGb          int   `json:"limit_gb"`
+	ProvisionedBytes int64 `json:"provisioned_bytes"`
+	UsedBytes        int64 `json:"used_bytes"`
+}
+
+// DriveRow defines model for DriveRow.
+type DriveRow struct {
+	// Attached Whether the service is configured to have a disk.
+	Attached bool `json:"attached"`
+
+	// DeleteAfter When the data is deleted; set while the disk is detached.
+	DeleteAfter *time.Time `json:"delete_after"`
+
+	// Driver How the host stores it: local (a Docker volume).
+	Driver          string `json:"driver"`
+	EnvironmentName string `json:"environment_name"`
+
+	// Host The host the data lives on. A service with a disk cannot move to another.
+	Host *string `json:"host"`
+
+	// Limit soft: the size is measured and warned about, not enforced by the host.
+	Limit     DriveRowLimit `json:"limit"`
+	MountPath *string       `json:"mount_path"`
+
+	// Origin Where the disk is configured.
+	Origin       *DriveRowOrigin `json:"origin"`
+	ProjectId    string          `json:"project_id"`
+	ProjectName  string          `json:"project_name"`
+	ServiceEnvId string          `json:"service_env_id"`
+	ServiceName  string          `json:"service_name"`
+
+	// SizeBytes What the disk may hold.
+	SizeBytes *int64 `json:"size_bytes"`
+
+	// Status The data's state; absent when there never was a disk.
+	Status *DriveRowStatus `json:"status"`
+	UsedAt *time.Time      `json:"used_at"`
+
+	// UsedBytes What it holds, as last measured by its host.
+	UsedBytes *int64           `json:"used_bytes"`
+	Warning   *DriveRowWarning `json:"warning"`
+}
+
+// DriveRowLimit soft: the size is measured and warned about, not enforced by the host.
+type DriveRowLimit string
+
+// DriveRowOrigin Where the disk is configured.
+type DriveRowOrigin string
+
+// DriveRowStatus The data's state; absent when there never was a disk.
+type DriveRowStatus string
+
+// DriveRowWarning defines model for DriveRow.Warning.
+type DriveRowWarning string
+
+// EdgeBucket defines model for EdgeBucket.
+type EdgeBucket struct {
+	Bypass   int64 `json:"bypass"`
+	BytesIn  int64 `json:"bytes_in"`
+	BytesOut int64 `json:"bytes_out"`
+	Hit      int64 `json:"hit"`
+	Miss     int64 `json:"miss"`
+	Requests int64 `json:"requests"`
+	S2xx     int64 `json:"s2xx"`
+	S3xx     int64 `json:"s3xx"`
+	S4xx     int64 `json:"s4xx"`
+	S5xx     int64 `json:"s5xx"`
+	T        int64 `json:"t"`
+}
+
+// EdgeGroupRow defines model for EdgeGroupRow.
+type EdgeGroupRow struct {
+	Bypass    int64   `json:"bypass"`
+	BytesIn   int64   `json:"bytes_in"`
+	BytesOut  int64   `json:"bytes_out"`
+	Cached    int64   `json:"cached"`
+	Errors    int64   `json:"errors"`
+	Key       string  `json:"key"`
+	Miss      int64   `json:"miss"`
+	P75Ms     float64 `json:"p75_ms"`
+	ProjectId *string `json:"project_id,omitempty"`
+
+	// Ref For group=service: the service environment id
+	Ref      *string `json:"ref,omitempty"`
+	Requests int64   `json:"requests"`
+
+	// Series Twelve counts across the range
+	Series []int64 `json:"series"`
+}
+
+// EdgeSummary defines model for EdgeSummary.
+type EdgeSummary struct {
+	// Environments Observability summary only: environment names in scope
+	Environments *[]string `json:"environments,omitempty"`
+
+	// From Unix time, seconds
+	From   int64          `json:"from"`
+	Group  string         `json:"group"`
+	Groups []EdgeGroupRow `json:"groups"`
+	Series []EdgeBucket   `json:"series"`
+
+	// Step Seconds per bucket
+	Step int `json:"step"`
+
+	// To Unix time, seconds
+	To    int64 `json:"to"`
+	Total int64 `json:"total"`
+}
+
 // EnvSet defines model for EnvSet.
 type EnvSet struct {
 	Key    string `json:"key"`
@@ -1139,8 +3214,14 @@ type EnvSet struct {
 // EnvState defines model for EnvState.
 type EnvState struct {
 	// DeployedVersion The version the live deployment was started with; null when nothing is deployed. Less than `version` means the running service does not have the latest values yet.
-	DeployedVersion *int64   `json:"deployed_version"`
-	Vars            []EnvVar `json:"vars"`
+	DeployedVersion *int64 `json:"deployed_version"`
+
+	// Shared The team's shared variables this service also gets (its own win over them)
+	Shared *[]struct {
+		Key    string `json:"key"`
+		Secret bool   `json:"secret"`
+	} `json:"shared,omitempty"`
+	Vars []EnvVar `json:"vars"`
 
 	// Version Counts changes to the variables.
 	Version int64 `json:"version"`
@@ -1152,8 +3233,21 @@ type EnvVar struct {
 	Secret    bool      `json:"secret"`
 	UpdatedAt time.Time `json:"updated_at"`
 
-	// Value Null for secrets
+	// UpdatedBy Who set it last, when known
+	UpdatedBy *string `json:"updated_by,omitempty"`
+
+	// Value Null for secrets, always
 	Value *string `json:"value"`
+}
+
+// EnvWarningList defines model for EnvWarningList.
+type EnvWarningList struct {
+	Items []struct {
+		// Environments The environments sharing production's value
+		Environments []string `json:"environments"`
+		Key          string   `json:"key"`
+		Service      string   `json:"service"`
+	} `json:"items"`
 }
 
 // Environment defines model for Environment.
@@ -1169,6 +3263,7 @@ type Environment struct {
 type Event struct {
 	ActorId   *openapi_types.UUID `json:"actor_id"`
 	ActorKind EventActorKind      `json:"actor_kind"`
+	ActorName *string             `json:"actor_name,omitempty"`
 	CreatedAt time.Time           `json:"created_at"`
 	Id        int64               `json:"id"`
 
@@ -1189,6 +3284,117 @@ type EventKind string
 type EventList struct {
 	Items      []Event `json:"items"`
 	NextCursor *string `json:"next_cursor"`
+}
+
+// FwAuditEntry defines model for FwAuditEntry.
+type FwAuditEntry struct {
+	Actor string           `json:"actor"`
+	At    time.Time        `json:"at"`
+	Id    string           `json:"id"`
+	Kind  FwAuditEntryKind `json:"kind"`
+	Text  string           `json:"text"`
+}
+
+// FwAuditEntryKind defines model for FwAuditEntry.Kind.
+type FwAuditEntryKind string
+
+// FwBots defines model for FwBots.
+type FwBots struct {
+	BotRequests int64 `json:"bot_requests"`
+	Series      []struct {
+		Bots     int64 `json:"bots"`
+		Requests int64 `json:"requests"`
+		T        int64 `json:"t"`
+	} `json:"series"`
+	Total   int64 `json:"total"`
+	Unknown []struct {
+		Category string  `json:"category"`
+		Count    int64   `json:"count"`
+		Name     string  `json:"name"`
+		Series   []int64 `json:"series"`
+	} `json:"unknown"`
+	Verified []struct {
+		Category string  `json:"category"`
+		Count    int64   `json:"count"`
+		Name     string  `json:"name"`
+		Series   []int64 `json:"series"`
+	} `json:"verified"`
+}
+
+// FwChange defines model for FwChange.
+type FwChange struct {
+	At   time.Time `json:"at"`
+	Id   string    `json:"id"`
+	Text string    `json:"text"`
+}
+
+// FwConfig defines model for FwConfig.
+type FwConfig struct {
+	Bots         BotSettings          `json:"bots"`
+	Bypasses     []IpEntry            `json:"bypasses"`
+	IpBlocks     []IpEntry            `json:"ip_blocks"`
+	KnownBadBots FwConfigKnownBadBots `json:"known_bad_bots"`
+	Rules        []FwRule             `json:"rules"`
+}
+
+// FwConfigKnownBadBots defines model for FwConfig.KnownBadBots.
+type FwConfigKnownBadBots string
+
+// FwConfigInput defines model for FwConfigInput.
+type FwConfigInput struct {
+	Config FwConfig `json:"config"`
+}
+
+// FwRule defines model for FwRule.
+type FwRule struct {
+	Action ActionValue `json:"action"`
+
+	// Conditions Groups are ORed; the conditions inside a group are ANDed
+	Conditions  ConditionGroups `json:"conditions"`
+	Description string          `json:"description"`
+	Enabled     bool            `json:"enabled"`
+	Id          string          `json:"id"`
+	Name        string          `json:"name"`
+}
+
+// FwState defines model for FwState.
+type FwState struct {
+	Attack struct {
+		Enabled bool       `json:"enabled"`
+		Until   *time.Time `json:"until"`
+	} `json:"attack"`
+
+	// Changes What differs between draft and live, newest first
+	Changes []FwChange `json:"changes"`
+	Draft   FwConfig   `json:"draft"`
+	Live    FwConfig   `json:"live"`
+}
+
+// FwTraffic defines model for FwTraffic.
+type FwTraffic struct {
+	// From Unix time, seconds
+	From   int64  `json:"from"`
+	Group  string `json:"group"`
+	Groups []struct {
+		Count  int64   `json:"count"`
+		Key    string  `json:"key"`
+		Series []int64 `json:"series"`
+	} `json:"groups"`
+	Series []struct {
+		Allowed     int64 `json:"allowed"`
+		Challenged  int64 `json:"challenged"`
+		Denied      int64 `json:"denied"`
+		Logged      int64 `json:"logged"`
+		RateLimited int64 `json:"rate_limited"`
+		T           int64 `json:"t"`
+	} `json:"series"`
+	Step int `json:"step"`
+
+	// To Unix time, seconds
+	To int64 `json:"to"`
+
+	// Totals Keyed by decision: allowed, denied, challenged, logged, rate_limited
+	Totals map[string]int64 `json:"totals"`
 }
 
 // GitHubInstallation defines model for GitHubInstallation.
@@ -1223,6 +3429,20 @@ type GitHubRepo struct {
 	// ProjectId Set when the repository is already a project of this organization
 	ProjectId *openapi_types.UUID `json:"project_id"`
 	RepoId    int64               `json:"repo_id"`
+}
+
+// GitHubRepoConfig defines model for GitHubRepoConfig.
+type GitHubRepoConfig struct {
+	// Errors Why the file cannot be used, each with its line when known
+	Errors []string `json:"errors"`
+
+	// Found Whether the file exists on the default branch
+	Found    bool   `json:"found"`
+	Path     string `json:"path"`
+	Services []struct {
+		Name string `json:"name"`
+		Type string `json:"type"`
+	} `json:"services"`
 }
 
 // GitHubRepoList defines model for GitHubRepoList.
@@ -1288,6 +3508,32 @@ type HostList struct {
 	Items []Host `json:"items"`
 }
 
+// Identity defines model for Identity.
+type Identity struct {
+	// Label The login or address at that provider
+	Label    string           `json:"label"`
+	LinkedAt time.Time        `json:"linked_at"`
+	Provider IdentityProvider `json:"provider"`
+}
+
+// IdentityProvider defines model for Identity.Provider.
+type IdentityProvider string
+
+// IdentityLink defines model for IdentityLink.
+type IdentityLink struct {
+	Url *string `json:"url"`
+}
+
+// IdentityList defines model for IdentityList.
+type IdentityList struct {
+	// Available Providers that are not linked yet
+	Available []IdentityListAvailable `json:"available"`
+	Items     []Identity              `json:"items"`
+}
+
+// IdentityListAvailable defines model for IdentityList.Available.
+type IdentityListAvailable string
+
 // ImportProjectRequest defines model for ImportProjectRequest.
 type ImportProjectRequest struct {
 	// ConfigPath Where transform.yaml is, relative to the repository root. Defaults to transform.yaml.
@@ -1305,6 +3551,60 @@ type ImportedProject struct {
 	PushId *openapi_types.UUID `json:"push_id"`
 }
 
+// Insights defines model for Insights.
+type Insights struct {
+	Countries []InsightsRow  `json:"countries"`
+	Device    InsightsDevice `json:"device"`
+
+	// From Unix time, seconds
+	From    int64              `json:"from"`
+	Metric  InsightsMetricName `json:"metric"`
+	Metrics []InsightsMetric   `json:"metrics"`
+	Paths   []InsightsRow      `json:"paths"`
+	Pct     InsightsPct        `json:"pct"`
+	Routes  []InsightsRow      `json:"routes"`
+	Samples int64              `json:"samples"`
+	Series  []struct {
+		T     int64    `json:"t"`
+		Value *float64 `json:"value"`
+	} `json:"series"`
+
+	// To Unix time, seconds
+	To int64 `json:"to"`
+}
+
+// InsightsDevice defines model for Insights.Device.
+type InsightsDevice string
+
+// InsightsMetricName defines model for Insights.metric.
+type InsightsMetricName string
+
+// InsightsPct defines model for Insights.Pct.
+type InsightsPct int
+
+// InsightsMetric defines model for InsightsMetric.
+type InsightsMetric struct {
+	Dist struct {
+		Good float64 `json:"good"`
+		Ni   float64 `json:"ni"`
+		Poor float64 `json:"poor"`
+	} `json:"dist"`
+	Id    InsightsMetricId `json:"id"`
+	Score float64          `json:"score"`
+	Value float64          `json:"value"`
+}
+
+// InsightsMetricId defines model for InsightsMetric.Id.
+type InsightsMetricId string
+
+// InsightsRow defines model for InsightsRow.
+type InsightsRow struct {
+	Key     string  `json:"key"`
+	Samples int64   `json:"samples"`
+	Score   float64 `json:"score"`
+	Value   float64 `json:"value"`
+}
+
 // InstanceType defines model for InstanceType.
 type InstanceType struct {
 	Cpu         float32 `json:"cpu"`
@@ -1315,22 +3615,102 @@ type InstanceType struct {
 
 // InstancesState defines model for InstancesState.
 type InstancesState struct {
-	// Cpu Cores each instance may use
+	// Cpu Cores each instance may use, when limited.
 	Cpu *float32 `json:"cpu"`
 
 	// Deployed How many instances the live release runs.
 	Deployed int `json:"deployed"`
 
-	// DeploymentId The deployment changing the instances
+	// DeploymentId The deployment changing the instances, if any.
 	DeploymentId *openapi_types.UUID `json:"deployment_id"`
 
 	// Desired How many the deployment in progress is moving to.
 	Desired *int `json:"desired"`
 
-	// InstanceType The size
+	// InstanceType The size, when the service has one.
 	InstanceType *string           `json:"instance_type"`
 	Instances    []ServiceInstance `json:"instances"`
 	MemoryBytes  *int64            `json:"memory_bytes"`
+
+	// Sleep How the service sleeps and wakes. Absent for a static service.
+	Sleep *SleepState `json:"sleep,omitempty"`
+}
+
+// Invite defines model for Invite.
+type Invite struct {
+	CreatedAt time.Time `json:"created_at"`
+	Id        string    `json:"id"`
+
+	// InvitedBy Display name of the person who invited you
+	InvitedBy string `json:"invited_by"`
+	Org       struct {
+		Name string `json:"name"`
+		Slug string `json:"slug"`
+	} `json:"org"`
+	Role InviteRole `json:"role"`
+}
+
+// InviteRole defines model for Invite.Role.
+type InviteRole string
+
+// InviteList defines model for InviteList.
+type InviteList struct {
+	Items []Invite `json:"items"`
+}
+
+// Invoice defines model for Invoice.
+type Invoice struct {
+	AmountCents int           `json:"amount_cents"`
+	Date        time.Time     `json:"date"`
+	Id          string        `json:"id"`
+	Number      string        `json:"number"`
+	PdfUrl      string        `json:"pdf_url"`
+	Status      InvoiceStatus `json:"status"`
+}
+
+// InvoiceStatus defines model for Invoice.Status.
+type InvoiceStatus string
+
+// InvoiceList defines model for InvoiceList.
+type InvoiceList struct {
+	Items []Invoice `json:"items"`
+}
+
+// IpEntry defines model for IpEntry.
+type IpEntry struct {
+	// Host * or a host pattern
+	Host string `json:"host"`
+	Id   string `json:"id"`
+
+	// Ip Address or CIDR
+	Ip   string `json:"ip"`
+	Note string `json:"note"`
+}
+
+// KpiTotals defines model for KpiTotals.
+type KpiTotals struct {
+	// BounceRate 0 to 1
+	BounceRate float64 `json:"bounce_rate"`
+	PageViews  int64   `json:"page_views"`
+	Visitors   int64   `json:"visitors"`
+}
+
+// LogDrain defines model for LogDrain.
+type LogDrain struct {
+	CreatedAt  time.Time          `json:"created_at"`
+	Hint       string             `json:"hint"`
+	Id         openapi_types.UUID `json:"id"`
+	LastError  *string            `json:"last_error"`
+	LastSentAt *time.Time         `json:"last_sent_at"`
+
+	// Projects Empty means every project
+	Projects []openapi_types.UUID `json:"projects"`
+	Url      string               `json:"url"`
+}
+
+// LogDrainList defines model for LogDrainList.
+type LogDrainList struct {
+	Items []LogDrain `json:"items"`
 }
 
 // Me defines model for Me.
@@ -1338,7 +3718,15 @@ type Me struct {
 	AuthMethod MeAuthMethod `json:"auth_method"`
 
 	// CsrfToken Present for cookie sessions. Send it as X-CSRF-Token on unsafe requests.
-	CsrfToken       *string         `json:"csrf_token,omitempty"`
+	CsrfToken *string `json:"csrf_token,omitempty"`
+
+	// DefaultOrg Slug of the team the dashboard opens first; null opens the first team in the list.
+	DefaultOrg *string `json:"default_org"`
+
+	// Github The GitHub account linked to this person; null when none is. Importing a repository needs one (link it at /auth/github/link).
+	Github *struct {
+		Login string `json:"login"`
+	} `json:"github"`
 	IsPlatformAdmin bool            `json:"is_platform_admin"`
 	Orgs            []OrgMembership `json:"orgs"`
 	User            User            `json:"user"`
@@ -1346,6 +3734,12 @@ type Me struct {
 
 // MeAuthMethod defines model for Me.AuthMethod.
 type MeAuthMethod string
+
+// MeInput defines model for MeInput.
+type MeInput struct {
+	// DefaultOrg Slug of the team to open first
+	DefaultOrg *string `json:"default_org"`
+}
 
 // Member defines model for Member.
 type Member struct {
@@ -1388,6 +3782,45 @@ type MetricsResult struct {
 	To                int64          `json:"to"`
 }
 
+// Notebook defines model for Notebook.
+type Notebook struct {
+	Cells     []NotebookCell `json:"cells"`
+	CreatedAt time.Time      `json:"created_at"`
+	CreatedBy string         `json:"created_by"`
+	Id        string         `json:"id"`
+	Name      string         `json:"name"`
+	UpdatedAt time.Time      `json:"updated_at"`
+}
+
+// NotebookCell defines model for NotebookCell.
+type NotebookCell struct {
+	Id    string    `json:"id"`
+	Query QuerySpec `json:"query"`
+	Title string    `json:"title"`
+}
+
+// NotebookInput On create `name` is required and `cells` defaults to an empty list. On update only the fields present change.
+type NotebookInput struct {
+	Cells *[]NotebookCell `json:"cells,omitempty"`
+	Name  *string         `json:"name,omitempty"`
+}
+
+// NotificationChannels defines model for NotificationChannels.
+type NotificationChannels struct {
+	Email bool `json:"email"`
+	InApp bool `json:"in_app"`
+}
+
+// NotificationPrefs defines model for NotificationPrefs.
+type NotificationPrefs struct {
+	Prefs struct {
+		AlertFired   NotificationChannels `json:"alert_fired"`
+		DeployFailed NotificationChannels `json:"deploy_failed"`
+		Invite       NotificationChannels `json:"invite"`
+		Usage80      NotificationChannels `json:"usage_80"`
+	} `json:"prefs"`
+}
+
 // Org defines model for Org.
 type Org struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -1398,7 +3831,7 @@ type Org struct {
 	// SuspendedAt when the platform suspended the organization; null while it is running
 	SuspendedAt *time.Time `json:"suspended_at"`
 
-	// SuspendedReason why
+	// SuspendedReason why, as the platform operator wrote it
 	SuspendedReason *string `json:"suspended_reason"`
 }
 
@@ -1411,6 +3844,81 @@ type OrgMembership struct {
 // OrgMembershipList defines model for OrgMembershipList.
 type OrgMembershipList struct {
 	Items []OrgMembership `json:"items"`
+}
+
+// OrgUsage defines model for OrgUsage.
+type OrgUsage struct {
+	AsOf             time.Time `json:"as_of"`
+	BuildsToday      int       `json:"builds_today"`
+	ConcurrentBuilds int       `json:"concurrent_builds"`
+	Domains          int       `json:"domains"`
+	Instances        int       `json:"instances"`
+	LargestDiskBytes int64     `json:"largest_disk_bytes"`
+	Services         int       `json:"services"`
+}
+
+// PaymentMethod defines model for PaymentMethod.
+type PaymentMethod struct {
+	Brand    string `json:"brand"`
+	ExpMonth int    `json:"exp_month"`
+	ExpYear  int    `json:"exp_year"`
+	Last4    string `json:"last4"`
+}
+
+// PersistentAction defines model for PersistentAction.
+type PersistentAction struct {
+	Action   PersistentActionAction `json:"action"`
+	End      time.Time              `json:"end"`
+	Host     string                 `json:"host"`
+	Id       string                 `json:"id"`
+	Ip       string                 `json:"ip"`
+	Requests int64                  `json:"requests"`
+	Start    time.Time              `json:"start"`
+	Type     PersistentActionType   `json:"type"`
+}
+
+// PersistentActionAction defines model for PersistentAction.Action.
+type PersistentActionAction string
+
+// PersistentActionType defines model for PersistentAction.Type.
+type PersistentActionType string
+
+// PersonalToken defines model for PersonalToken.
+type PersonalToken struct {
+	CreatedAt time.Time  `json:"created_at"`
+	ExpiresAt *time.Time `json:"expires_at"`
+
+	// Hint The last 4 characters of the token
+	Hint       string     `json:"hint"`
+	Id         string     `json:"id"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+	Name       string     `json:"name"`
+
+	// Scope full, or one team's slug
+	Scope string `json:"scope"`
+}
+
+// PersonalTokenCreated defines model for PersonalTokenCreated.
+type PersonalTokenCreated struct {
+	Token PersonalToken `json:"token"`
+
+	// Value trf_pat_ followed by 32 characters. Shown once.
+	Value string `json:"value"`
+}
+
+// PersonalTokenInput defines model for PersonalTokenInput.
+type PersonalTokenInput struct {
+	// ExpiresInDays Omit or null for a token that does not expire
+	ExpiresInDays *int   `json:"expires_in_days"`
+	Name          string `json:"name"`
+
+	// Scope full (the default) or a team slug
+	Scope *string `json:"scope,omitempty"`
+}
+
+// PersonalTokenList defines model for PersonalTokenList.
+type PersonalTokenList struct {
+	Items []PersonalToken `json:"items"`
 }
 
 // Plan defines model for Plan.
@@ -1465,6 +3973,50 @@ type PlanState struct {
 	Plan          Plan           `json:"plan"`
 }
 
+// PlatformLimits defines model for PlatformLimits.
+type PlatformLimits struct {
+	Alerts int `json:"alerts"`
+
+	// AlwaysOn May turn `run.sleep.enabled` off, so services stay awake
+	AlwaysOn   bool `json:"always_on"`
+	Analytics  bool `json:"analytics"`
+	BlobStores int  `json:"blob_stores"`
+
+	// DeploymentProtection May protect non-production deployments with a password or members-only access
+	DeploymentProtection bool `json:"deployment_protection"`
+	Firewall             struct {
+		Bypasses   int `json:"bypasses"`
+		IpBlocks   int `json:"ip_blocks"`
+		RateLimits int `json:"rate_limits"`
+		Rules      int `json:"rules"`
+	} `json:"firewall"`
+	Notebooks int `json:"notebooks"`
+
+	// ObservabilityPlus Ranges up to 30 days and custom queries
+	ObservabilityPlus bool `json:"observability_plus"`
+
+	// ProRanges Time ranges up to 24 hours
+	ProRanges    bool `json:"pro_ranges"`
+	Redirects    int  `json:"redirects"`
+	RoutingRules int  `json:"routing_rules"`
+
+	// SandboxMaxMin The longest a sandbox may run, in minutes, counting every extension
+	SandboxMaxMin int `json:"sandbox_max_min"`
+
+	// Sandboxes Sandboxes that may run at once
+	Sandboxes int `json:"sandboxes"`
+
+	// SleepAfterMaxMin The longest `run.sleep.after`, in minutes
+	SleepAfterMaxMin int  `json:"sleep_after_max_min"`
+	SpeedInsights    bool `json:"speed_insights"`
+}
+
+// PlatformLimitsResponse defines model for PlatformLimitsResponse.
+type PlatformLimitsResponse struct {
+	Limits PlatformLimits `json:"limits"`
+	Plan   string         `json:"plan"`
+}
+
 // Problem defines model for Problem.
 type Problem struct {
 	// Code Stable machine-readable error code
@@ -1490,12 +4042,17 @@ type Problem struct {
 
 // Project defines model for Project.
 type Project struct {
-	ConfigPath    string             `json:"config_path"`
-	CreatedAt     time.Time          `json:"created_at"`
-	DefaultBranch string             `json:"default_branch"`
-	FullName      string             `json:"full_name"`
-	Id            openapi_types.UUID `json:"id"`
-	Provider      ProjectProvider    `json:"provider"`
+	// CommitChecks Whether pushed commits get a check run on GitHub
+	CommitChecks  *bool     `json:"commit_checks,omitempty"`
+	ConfigPath    string    `json:"config_path"`
+	CreatedAt     time.Time `json:"created_at"`
+	DefaultBranch string    `json:"default_branch"`
+
+	// DisplayName A name of your own; null uses the repository's
+	DisplayName *string            `json:"display_name"`
+	FullName    string             `json:"full_name"`
+	Id          openapi_types.UUID `json:"id"`
+	Provider    ProjectProvider    `json:"provider"`
 }
 
 // ProjectProvider defines model for Project.Provider.
@@ -1513,6 +4070,106 @@ type ProjectList struct {
 	Items      []Project `json:"items"`
 	NextCursor *string   `json:"next_cursor"`
 }
+
+// ProjectProtection defines model for ProjectProtection.
+type ProjectProtection struct {
+	// BypassSet Whether automation has a bypass secret
+	BypassSet   *bool                 `json:"bypass_set,omitempty"`
+	Mode        ProjectProtectionMode `json:"mode"`
+	PasswordSet bool                  `json:"password_set"`
+	TrustedIps  *[]string             `json:"trusted_ips,omitempty"`
+}
+
+// ProjectProtectionMode defines model for ProjectProtection.Mode.
+type ProjectProtectionMode string
+
+// ProjectProtectionInput defines model for ProjectProtectionInput.
+type ProjectProtectionInput struct {
+	Mode     ProjectProtectionInputMode `json:"mode"`
+	Password *string                    `json:"password,omitempty"`
+
+	// TrustedIps Addresses or CIDR ranges let through without asking; left out keeps them
+	TrustedIps *[]string `json:"trusted_ips,omitempty"`
+}
+
+// ProjectProtectionInputMode defines model for ProjectProtectionInput.Mode.
+type ProjectProtectionInputMode string
+
+// Protection defines model for Protection.
+type Protection struct {
+	Mode        ProtectionMode `json:"mode"`
+	PasswordSet bool           `json:"password_set"`
+
+	// ShareableLinks Members may create links that let one person in without signing in
+	ShareableLinks bool `json:"shareable_links"`
+}
+
+// ProtectionMode defines model for Protection.Mode.
+type ProtectionMode string
+
+// ProtectionBypass defines model for ProtectionBypass.
+type ProtectionBypass struct {
+	// Secret Shown once
+	Secret string `json:"secret"`
+}
+
+// ProtectionInput defines model for ProtectionInput.
+type ProtectionInput struct {
+	Mode           ProtectionInputMode `json:"mode"`
+	Password       *string             `json:"password,omitempty"`
+	ShareableLinks bool                `json:"shareable_links"`
+}
+
+// ProtectionInputMode defines model for ProtectionInput.Mode.
+type ProtectionInputMode string
+
+// ProtectionLink defines model for ProtectionLink.
+type ProtectionLink struct {
+	ExpiresAt time.Time `json:"expires_at"`
+	Url       string    `json:"url"`
+}
+
+// ProtectionLinkInput defines model for ProtectionLinkInput.
+type ProtectionLinkInput struct {
+	Host  string `json:"host"`
+	Hours *int   `json:"hours,omitempty"`
+}
+
+// Purge defines model for Purge.
+type Purge struct {
+	Actor   string     `json:"actor"`
+	At      time.Time  `json:"at"`
+	Id      string     `json:"id"`
+	Kind    PurgeKind  `json:"kind"`
+	Layer   PurgeLayer `json:"layer"`
+	Targets []string   `json:"targets"`
+}
+
+// PurgeKind defines model for Purge.Kind.
+type PurgeKind string
+
+// PurgeLayer defines model for Purge.Layer.
+type PurgeLayer string
+
+// PurgeInput defines model for PurgeInput.
+type PurgeInput struct {
+	Kind PurgeInputKind `json:"kind"`
+
+	// Layer Required for kind=all: the edge cache or the static origin
+	Layer *PurgeInputLayer `json:"layer,omitempty"`
+
+	// Paths For kind=path: path prefixes
+	Paths *[]string `json:"paths,omitempty"`
+
+	// Tags For kind=tag
+	Tags *[]string `json:"tags,omitempty"`
+}
+
+// PurgeInputKind defines model for PurgeInput.Kind.
+type PurgeInputKind string
+
+// PurgeInputLayer Required for kind=all: the edge cache or the static origin
+type PurgeInputLayer string
 
 // Push defines model for Push.
 type Push struct {
@@ -1547,8 +4204,274 @@ type PushList struct {
 	NextCursor *string `json:"next_cursor"`
 }
 
+// QueryRequest defines model for QueryRequest.
+type QueryRequest struct {
+	// Agg sum for counts and bytes; avg, min, max, p75, p95, p99 for latency
+	Agg string `json:"agg"`
+
+	// By service, route, path, host, method, status, cache, country, as_name, ua, bot, referrer, router, ip
+	By  []string `json:"by"`
+	Env *string  `json:"env,omitempty"`
+
+	// Filter Groups are ORed; the conditions inside a group are ANDed
+	Filter ConditionGroups `json:"filter"`
+
+	// From Unix time, seconds
+	From int64 `json:"from"`
+
+	// Metric requests, errors (5xx), latency (ms), bytes_out, bytes_in, cache_hits
+	Metric     string  `json:"metric"`
+	ServiceEnv *string `json:"service_env,omitempty"`
+
+	// To Unix time, seconds
+	To int64 `json:"to"`
+}
+
+// QueryResult defines model for QueryResult.
+type QueryResult struct {
+	Agg string   `json:"agg"`
+	By  []string `json:"by"`
+
+	// From Unix time, seconds
+	From   int64  `json:"from"`
+	Metric string `json:"metric"`
+	Rows   []struct {
+		Key    map[string]string `json:"key"`
+		Total  float64           `json:"total"`
+		Values []float64         `json:"values"`
+	} `json:"rows"`
+	Step int `json:"step"`
+
+	// To Unix time, seconds
+	To int64   `json:"to"`
+	Ts []int64 `json:"ts"`
+}
+
+// QuerySpec defines model for QuerySpec.
+type QuerySpec struct {
+	// Agg sum for counts and bytes; avg, min, max, p75, p95, p99 for latency
+	Agg string `json:"agg"`
+
+	// By service, route, path, host, method, status, cache, country, as_name, ua, bot, referrer, router, ip
+	By  []string `json:"by"`
+	Env *string  `json:"env,omitempty"`
+
+	// Filter Groups are ORed; the conditions inside a group are ANDed
+	Filter ConditionGroups `json:"filter"`
+
+	// Metric requests, errors (5xx), latency (ms), bytes_out, bytes_in, cache_hits
+	Metric     string  `json:"metric"`
+	ServiceEnv *string `json:"service_env,omitempty"`
+}
+
+// Redirect defines model for Redirect.
+type Redirect struct {
+	CaseSensitive bool           `json:"case_sensitive"`
+	Destination   string         `json:"destination"`
+	Id            string         `json:"id"`
+	Source        string         `json:"source"`
+	Status        RedirectStatus `json:"status"`
+}
+
+// RedirectStatus defines model for Redirect.Status.
+type RedirectStatus int
+
+// RedirectImport defines model for RedirectImport.
+type RedirectImport struct {
+	Items []RedirectInput `json:"items"`
+}
+
+// RedirectInput defines model for RedirectInput.
+type RedirectInput struct {
+	CaseSensitive *bool                `json:"case_sensitive,omitempty"`
+	Destination   string               `json:"destination"`
+	Source        string               `json:"source"`
+	Status        *RedirectInputStatus `json:"status,omitempty"`
+}
+
+// RedirectInputStatus defines model for RedirectInput.Status.
+type RedirectInputStatus int
+
 // Role defines model for Role.
 type Role string
+
+// RouteOrder defines model for RouteOrder.
+type RouteOrder struct {
+	// Ids Every rule id, in the new order
+	Ids []string `json:"ids"`
+}
+
+// RoutingHistoryEntry defines model for RoutingHistoryEntry.
+type RoutingHistoryEntry struct {
+	Actor string    `json:"actor"`
+	At    time.Time `json:"at"`
+	Id    string    `json:"id"`
+	Text  string    `json:"text"`
+}
+
+// RoutingRule defines model for RoutingRule.
+type RoutingRule struct {
+	Actions       []ActionValue `json:"actions"`
+	CaseSensitive bool          `json:"case_sensitive"`
+
+	// Conditions Groups are ORed; the conditions inside a group are ANDed
+	Conditions  ConditionGroups `json:"conditions"`
+	Description string          `json:"description"`
+	Enabled     bool            `json:"enabled"`
+	Id          string          `json:"id"`
+	Name        string          `json:"name"`
+}
+
+// RoutingRuleInput defines model for RoutingRuleInput.
+type RoutingRuleInput struct {
+	Actions       []ActionValue `json:"actions"`
+	CaseSensitive *bool         `json:"case_sensitive,omitempty"`
+
+	// Conditions Groups are ORed; the conditions inside a group are ANDed
+	Conditions  ConditionGroups `json:"conditions"`
+	Description *string         `json:"description,omitempty"`
+	Enabled     *bool           `json:"enabled,omitempty"`
+	Name        string          `json:"name"`
+}
+
+// Sandbox defines model for Sandbox.
+type Sandbox struct {
+	CreatedAt time.Time `json:"created_at"`
+	CreatedBy string    `json:"created_by"`
+
+	// Env Variables set in every shell. A secret's value is never returned.
+	Env       []SandboxEnvVar `json:"env"`
+	ExpiresAt time.Time       `json:"expires_at"`
+	Id        string          `json:"id"`
+
+	// MemoryGb 1, 2, 4, 8 or 16; at least 1 per vCPU
+	MemoryGb int    `json:"memory_gb"`
+	Name     string `json:"name"`
+	Ports    []struct {
+		Port int    `json:"port"`
+		Url  string `json:"url"`
+	} `json:"ports"`
+	Ref     *string `json:"ref"`
+	RepoUrl *string `json:"repo_url"`
+
+	// Runtime node22, python312 or ubuntu
+	Runtime       string                `json:"runtime"`
+	SnapshotId    *string               `json:"snapshot_id"`
+	Status        SandboxStatus         `json:"status"`
+	StoppedAt     *time.Time            `json:"stopped_at"`
+	StoppedReason *SandboxStoppedReason `json:"stopped_reason"`
+
+	// TimeoutMin 5, 15, 30, 60, 180 or 300 when created; grows by what `extendSandbox` adds, up to the plan's `sandbox_max_min`
+	TimeoutMin int `json:"timeout_min"`
+
+	// Vcpu 1, 2, 4 or 8
+	Vcpu int `json:"vcpu"`
+}
+
+// SandboxStatus defines model for Sandbox.Status.
+type SandboxStatus string
+
+// SandboxStoppedReason defines model for Sandbox.StoppedReason.
+type SandboxStoppedReason string
+
+// SandboxEnvInput defines model for SandboxEnvInput.
+type SandboxEnvInput struct {
+	// Key Not TRANSFORM_-prefixed; each key once
+	Key    string `json:"key"`
+	Secret *bool  `json:"secret,omitempty"`
+
+	// Value Leave out for a secret that already exists to keep its value
+	Value *string `json:"value,omitempty"`
+}
+
+// SandboxEnvPut defines model for SandboxEnvPut.
+type SandboxEnvPut struct {
+	Env []SandboxEnvInput `json:"env"`
+}
+
+// SandboxEnvVar defines model for SandboxEnvVar.
+type SandboxEnvVar struct {
+	Key    string `json:"key"`
+	Secret bool   `json:"secret"`
+
+	// Value Omitted when `secret` is true
+	Value *string `json:"value,omitempty"`
+}
+
+// SandboxExtendInput defines model for SandboxExtendInput.
+type SandboxExtendInput struct {
+	// Minutes Added to the time left
+	Minutes SandboxExtendInputMinutes `json:"minutes"`
+}
+
+// SandboxExtendInputMinutes Added to the time left
+type SandboxExtendInputMinutes int
+
+// SandboxInput defines model for SandboxInput.
+type SandboxInput struct {
+	Env        *[]SandboxEnvInput `json:"env,omitempty"`
+	MemoryGb   *int               `json:"memory_gb,omitempty"`
+	Name       *string            `json:"name,omitempty"`
+	Ports      *[]int             `json:"ports,omitempty"`
+	Ref        *string            `json:"ref,omitempty"`
+	RepoUrl    *string            `json:"repo_url,omitempty"`
+	Runtime    *string            `json:"runtime,omitempty"`
+	SnapshotId *string            `json:"snapshot_id,omitempty"`
+	TimeoutMin *int               `json:"timeout_min,omitempty"`
+	Vcpu       *int               `json:"vcpu,omitempty"`
+}
+
+// SandboxList defines model for SandboxList.
+type SandboxList struct {
+	Items []Sandbox `json:"items"`
+
+	// Limit Running at once, from the plan
+	Limit   int `json:"limit"`
+	Running int `json:"running"`
+}
+
+// SandboxLogLine defines model for SandboxLogLine.
+type SandboxLogLine struct {
+	Stream SandboxLogLineStream `json:"stream"`
+	T      time.Time            `json:"t"`
+	Text   string               `json:"text"`
+}
+
+// SandboxLogLineStream defines model for SandboxLogLine.Stream.
+type SandboxLogLineStream string
+
+// SandboxUsage defines model for SandboxUsage.
+type SandboxUsage struct {
+	// From Unix time, seconds
+	From      int64 `json:"from"`
+	Sandboxes []struct {
+		CpuSeconds  int64                       `json:"cpu_seconds"`
+		Id          string                      `json:"id"`
+		MemoryGb    int                         `json:"memory_gb"`
+		Name        string                      `json:"name"`
+		Status      SandboxUsageSandboxesStatus `json:"status"`
+		TransferIn  int64                       `json:"transfer_in"`
+		TransferOut int64                       `json:"transfer_out"`
+	} `json:"sandboxes"`
+	Series []struct {
+		Created int   `json:"created"`
+		Running int   `json:"running"`
+		T       int64 `json:"t"`
+	} `json:"series"`
+
+	// To Unix time, seconds
+	To int64 `json:"to"`
+}
+
+// SandboxUsageSandboxesStatus defines model for SandboxUsage.Sandboxes.Status.
+type SandboxUsageSandboxesStatus string
+
+// Security defines model for Security.
+type Security struct {
+	RequireVerifiedCommits bool        `json:"require_verified_commits"`
+	Tokens                 []TeamToken `json:"tokens"`
+	TokensRevokedAt        *time.Time  `json:"tokens_revoked_at"`
+}
 
 // Service defines model for Service.
 type Service struct {
@@ -1588,6 +4511,12 @@ type ServiceEnv struct {
 	ServiceStatus ServiceEnvServiceStatus `json:"service_status"`
 	ServiceType   ServiceEnvServiceType   `json:"service_type"`
 
+	// Sleeping Asleep: idle past `run.sleep.after`, nothing running, and the next request wakes it. Never true for a static service.
+	Sleeping *bool `json:"sleeping,omitempty"`
+
+	// SleptAt When it fell asleep; null while awake.
+	SleptAt *time.Time `json:"slept_at"`
+
 	// Suspended Stopped by a person: it answers 503 and takes no deployments until resumed
 	Suspended *bool `json:"suspended,omitempty"`
 }
@@ -1619,8 +4548,9 @@ type ServiceInstance struct {
 	// RunningSince When the release it runs was started.
 	RunningSince *time.Time `json:"running_since"`
 
-	// State running, draining (being replaced), stopped, unknown (the host has not reported it yet) or host_offline. It is what the host
-	// last said: the containers it listed when it connected, and the readings it sends while they run.
+	// State running, draining (being replaced), stopped, sleeping (paused until the next request), unknown (the host has not
+	// reported it yet) or host_offline. It is what the host last said: the containers it listed when it connected, and the readings
+	// it sends while they run.
 	State string `json:"state"`
 }
 
@@ -1637,6 +4567,15 @@ type ServiceSettings struct {
 // SetPlanRequest defines model for SetPlanRequest.
 type SetPlanRequest struct {
 	Plan string `json:"plan"`
+}
+
+// SetSharedEnvRequest defines model for SetSharedEnvRequest.
+type SetSharedEnvRequest struct {
+	Projects []openapi_types.UUID `json:"projects"`
+	Secret   bool                 `json:"secret"`
+
+	// Value Leave out to keep the current value
+	Value *string `json:"value,omitempty"`
 }
 
 // SettingValue defines model for SettingValue.
@@ -1661,6 +4600,23 @@ type SettingValueFrom string
 // SettingValueKind defines model for SettingValue.Kind.
 type SettingValueKind string
 
+// SharedEnvList defines model for SharedEnvList.
+type SharedEnvList struct {
+	Items []SharedEnvVar `json:"items"`
+}
+
+// SharedEnvVar defines model for SharedEnvVar.
+type SharedEnvVar struct {
+	Key       string               `json:"key"`
+	Projects  []openapi_types.UUID `json:"projects"`
+	Secret    bool                 `json:"secret"`
+	UpdatedAt time.Time            `json:"updated_at"`
+	UpdatedBy *string              `json:"updated_by,omitempty"`
+
+	// Value Null for secrets, always
+	Value *string `json:"value"`
+}
+
 // ShellTicket defines model for ShellTicket.
 type ShellTicket struct {
 	ExpiresAt time.Time `json:"expires_at"`
@@ -1673,10 +4629,169 @@ type ShellTicket struct {
 	Ticket string `json:"ticket"`
 }
 
+// SleepState How the service sleeps and wakes. Absent for a static service.
+type SleepState struct {
+	// AfterMin Idle minutes before it sleeps (`run.sleep.after`).
+	AfterMin int `json:"after_min"`
+
+	// Enabled Whether it sleeps when idle (`run.sleep.enabled`). Always true on a plan without always-on.
+	Enabled  bool       `json:"enabled"`
+	Sleeping bool       `json:"sleeping"`
+	SleptAt  *time.Time `json:"slept_at"`
+
+	// WakeP50Ms Median time to wake over the last 24 hours, in milliseconds; null when it has not woken.
+	WakeP50Ms *int `json:"wake_p50_ms"`
+
+	// Wakes24h How many times it woke in the last 24 hours.
+	Wakes24h int `json:"wakes_24h"`
+}
+
+// Snapshot defines model for Snapshot.
+type Snapshot struct {
+	CreatedAt   time.Time `json:"created_at"`
+	Id          string    `json:"id"`
+	Name        string    `json:"name"`
+	SandboxId   string    `json:"sandbox_id"`
+	SandboxName string    `json:"sandbox_name"`
+	SizeBytes   int64     `json:"size_bytes"`
+}
+
+// SnapshotInput defines model for SnapshotInput.
+type SnapshotInput struct {
+	Name *string `json:"name,omitempty"`
+}
+
+// Span defines model for Span.
+type Span struct {
+	Attributes map[string]string `json:"attributes"`
+	DurationMs float64           `json:"duration_ms"`
+	Kind       SpanKind          `json:"kind"`
+	Name       string            `json:"name"`
+	ParentId   *string           `json:"parent_id"`
+	Service    string            `json:"service"`
+	SpanId     string            `json:"span_id"`
+
+	// Start Unix time, milliseconds
+	Start   int64      `json:"start"`
+	Status  SpanStatus `json:"status"`
+	TraceId string     `json:"trace_id"`
+}
+
+// SpanKind defines model for Span.Kind.
+type SpanKind string
+
+// SpanStatus defines model for Span.Status.
+type SpanStatus string
+
+// SpendInput defines model for SpendInput.
+type SpendInput struct {
+	Alerts       []SpendInputAlerts `json:"alerts"`
+	LimitCents   *int               `json:"limit_cents"`
+	PauseAtLimit bool               `json:"pause_at_limit"`
+}
+
+// SpendInputAlerts defines model for SpendInput.Alerts.
+type SpendInputAlerts int
+
+// SpendSettings defines model for SpendSettings.
+type SpendSettings struct {
+	// Alerts Percentages of the limit that send a notification
+	Alerts []SpendSettingsAlerts `json:"alerts"`
+
+	// LimitCents Monthly cap on usage beyond the plan; null for no limit
+	LimitCents *int `json:"limit_cents"`
+
+	// PauseAtLimit Pause projects when the limit is reached
+	PauseAtLimit bool `json:"pause_at_limit"`
+
+	// SpentCents Usage beyond the plan so far this month
+	SpentCents int `json:"spent_cents"`
+}
+
+// SpendSettingsAlerts defines model for SpendSettings.Alerts.
+type SpendSettingsAlerts int
+
 // SuspendOrgRequest defines model for SuspendOrgRequest.
 type SuspendOrgRequest struct {
 	// Reason shown to the organization's members; never put anything private in it
 	Reason string `json:"reason"`
+}
+
+// TeamToken defines model for TeamToken.
+type TeamToken struct {
+	CreatedAt  time.Time          `json:"created_at"`
+	ExpiresAt  *time.Time         `json:"expires_at"`
+	Hint       string             `json:"hint"`
+	Id         openapi_types.UUID `json:"id"`
+	LastUsedAt *time.Time         `json:"last_used_at"`
+	Name       string             `json:"name"`
+	Owner      string             `json:"owner"`
+
+	// Scoped Limited to this team, so the team may delete it
+	Scoped bool `json:"scoped"`
+}
+
+// Trace defines model for Trace.
+type Trace struct {
+	Spans   []Span `json:"spans"`
+	TraceId string `json:"trace_id"`
+}
+
+// TraceFacets Counts per value, for the filter panel
+type TraceFacets struct {
+	Kind    map[string]int `json:"kind"`
+	Method  map[string]int `json:"method"`
+	Path    map[string]int `json:"path"`
+	Route   map[string]int `json:"route"`
+	Service map[string]int `json:"service"`
+	Span    map[string]int `json:"span"`
+	Status  map[string]int `json:"status"`
+}
+
+// TraceList defines model for TraceList.
+type TraceList struct {
+	// Facets Counts per value, for the filter panel
+	Facets TraceFacets            `json:"facets"`
+	Items  []TraceList_Items_Item `json:"items"`
+	List   TraceListList          `json:"list"`
+	Total  int                    `json:"total"`
+}
+
+// TraceList_Items_Item defines model for TraceList.items.Item.
+type TraceList_Items_Item struct {
+	union json.RawMessage
+}
+
+// TraceListList defines model for TraceList.List.
+type TraceListList string
+
+// TraceRow defines model for TraceRow.
+type TraceRow struct {
+	DurationMs float64 `json:"duration_ms"`
+	Error      bool    `json:"error"`
+	Method     string  `json:"method"`
+	Path       string  `json:"path"`
+	Route      string  `json:"route"`
+	SpanCount  int     `json:"span_count"`
+	Start      int64   `json:"start"`
+	StatusCode int     `json:"status_code"`
+	TraceId    string  `json:"trace_id"`
+}
+
+// TracingConfig defines model for TracingConfig.
+type TracingConfig struct {
+	// Endpoint OTLP/HTTP endpoint
+	Endpoint string `json:"endpoint"`
+	Protocol string `json:"protocol"`
+
+	// Token Bearer token for the exporter
+	Token string `json:"token"`
+}
+
+// UpdateDomainRequest defines model for UpdateDomainRequest.
+type UpdateDomainRequest struct {
+	// RedirectTo A verified hostname of the same service, or null to serve again
+	RedirectTo *string `json:"redirect_to"`
 }
 
 // UpdateEnvRequest defines model for UpdateEnvRequest.
@@ -1709,6 +4824,19 @@ type UpdateMemberRequest struct {
 	Role Role `json:"role"`
 }
 
+// UpdateProjectRequest defines model for UpdateProjectRequest.
+type UpdateProjectRequest struct {
+	CommitChecks *bool `json:"commit_checks,omitempty"`
+
+	// DisplayName Empty goes back to the repository's name
+	DisplayName *string `json:"display_name,omitempty"`
+}
+
+// UpdateSecurityRequest defines model for UpdateSecurityRequest.
+type UpdateSecurityRequest struct {
+	RequireVerifiedCommits bool `json:"require_verified_commits"`
+}
+
 // UpdateSettingsRequest defines model for UpdateSettingsRequest.
 type UpdateSettingsRequest struct {
 	Set   *map[string]string `json:"set,omitempty"`
@@ -1722,12 +4850,101 @@ type UpdateSettingsResponse struct {
 	Settings ServiceSettings     `json:"settings"`
 }
 
+// UrlResult defines model for UrlResult.
+type UrlResult struct {
+	Url string `json:"url"`
+}
+
+// UsageHistory defines model for UsageHistory.
+type UsageHistory struct {
+	Items []struct {
+		BuildMinutes  float64            `json:"build_minutes"`
+		BytesIn       int64              `json:"bytes_in"`
+		BytesOut      int64              `json:"bytes_out"`
+		Day           openapi_types.Date `json:"day"`
+		InstanceHours int64              `json:"instance_hours"`
+		MemoryGbHours float64            `json:"memory_gb_hours"`
+		ProjectId     openapi_types.UUID `json:"project_id"`
+		Requests      int64              `json:"requests"`
+	} `json:"items"`
+}
+
 // User defines model for User.
 type User struct {
 	DisplayName string             `json:"display_name"`
 	Email       *string            `json:"email"`
 	Id          openapi_types.UUID `json:"id"`
 	Username    string             `json:"username"`
+}
+
+// WebStatsConfig defines model for WebStatsConfig.
+type WebStatsConfig struct {
+	Enabled bool       `json:"enabled"`
+	Since   *time.Time `json:"since"`
+}
+
+// WebStatsConfigInput defines model for WebStatsConfigInput.
+type WebStatsConfigInput struct {
+	Enabled bool `json:"enabled"`
+}
+
+// Webhook defines model for Webhook.
+type Webhook struct {
+	CreatedAt    time.Time          `json:"created_at"`
+	Enabled      bool               `json:"enabled"`
+	Events       []WebhookEventKind `json:"events"`
+	Id           string             `json:"id"`
+	LastDelivery *WebhookDelivery   `json:"last_delivery,omitempty"`
+
+	// SecretHint The last 4 characters of the signing secret
+	SecretHint string `json:"secret_hint"`
+	Url        string `json:"url"`
+}
+
+// WebhookCreated defines model for WebhookCreated.
+type WebhookCreated struct {
+	// Secret whsec_ followed by 32 characters. Shown once.
+	Secret  string  `json:"secret"`
+	Webhook Webhook `json:"webhook"`
+}
+
+// WebhookDelivery defines model for WebhookDelivery.
+type WebhookDelivery struct {
+	At time.Time `json:"at"`
+
+	// Event A WebhookEventKind, or ping
+	Event string `json:"event"`
+	Id    string `json:"id"`
+	Ms    int    `json:"ms"`
+	Ok    bool   `json:"ok"`
+
+	// Status The HTTP status the endpoint answered; null when it did not answer
+	Status *int `json:"status"`
+}
+
+// WebhookDeliveryList defines model for WebhookDeliveryList.
+type WebhookDeliveryList struct {
+	Items []WebhookDelivery `json:"items"`
+}
+
+// WebhookEventKind defines model for WebhookEventKind.
+type WebhookEventKind string
+
+// WebhookInput defines model for WebhookInput.
+type WebhookInput struct {
+	Events []WebhookEventKind `json:"events"`
+	Url    string             `json:"url"`
+}
+
+// WebhookList defines model for WebhookList.
+type WebhookList struct {
+	Items []Webhook `json:"items"`
+}
+
+// WebhookPatch defines model for WebhookPatch.
+type WebhookPatch struct {
+	Enabled *bool               `json:"enabled,omitempty"`
+	Events  *[]WebhookEventKind `json:"events,omitempty"`
 }
 
 // BuildId defines model for BuildId.
@@ -1754,12 +4971,58 @@ type OrgSlug = string
 // ServiceEnvId defines model for ServiceEnvId.
 type ServiceEnvId = openapi_types.UUID
 
+// AuthForgotPasswordJSONBody defines body for AuthForgotPassword for application/json ContentType.
+type AuthForgotPasswordJSONBody struct {
+	Email string `json:"email"`
+}
+
+// AuthLoginJSONBody defines body for AuthLogin for application/json ContentType.
+type AuthLoginJSONBody struct {
+	Login    string `json:"login"`
+	Password string `json:"password"`
+}
+
+// AuthRegisterJSONBody defines body for AuthRegister for application/json ContentType.
+type AuthRegisterJSONBody struct {
+	Email     string  `json:"email"`
+	FirstName *string `json:"first_name,omitempty"`
+	LastName  *string `json:"last_name,omitempty"`
+	Password  string  `json:"password"`
+	Username  string  `json:"username"`
+}
+
+// AuthResendVerificationJSONBody defines body for AuthResendVerification for application/json ContentType.
+type AuthResendVerificationJSONBody struct {
+	Email string `json:"email"`
+}
+
+// AuthResetPasswordJSONBody defines body for AuthResetPassword for application/json ContentType.
+type AuthResetPasswordJSONBody struct {
+	Password string `json:"password"`
+	Token    string `json:"token"`
+}
+
+// AuthVerifyEmailJSONBody defines body for AuthVerifyEmail for application/json ContentType.
+type AuthVerifyEmailJSONBody struct {
+	Token string `json:"token"`
+}
+
 // ListAuditParams defines parameters for ListAudit.
 type ListAuditParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor Opaque value from a previous response's next_cursor
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetBlobUsageParams defines parameters for GetBlobUsage.
+type GetBlobUsageParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To      *int64  `form:"to,omitempty" json:"to,omitempty"`
+	Project *string `form:"project,omitempty" json:"project,omitempty"`
 }
 
 // GetBuildLogsParams defines parameters for GetBuildLogs.
@@ -1780,8 +5043,13 @@ type ListEventsParams struct {
 	ServiceEnv *openapi_types.UUID `form:"service_env,omitempty" json:"service_env,omitempty"`
 
 	// Kind Only these kinds (repeat the parameter for several)
-	Kind  *[]EventKind `form:"kind,omitempty" json:"kind,omitempty"`
-	Limit *Limit       `form:"limit,omitempty" json:"limit,omitempty"`
+	Kind *[]EventKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Actor Only what this person did
+	Actor *openapi_types.UUID `form:"actor,omitempty" json:"actor,omitempty"`
+	From  *time.Time          `form:"from,omitempty" json:"from,omitempty"`
+	To    *time.Time          `form:"to,omitempty" json:"to,omitempty"`
+	Limit *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor Opaque value from a previous response's next_cursor
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -1790,12 +5058,49 @@ type ListEventsParams struct {
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// InspectGitHubRepoParams defines parameters for InspectGitHubRepo.
+type InspectGitHubRepoParams struct {
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+}
+
+// GetObservabilitySummaryParams defines parameters for GetObservabilitySummary.
+type GetObservabilitySummaryParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To    *int64                              `form:"to,omitempty" json:"to,omitempty"`
+	Group *GetObservabilitySummaryParamsGroup `form:"group,omitempty" json:"group,omitempty"`
+	Limit *int                                `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// ServiceEnv One service environment
+	ServiceEnv *string `form:"service_env,omitempty" json:"service_env,omitempty"`
+
+	// Env Every environment with this name
+	Env *string `form:"env,omitempty" json:"env,omitempty"`
+}
+
+// GetObservabilitySummaryParamsGroup defines parameters for GetObservabilitySummary.
+type GetObservabilitySummaryParamsGroup string
+
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor Opaque value from a previous response's next_cursor
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListDaemonsParams defines parameters for ListDaemons.
+type ListDaemonsParams struct {
+	// Environment Environment name
+	Environment *string `form:"environment,omitempty" json:"environment,omitempty"`
+
+	// From Start of the window `restarts` counts, Unix seconds (default 12 hours before `to`)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To *int64 `form:"to,omitempty" json:"to,omitempty"`
 }
 
 // ListPushesParams defines parameters for ListPushes.
@@ -1812,10 +5117,141 @@ type ListServiceEnvsParams struct {
 	IncludeDeleted *bool `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 }
 
+// GetSandboxUsageParams defines parameters for GetSandboxUsage.
+type GetSandboxUsageParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To *int64 `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// GetAnalyticsParams defines parameters for GetAnalytics.
+type GetAnalyticsParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To *int64 `form:"to,omitempty" json:"to,omitempty"`
+
+	// Filter Comma-separated `dimension:value` pairs; every one must match
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+}
+
+// GetCdnSummaryParams defines parameters for GetCdnSummary.
+type GetCdnSummaryParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To *int64 `form:"to,omitempty" json:"to,omitempty"`
+}
+
 // ListDeploymentsParams defines parameters for ListDeployments.
 type ListDeploymentsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// GetEdgeSummaryParams defines parameters for GetEdgeSummary.
+type GetEdgeSummaryParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To *int64 `form:"to,omitempty" json:"to,omitempty"`
+
+	// Group Dimension to group by
+	Group *GetEdgeSummaryParamsGroup `form:"group,omitempty" json:"group,omitempty"`
+	Limit *int                       `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetEdgeSummaryParamsGroup defines parameters for GetEdgeSummary.
+type GetEdgeSummaryParamsGroup string
+
+// ListFirewallAuditParams defines parameters for ListFirewallAudit.
+type ListFirewallAuditParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To   *int64                       `form:"to,omitempty" json:"to,omitempty"`
+	Kind *ListFirewallAuditParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// ListFirewallAuditParamsKind defines parameters for ListFirewallAudit.
+type ListFirewallAuditParamsKind string
+
+// GetFirewallBotsParams defines parameters for GetFirewallBots.
+type GetFirewallBotsParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To *int64 `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// ListPersistentActionsParams defines parameters for ListPersistentActions.
+type ListPersistentActionsParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To     *int64                             `form:"to,omitempty" json:"to,omitempty"`
+	Type   *ListPersistentActionsParamsType   `form:"type,omitempty" json:"type,omitempty"`
+	Action *ListPersistentActionsParamsAction `form:"action,omitempty" json:"action,omitempty"`
+
+	// Q IP or host contains
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// ListPersistentActionsParamsType defines parameters for ListPersistentActions.
+type ListPersistentActionsParamsType string
+
+// ListPersistentActionsParamsAction defines parameters for ListPersistentActions.
+type ListPersistentActionsParamsAction string
+
+// GetFirewallTrafficParams defines parameters for GetFirewallTraffic.
+type GetFirewallTrafficParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To *int64 `form:"to,omitempty" json:"to,omitempty"`
+
+	// Group ip, country, ua, path, host, rule, as_name…; default ip
+	Group *string `form:"group,omitempty" json:"group,omitempty"`
+
+	// Action Comma-separated decisions: allowed, denied, challenged, logged, rate_limited
+	Action *string `form:"action,omitempty" json:"action,omitempty"`
+
+	// Filter Comma-separated `dimension:value` pairs (ip, ua, path, host, as_name, country, rule); every one must match. The value is URL-encoded.
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+}
+
+// GetInsightsParams defines parameters for GetInsights.
+type GetInsightsParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To     *int64                   `form:"to,omitempty" json:"to,omitempty"`
+	Device *GetInsightsParamsDevice `form:"device,omitempty" json:"device,omitempty"`
+	Metric *GetInsightsParamsMetric `form:"metric,omitempty" json:"metric,omitempty"`
+	Pct    *GetInsightsParamsPct    `form:"pct,omitempty" json:"pct,omitempty"`
+	Nav    *GetInsightsParamsNav    `form:"nav,omitempty" json:"nav,omitempty"`
+}
+
+// GetInsightsParamsDevice defines parameters for GetInsights.
+type GetInsightsParamsDevice string
+
+// GetInsightsParamsMetric defines parameters for GetInsights.
+type GetInsightsParamsMetric string
+
+// GetInsightsParamsPct defines parameters for GetInsights.
+type GetInsightsParamsPct int
+
+// GetInsightsParamsNav defines parameters for GetInsights.
+type GetInsightsParamsNav string
 
 // GetServiceEnvLogsParams defines parameters for GetServiceEnvLogs.
 type GetServiceEnvLogsParams struct {
@@ -1873,16 +5309,147 @@ type GetServiceEnvMetricsParams struct {
 	Instance *int `form:"instance,omitempty" json:"instance,omitempty"`
 }
 
+// ListTracesParams defines parameters for ListTraces.
+type ListTracesParams struct {
+	// From Start, Unix seconds (default depends on the page)
+	From *int64 `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End, Unix seconds (default now); must be after from, else 400
+	To *int64 `form:"to,omitempty" json:"to,omitempty"`
+
+	// List Default spans
+	List *ListTracesParamsList `form:"list,omitempty" json:"list,omitempty"`
+
+	// Q Filter text, `key:value` terms and free words
+	Q     *string `form:"q,omitempty" json:"q,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Status Comma list of span statuses (ok, error); facets are counted before this filter
+	Status *string `form:"status,omitempty" json:"status,omitempty"`
+
+	// Kind Comma list of span kinds (server, client, internal, producer, consumer)
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Service Comma list of service names
+	Service *string `form:"service,omitempty" json:"service,omitempty"`
+
+	// Span Comma list of span names
+	Span *string `form:"span,omitempty" json:"span,omitempty"`
+
+	// Method Comma list of root HTTP methods
+	Method *string `form:"method,omitempty" json:"method,omitempty"`
+
+	// Route Comma list of root routes
+	Route *string `form:"route,omitempty" json:"route,omitempty"`
+
+	// Path Comma list of root paths
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+}
+
+// ListTracesParamsList defines parameters for ListTraces.
+type ListTracesParamsList string
+
 // ListServiceBuildsParams defines parameters for ListServiceBuilds.
 type ListServiceBuildsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListBlobStoresParams defines parameters for ListBlobStores.
+type ListBlobStoresParams struct {
+	// Project Only stores connected to this project
+	Project *string `form:"project,omitempty" json:"project,omitempty"`
+}
+
+// DeleteBlobParams defines parameters for DeleteBlob.
+type DeleteBlobParams struct {
+	Pathname string `form:"pathname" json:"pathname"`
+}
+
+// ListBlobsParams defines parameters for ListBlobs.
+type ListBlobsParams struct {
+	Prefix *string `form:"prefix,omitempty" json:"prefix,omitempty"`
+
+	// Q Name or URL contains
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// PutBlobParams defines parameters for PutBlob.
+type PutBlobParams struct {
+	// Pathname Where to store the bytes (octet-stream form only)
+	Pathname *string `form:"pathname,omitempty" json:"pathname,omitempty"`
+
+	// ContentType The object's content type (octet-stream form only)
+	ContentType *string `form:"content_type,omitempty" json:"content_type,omitempty"`
+}
+
+// RenameBlobConnectionJSONBody defines body for RenameBlobConnection for application/json ContentType.
+type RenameBlobConnectionJSONBody struct {
+	Prefix string `json:"prefix"`
+}
+
+// CreateBlobFolderJSONBody defines body for CreateBlobFolder for application/json ContentType.
+type CreateBlobFolderJSONBody struct {
+	Path string `json:"path"`
+}
+
+// GetUsageHistoryParams defines parameters for GetUsageHistory.
+type GetUsageHistoryParams struct {
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// AuthForgotPasswordJSONRequestBody defines body for AuthForgotPassword for application/json ContentType.
+type AuthForgotPasswordJSONRequestBody AuthForgotPasswordJSONBody
+
+// AuthLoginJSONRequestBody defines body for AuthLogin for application/json ContentType.
+type AuthLoginJSONRequestBody AuthLoginJSONBody
+
+// AuthRegisterJSONRequestBody defines body for AuthRegister for application/json ContentType.
+type AuthRegisterJSONRequestBody AuthRegisterJSONBody
+
+// AuthResendVerificationJSONRequestBody defines body for AuthResendVerification for application/json ContentType.
+type AuthResendVerificationJSONRequestBody AuthResendVerificationJSONBody
+
+// AuthResetPasswordJSONRequestBody defines body for AuthResetPassword for application/json ContentType.
+type AuthResetPasswordJSONRequestBody AuthResetPasswordJSONBody
+
+// AuthVerifyEmailJSONRequestBody defines body for AuthVerifyEmail for application/json ContentType.
+type AuthVerifyEmailJSONRequestBody AuthVerifyEmailJSONBody
+
 // UpdateHostJSONRequestBody defines body for UpdateHost for application/json ContentType.
 type UpdateHostJSONRequestBody = UpdateHostRequest
 
+// DeleteMeJSONRequestBody defines body for DeleteMe for application/json ContentType.
+type DeleteMeJSONRequestBody = ConfirmInput
+
+// UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
+type UpdateMeJSONRequestBody = MeInput
+
+// SetNotificationPrefsJSONRequestBody defines body for SetNotificationPrefs for application/json ContentType.
+type SetNotificationPrefsJSONRequestBody = NotificationPrefs
+
+// CreatePersonalTokenJSONRequestBody defines body for CreatePersonalToken for application/json ContentType.
+type CreatePersonalTokenJSONRequestBody = PersonalTokenInput
+
 // CreateOrgJSONRequestBody defines body for CreateOrg for application/json ContentType.
 type CreateOrgJSONRequestBody = CreateOrgRequest
+
+// UpdateBillingJSONRequestBody defines body for UpdateBilling for application/json ContentType.
+type UpdateBillingJSONRequestBody = BillingPatch
+
+// StartCheckoutJSONRequestBody defines body for StartCheckout for application/json ContentType.
+type StartCheckoutJSONRequestBody = CheckoutInput
+
+// SetSpendJSONRequestBody defines body for SetSpend for application/json ContentType.
+type SetSpendJSONRequestBody = SpendInput
+
+// DeleteOrgJSONRequestBody defines body for DeleteOrg for application/json ContentType.
+type DeleteOrgJSONRequestBody = ConfirmInput
+
+// UpdateDomainJSONRequestBody defines body for UpdateDomain for application/json ContentType.
+type UpdateDomainJSONRequestBody = UpdateDomainRequest
+
+// CreateLogDrainJSONRequestBody defines body for CreateLogDrain for application/json ContentType.
+type CreateLogDrainJSONRequestBody = CreateLogDrainRequest
 
 // AddMemberJSONRequestBody defines body for AddMember for application/json ContentType.
 type AddMemberJSONRequestBody = AddMemberRequest
@@ -1890,11 +5457,32 @@ type AddMemberJSONRequestBody = AddMemberRequest
 // UpdateMemberJSONRequestBody defines body for UpdateMember for application/json ContentType.
 type UpdateMemberJSONRequestBody = UpdateMemberRequest
 
+// CreateAlertJSONRequestBody defines body for CreateAlert for application/json ContentType.
+type CreateAlertJSONRequestBody = AlertInput
+
+// UpdateAlertJSONRequestBody defines body for UpdateAlert for application/json ContentType.
+type UpdateAlertJSONRequestBody = AlertPatch
+
+// CreateNotebookJSONRequestBody defines body for CreateNotebook for application/json ContentType.
+type CreateNotebookJSONRequestBody = NotebookInput
+
+// UpdateNotebookJSONRequestBody defines body for UpdateNotebook for application/json ContentType.
+type UpdateNotebookJSONRequestBody = NotebookInput
+
+// RunObservabilityQueryJSONRequestBody defines body for RunObservabilityQuery for application/json ContentType.
+type RunObservabilityQueryJSONRequestBody = QueryRequest
+
 // SetOrgPlanJSONRequestBody defines body for SetOrgPlan for application/json ContentType.
 type SetOrgPlanJSONRequestBody = SetPlanRequest
 
 // ImportProjectJSONRequestBody defines body for ImportProject for application/json ContentType.
 type ImportProjectJSONRequestBody = ImportProjectRequest
+
+// UpdateProjectJSONRequestBody defines body for UpdateProject for application/json ContentType.
+type UpdateProjectJSONRequestBody = UpdateProjectRequest
+
+// DeleteProjectJSONRequestBody defines body for DeleteProject for application/json ContentType.
+type DeleteProjectJSONRequestBody = ConfirmInput
 
 // DeployProjectJSONRequestBody defines body for DeployProject for application/json ContentType.
 type DeployProjectJSONRequestBody = DeployProjectRequest
@@ -1908,6 +5496,54 @@ type CreateEnvironmentJSONRequestBody = CreateEnvironmentRequest
 // UpdateEnvironmentJSONRequestBody defines body for UpdateEnvironment for application/json ContentType.
 type UpdateEnvironmentJSONRequestBody = UpdateEnvironmentRequest
 
+// SetProjectProtectionJSONRequestBody defines body for SetProjectProtection for application/json ContentType.
+type SetProjectProtectionJSONRequestBody = ProjectProtectionInput
+
+// CreateProtectionLinkJSONRequestBody defines body for CreateProtectionLink for application/json ContentType.
+type CreateProtectionLinkJSONRequestBody = ProtectionLinkInput
+
+// SetProtectionJSONRequestBody defines body for SetProtection for application/json ContentType.
+type SetProtectionJSONRequestBody = ProtectionInput
+
+// CreateSandboxJSONRequestBody defines body for CreateSandbox for application/json ContentType.
+type CreateSandboxJSONRequestBody = SandboxInput
+
+// SetSandboxEnvJSONRequestBody defines body for SetSandboxEnv for application/json ContentType.
+type SetSandboxEnvJSONRequestBody = SandboxEnvPut
+
+// ExtendSandboxJSONRequestBody defines body for ExtendSandbox for application/json ContentType.
+type ExtendSandboxJSONRequestBody = SandboxExtendInput
+
+// SnapshotSandboxJSONRequestBody defines body for SnapshotSandbox for application/json ContentType.
+type SnapshotSandboxJSONRequestBody = SnapshotInput
+
+// UpdateSecurityJSONRequestBody defines body for UpdateSecurity for application/json ContentType.
+type UpdateSecurityJSONRequestBody = UpdateSecurityRequest
+
+// PutAnalyticsConfigJSONRequestBody defines body for PutAnalyticsConfig for application/json ContentType.
+type PutAnalyticsConfigJSONRequestBody = WebStatsConfigInput
+
+// PurgeCacheJSONRequestBody defines body for PurgeCache for application/json ContentType.
+type PurgeCacheJSONRequestBody = PurgeInput
+
+// CreateRedirectJSONRequestBody defines body for CreateRedirect for application/json ContentType.
+type CreateRedirectJSONRequestBody = RedirectInput
+
+// ImportRedirectsJSONRequestBody defines body for ImportRedirects for application/json ContentType.
+type ImportRedirectsJSONRequestBody = RedirectImport
+
+// UpdateRedirectJSONRequestBody defines body for UpdateRedirect for application/json ContentType.
+type UpdateRedirectJSONRequestBody = RedirectInput
+
+// CreateRoutingRuleJSONRequestBody defines body for CreateRoutingRule for application/json ContentType.
+type CreateRoutingRuleJSONRequestBody = RoutingRuleInput
+
+// ReorderRoutingRulesJSONRequestBody defines body for ReorderRoutingRules for application/json ContentType.
+type ReorderRoutingRulesJSONRequestBody = RouteOrder
+
+// UpdateRoutingRuleJSONRequestBody defines body for UpdateRoutingRule for application/json ContentType.
+type UpdateRoutingRuleJSONRequestBody = RoutingRuleInput
+
 // CreateDeploymentJSONRequestBody defines body for CreateDeployment for application/json ContentType.
 type CreateDeploymentJSONRequestBody = CreateDeploymentRequest
 
@@ -1917,17 +5553,148 @@ type CreateDomainJSONRequestBody = CreateDomainRequest
 // UpdateEnvJSONRequestBody defines body for UpdateEnv for application/json ContentType.
 type UpdateEnvJSONRequestBody = UpdateEnvRequest
 
+// SetAttackModeJSONRequestBody defines body for SetAttackMode for application/json ContentType.
+type SetAttackModeJSONRequestBody = AttackModeInput
+
+// PutFirewallDraftJSONRequestBody defines body for PutFirewallDraft for application/json ContentType.
+type PutFirewallDraftJSONRequestBody = FwConfigInput
+
+// PutInsightsConfigJSONRequestBody defines body for PutInsightsConfig for application/json ContentType.
+type PutInsightsConfigJSONRequestBody = WebStatsConfigInput
+
 // UpdateServiceSettingsJSONRequestBody defines body for UpdateServiceSettings for application/json ContentType.
 type UpdateServiceSettingsJSONRequestBody = UpdateSettingsRequest
 
 // CreateShellTicketJSONRequestBody defines body for CreateShellTicket for application/json ContentType.
 type CreateShellTicketJSONRequestBody = CreateShellTicketRequest
 
+// SetSharedEnvJSONRequestBody defines body for SetSharedEnv for application/json ContentType.
+type SetSharedEnvJSONRequestBody = SetSharedEnvRequest
+
+// CreateBlobStoreJSONRequestBody defines body for CreateBlobStore for application/json ContentType.
+type CreateBlobStoreJSONRequestBody = BlobStoreInput
+
+// DeleteBlobStoreJSONRequestBody defines body for DeleteBlobStore for application/json ContentType.
+type DeleteBlobStoreJSONRequestBody = BlobStoreDelete
+
+// UpdateBlobStoreJSONRequestBody defines body for UpdateBlobStore for application/json ContentType.
+type UpdateBlobStoreJSONRequestBody = BlobStorePatch
+
+// CreateBlobAccessKeyJSONRequestBody defines body for CreateBlobAccessKey for application/json ContentType.
+type CreateBlobAccessKeyJSONRequestBody = BlobAccessKeyInput
+
+// PutBlobJSONRequestBody defines body for PutBlob for application/json ContentType.
+type PutBlobJSONRequestBody = BlobPutInput
+
+// ConnectBlobStoreJSONRequestBody defines body for ConnectBlobStore for application/json ContentType.
+type ConnectBlobStoreJSONRequestBody = BlobConnectionInput
+
+// RenameBlobConnectionJSONRequestBody defines body for RenameBlobConnection for application/json ContentType.
+type RenameBlobConnectionJSONRequestBody RenameBlobConnectionJSONBody
+
+// IssueBlobEnvLocalJSONRequestBody defines body for IssueBlobEnvLocal for application/json ContentType.
+type IssueBlobEnvLocalJSONRequestBody = BlobEnvLocalInput
+
+// CreateBlobFolderJSONRequestBody defines body for CreateBlobFolder for application/json ContentType.
+type CreateBlobFolderJSONRequestBody CreateBlobFolderJSONBody
+
+// RotateBlobCredentialsJSONRequestBody defines body for RotateBlobCredentials for application/json ContentType.
+type RotateBlobCredentialsJSONRequestBody = BlobRotateInput
+
+// CreateBlobTokenJSONRequestBody defines body for CreateBlobToken for application/json ContentType.
+type CreateBlobTokenJSONRequestBody = BlobTokenInput
+
 // SuspendOrgJSONRequestBody defines body for SuspendOrg for application/json ContentType.
 type SuspendOrgJSONRequestBody = SuspendOrgRequest
 
+// CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
+type CreateWebhookJSONRequestBody = WebhookInput
+
+// UpdateWebhookJSONRequestBody defines body for UpdateWebhook for application/json ContentType.
+type UpdateWebhookJSONRequestBody = WebhookPatch
+
+// AsSpan returns the union data inside the TraceList_Items_Item as a Span
+func (t TraceList_Items_Item) AsSpan() (Span, error) {
+	var body Span
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSpan overwrites any union data inside the TraceList_Items_Item as the provided Span
+func (t *TraceList_Items_Item) FromSpan(v Span) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSpan performs a merge with any union data inside the TraceList_Items_Item, using the provided Span
+func (t *TraceList_Items_Item) MergeSpan(v Span) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTraceRow returns the union data inside the TraceList_Items_Item as a TraceRow
+func (t TraceList_Items_Item) AsTraceRow() (TraceRow, error) {
+	var body TraceRow
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTraceRow overwrites any union data inside the TraceList_Items_Item as the provided TraceRow
+func (t *TraceList_Items_Item) FromTraceRow(v TraceRow) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTraceRow performs a merge with any union data inside the TraceList_Items_Item, using the provided TraceRow
+func (t *TraceList_Items_Item) MergeTraceRow(v TraceRow) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t TraceList_Items_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *TraceList_Items_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// AuthForgotPassword Send a password reset email
+	// (POST /api/v1/auth/forgot-password)
+	AuthForgotPassword(w http.ResponseWriter, r *http.Request)
+	// AuthLogin Sign in with an email or username and password; starts a dashboard session
+	// (POST /api/v1/auth/login)
+	AuthLogin(w http.ResponseWriter, r *http.Request)
+	// AuthRegister Create an account
+	// (POST /api/v1/auth/register)
+	AuthRegister(w http.ResponseWriter, r *http.Request)
+	// AuthResendVerification Send the confirmation email again
+	// (POST /api/v1/auth/resend-verification)
+	AuthResendVerification(w http.ResponseWriter, r *http.Request)
+	// AuthResetPassword Set a new password with the token from the email
+	// (POST /api/v1/auth/reset-password)
+	AuthResetPassword(w http.ResponseWriter, r *http.Request)
+	// AuthVerifyEmail Confirm an email address with the token from the email
+	// (POST /api/v1/auth/verify-email)
+	AuthVerifyEmail(w http.ResponseWriter, r *http.Request)
 	// ListHosts Deploy hosts (platform admin)
 	// (GET /api/v1/hosts)
 	ListHosts(w http.ResponseWriter, r *http.Request)
@@ -1943,9 +5710,48 @@ type ServerInterface interface {
 	// UpdateHost Set the labels placement matches on, and the capacity placement plans with (platform admin)
 	// (PATCH /api/v1/hosts/{host_id}/settings)
 	UpdateHost(w http.ResponseWriter, r *http.Request, hostId HostId)
+	// AcceptInvite Accept an invitation (any signed-in user)
+	// (POST /api/v1/invites/{invite_id}/accept)
+	AcceptInvite(w http.ResponseWriter, r *http.Request, inviteId string)
+	// DeclineInvite Decline an invitation (any signed-in user)
+	// (POST /api/v1/invites/{invite_id}/decline)
+	DeclineInvite(w http.ResponseWriter, r *http.Request, inviteId string)
+	// DeleteMe Delete your account (any signed-in user)
+	// (DELETE /api/v1/me)
+	DeleteMe(w http.ResponseWriter, r *http.Request)
 	// GetMe The signed-in user, their organizations and the CSRF token
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// UpdateMe Choose your default team (any signed-in user)
+	// (PATCH /api/v1/me)
+	UpdateMe(w http.ResponseWriter, r *http.Request)
+	// ListIdentities Sign-in methods linked to your account (any signed-in user)
+	// (GET /api/v1/me/identities)
+	ListIdentities(w http.ResponseWriter, r *http.Request)
+	// UnlinkIdentity Unlink a sign-in method (any signed-in user)
+	// (DELETE /api/v1/me/identities/{provider})
+	UnlinkIdentity(w http.ResponseWriter, r *http.Request, provider string)
+	// LinkIdentity Link a sign-in method (any signed-in user)
+	// (POST /api/v1/me/identities/{provider})
+	LinkIdentity(w http.ResponseWriter, r *http.Request, provider string)
+	// ListMyInvites Invitations to join teams (any signed-in user)
+	// (GET /api/v1/me/invites)
+	ListMyInvites(w http.ResponseWriter, r *http.Request)
+	// GetNotificationPrefs Which events notify you, and where (any signed-in user)
+	// (GET /api/v1/me/notification-prefs)
+	GetNotificationPrefs(w http.ResponseWriter, r *http.Request)
+	// SetNotificationPrefs Replace your notification preferences (any signed-in user)
+	// (PUT /api/v1/me/notification-prefs)
+	SetNotificationPrefs(w http.ResponseWriter, r *http.Request)
+	// ListPersonalTokens Your personal access tokens (any signed-in user)
+	// (GET /api/v1/me/tokens)
+	ListPersonalTokens(w http.ResponseWriter, r *http.Request)
+	// CreatePersonalToken Create a personal access token (any signed-in user)
+	// (POST /api/v1/me/tokens)
+	CreatePersonalToken(w http.ResponseWriter, r *http.Request)
+	// DeletePersonalToken Revoke a personal access token (any signed-in user)
+	// (DELETE /api/v1/me/tokens/{token_id})
+	DeletePersonalToken(w http.ResponseWriter, r *http.Request, tokenId string)
 	// ListOrgs Organizations you belong to
 	// (GET /api/v1/orgs)
 	ListOrgs(w http.ResponseWriter, r *http.Request)
@@ -1958,6 +5764,33 @@ type ServerInterface interface {
 	// ListAudit Audit log, newest first (admin)
 	// (GET /api/v1/orgs/{org}/audit)
 	ListAudit(w http.ResponseWriter, r *http.Request, org OrgSlug, params ListAuditParams)
+	// GetBilling The plan, price, renewal, payment method and billing email (admin)
+	// (GET /api/v1/orgs/{org}/billing)
+	GetBilling(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// UpdateBilling Change the billing email (owner)
+	// (PATCH /api/v1/orgs/{org}/billing)
+	UpdateBilling(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// CancelSubscription Go back to Hobby (owner)
+	// (POST /api/v1/orgs/{org}/billing/cancel)
+	CancelSubscription(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// StartCheckout Start a paid plan (owner)
+	// (POST /api/v1/orgs/{org}/billing/checkout)
+	StartCheckout(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// OpenBillingPortal Open the provider's page for the card and invoices (owner)
+	// (POST /api/v1/orgs/{org}/billing/portal)
+	OpenBillingPortal(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// GetSpend Spend limit and alert thresholds (admin)
+	// (GET /api/v1/orgs/{org}/billing/spend)
+	GetSpend(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// SetSpend Set the spend limit and alerts (owner)
+	// (PUT /api/v1/orgs/{org}/billing/spend)
+	SetSpend(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// ListBlobRegions Regions a blob store can live in (viewer)
+	// (GET /api/v1/orgs/{org}/blob-regions)
+	ListBlobRegions(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// GetBlobUsage Operations and transfer over time, per store (viewer)
+	// (GET /api/v1/orgs/{org}/blob-usage)
+	GetBlobUsage(w http.ResponseWriter, r *http.Request, org OrgSlug, params GetBlobUsageParams)
 	// GetBuild One build (viewer)
 	// (GET /api/v1/orgs/{org}/builds/{build_id})
 	GetBuild(w http.ResponseWriter, r *http.Request, org OrgSlug, buildId BuildId)
@@ -1967,15 +5800,24 @@ type ServerInterface interface {
 	// GetBuildLogs The build log (viewer). With `Accept - text/event-stream` it follows the build live, as server-sent events; otherwise it returns what exists as one JSON object per line.
 	// (GET /api/v1/orgs/{org}/builds/{build_id}/logs)
 	GetBuildLogs(w http.ResponseWriter, r *http.Request, org OrgSlug, buildId BuildId, params GetBuildLogsParams)
+	// DeleteOrg Delete the organization and everything in it (owner)
+	// (POST /api/v1/orgs/{org}/delete)
+	DeleteOrg(w http.ResponseWriter, r *http.Request, org OrgSlug)
 	// GetDeployment A deployment with where it ran and what happened (viewer)
 	// (GET /api/v1/orgs/{org}/deployments/{deployment_id})
 	GetDeployment(w http.ResponseWriter, r *http.Request, org OrgSlug, deploymentId DeploymentId)
 	// CancelDeployment Cancel a deployment that has not finished (developer)
 	// (POST /api/v1/orgs/{org}/deployments/{deployment_id}/cancel)
 	CancelDeployment(w http.ResponseWriter, r *http.Request, org OrgSlug, deploymentId DeploymentId)
+	// ListDisks Every service's disk in the organization (viewer)
+	// (GET /api/v1/orgs/{org}/disks)
+	ListDisks(w http.ResponseWriter, r *http.Request, org OrgSlug)
 	// DeleteDomain Stop serving a hostname of your own (admin). The platform's name for the service cannot be removed.
 	// (DELETE /api/v1/orgs/{org}/domains/{domain_id})
 	DeleteDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, domainId DomainId)
+	// UpdateDomain Make a hostname redirect to another one of the same service, or serve again (admin)
+	// (PATCH /api/v1/orgs/{org}/domains/{domain_id})
+	UpdateDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, domainId DomainId)
 	// VerifyDomain Check the DNS TXT record and start serving the hostname if it is right (admin)
 	// (POST /api/v1/orgs/{org}/domains/{domain_id}/verify)
 	VerifyDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, domainId DomainId)
@@ -1988,6 +5830,24 @@ type ServerInterface interface {
 	// ListGitHubRepos Repositories an installation can access, and whether each is already a project (admin)
 	// (GET /api/v1/orgs/{org}/github/installations/{installation_id}/repos)
 	ListGitHubRepos(w http.ResponseWriter, r *http.Request, org OrgSlug, installationId openapi_types.UUID)
+	// InspectGitHubRepo The services a repository's transform.yaml declares, before importing it (admin)
+	// (GET /api/v1/orgs/{org}/github/installations/{installation_id}/repos/{repo_id}/config)
+	InspectGitHubRepo(w http.ResponseWriter, r *http.Request, org OrgSlug, installationId openapi_types.UUID, repoId int64, params InspectGitHubRepoParams)
+	// ListInvoices Invoices, newest first (admin)
+	// (GET /api/v1/orgs/{org}/invoices)
+	ListInvoices(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// GetInvoicePdf An invoice as a PDF (admin)
+	// (GET /api/v1/orgs/{org}/invoices/{invoice_id}/pdf)
+	GetInvoicePdf(w http.ResponseWriter, r *http.Request, org OrgSlug, invoiceId string)
+	// ListLogDrains Where runtime logs are sent (admin)
+	// (GET /api/v1/orgs/{org}/log-drains)
+	ListLogDrains(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// CreateLogDrain Send runtime logs to an HTTPS address (admin)
+	// (POST /api/v1/orgs/{org}/log-drains)
+	CreateLogDrain(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// DeleteLogDrain Stop sending to an address (admin)
+	// (DELETE /api/v1/orgs/{org}/log-drains/{drain_id})
+	DeleteLogDrain(w http.ResponseWriter, r *http.Request, org OrgSlug, drainId openapi_types.UUID)
 	// ListMembers Members (viewer). Email addresses are shown to admins and owners only.
 	// (GET /api/v1/orgs/{org}/members)
 	ListMembers(w http.ResponseWriter, r *http.Request, org OrgSlug)
@@ -2000,12 +5860,48 @@ type ServerInterface interface {
 	// UpdateMember Change a member's role (admin). Only owners can change or grant ownership; the last owner cannot be demoted.
 	// (PATCH /api/v1/orgs/{org}/members/{user_id})
 	UpdateMember(w http.ResponseWriter, r *http.Request, org OrgSlug, userId openapi_types.UUID)
+	// ListAlerts Alert rules, evaluated at read time in the mock and every minute for real (viewer)
+	// (GET /api/v1/orgs/{org}/observability/alerts)
+	ListAlerts(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// CreateAlert Create an alert rule (developer)
+	// (POST /api/v1/orgs/{org}/observability/alerts)
+	CreateAlert(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// DeleteAlert Delete an alert rule (developer)
+	// (DELETE /api/v1/orgs/{org}/observability/alerts/{alert_id})
+	DeleteAlert(w http.ResponseWriter, r *http.Request, org OrgSlug, alertId string)
+	// UpdateAlert Turn a rule on or off (developer)
+	// (PATCH /api/v1/orgs/{org}/observability/alerts/{alert_id})
+	UpdateAlert(w http.ResponseWriter, r *http.Request, org OrgSlug, alertId string)
+	// ListNotebooks Saved queries (viewer)
+	// (GET /api/v1/orgs/{org}/observability/notebooks)
+	ListNotebooks(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// CreateNotebook Create a notebook (developer)
+	// (POST /api/v1/orgs/{org}/observability/notebooks)
+	CreateNotebook(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// DeleteNotebook Delete a notebook (developer)
+	// (DELETE /api/v1/orgs/{org}/observability/notebooks/{notebook_id})
+	DeleteNotebook(w http.ResponseWriter, r *http.Request, org OrgSlug, notebookId string)
+	// GetNotebook One notebook (viewer)
+	// (GET /api/v1/orgs/{org}/observability/notebooks/{notebook_id})
+	GetNotebook(w http.ResponseWriter, r *http.Request, org OrgSlug, notebookId string)
+	// UpdateNotebook Replace a notebook's name and cells (developer)
+	// (PUT /api/v1/orgs/{org}/observability/notebooks/{notebook_id})
+	UpdateNotebook(w http.ResponseWriter, r *http.Request, org OrgSlug, notebookId string)
+	// RunObservabilityQuery Run a metric query (viewer)
+	// (POST /api/v1/orgs/{org}/observability/query)
+	RunObservabilityQuery(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// GetObservabilitySummary The edge summary across the services in scope (viewer)
+	// (GET /api/v1/orgs/{org}/observability/summary)
+	GetObservabilitySummary(w http.ResponseWriter, r *http.Request, org OrgSlug, params GetObservabilitySummaryParams)
 	// GetOrgPlan The organization's plan with its limits, feature flags and the instance types it may use (viewer)
 	// (GET /api/v1/orgs/{org}/plan)
 	GetOrgPlan(w http.ResponseWriter, r *http.Request, org OrgSlug)
 	// SetOrgPlan Move an organization to another plan (platform admin; audited)
 	// (PUT /api/v1/orgs/{org}/plan)
 	SetOrgPlan(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// GetPlatformLimits What the plan includes of the platform areas (viewer)
+	// (GET /api/v1/orgs/{org}/platform-limits)
+	GetPlatformLimits(w http.ResponseWriter, r *http.Request, org OrgSlug)
 	// ListProjects Projects (viewer)
 	// (GET /api/v1/orgs/{org}/projects)
 	ListProjects(w http.ResponseWriter, r *http.Request, org OrgSlug, params ListProjectsParams)
@@ -2018,6 +5914,15 @@ type ServerInterface interface {
 	// GetProject A project with its environments and services (viewer)
 	// (GET /api/v1/orgs/{org}/projects/{project_id})
 	GetProject(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID)
+	// UpdateProject A project's name and whether commits get a check (admin)
+	// (PATCH /api/v1/orgs/{org}/projects/{project_id})
+	UpdateProject(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID)
+	// ListDaemons A project's container services that run all the time (viewer)
+	// (GET /api/v1/orgs/{org}/projects/{project_id}/daemons)
+	ListDaemons(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string, params ListDaemonsParams)
+	// DeleteProject Delete a project and everything in it (admin)
+	// (POST /api/v1/orgs/{org}/projects/{project_id}/delete)
+	DeleteProject(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string)
 	// DeployProject Resolve the head of an environment's branch as if it had just been pushed (developer). With force, services are redeployed even if nothing changed.
 	// (POST /api/v1/orgs/{org}/projects/{project_id}/deploy)
 	DeployProject(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID)
@@ -2030,6 +5935,9 @@ type ServerInterface interface {
 	// RevokeDeployHook Stop a hook from working; its address answers 404 from now on (admin)
 	// (DELETE /api/v1/orgs/{org}/projects/{project_id}/deploy-hooks/{hook_id})
 	RevokeDeployHook(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID, hookId openapi_types.UUID)
+	// ListEnvWarnings Secrets that have the same value in production as in another environment (developer)
+	// (GET /api/v1/orgs/{org}/projects/{project_id}/env-warnings)
+	ListEnvWarnings(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID)
 	// CreateEnvironment Add an environment that deploys a branch (admin)
 	// (POST /api/v1/orgs/{org}/projects/{project_id}/environments)
 	CreateEnvironment(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID)
@@ -2039,21 +5947,138 @@ type ServerInterface interface {
 	// UpdateEnvironment Rename an environment, point it at another branch, hold its pushes back (auto_deploy false) or change where its services may run (admin). Send only what changes.
 	// (PATCH /api/v1/orgs/{org}/projects/{project_id}/environments/{environment_id})
 	UpdateEnvironment(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID, environmentId openapi_types.UUID)
+	// GetProjectProtection A project's protection, or that it follows the organization (admin)
+	// (GET /api/v1/orgs/{org}/projects/{project_id}/protection)
+	GetProjectProtection(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string)
+	// SetProjectProtection Override protection for one project (admin)
+	// (PUT /api/v1/orgs/{org}/projects/{project_id}/protection)
+	SetProjectProtection(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string)
+	// DeleteProtectionBypass Revoke the bypass secret (admin)
+	// (DELETE /api/v1/orgs/{org}/projects/{project_id}/protection/bypass)
+	DeleteProtectionBypass(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string)
+	// CreateProtectionBypass Make a new bypass secret for automation, replacing any old one (admin)
+	// (POST /api/v1/orgs/{org}/projects/{project_id}/protection/bypass)
+	CreateProtectionBypass(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string)
+	// CreateProtectionLink A link that lets one person open a protected deployment without signing in (developer)
+	// (POST /api/v1/orgs/{org}/projects/{project_id}/protection/links)
+	CreateProtectionLink(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string)
 	// ListPushes The push timeline, newest first, with what was decided for every service (viewer)
 	// (GET /api/v1/orgs/{org}/projects/{project_id}/pushes)
 	ListPushes(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID, params ListPushesParams)
 	// ListServiceEnvs Every service in every environment of the project, and what each runs (viewer)
 	// (GET /api/v1/orgs/{org}/projects/{project_id}/service-envs)
 	ListServiceEnvs(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID, params ListServiceEnvsParams)
+	// GetProtection Protection of non-production deployments (admin)
+	// (GET /api/v1/orgs/{org}/protection)
+	GetProtection(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// SetProtection Protect non-production deployments (owner)
+	// (PUT /api/v1/orgs/{org}/protection)
+	SetProtection(w http.ResponseWriter, r *http.Request, org OrgSlug)
 	// ResumeOrg Lift an organization's suspension (platform admin; audited)
 	// (POST /api/v1/orgs/{org}/resume)
 	ResumeOrg(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// GetSandboxUsage Creations, running count and use per sandbox (viewer)
+	// (GET /api/v1/orgs/{org}/sandbox-usage)
+	GetSandboxUsage(w http.ResponseWriter, r *http.Request, org OrgSlug, params GetSandboxUsageParams)
+	// ListSandboxes Sandboxes and how many may run at once (viewer)
+	// (GET /api/v1/orgs/{org}/sandboxes)
+	ListSandboxes(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// CreateSandbox Start a sandbox (developer)
+	// (POST /api/v1/orgs/{org}/sandboxes)
+	CreateSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// DeleteSandbox Delete a sandbox, running or not (developer)
+	// (DELETE /api/v1/orgs/{org}/sandboxes/{sandbox_id})
+	DeleteSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string)
+	// GetSandbox One sandbox; a running one past its timeout reads as stopped (viewer)
+	// (GET /api/v1/orgs/{org}/sandboxes/{sandbox_id})
+	GetSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string)
+	// SetSandboxEnv Replace a sandbox's environment variables (developer)
+	// (PUT /api/v1/orgs/{org}/sandboxes/{sandbox_id}/env)
+	SetSandboxEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string)
+	// ExtendSandbox Add time to a running sandbox (developer)
+	// (POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/extend)
+	ExtendSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string)
+	// GetSandboxLogs What happened in a sandbox (viewer)
+	// (GET /api/v1/orgs/{org}/sandboxes/{sandbox_id}/logs)
+	GetSandboxLogs(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string)
+	// CreateSandboxShellTicket A one-use ticket (30 seconds) for a shell in a running sandbox (developer)
+	// (POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/shell-tickets)
+	CreateSandboxShellTicket(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string)
+	// SnapshotSandbox Keep the sandbox's filesystem (developer)
+	// (POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/snapshots)
+	SnapshotSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string)
+	// StopSandbox Stop a running sandbox (developer)
+	// (POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/stop)
+	StopSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string)
+	// GetSecurity The team's security rules and the access tokens that reach it (admin)
+	// (GET /api/v1/orgs/{org}/security)
+	GetSecurity(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// UpdateSecurity Change the security rules (owner)
+	// (PATCH /api/v1/orgs/{org}/security)
+	UpdateSecurity(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// RevokeTeamTokens Refuse every access token made before now (owner)
+	// (POST /api/v1/orgs/{org}/security/revoke-tokens)
+	RevokeTeamTokens(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// DeleteTeamToken Delete a token that is scoped to this team (admin)
+	// (DELETE /api/v1/orgs/{org}/security/tokens/{token_id})
+	DeleteTeamToken(w http.ResponseWriter, r *http.Request, org OrgSlug, tokenId openapi_types.UUID)
 	// DeleteServiceEnv Stop a service in this environment and take it out of use; pushes no longer deploy it. History is kept and it can be restored (admin)
 	// (DELETE /api/v1/orgs/{org}/service-envs/{service_env_id})
 	DeleteServiceEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
 	// GetServiceEnv One service in one environment (viewer)
 	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id})
 	GetServiceEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// GetAnalytics Visitors, page views, bounce rate and the cards under them (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics)
+	GetAnalytics(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetAnalyticsParams)
+	// GetAnalyticsConfig Whether Analytics is switched on (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config)
+	GetAnalyticsConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// PutAnalyticsConfig Switch Analytics on or off (admin)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config)
+	PutAnalyticsConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// PurgeCache Purge cached content (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purge)
+	PurgeCache(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// ListPurges Purge history (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purges)
+	ListPurges(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// ListRedirects Redirects (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects)
+	ListRedirects(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// CreateRedirect Add a redirect (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects)
+	CreateRedirect(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// ImportRedirects Add many redirects (CSV import) (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/import)
+	ImportRedirects(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// DeleteRedirect Delete a redirect (developer)
+	// (DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id})
+	DeleteRedirect(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, redirectId string)
+	// UpdateRedirect Change a redirect (developer)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id})
+	UpdateRedirect(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, redirectId string)
+	// ListRoutingRules Routing rules, in the order they run (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes)
+	ListRoutingRules(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// CreateRoutingRule Add a routing rule (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes)
+	CreateRoutingRule(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// ListRoutingHistory Who changed routing rules and when (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/history)
+	ListRoutingHistory(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// ReorderRoutingRules Set the order rules run in (developer)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/order)
+	ReorderRoutingRules(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// DeleteRoutingRule Delete a rule (developer)
+	// (DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id})
+	DeleteRoutingRule(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, routeId string)
+	// UpdateRoutingRule Change a rule (also enables or disables it) (developer)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id})
+	UpdateRoutingRule(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, routeId string)
+	// GetCdnSummary Edge routers, hosts, requests, caching and static assets (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/summary)
+	GetCdnSummary(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetCdnSummaryParams)
 	// GetServiceEnvConnect How to reach a service and how to work with it (viewer)
 	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/connect)
 	GetServiceEnvConnect(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
@@ -2075,12 +6100,54 @@ type ServerInterface interface {
 	// CreateDomain Claim a hostname of your own (admin). It serves nothing until its DNS TXT record is verified.
 	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/domains)
 	CreateDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// GetEdgeSummary What the edge routers saw for one service environment (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/edge/summary)
+	GetEdgeSummary(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetEdgeSummaryParams)
 	// GetEnv Environment variables. Secret values are never returned (viewer).
 	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/env)
 	GetEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
 	// UpdateEnv Set and remove up to 200 variables in one step: one new version, and one redeploy of a running service with the new values (developer)
 	// (PATCH /api/v1/orgs/{org}/service-envs/{service_env_id}/env)
 	UpdateEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// SetAttackMode Turn Attack Mode on or off (admin)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/attack-mode)
+	SetAttackMode(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// ListFirewallAudit Firewall changes (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/audit)
+	ListFirewallAudit(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params ListFirewallAuditParams)
+	// GetFirewallBots Bot traffic, verified and unknown (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/bots)
+	GetFirewallBots(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetFirewallBotsParams)
+	// GetFirewallConfig Live and draft configuration, and what differs (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config)
+	GetFirewallConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// PutFirewallDraft Replace the draft configuration (staged, not live) (developer)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config)
+	PutFirewallDraft(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// DiscardFirewallDraft Throw the draft away (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/discard)
+	DiscardFirewallDraft(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// ListPersistentActions IPs persistently denied or challenged (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions)
+	ListPersistentActions(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params ListPersistentActionsParams)
+	// RemovePersistentAction Stop a persistent action (developer)
+	// (DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions/{action_id})
+	RemovePersistentAction(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, actionId string)
+	// PublishFirewall Make the draft live (admin)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/publish)
+	PublishFirewall(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// GetFirewallTraffic Requests by firewall decision, grouped by a dimension (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/traffic)
+	GetFirewallTraffic(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetFirewallTrafficParams)
+	// GetInsights Real-user web vitals (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/insights)
+	GetInsights(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetInsightsParams)
+	// GetInsightsConfig Whether Insights is switched on (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config)
+	GetInsightsConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// PutInsightsConfig Switch Insights on or off (admin)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config)
+	PutInsightsConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
 	// GetServiceEnvInstances How many copies of the service run, their size, and where each one is (viewer)
 	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/instances)
 	GetServiceEnvInstances(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
@@ -2108,12 +6175,120 @@ type ServerInterface interface {
 	// SuspendServiceEnv Stop the service; its addresses answer 503 and deployments wait until it is resumed (developer)
 	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/suspend)
 	SuspendServiceEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// ListTraces Spans or traces of a service environment (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/traces)
+	ListTraces(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params ListTracesParams)
+	// GetTrace All spans of one trace (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/traces/{trace_id})
+	GetTrace(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, traceId string)
+	// GetTracingConfig Where an app sends OTLP traces, and the token to use (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/tracing/config)
+	GetTracingConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
+	// WakeServiceEnv Wake a sleeping service now instead of on its next request (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/wake)
+	WakeServiceEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId)
 	// ListServiceBuilds A service's builds, newest first (viewer)
 	// (GET /api/v1/orgs/{org}/services/{service_id}/builds)
 	ListServiceBuilds(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceId openapi_types.UUID, params ListServiceBuildsParams)
+	// ListSharedEnv Variables the team shares with chosen projects (viewer)
+	// (GET /api/v1/orgs/{org}/shared-env)
+	ListSharedEnv(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// DeleteSharedEnv Remove a shared variable (admin)
+	// (DELETE /api/v1/orgs/{org}/shared-env/{key})
+	DeleteSharedEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, key string)
+	// SetSharedEnv Add or change a shared variable and the projects that get it (admin)
+	// (PUT /api/v1/orgs/{org}/shared-env/{key})
+	SetSharedEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, key string)
+	// ListSnapshots Snapshots (viewer)
+	// (GET /api/v1/orgs/{org}/snapshots)
+	ListSnapshots(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// DeleteSnapshot Delete a snapshot (developer)
+	// (DELETE /api/v1/orgs/{org}/snapshots/{snapshot_id})
+	DeleteSnapshot(w http.ResponseWriter, r *http.Request, org OrgSlug, snapshotId string)
+	// ListBlobStores Blob stores (of a project, when asked) (viewer)
+	// (GET /api/v1/orgs/{org}/stores)
+	ListBlobStores(w http.ResponseWriter, r *http.Request, org OrgSlug, params ListBlobStoresParams)
+	// CreateBlobStore Create a blob store (developer)
+	// (POST /api/v1/orgs/{org}/stores)
+	CreateBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// DeleteBlobStore Delete a store and its blobs (admin)
+	// (DELETE /api/v1/orgs/{org}/stores/{store_id})
+	DeleteBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string)
+	// GetBlobStore One store with its connections and usage (viewer)
+	// (GET /api/v1/orgs/{org}/stores/{store_id})
+	GetBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string)
+	// UpdateBlobStore Rename a store or change who can read it (admin)
+	// (PATCH /api/v1/orgs/{org}/stores/{store_id})
+	UpdateBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string)
+	// CreateBlobAccessKey Create an S3 access key (admin)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/access-keys)
+	CreateBlobAccessKey(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string)
+	// RevokeBlobAccessKey Revoke an S3 access key (admin)
+	// (DELETE /api/v1/orgs/{org}/stores/{store_id}/access-keys/{key_id})
+	RevokeBlobAccessKey(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, keyId string)
+	// DeleteBlob Delete a blob, or a folder when the path ends in / (developer)
+	// (DELETE /api/v1/orgs/{org}/stores/{store_id}/blobs)
+	DeleteBlob(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, params DeleteBlobParams)
+	// ListBlobs Blobs one level down (viewer)
+	// (GET /api/v1/orgs/{org}/stores/{store_id}/blobs)
+	ListBlobs(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, params ListBlobsParams)
+	// PutBlob Add or replace a blob (developer)
+	// (PUT /api/v1/orgs/{org}/stores/{store_id}/blobs)
+	PutBlob(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, params PutBlobParams)
+	// ConnectBlobStore Connect a store to a project (developer)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/connections)
+	ConnectBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string)
+	// DisconnectBlobStore Disconnect a store from a project (developer)
+	// (DELETE /api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id})
+	DisconnectBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, connectionId string)
+	// RenameBlobConnection Change a connection's prefix (developer)
+	// (PATCH /api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id})
+	RenameBlobConnection(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, connectionId string)
+	// ListBlobCredentials S3 access keys and tokens of a store (viewer)
+	// (GET /api/v1/orgs/{org}/stores/{store_id}/credentials)
+	ListBlobCredentials(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string)
+	// IssueBlobEnvLocal Issue credentials for a local .env file (developer)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/env-local)
+	IssueBlobEnvLocal(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string)
+	// CreateBlobFolder Make a folder (developer)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/folders)
+	CreateBlobFolder(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string)
+	// RotateBlobCredentials Issue new tokens to every connection (admin)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/rotate)
+	RotateBlobCredentials(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string)
+	// CreateBlobToken Create a store token (developer)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/tokens)
+	CreateBlobToken(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string)
+	// RevokeBlobToken Revoke a store token (developer)
+	// (DELETE /api/v1/orgs/{org}/stores/{store_id}/tokens/{token_id})
+	RevokeBlobToken(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, tokenId string)
 	// SuspendOrg Suspend an organization (platform admin; audited). Its sites answer 503, nothing in it can be changed or started, its containers keep running.
 	// (POST /api/v1/orgs/{org}/suspend)
 	SuspendOrg(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// GetOrgUsage What the organization uses now, to compare with its plan's limits (viewer)
+	// (GET /api/v1/orgs/{org}/usage)
+	GetOrgUsage(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// GetUsageHistory What each project used per day (viewer)
+	// (GET /api/v1/orgs/{org}/usage/history)
+	GetUsageHistory(w http.ResponseWriter, r *http.Request, org OrgSlug, params GetUsageHistoryParams)
+	// ListWebhooks Webhooks of the organization (admin)
+	// (GET /api/v1/orgs/{org}/webhooks)
+	ListWebhooks(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// CreateWebhook Create a webhook (admin)
+	// (POST /api/v1/orgs/{org}/webhooks)
+	CreateWebhook(w http.ResponseWriter, r *http.Request, org OrgSlug)
+	// DeleteWebhook Delete a webhook (admin)
+	// (DELETE /api/v1/orgs/{org}/webhooks/{webhook_id})
+	DeleteWebhook(w http.ResponseWriter, r *http.Request, org OrgSlug, webhookId string)
+	// UpdateWebhook Turn a webhook on or off, or change what it listens to (admin)
+	// (PATCH /api/v1/orgs/{org}/webhooks/{webhook_id})
+	UpdateWebhook(w http.ResponseWriter, r *http.Request, org OrgSlug, webhookId string)
+	// ListWebhookDeliveries The last 10 deliveries (admin)
+	// (GET /api/v1/orgs/{org}/webhooks/{webhook_id}/deliveries)
+	ListWebhookDeliveries(w http.ResponseWriter, r *http.Request, org OrgSlug, webhookId string)
+	// TestWebhook Send a ping and record the delivery (admin)
+	// (POST /api/v1/orgs/{org}/webhooks/{webhook_id}/test)
+	TestWebhook(w http.ResponseWriter, r *http.Request, org OrgSlug, webhookId string)
 	// ListPlans Every plan, smallest first, so a client can show what an upgrade would add (any signed-in user)
 	// (GET /api/v1/plans)
 	ListPlans(w http.ResponseWriter, r *http.Request)
@@ -2130,6 +6305,90 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// AuthForgotPassword operation middleware
+func (siw *ServerInterfaceWrapper) AuthForgotPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthForgotPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthLogin operation middleware
+func (siw *ServerInterfaceWrapper) AuthLogin(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthLogin(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthRegister operation middleware
+func (siw *ServerInterfaceWrapper) AuthRegister(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthRegister(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthResendVerification operation middleware
+func (siw *ServerInterfaceWrapper) AuthResendVerification(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthResendVerification(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthResetPassword operation middleware
+func (siw *ServerInterfaceWrapper) AuthResetPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthResetPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthVerifyEmail operation middleware
+func (siw *ServerInterfaceWrapper) AuthVerifyEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthVerifyEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListHosts operation middleware
 func (siw *ServerInterfaceWrapper) ListHosts(w http.ResponseWriter, r *http.Request) {
@@ -2249,11 +6508,253 @@ func (siw *ServerInterfaceWrapper) UpdateHost(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// AcceptInvite operation middleware
+func (siw *ServerInterfaceWrapper) AcceptInvite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "invite_id" -------------
+	var inviteId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "invite_id", r.PathValue("invite_id"), &inviteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invite_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptInvite(w, r, inviteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeclineInvite operation middleware
+func (siw *ServerInterfaceWrapper) DeclineInvite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "invite_id" -------------
+	var inviteId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "invite_id", r.PathValue("invite_id"), &inviteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invite_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeclineInvite(w, r, inviteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMe operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMe operation middleware
 func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMe operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIdentities operation middleware
+func (siw *ServerInterfaceWrapper) ListIdentities(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIdentities(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnlinkIdentity operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkIdentity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", r.PathValue("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnlinkIdentity(w, r, provider)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LinkIdentity operation middleware
+func (siw *ServerInterfaceWrapper) LinkIdentity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", r.PathValue("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LinkIdentity(w, r, provider)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyInvites operation middleware
+func (siw *ServerInterfaceWrapper) ListMyInvites(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyInvites(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNotificationPrefs operation middleware
+func (siw *ServerInterfaceWrapper) GetNotificationPrefs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotificationPrefs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetNotificationPrefs operation middleware
+func (siw *ServerInterfaceWrapper) SetNotificationPrefs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetNotificationPrefs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPersonalTokens operation middleware
+func (siw *ServerInterfaceWrapper) ListPersonalTokens(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPersonalTokens(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePersonalToken operation middleware
+func (siw *ServerInterfaceWrapper) CreatePersonalToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePersonalToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePersonalToken operation middleware
+func (siw *ServerInterfaceWrapper) DeletePersonalToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token_id" -------------
+	var tokenId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token_id", r.PathValue("token_id"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePersonalToken(w, r, tokenId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2363,6 +6864,282 @@ func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAudit(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBilling operation middleware
+func (siw *ServerInterfaceWrapper) GetBilling(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBilling(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateBilling operation middleware
+func (siw *ServerInterfaceWrapper) UpdateBilling(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateBilling(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelSubscription operation middleware
+func (siw *ServerInterfaceWrapper) CancelSubscription(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelSubscription(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartCheckout operation middleware
+func (siw *ServerInterfaceWrapper) StartCheckout(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartCheckout(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OpenBillingPortal operation middleware
+func (siw *ServerInterfaceWrapper) OpenBillingPortal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenBillingPortal(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSpend operation middleware
+func (siw *ServerInterfaceWrapper) GetSpend(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSpend(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSpend operation middleware
+func (siw *ServerInterfaceWrapper) SetSpend(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSpend(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBlobRegions operation middleware
+func (siw *ServerInterfaceWrapper) ListBlobRegions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBlobRegions(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBlobUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetBlobUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetBlobUsageParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "project" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBlobUsage(w, r, org, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2506,6 +7283,32 @@ func (siw *ServerInterfaceWrapper) GetBuildLogs(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteOrg operation middleware
+func (siw *ServerInterfaceWrapper) DeleteOrg(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteOrg(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDeployment operation middleware
 func (siw *ServerInterfaceWrapper) GetDeployment(w http.ResponseWriter, r *http.Request) {
 
@@ -2576,6 +7379,32 @@ func (siw *ServerInterfaceWrapper) CancelDeployment(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListDisks operation middleware
+func (siw *ServerInterfaceWrapper) ListDisks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDisks(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteDomain operation middleware
 func (siw *ServerInterfaceWrapper) DeleteDomain(w http.ResponseWriter, r *http.Request) {
 
@@ -2602,6 +7431,41 @@ func (siw *ServerInterfaceWrapper) DeleteDomain(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteDomain(w, r, org, domainId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDomain operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDomain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "domain_id" -------------
+	var domainId DomainId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain_id", r.PathValue("domain_id"), &domainId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDomain(w, r, org, domainId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2699,6 +7563,45 @@ func (siw *ServerInterfaceWrapper) ListEvents(w http.ResponseWriter, r *http.Req
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "actor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actor", r.URL.Query(), &params.Actor, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "actor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
 		}
 		return
 	}
@@ -2805,6 +7708,214 @@ func (siw *ServerInterfaceWrapper) ListGitHubRepos(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListGitHubRepos(w, r, org, installationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InspectGitHubRepo operation middleware
+func (siw *ServerInterfaceWrapper) InspectGitHubRepo(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "installation_id" -------------
+	var installationId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "installation_id", r.PathValue("installation_id"), &installationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installation_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repo_id" -------------
+	var repoId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repo_id", r.PathValue("repo_id"), &repoId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repo_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params InspectGitHubRepoParams
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InspectGitHubRepo(w, r, org, installationId, repoId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInvoices operation middleware
+func (siw *ServerInterfaceWrapper) ListInvoices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInvoices(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInvoicePdf operation middleware
+func (siw *ServerInterfaceWrapper) GetInvoicePdf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "invoice_id" -------------
+	var invoiceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "invoice_id", r.PathValue("invoice_id"), &invoiceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invoice_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInvoicePdf(w, r, org, invoiceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLogDrains operation middleware
+func (siw *ServerInterfaceWrapper) ListLogDrains(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLogDrains(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateLogDrain operation middleware
+func (siw *ServerInterfaceWrapper) CreateLogDrain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateLogDrain(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLogDrain operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLogDrain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "drain_id" -------------
+	var drainId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "drain_id", r.PathValue("drain_id"), &drainId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "drain_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLogDrain(w, r, org, drainId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2936,6 +8047,418 @@ func (siw *ServerInterfaceWrapper) UpdateMember(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListAlerts operation middleware
+func (siw *ServerInterfaceWrapper) ListAlerts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAlerts(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAlert operation middleware
+func (siw *ServerInterfaceWrapper) CreateAlert(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAlert(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAlert operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAlert(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "alert_id" -------------
+	var alertId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "alert_id", r.PathValue("alert_id"), &alertId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "alert_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAlert(w, r, org, alertId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAlert operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAlert(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "alert_id" -------------
+	var alertId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "alert_id", r.PathValue("alert_id"), &alertId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "alert_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAlert(w, r, org, alertId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotebooks operation middleware
+func (siw *ServerInterfaceWrapper) ListNotebooks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotebooks(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNotebook operation middleware
+func (siw *ServerInterfaceWrapper) CreateNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNotebook(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNotebook operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "notebook_id" -------------
+	var notebookId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebook_id", r.PathValue("notebook_id"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebook_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNotebook(w, r, org, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNotebook operation middleware
+func (siw *ServerInterfaceWrapper) GetNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "notebook_id" -------------
+	var notebookId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebook_id", r.PathValue("notebook_id"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebook_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotebook(w, r, org, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNotebook operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "notebook_id" -------------
+	var notebookId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebook_id", r.PathValue("notebook_id"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebook_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNotebook(w, r, org, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunObservabilityQuery operation middleware
+func (siw *ServerInterfaceWrapper) RunObservabilityQuery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunObservabilityQuery(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetObservabilitySummary operation middleware
+func (siw *ServerInterfaceWrapper) GetObservabilitySummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetObservabilitySummaryParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "group" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group", r.URL.Query(), &params.Group, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "service_env" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "service_env", r.URL.Query(), &params.ServiceEnv, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "service_env"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "env" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "env", r.URL.Query(), &params.Env, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "env"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "env", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetObservabilitySummary(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOrgPlan operation middleware
 func (siw *ServerInterfaceWrapper) GetOrgPlan(w http.ResponseWriter, r *http.Request) {
 
@@ -2979,6 +8502,32 @@ func (siw *ServerInterfaceWrapper) SetOrgPlan(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetOrgPlan(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPlatformLimits operation middleware
+func (siw *ServerInterfaceWrapper) GetPlatformLimits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPlatformLimits(w, r, org)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3139,6 +8688,153 @@ func (siw *ServerInterfaceWrapper) GetProject(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateProject operation middleware
+func (siw *ServerInterfaceWrapper) UpdateProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateProject(w, r, org, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDaemons operation middleware
+func (siw *ServerInterfaceWrapper) ListDaemons(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDaemonsParams
+
+	// ------------- Optional query parameter "environment" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environment", r.URL.Query(), &params.Environment, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environment"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environment", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDaemons(w, r, org, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteProject operation middleware
+func (siw *ServerInterfaceWrapper) DeleteProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteProject(w, r, org, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeployProject operation middleware
 func (siw *ServerInterfaceWrapper) DeployProject(w http.ResponseWriter, r *http.Request) {
 
@@ -3288,6 +8984,41 @@ func (siw *ServerInterfaceWrapper) RevokeDeployHook(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListEnvWarnings operation middleware
+func (siw *ServerInterfaceWrapper) ListEnvWarnings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEnvWarnings(w, r, org, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateEnvironment operation middleware
 func (siw *ServerInterfaceWrapper) CreateEnvironment(w http.ResponseWriter, r *http.Request) {
 
@@ -3402,6 +9133,181 @@ func (siw *ServerInterfaceWrapper) UpdateEnvironment(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateEnvironment(w, r, org, projectId, environmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProjectProtection operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectProtection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectProtection(w, r, org, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProjectProtection operation middleware
+func (siw *ServerInterfaceWrapper) SetProjectProtection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProjectProtection(w, r, org, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteProtectionBypass operation middleware
+func (siw *ServerInterfaceWrapper) DeleteProtectionBypass(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteProtectionBypass(w, r, org, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateProtectionBypass operation middleware
+func (siw *ServerInterfaceWrapper) CreateProtectionBypass(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateProtectionBypass(w, r, org, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateProtectionLink operation middleware
+func (siw *ServerInterfaceWrapper) CreateProtectionLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "project_id" -------------
+	var projectId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "project_id", r.PathValue("project_id"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateProtectionLink(w, r, org, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3526,6 +9432,58 @@ func (siw *ServerInterfaceWrapper) ListServiceEnvs(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetProtection operation middleware
+func (siw *ServerInterfaceWrapper) GetProtection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProtection(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProtection operation middleware
+func (siw *ServerInterfaceWrapper) SetProtection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProtection(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ResumeOrg operation middleware
 func (siw *ServerInterfaceWrapper) ResumeOrg(w http.ResponseWriter, r *http.Request) {
 
@@ -3543,6 +9501,506 @@ func (siw *ServerInterfaceWrapper) ResumeOrg(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResumeOrg(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSandboxUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetSandboxUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSandboxUsageParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSandboxUsage(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSandboxes operation middleware
+func (siw *ServerInterfaceWrapper) ListSandboxes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSandboxes(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSandbox operation middleware
+func (siw *ServerInterfaceWrapper) CreateSandbox(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSandbox(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSandbox operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSandbox(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sandbox_id" -------------
+	var sandboxId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sandbox_id", r.PathValue("sandbox_id"), &sandboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sandbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSandbox(w, r, org, sandboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSandbox operation middleware
+func (siw *ServerInterfaceWrapper) GetSandbox(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sandbox_id" -------------
+	var sandboxId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sandbox_id", r.PathValue("sandbox_id"), &sandboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sandbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSandbox(w, r, org, sandboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSandboxEnv operation middleware
+func (siw *ServerInterfaceWrapper) SetSandboxEnv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sandbox_id" -------------
+	var sandboxId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sandbox_id", r.PathValue("sandbox_id"), &sandboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sandbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSandboxEnv(w, r, org, sandboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExtendSandbox operation middleware
+func (siw *ServerInterfaceWrapper) ExtendSandbox(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sandbox_id" -------------
+	var sandboxId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sandbox_id", r.PathValue("sandbox_id"), &sandboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sandbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExtendSandbox(w, r, org, sandboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSandboxLogs operation middleware
+func (siw *ServerInterfaceWrapper) GetSandboxLogs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sandbox_id" -------------
+	var sandboxId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sandbox_id", r.PathValue("sandbox_id"), &sandboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sandbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSandboxLogs(w, r, org, sandboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSandboxShellTicket operation middleware
+func (siw *ServerInterfaceWrapper) CreateSandboxShellTicket(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sandbox_id" -------------
+	var sandboxId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sandbox_id", r.PathValue("sandbox_id"), &sandboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sandbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSandboxShellTicket(w, r, org, sandboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SnapshotSandbox operation middleware
+func (siw *ServerInterfaceWrapper) SnapshotSandbox(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sandbox_id" -------------
+	var sandboxId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sandbox_id", r.PathValue("sandbox_id"), &sandboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sandbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SnapshotSandbox(w, r, org, sandboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopSandbox operation middleware
+func (siw *ServerInterfaceWrapper) StopSandbox(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sandbox_id" -------------
+	var sandboxId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sandbox_id", r.PathValue("sandbox_id"), &sandboxId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sandbox_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopSandbox(w, r, org, sandboxId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSecurity operation middleware
+func (siw *ServerInterfaceWrapper) GetSecurity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSecurity(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSecurity operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSecurity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSecurity(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeTeamTokens operation middleware
+func (siw *ServerInterfaceWrapper) RevokeTeamTokens(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeTeamTokens(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteTeamToken operation middleware
+func (siw *ServerInterfaceWrapper) DeleteTeamToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "token_id" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token_id", r.PathValue("token_id"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteTeamToken(w, r, org, tokenId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3613,6 +10071,708 @@ func (siw *ServerInterfaceWrapper) GetServiceEnv(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetServiceEnv(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAnalytics operation middleware
+func (siw *ServerInterfaceWrapper) GetAnalytics(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAnalyticsParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "filter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter", r.URL.Query(), &params.Filter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAnalytics(w, r, org, serviceEnvId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAnalyticsConfig operation middleware
+func (siw *ServerInterfaceWrapper) GetAnalyticsConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAnalyticsConfig(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAnalyticsConfig operation middleware
+func (siw *ServerInterfaceWrapper) PutAnalyticsConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAnalyticsConfig(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PurgeCache operation middleware
+func (siw *ServerInterfaceWrapper) PurgeCache(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PurgeCache(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPurges operation middleware
+func (siw *ServerInterfaceWrapper) ListPurges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPurges(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRedirects operation middleware
+func (siw *ServerInterfaceWrapper) ListRedirects(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRedirects(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRedirect operation middleware
+func (siw *ServerInterfaceWrapper) CreateRedirect(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRedirect(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportRedirects operation middleware
+func (siw *ServerInterfaceWrapper) ImportRedirects(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportRedirects(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRedirect operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRedirect(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "redirect_id" -------------
+	var redirectId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "redirect_id", r.PathValue("redirect_id"), &redirectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "redirect_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRedirect(w, r, org, serviceEnvId, redirectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRedirect operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRedirect(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "redirect_id" -------------
+	var redirectId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "redirect_id", r.PathValue("redirect_id"), &redirectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "redirect_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRedirect(w, r, org, serviceEnvId, redirectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRoutingRules operation middleware
+func (siw *ServerInterfaceWrapper) ListRoutingRules(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRoutingRules(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRoutingRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateRoutingRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRoutingRule(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRoutingHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListRoutingHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRoutingHistory(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReorderRoutingRules operation middleware
+func (siw *ServerInterfaceWrapper) ReorderRoutingRules(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReorderRoutingRules(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRoutingRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRoutingRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "route_id" -------------
+	var routeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "route_id", r.PathValue("route_id"), &routeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "route_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRoutingRule(w, r, org, serviceEnvId, routeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRoutingRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRoutingRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "route_id" -------------
+	var routeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "route_id", r.PathValue("route_id"), &routeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "route_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRoutingRule(w, r, org, serviceEnvId, routeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCdnSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetCdnSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCdnSummaryParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCdnSummary(w, r, org, serviceEnvId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3883,6 +11043,96 @@ func (siw *ServerInterfaceWrapper) CreateDomain(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetEdgeSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetEdgeSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetEdgeSummaryParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "group" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group", r.URL.Query(), &params.Group, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEdgeSummary(w, r, org, serviceEnvId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEnv operation middleware
 func (siw *ServerInterfaceWrapper) GetEnv(w http.ResponseWriter, r *http.Request) {
 
@@ -3944,6 +11194,758 @@ func (siw *ServerInterfaceWrapper) UpdateEnv(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateEnv(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAttackMode operation middleware
+func (siw *ServerInterfaceWrapper) SetAttackMode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAttackMode(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFirewallAudit operation middleware
+func (siw *ServerInterfaceWrapper) ListFirewallAudit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFirewallAuditParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFirewallAudit(w, r, org, serviceEnvId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFirewallBots operation middleware
+func (siw *ServerInterfaceWrapper) GetFirewallBots(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFirewallBotsParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFirewallBots(w, r, org, serviceEnvId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFirewallConfig operation middleware
+func (siw *ServerInterfaceWrapper) GetFirewallConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFirewallConfig(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutFirewallDraft operation middleware
+func (siw *ServerInterfaceWrapper) PutFirewallDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutFirewallDraft(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DiscardFirewallDraft operation middleware
+func (siw *ServerInterfaceWrapper) DiscardFirewallDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiscardFirewallDraft(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPersistentActions operation middleware
+func (siw *ServerInterfaceWrapper) ListPersistentActions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPersistentActionsParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPersistentActions(w, r, org, serviceEnvId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemovePersistentAction operation middleware
+func (siw *ServerInterfaceWrapper) RemovePersistentAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "action_id" -------------
+	var actionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "action_id", r.PathValue("action_id"), &actionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemovePersistentAction(w, r, org, serviceEnvId, actionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishFirewall operation middleware
+func (siw *ServerInterfaceWrapper) PublishFirewall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishFirewall(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFirewallTraffic operation middleware
+func (siw *ServerInterfaceWrapper) GetFirewallTraffic(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFirewallTrafficParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "group" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group", r.URL.Query(), &params.Group, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "filter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter", r.URL.Query(), &params.Filter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFirewallTraffic(w, r, org, serviceEnvId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInsights operation middleware
+func (siw *ServerInterfaceWrapper) GetInsights(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetInsightsParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "device" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "device", r.URL.Query(), &params.Device, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "device"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "device", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "metric" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "metric", r.URL.Query(), &params.Metric, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "metric"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "metric", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pct" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pct", r.URL.Query(), &params.Pct, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pct"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pct", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "nav" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "nav", r.URL.Query(), &params.Nav, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "nav"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nav", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInsights(w, r, org, serviceEnvId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInsightsConfig operation middleware
+func (siw *ServerInterfaceWrapper) GetInsightsConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInsightsConfig(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutInsightsConfig operation middleware
+func (siw *ServerInterfaceWrapper) PutInsightsConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutInsightsConfig(w, r, org, serviceEnvId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4482,6 +12484,314 @@ func (siw *ServerInterfaceWrapper) SuspendServiceEnv(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListTraces operation middleware
+func (siw *ServerInterfaceWrapper) ListTraces(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTracesParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "list" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "list", r.URL.Query(), &params.List, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "list"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "list", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "service" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "service", r.URL.Query(), &params.Service, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "service"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "span" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "span", r.URL.Query(), &params.Span, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "span"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "span", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "method" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "method", r.URL.Query(), &params.Method, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "method"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "method", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "route" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "route", r.URL.Query(), &params.Route, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "route"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "route", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTraces(w, r, org, serviceEnvId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTrace operation middleware
+func (siw *ServerInterfaceWrapper) GetTrace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "trace_id" -------------
+	var traceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "trace_id", r.PathValue("trace_id"), &traceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "trace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTrace(w, r, org, serviceEnvId, traceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTracingConfig operation middleware
+func (siw *ServerInterfaceWrapper) GetTracingConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTracingConfig(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WakeServiceEnv operation middleware
+func (siw *ServerInterfaceWrapper) WakeServiceEnv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "service_env_id" -------------
+	var serviceEnvId ServiceEnvId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service_env_id", r.PathValue("service_env_id"), &serviceEnvId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_env_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WakeServiceEnv(w, r, org, serviceEnvId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListServiceBuilds operation middleware
 func (siw *ServerInterfaceWrapper) ListServiceBuilds(w http.ResponseWriter, r *http.Request) {
 
@@ -4533,6 +12843,936 @@ func (siw *ServerInterfaceWrapper) ListServiceBuilds(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListSharedEnv operation middleware
+func (siw *ServerInterfaceWrapper) ListSharedEnv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSharedEnv(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSharedEnv operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSharedEnv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", r.PathValue("key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSharedEnv(w, r, org, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSharedEnv operation middleware
+func (siw *ServerInterfaceWrapper) SetSharedEnv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", r.PathValue("key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSharedEnv(w, r, org, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSnapshots operation middleware
+func (siw *ServerInterfaceWrapper) ListSnapshots(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSnapshots(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSnapshot operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSnapshot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "snapshot_id" -------------
+	var snapshotId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "snapshot_id", r.PathValue("snapshot_id"), &snapshotId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "snapshot_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSnapshot(w, r, org, snapshotId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBlobStores operation middleware
+func (siw *ServerInterfaceWrapper) ListBlobStores(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBlobStoresParams
+
+	// ------------- Optional query parameter "project" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBlobStores(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateBlobStore operation middleware
+func (siw *ServerInterfaceWrapper) CreateBlobStore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateBlobStore(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBlobStore operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBlobStore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBlobStore(w, r, org, storeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBlobStore operation middleware
+func (siw *ServerInterfaceWrapper) GetBlobStore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBlobStore(w, r, org, storeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateBlobStore operation middleware
+func (siw *ServerInterfaceWrapper) UpdateBlobStore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateBlobStore(w, r, org, storeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateBlobAccessKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateBlobAccessKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateBlobAccessKey(w, r, org, storeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeBlobAccessKey operation middleware
+func (siw *ServerInterfaceWrapper) RevokeBlobAccessKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "key_id" -------------
+	var keyId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key_id", r.PathValue("key_id"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeBlobAccessKey(w, r, org, storeId, keyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBlob operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBlob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteBlobParams
+
+	// ------------- Required query parameter "pathname" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "pathname", r.URL.Query(), &params.Pathname, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pathname"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pathname", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBlob(w, r, org, storeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBlobs operation middleware
+func (siw *ServerInterfaceWrapper) ListBlobs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBlobsParams
+
+	// ------------- Optional query parameter "prefix" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "prefix", r.URL.Query(), &params.Prefix, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "prefix"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "prefix", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBlobs(w, r, org, storeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutBlob operation middleware
+func (siw *ServerInterfaceWrapper) PutBlob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutBlobParams
+
+	// ------------- Optional query parameter "pathname" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pathname", r.URL.Query(), &params.Pathname, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pathname"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pathname", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "content_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "content_type", r.URL.Query(), &params.ContentType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "content_type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "content_type", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutBlob(w, r, org, storeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConnectBlobStore operation middleware
+func (siw *ServerInterfaceWrapper) ConnectBlobStore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConnectBlobStore(w, r, org, storeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectBlobStore operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectBlobStore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", r.PathValue("connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectBlobStore(w, r, org, storeId, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenameBlobConnection operation middleware
+func (siw *ServerInterfaceWrapper) RenameBlobConnection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", r.PathValue("connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenameBlobConnection(w, r, org, storeId, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBlobCredentials operation middleware
+func (siw *ServerInterfaceWrapper) ListBlobCredentials(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBlobCredentials(w, r, org, storeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssueBlobEnvLocal operation middleware
+func (siw *ServerInterfaceWrapper) IssueBlobEnvLocal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueBlobEnvLocal(w, r, org, storeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateBlobFolder operation middleware
+func (siw *ServerInterfaceWrapper) CreateBlobFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateBlobFolder(w, r, org, storeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateBlobCredentials operation middleware
+func (siw *ServerInterfaceWrapper) RotateBlobCredentials(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateBlobCredentials(w, r, org, storeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateBlobToken operation middleware
+func (siw *ServerInterfaceWrapper) CreateBlobToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateBlobToken(w, r, org, storeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeBlobToken operation middleware
+func (siw *ServerInterfaceWrapper) RevokeBlobToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "store_id" -------------
+	var storeId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "store_id", r.PathValue("store_id"), &storeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "store_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "token_id" -------------
+	var tokenId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token_id", r.PathValue("token_id"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeBlobToken(w, r, org, storeId, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SuspendOrg operation middleware
 func (siw *ServerInterfaceWrapper) SuspendOrg(w http.ResponseWriter, r *http.Request) {
 
@@ -4550,6 +13790,266 @@ func (siw *ServerInterfaceWrapper) SuspendOrg(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SuspendOrg(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOrgUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetOrgUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrgUsage(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUsageHistory operation middleware
+func (siw *ServerInterfaceWrapper) GetUsageHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUsageHistoryParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUsageHistory(w, r, org, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWebhooks operation middleware
+func (siw *ServerInterfaceWrapper) ListWebhooks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWebhooks(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWebhook operation middleware
+func (siw *ServerInterfaceWrapper) CreateWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWebhook(w, r, org)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWebhook operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "webhook_id" -------------
+	var webhookId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhook_id", r.PathValue("webhook_id"), &webhookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhook_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWebhook(w, r, org, webhookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWebhook operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "webhook_id" -------------
+	var webhookId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhook_id", r.PathValue("webhook_id"), &webhookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhook_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWebhook(w, r, org, webhookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWebhookDeliveries operation middleware
+func (siw *ServerInterfaceWrapper) ListWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "webhook_id" -------------
+	var webhookId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhook_id", r.PathValue("webhook_id"), &webhookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhook_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWebhookDeliveries(w, r, org, webhookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestWebhook operation middleware
+func (siw *ServerInterfaceWrapper) TestWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org OrgSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "webhook_id" -------------
+	var webhookId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhook_id", r.PathValue("webhook_id"), &webhookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhook_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestWebhook(w, r, org, webhookId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4707,7 +14207,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/login", wrapper.AuthLogin)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/register", wrapper.AuthRegister)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/verify-email", wrapper.AuthVerifyEmail)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/resend-verification", wrapper.AuthResendVerification)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/forgot-password", wrapper.AuthForgotPassword)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/reset-password", wrapper.AuthResetPassword)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/me", wrapper.DeleteMe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me", wrapper.GetMe)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/me", wrapper.UpdateMe)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/session", wrapper.DeleteSession)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs", wrapper.ListOrgs)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs", wrapper.CreateOrg)
@@ -4720,10 +14228,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/orgs/{org}/members/{user_id}", wrapper.UpdateMember)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/github/installations", wrapper.ListGitHubInstallations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/github/installations/{installation_id}/repos", wrapper.ListGitHubRepos)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/github/installations/{installation_id}/repos/{repo_id}/config", wrapper.InspectGitHubRepo)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/projects", wrapper.ListProjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/projects", wrapper.ImportProject)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}", wrapper.ArchiveProject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}", wrapper.GetProject)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}", wrapper.UpdateProject)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/environments", wrapper.CreateEnvironment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/deploy-hooks", wrapper.ListDeployHooks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/deploy-hooks", wrapper.CreateDeployHook)
@@ -4745,6 +14255,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}", wrapper.DeleteServiceEnv)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}", wrapper.GetServiceEnv)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/suspend", wrapper.SuspendServiceEnv)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/wake", wrapper.WakeServiceEnv)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/resume", wrapper.ResumeServiceEnv)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/restore", wrapper.RestoreServiceEnv)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/deployments", wrapper.ListDeployments)
@@ -4763,19 +14274,373 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/domains", wrapper.ListDomains)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/domains", wrapper.CreateDomain)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/domains/{domain_id}", wrapper.DeleteDomain)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/orgs/{org}/domains/{domain_id}", wrapper.UpdateDomain)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/domains/{domain_id}/verify", wrapper.VerifyDomain)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/deployments/{deployment_id}", wrapper.GetDeployment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/deployments/{deployment_id}/cancel", wrapper.CancelDeployment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/shared-env", wrapper.ListSharedEnv)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/shared-env/{key}", wrapper.DeleteSharedEnv)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/shared-env/{key}", wrapper.SetSharedEnv)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/env-warnings", wrapper.ListEnvWarnings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/audit", wrapper.ListAudit)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/usage/history", wrapper.GetUsageHistory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/security", wrapper.GetSecurity)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/orgs/{org}/security", wrapper.UpdateSecurity)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/security/revoke-tokens", wrapper.RevokeTeamTokens)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/security/tokens/{token_id}", wrapper.DeleteTeamToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/log-drains", wrapper.ListLogDrains)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/log-drains", wrapper.CreateLogDrain)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/log-drains/{drain_id}", wrapper.DeleteLogDrain)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/plan", wrapper.GetOrgPlan)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/plan", wrapper.SetOrgPlan)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/plans", wrapper.ListPlans)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/events", wrapper.ListEvents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/usage", wrapper.GetOrgUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/platform-limits", wrapper.GetPlatformLimits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/edge/summary", wrapper.GetEdgeSummary)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/observability/summary", wrapper.GetObservabilitySummary)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/observability/query", wrapper.RunObservabilityQuery)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/observability/notebooks", wrapper.ListNotebooks)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/observability/notebooks", wrapper.CreateNotebook)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/observability/notebooks/{notebook_id}", wrapper.DeleteNotebook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/observability/notebooks/{notebook_id}", wrapper.GetNotebook)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/observability/notebooks/{notebook_id}", wrapper.UpdateNotebook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/observability/alerts", wrapper.ListAlerts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/observability/alerts", wrapper.CreateAlert)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/observability/alerts/{alert_id}", wrapper.DeleteAlert)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/orgs/{org}/observability/alerts/{alert_id}", wrapper.UpdateAlert)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/traces", wrapper.ListTraces)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/traces/{trace_id}", wrapper.GetTrace)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/tracing/config", wrapper.GetTracingConfig)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config", wrapper.GetFirewallConfig)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config", wrapper.PutFirewallDraft)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/publish", wrapper.PublishFirewall)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/discard", wrapper.DiscardFirewallDraft)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/attack-mode", wrapper.SetAttackMode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/traffic", wrapper.GetFirewallTraffic)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/bots", wrapper.GetFirewallBots)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/audit", wrapper.ListFirewallAudit)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions", wrapper.ListPersistentActions)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions/{action_id}", wrapper.RemovePersistentAction)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/summary", wrapper.GetCdnSummary)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purges", wrapper.ListPurges)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purge", wrapper.PurgeCache)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects", wrapper.ListRedirects)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects", wrapper.CreateRedirect)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/import", wrapper.ImportRedirects)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id}", wrapper.DeleteRedirect)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id}", wrapper.UpdateRedirect)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes", wrapper.ListRoutingRules)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes", wrapper.CreateRoutingRule)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/order", wrapper.ReorderRoutingRules)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id}", wrapper.DeleteRoutingRule)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id}", wrapper.UpdateRoutingRule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/history", wrapper.ListRoutingHistory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config", wrapper.GetAnalyticsConfig)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config", wrapper.PutAnalyticsConfig)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config", wrapper.GetInsightsConfig)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config", wrapper.PutInsightsConfig)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/analytics", wrapper.GetAnalytics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/service-envs/{service_env_id}/insights", wrapper.GetInsights)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/tokens", wrapper.ListPersonalTokens)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/tokens", wrapper.CreatePersonalToken)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/me/tokens/{token_id}", wrapper.DeletePersonalToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/invites", wrapper.ListMyInvites)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/invites/{invite_id}/accept", wrapper.AcceptInvite)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/invites/{invite_id}/decline", wrapper.DeclineInvite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/identities", wrapper.ListIdentities)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/me/identities/{provider}", wrapper.UnlinkIdentity)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/identities/{provider}", wrapper.LinkIdentity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/notification-prefs", wrapper.GetNotificationPrefs)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/me/notification-prefs", wrapper.SetNotificationPrefs)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/billing", wrapper.GetBilling)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/orgs/{org}/billing", wrapper.UpdateBilling)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/billing/checkout", wrapper.StartCheckout)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/billing/portal", wrapper.OpenBillingPortal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/billing/cancel", wrapper.CancelSubscription)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/billing/spend", wrapper.GetSpend)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/billing/spend", wrapper.SetSpend)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/invoices", wrapper.ListInvoices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/invoices/{invoice_id}/pdf", wrapper.GetInvoicePdf)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/webhooks", wrapper.ListWebhooks)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/webhooks", wrapper.CreateWebhook)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/webhooks/{webhook_id}", wrapper.DeleteWebhook)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/orgs/{org}/webhooks/{webhook_id}", wrapper.UpdateWebhook)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/webhooks/{webhook_id}/test", wrapper.TestWebhook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/webhooks/{webhook_id}/deliveries", wrapper.ListWebhookDeliveries)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/protection", wrapper.GetProtection)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/protection", wrapper.SetProtection)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/protection", wrapper.GetProjectProtection)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/protection", wrapper.SetProjectProtection)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/protection/bypass", wrapper.DeleteProtectionBypass)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/protection/bypass", wrapper.CreateProtectionBypass)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/protection/links", wrapper.CreateProtectionLink)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/delete", wrapper.DeleteProject)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/delete", wrapper.DeleteOrg)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/blob-regions", wrapper.ListBlobRegions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/stores", wrapper.ListBlobStores)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/stores", wrapper.CreateBlobStore)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}", wrapper.DeleteBlobStore)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}", wrapper.GetBlobStore)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}", wrapper.UpdateBlobStore)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/rotate", wrapper.RotateBlobCredentials)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/connections", wrapper.ConnectBlobStore)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id}", wrapper.DisconnectBlobStore)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id}", wrapper.RenameBlobConnection)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/credentials", wrapper.ListBlobCredentials)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/access-keys", wrapper.CreateBlobAccessKey)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/access-keys/{key_id}", wrapper.RevokeBlobAccessKey)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/tokens", wrapper.CreateBlobToken)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/tokens/{token_id}", wrapper.RevokeBlobToken)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/env-local", wrapper.IssueBlobEnvLocal)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/blobs", wrapper.DeleteBlob)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/blobs", wrapper.ListBlobs)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/blobs", wrapper.PutBlob)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/stores/{store_id}/folders", wrapper.CreateBlobFolder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/blob-usage", wrapper.GetBlobUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/sandboxes", wrapper.ListSandboxes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/sandboxes", wrapper.CreateSandbox)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/sandboxes/{sandbox_id}", wrapper.DeleteSandbox)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/sandboxes/{sandbox_id}", wrapper.GetSandbox)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/sandboxes/{sandbox_id}/stop", wrapper.StopSandbox)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/orgs/{org}/sandboxes/{sandbox_id}/env", wrapper.SetSandboxEnv)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/sandboxes/{sandbox_id}/extend", wrapper.ExtendSandbox)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/sandboxes/{sandbox_id}/snapshots", wrapper.SnapshotSandbox)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/sandboxes/{sandbox_id}/logs", wrapper.GetSandboxLogs)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/orgs/{org}/sandboxes/{sandbox_id}/shell-tickets", wrapper.CreateSandboxShellTicket)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/snapshots", wrapper.ListSnapshots)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/orgs/{org}/snapshots/{snapshot_id}", wrapper.DeleteSnapshot)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/sandbox-usage", wrapper.GetSandboxUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/disks", wrapper.ListDisks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/orgs/{org}/projects/{project_id}/daemons", wrapper.ListDaemons)
 
 	return m
 }
 
 type ProblemApplicationProblemPlusJSONResponse Problem
+
+type AuthForgotPasswordRequestObject struct {
+	Body *AuthForgotPasswordJSONRequestBody
+}
+
+type AuthForgotPasswordResponseObject interface {
+	VisitAuthForgotPasswordResponse(w http.ResponseWriter) error
+}
+
+type AuthForgotPassword202Response struct {
+}
+
+func (response AuthForgotPassword202Response) VisitAuthForgotPasswordResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type AuthForgotPassworddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AuthForgotPassworddefaultApplicationProblemPlusJSONResponse) VisitAuthForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthLoginRequestObject struct {
+	Body *AuthLoginJSONRequestBody
+}
+
+type AuthLoginResponseObject interface {
+	VisitAuthLoginResponse(w http.ResponseWriter) error
+}
+
+type AuthLogin204Response struct {
+}
+
+func (response AuthLogin204Response) VisitAuthLoginResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AuthLogindefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AuthLogindefaultApplicationProblemPlusJSONResponse) VisitAuthLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthRegisterRequestObject struct {
+	Body *AuthRegisterJSONRequestBody
+}
+
+type AuthRegisterResponseObject interface {
+	VisitAuthRegisterResponse(w http.ResponseWriter) error
+}
+
+type AuthRegister201JSONResponse struct {
+	EmailVerified bool `json:"email_verified"`
+}
+
+func (response AuthRegister201JSONResponse) VisitAuthRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthRegisterdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AuthRegisterdefaultApplicationProblemPlusJSONResponse) VisitAuthRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthResendVerificationRequestObject struct {
+	Body *AuthResendVerificationJSONRequestBody
+}
+
+type AuthResendVerificationResponseObject interface {
+	VisitAuthResendVerificationResponse(w http.ResponseWriter) error
+}
+
+type AuthResendVerification202Response struct {
+}
+
+func (response AuthResendVerification202Response) VisitAuthResendVerificationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type AuthResendVerificationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AuthResendVerificationdefaultApplicationProblemPlusJSONResponse) VisitAuthResendVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthResetPasswordRequestObject struct {
+	Body *AuthResetPasswordJSONRequestBody
+}
+
+type AuthResetPasswordResponseObject interface {
+	VisitAuthResetPasswordResponse(w http.ResponseWriter) error
+}
+
+type AuthResetPassword200JSONResponse struct {
+	Username string `json:"username"`
+}
+
+func (response AuthResetPassword200JSONResponse) VisitAuthResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthResetPassworddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AuthResetPassworddefaultApplicationProblemPlusJSONResponse) VisitAuthResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthVerifyEmailRequestObject struct {
+	Body *AuthVerifyEmailJSONRequestBody
+}
+
+type AuthVerifyEmailResponseObject interface {
+	VisitAuthVerifyEmailResponse(w http.ResponseWriter) error
+}
+
+type AuthVerifyEmail200JSONResponse struct {
+	AlreadyVerified bool   `json:"already_verified"`
+	Username        string `json:"username"`
+}
+
+func (response AuthVerifyEmail200JSONResponse) VisitAuthVerifyEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthVerifyEmaildefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AuthVerifyEmaildefaultApplicationProblemPlusJSONResponse) VisitAuthVerifyEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type ListHostsRequestObject struct {
 }
@@ -4972,6 +14837,111 @@ func (response UpdateHostdefaultApplicationProblemPlusJSONResponse) VisitUpdateH
 	return err
 }
 
+type AcceptInviteRequestObject struct {
+	InviteId string `json:"invite_id"`
+}
+
+type AcceptInviteResponseObject interface {
+	VisitAcceptInviteResponse(w http.ResponseWriter) error
+}
+
+type AcceptInvite200JSONResponse Me
+
+func (response AcceptInvite200JSONResponse) VisitAcceptInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvitedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AcceptInvitedefaultApplicationProblemPlusJSONResponse) VisitAcceptInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclineInviteRequestObject struct {
+	InviteId string `json:"invite_id"`
+}
+
+type DeclineInviteResponseObject interface {
+	VisitDeclineInviteResponse(w http.ResponseWriter) error
+}
+
+type DeclineInvite204Response struct {
+}
+
+func (response DeclineInvite204Response) VisitDeclineInviteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeclineInvitedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeclineInvitedefaultApplicationProblemPlusJSONResponse) VisitDeclineInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteMeRequestObject struct {
+	Body *DeleteMeJSONRequestBody
+}
+
+type DeleteMeResponseObject interface {
+	VisitDeleteMeResponse(w http.ResponseWriter) error
+}
+
+type DeleteMe204Response struct {
+}
+
+func (response DeleteMe204Response) VisitDeleteMeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteMedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteMedefaultApplicationProblemPlusJSONResponse) VisitDeleteMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeRequestObject struct {
 }
 
@@ -4999,6 +14969,380 @@ type GetMedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMedefaultApplicationProblemPlusJSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMeRequestObject struct {
+	Body *UpdateMeJSONRequestBody
+}
+
+type UpdateMeResponseObject interface {
+	VisitUpdateMeResponse(w http.ResponseWriter) error
+}
+
+type UpdateMe200JSONResponse Me
+
+func (response UpdateMe200JSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateMedefaultApplicationProblemPlusJSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdentitiesRequestObject struct {
+}
+
+type ListIdentitiesResponseObject interface {
+	VisitListIdentitiesResponse(w http.ResponseWriter) error
+}
+
+type ListIdentities200JSONResponse IdentityList
+
+func (response ListIdentities200JSONResponse) VisitListIdentitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIdentitiesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListIdentitiesdefaultApplicationProblemPlusJSONResponse) VisitListIdentitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkIdentityRequestObject struct {
+	Provider string `json:"provider"`
+}
+
+type UnlinkIdentityResponseObject interface {
+	VisitUnlinkIdentityResponse(w http.ResponseWriter) error
+}
+
+type UnlinkIdentity204Response struct {
+}
+
+func (response UnlinkIdentity204Response) VisitUnlinkIdentityResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnlinkIdentitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UnlinkIdentitydefaultApplicationProblemPlusJSONResponse) VisitUnlinkIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkIdentityRequestObject struct {
+	Provider string `json:"provider"`
+}
+
+type LinkIdentityResponseObject interface {
+	VisitLinkIdentityResponse(w http.ResponseWriter) error
+}
+
+type LinkIdentity200JSONResponse IdentityLink
+
+func (response LinkIdentity200JSONResponse) VisitLinkIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LinkIdentitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response LinkIdentitydefaultApplicationProblemPlusJSONResponse) VisitLinkIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyInvitesRequestObject struct {
+}
+
+type ListMyInvitesResponseObject interface {
+	VisitListMyInvitesResponse(w http.ResponseWriter) error
+}
+
+type ListMyInvites200JSONResponse InviteList
+
+func (response ListMyInvites200JSONResponse) VisitListMyInvitesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyInvitesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListMyInvitesdefaultApplicationProblemPlusJSONResponse) VisitListMyInvitesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationPrefsRequestObject struct {
+}
+
+type GetNotificationPrefsResponseObject interface {
+	VisitGetNotificationPrefsResponse(w http.ResponseWriter) error
+}
+
+type GetNotificationPrefs200JSONResponse NotificationPrefs
+
+func (response GetNotificationPrefs200JSONResponse) VisitGetNotificationPrefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationPrefsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetNotificationPrefsdefaultApplicationProblemPlusJSONResponse) VisitGetNotificationPrefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetNotificationPrefsRequestObject struct {
+	Body *SetNotificationPrefsJSONRequestBody
+}
+
+type SetNotificationPrefsResponseObject interface {
+	VisitSetNotificationPrefsResponse(w http.ResponseWriter) error
+}
+
+type SetNotificationPrefs200JSONResponse NotificationPrefs
+
+func (response SetNotificationPrefs200JSONResponse) VisitSetNotificationPrefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetNotificationPrefsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetNotificationPrefsdefaultApplicationProblemPlusJSONResponse) VisitSetNotificationPrefsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPersonalTokensRequestObject struct {
+}
+
+type ListPersonalTokensResponseObject interface {
+	VisitListPersonalTokensResponse(w http.ResponseWriter) error
+}
+
+type ListPersonalTokens200JSONResponse PersonalTokenList
+
+func (response ListPersonalTokens200JSONResponse) VisitListPersonalTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPersonalTokensdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListPersonalTokensdefaultApplicationProblemPlusJSONResponse) VisitListPersonalTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePersonalTokenRequestObject struct {
+	Body *CreatePersonalTokenJSONRequestBody
+}
+
+type CreatePersonalTokenResponseObject interface {
+	VisitCreatePersonalTokenResponse(w http.ResponseWriter) error
+}
+
+type CreatePersonalToken201JSONResponse PersonalTokenCreated
+
+func (response CreatePersonalToken201JSONResponse) VisitCreatePersonalTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePersonalTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreatePersonalTokendefaultApplicationProblemPlusJSONResponse) VisitCreatePersonalTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePersonalTokenRequestObject struct {
+	TokenId string `json:"token_id"`
+}
+
+type DeletePersonalTokenResponseObject interface {
+	VisitDeletePersonalTokenResponse(w http.ResponseWriter) error
+}
+
+type DeletePersonalToken204Response struct {
+}
+
+func (response DeletePersonalToken204Response) VisitDeletePersonalTokenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePersonalTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeletePersonalTokendefaultApplicationProblemPlusJSONResponse) VisitDeletePersonalTokenResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5155,6 +15499,363 @@ type ListAuditdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAuditdefaultApplicationProblemPlusJSONResponse) VisitListAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillingRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type GetBillingResponseObject interface {
+	VisitGetBillingResponse(w http.ResponseWriter) error
+}
+
+type GetBilling200JSONResponse Billing
+
+func (response GetBilling200JSONResponse) VisitGetBillingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetBillingdefaultApplicationProblemPlusJSONResponse) VisitGetBillingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateBillingRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *UpdateBillingJSONRequestBody
+}
+
+type UpdateBillingResponseObject interface {
+	VisitUpdateBillingResponse(w http.ResponseWriter) error
+}
+
+type UpdateBilling200JSONResponse Billing
+
+func (response UpdateBilling200JSONResponse) VisitUpdateBillingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateBillingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateBillingdefaultApplicationProblemPlusJSONResponse) VisitUpdateBillingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelSubscriptionRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type CancelSubscriptionResponseObject interface {
+	VisitCancelSubscriptionResponse(w http.ResponseWriter) error
+}
+
+type CancelSubscription200JSONResponse Billing
+
+func (response CancelSubscription200JSONResponse) VisitCancelSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelSubscriptiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CancelSubscriptiondefaultApplicationProblemPlusJSONResponse) VisitCancelSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCheckoutRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *StartCheckoutJSONRequestBody
+}
+
+type StartCheckoutResponseObject interface {
+	VisitStartCheckoutResponse(w http.ResponseWriter) error
+}
+
+type StartCheckout200JSONResponse UrlResult
+
+func (response StartCheckout200JSONResponse) VisitStartCheckoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCheckoutdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response StartCheckoutdefaultApplicationProblemPlusJSONResponse) VisitStartCheckoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenBillingPortalRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type OpenBillingPortalResponseObject interface {
+	VisitOpenBillingPortalResponse(w http.ResponseWriter) error
+}
+
+type OpenBillingPortal200JSONResponse UrlResult
+
+func (response OpenBillingPortal200JSONResponse) VisitOpenBillingPortalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenBillingPortaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response OpenBillingPortaldefaultApplicationProblemPlusJSONResponse) VisitOpenBillingPortalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSpendRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type GetSpendResponseObject interface {
+	VisitGetSpendResponse(w http.ResponseWriter) error
+}
+
+type GetSpend200JSONResponse SpendSettings
+
+func (response GetSpend200JSONResponse) VisitGetSpendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSpenddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSpenddefaultApplicationProblemPlusJSONResponse) VisitGetSpendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSpendRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *SetSpendJSONRequestBody
+}
+
+type SetSpendResponseObject interface {
+	VisitSetSpendResponse(w http.ResponseWriter) error
+}
+
+type SetSpend200JSONResponse SpendSettings
+
+func (response SetSpend200JSONResponse) VisitSetSpendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSpenddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetSpenddefaultApplicationProblemPlusJSONResponse) VisitSetSpendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBlobRegionsRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type ListBlobRegionsResponseObject interface {
+	VisitListBlobRegionsResponse(w http.ResponseWriter) error
+}
+
+type ListBlobRegions200JSONResponse struct {
+	Items []BlobRegion `json:"items"`
+}
+
+func (response ListBlobRegions200JSONResponse) VisitListBlobRegionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBlobRegionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListBlobRegionsdefaultApplicationProblemPlusJSONResponse) VisitListBlobRegionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBlobUsageRequestObject struct {
+	Org    OrgSlug `json:"org"`
+	Params GetBlobUsageParams
+}
+
+type GetBlobUsageResponseObject interface {
+	VisitGetBlobUsageResponse(w http.ResponseWriter) error
+}
+
+type GetBlobUsage200JSONResponse BlobUsage
+
+func (response GetBlobUsage200JSONResponse) VisitGetBlobUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBlobUsagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetBlobUsagedefaultApplicationProblemPlusJSONResponse) VisitGetBlobUsageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5359,6 +16060,40 @@ func (response GetBuildLogsdefaultApplicationProblemPlusJSONResponse) VisitGetBu
 	return err
 }
 
+type DeleteOrgRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *DeleteOrgJSONRequestBody
+}
+
+type DeleteOrgResponseObject interface {
+	VisitDeleteOrgResponse(w http.ResponseWriter) error
+}
+
+type DeleteOrg204Response struct {
+}
+
+func (response DeleteOrg204Response) VisitDeleteOrgResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteOrgdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteOrgdefaultApplicationProblemPlusJSONResponse) VisitDeleteOrgResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDeploymentRequestObject struct {
 	Org          OrgSlug      `json:"org"`
 	DeploymentId DeploymentId `json:"deployment_id"`
@@ -5439,6 +16174,45 @@ func (response CancelDeploymentdefaultApplicationProblemPlusJSONResponse) VisitC
 	return err
 }
 
+type ListDisksRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type ListDisksResponseObject interface {
+	VisitListDisksResponse(w http.ResponseWriter) error
+}
+
+type ListDisks200JSONResponse DriveList
+
+func (response ListDisks200JSONResponse) VisitListDisksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDisksdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListDisksdefaultApplicationProblemPlusJSONResponse) VisitListDisksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteDomainRequestObject struct {
 	Org      OrgSlug  `json:"org"`
 	DomainId DomainId `json:"domain_id"`
@@ -5462,6 +16236,47 @@ type DeleteDomaindefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DeleteDomaindefaultApplicationProblemPlusJSONResponse) VisitDeleteDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDomainRequestObject struct {
+	Org      OrgSlug  `json:"org"`
+	DomainId DomainId `json:"domain_id"`
+	Body     *UpdateDomainJSONRequestBody
+}
+
+type UpdateDomainResponseObject interface {
+	VisitUpdateDomainResponse(w http.ResponseWriter) error
+}
+
+type UpdateDomain200JSONResponse Domain
+
+func (response UpdateDomain200JSONResponse) VisitUpdateDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDomaindefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateDomaindefaultApplicationProblemPlusJSONResponse) VisitUpdateDomainResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5675,6 +16490,246 @@ func (response ListGitHubReposdefaultApplicationProblemPlusJSONResponse) VisitLi
 	return err
 }
 
+type InspectGitHubRepoRequestObject struct {
+	Org            OrgSlug            `json:"org"`
+	InstallationId openapi_types.UUID `json:"installation_id"`
+	RepoId         int64              `json:"repo_id"`
+	Params         InspectGitHubRepoParams
+}
+
+type InspectGitHubRepoResponseObject interface {
+	VisitInspectGitHubRepoResponse(w http.ResponseWriter) error
+}
+
+type InspectGitHubRepo200JSONResponse GitHubRepoConfig
+
+func (response InspectGitHubRepo200JSONResponse) VisitInspectGitHubRepoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InspectGitHubRepodefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response InspectGitHubRepodefaultApplicationProblemPlusJSONResponse) VisitInspectGitHubRepoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoicesRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type ListInvoicesResponseObject interface {
+	VisitListInvoicesResponse(w http.ResponseWriter) error
+}
+
+type ListInvoices200JSONResponse InvoiceList
+
+func (response ListInvoices200JSONResponse) VisitListInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoicesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListInvoicesdefaultApplicationProblemPlusJSONResponse) VisitListInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoicePdfRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	InvoiceId string  `json:"invoice_id"`
+}
+
+type GetInvoicePdfResponseObject interface {
+	VisitGetInvoicePdfResponse(w http.ResponseWriter) error
+}
+
+type GetInvoicePdf200ApplicationpdfResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetInvoicePdf200ApplicationpdfResponse) VisitGetInvoicePdfResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/pdf")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetInvoicePdfdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetInvoicePdfdefaultApplicationProblemPlusJSONResponse) VisitGetInvoicePdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLogDrainsRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type ListLogDrainsResponseObject interface {
+	VisitListLogDrainsResponse(w http.ResponseWriter) error
+}
+
+type ListLogDrains200JSONResponse LogDrainList
+
+func (response ListLogDrains200JSONResponse) VisitListLogDrainsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLogDrainsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListLogDrainsdefaultApplicationProblemPlusJSONResponse) VisitListLogDrainsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLogDrainRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *CreateLogDrainJSONRequestBody
+}
+
+type CreateLogDrainResponseObject interface {
+	VisitCreateLogDrainResponse(w http.ResponseWriter) error
+}
+
+type CreateLogDrain201JSONResponse CreatedLogDrain
+
+func (response CreateLogDrain201JSONResponse) VisitCreateLogDrainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLogDraindefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateLogDraindefaultApplicationProblemPlusJSONResponse) VisitCreateLogDrainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLogDrainRequestObject struct {
+	Org     OrgSlug            `json:"org"`
+	DrainId openapi_types.UUID `json:"drain_id"`
+}
+
+type DeleteLogDrainResponseObject interface {
+	VisitDeleteLogDrainResponse(w http.ResponseWriter) error
+}
+
+type DeleteLogDrain204Response struct {
+}
+
+func (response DeleteLogDrain204Response) VisitDeleteLogDrainResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteLogDraindefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteLogDraindefaultApplicationProblemPlusJSONResponse) VisitDeleteLogDrainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMembersRequestObject struct {
 	Org OrgSlug `json:"org"`
 }
@@ -5829,6 +16884,438 @@ func (response UpdateMemberdefaultApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
+type ListAlertsRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type ListAlertsResponseObject interface {
+	VisitListAlertsResponse(w http.ResponseWriter) error
+}
+
+type ListAlerts200JSONResponse struct {
+	Items []AlertRule `json:"items"`
+}
+
+func (response ListAlerts200JSONResponse) VisitListAlertsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAlertsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAlertsdefaultApplicationProblemPlusJSONResponse) VisitListAlertsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAlertRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *CreateAlertJSONRequestBody
+}
+
+type CreateAlertResponseObject interface {
+	VisitCreateAlertResponse(w http.ResponseWriter) error
+}
+
+type CreateAlert201JSONResponse AlertRule
+
+func (response CreateAlert201JSONResponse) VisitCreateAlertResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAlertdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateAlertdefaultApplicationProblemPlusJSONResponse) VisitCreateAlertResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAlertRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	AlertId string  `json:"alert_id"`
+}
+
+type DeleteAlertResponseObject interface {
+	VisitDeleteAlertResponse(w http.ResponseWriter) error
+}
+
+type DeleteAlert204Response struct {
+}
+
+func (response DeleteAlert204Response) VisitDeleteAlertResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAlertdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteAlertdefaultApplicationProblemPlusJSONResponse) VisitDeleteAlertResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	AlertId string  `json:"alert_id"`
+	Body    *UpdateAlertJSONRequestBody
+}
+
+type UpdateAlertResponseObject interface {
+	VisitUpdateAlertResponse(w http.ResponseWriter) error
+}
+
+type UpdateAlert200JSONResponse AlertRule
+
+func (response UpdateAlert200JSONResponse) VisitUpdateAlertResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAlertdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateAlertdefaultApplicationProblemPlusJSONResponse) VisitUpdateAlertResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotebooksRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type ListNotebooksResponseObject interface {
+	VisitListNotebooksResponse(w http.ResponseWriter) error
+}
+
+type ListNotebooks200JSONResponse struct {
+	Items []Notebook `json:"items"`
+}
+
+func (response ListNotebooks200JSONResponse) VisitListNotebooksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotebooksdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListNotebooksdefaultApplicationProblemPlusJSONResponse) VisitListNotebooksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNotebookRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *CreateNotebookJSONRequestBody
+}
+
+type CreateNotebookResponseObject interface {
+	VisitCreateNotebookResponse(w http.ResponseWriter) error
+}
+
+type CreateNotebook201JSONResponse Notebook
+
+func (response CreateNotebook201JSONResponse) VisitCreateNotebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateNotebookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateNotebookdefaultApplicationProblemPlusJSONResponse) VisitCreateNotebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNotebookRequestObject struct {
+	Org        OrgSlug `json:"org"`
+	NotebookId string  `json:"notebook_id"`
+}
+
+type DeleteNotebookResponseObject interface {
+	VisitDeleteNotebookResponse(w http.ResponseWriter) error
+}
+
+type DeleteNotebook204Response struct {
+}
+
+func (response DeleteNotebook204Response) VisitDeleteNotebookResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteNotebookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteNotebookdefaultApplicationProblemPlusJSONResponse) VisitDeleteNotebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotebookRequestObject struct {
+	Org        OrgSlug `json:"org"`
+	NotebookId string  `json:"notebook_id"`
+}
+
+type GetNotebookResponseObject interface {
+	VisitGetNotebookResponse(w http.ResponseWriter) error
+}
+
+type GetNotebook200JSONResponse Notebook
+
+func (response GetNotebook200JSONResponse) VisitGetNotebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotebookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetNotebookdefaultApplicationProblemPlusJSONResponse) VisitGetNotebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotebookRequestObject struct {
+	Org        OrgSlug `json:"org"`
+	NotebookId string  `json:"notebook_id"`
+	Body       *UpdateNotebookJSONRequestBody
+}
+
+type UpdateNotebookResponseObject interface {
+	VisitUpdateNotebookResponse(w http.ResponseWriter) error
+}
+
+type UpdateNotebook200JSONResponse Notebook
+
+func (response UpdateNotebook200JSONResponse) VisitUpdateNotebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotebookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateNotebookdefaultApplicationProblemPlusJSONResponse) VisitUpdateNotebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunObservabilityQueryRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *RunObservabilityQueryJSONRequestBody
+}
+
+type RunObservabilityQueryResponseObject interface {
+	VisitRunObservabilityQueryResponse(w http.ResponseWriter) error
+}
+
+type RunObservabilityQuery200JSONResponse QueryResult
+
+func (response RunObservabilityQuery200JSONResponse) VisitRunObservabilityQueryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunObservabilityQuerydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RunObservabilityQuerydefaultApplicationProblemPlusJSONResponse) VisitRunObservabilityQueryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetObservabilitySummaryRequestObject struct {
+	Org    OrgSlug `json:"org"`
+	Params GetObservabilitySummaryParams
+}
+
+type GetObservabilitySummaryResponseObject interface {
+	VisitGetObservabilitySummaryResponse(w http.ResponseWriter) error
+}
+
+type GetObservabilitySummary200JSONResponse EdgeSummary
+
+func (response GetObservabilitySummary200JSONResponse) VisitGetObservabilitySummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetObservabilitySummarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetObservabilitySummarydefaultApplicationProblemPlusJSONResponse) VisitGetObservabilitySummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetOrgPlanRequestObject struct {
 	Org OrgSlug `json:"org"`
 }
@@ -5897,6 +17384,45 @@ type SetOrgPlandefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetOrgPlandefaultApplicationProblemPlusJSONResponse) VisitSetOrgPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlatformLimitsRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type GetPlatformLimitsResponseObject interface {
+	VisitGetPlatformLimitsResponse(w http.ResponseWriter) error
+}
+
+type GetPlatformLimits200JSONResponse PlatformLimitsResponse
+
+func (response GetPlatformLimits200JSONResponse) VisitGetPlatformLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlatformLimitsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetPlatformLimitsdefaultApplicationProblemPlusJSONResponse) VisitGetPlatformLimitsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6051,6 +17577,125 @@ type GetProjectdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetProjectdefaultApplicationProblemPlusJSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectRequestObject struct {
+	Org       OrgSlug            `json:"org"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+	Body      *UpdateProjectJSONRequestBody
+}
+
+type UpdateProjectResponseObject interface {
+	VisitUpdateProjectResponse(w http.ResponseWriter) error
+}
+
+type UpdateProject200JSONResponse Project
+
+func (response UpdateProject200JSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateProjectdefaultApplicationProblemPlusJSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDaemonsRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	ProjectId string  `json:"project_id"`
+	Params    ListDaemonsParams
+}
+
+type ListDaemonsResponseObject interface {
+	VisitListDaemonsResponse(w http.ResponseWriter) error
+}
+
+type ListDaemons200JSONResponse struct {
+	Items []Daemon `json:"items"`
+}
+
+func (response ListDaemons200JSONResponse) VisitListDaemonsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDaemonsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListDaemonsdefaultApplicationProblemPlusJSONResponse) VisitListDaemonsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteProjectRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	ProjectId string  `json:"project_id"`
+	Body      *DeleteProjectJSONRequestBody
+}
+
+type DeleteProjectResponseObject interface {
+	VisitDeleteProjectResponse(w http.ResponseWriter) error
+}
+
+type DeleteProject204Response struct {
+}
+
+func (response DeleteProject204Response) VisitDeleteProjectResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteProjectdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteProjectdefaultApplicationProblemPlusJSONResponse) VisitDeleteProjectResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6219,6 +17864,46 @@ func (response RevokeDeployHookdefaultApplicationProblemPlusJSONResponse) VisitR
 	return err
 }
 
+type ListEnvWarningsRequestObject struct {
+	Org       OrgSlug            `json:"org"`
+	ProjectId openapi_types.UUID `json:"project_id"`
+}
+
+type ListEnvWarningsResponseObject interface {
+	VisitListEnvWarningsResponse(w http.ResponseWriter) error
+}
+
+type ListEnvWarnings200JSONResponse EnvWarningList
+
+func (response ListEnvWarnings200JSONResponse) VisitListEnvWarningsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEnvWarningsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListEnvWarningsdefaultApplicationProblemPlusJSONResponse) VisitListEnvWarningsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateEnvironmentRequestObject struct {
 	Org       OrgSlug            `json:"org"`
 	ProjectId openapi_types.UUID `json:"project_id"`
@@ -6337,6 +18022,202 @@ func (response UpdateEnvironmentdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type GetProjectProtectionRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	ProjectId string  `json:"project_id"`
+}
+
+type GetProjectProtectionResponseObject interface {
+	VisitGetProjectProtectionResponse(w http.ResponseWriter) error
+}
+
+type GetProjectProtection200JSONResponse ProjectProtection
+
+func (response GetProjectProtection200JSONResponse) VisitGetProjectProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectProtectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetProjectProtectiondefaultApplicationProblemPlusJSONResponse) VisitGetProjectProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetProjectProtectionRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	ProjectId string  `json:"project_id"`
+	Body      *SetProjectProtectionJSONRequestBody
+}
+
+type SetProjectProtectionResponseObject interface {
+	VisitSetProjectProtectionResponse(w http.ResponseWriter) error
+}
+
+type SetProjectProtection200JSONResponse ProjectProtection
+
+func (response SetProjectProtection200JSONResponse) VisitSetProjectProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetProjectProtectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetProjectProtectiondefaultApplicationProblemPlusJSONResponse) VisitSetProjectProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteProtectionBypassRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	ProjectId string  `json:"project_id"`
+}
+
+type DeleteProtectionBypassResponseObject interface {
+	VisitDeleteProtectionBypassResponse(w http.ResponseWriter) error
+}
+
+type DeleteProtectionBypass204Response struct {
+}
+
+func (response DeleteProtectionBypass204Response) VisitDeleteProtectionBypassResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteProtectionBypassdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteProtectionBypassdefaultApplicationProblemPlusJSONResponse) VisitDeleteProtectionBypassResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProtectionBypassRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	ProjectId string  `json:"project_id"`
+}
+
+type CreateProtectionBypassResponseObject interface {
+	VisitCreateProtectionBypassResponse(w http.ResponseWriter) error
+}
+
+type CreateProtectionBypass201JSONResponse ProtectionBypass
+
+func (response CreateProtectionBypass201JSONResponse) VisitCreateProtectionBypassResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProtectionBypassdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateProtectionBypassdefaultApplicationProblemPlusJSONResponse) VisitCreateProtectionBypassResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProtectionLinkRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	ProjectId string  `json:"project_id"`
+	Body      *CreateProtectionLinkJSONRequestBody
+}
+
+type CreateProtectionLinkResponseObject interface {
+	VisitCreateProtectionLinkResponse(w http.ResponseWriter) error
+}
+
+type CreateProtectionLink201JSONResponse ProtectionLink
+
+func (response CreateProtectionLink201JSONResponse) VisitCreateProtectionLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProtectionLinkdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateProtectionLinkdefaultApplicationProblemPlusJSONResponse) VisitCreateProtectionLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPushesRequestObject struct {
 	Org       OrgSlug            `json:"org"`
 	ProjectId openapi_types.UUID `json:"project_id"`
@@ -6419,6 +18300,85 @@ func (response ListServiceEnvsdefaultApplicationProblemPlusJSONResponse) VisitLi
 	return err
 }
 
+type GetProtectionRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type GetProtectionResponseObject interface {
+	VisitGetProtectionResponse(w http.ResponseWriter) error
+}
+
+type GetProtection200JSONResponse Protection
+
+func (response GetProtection200JSONResponse) VisitGetProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProtectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetProtectiondefaultApplicationProblemPlusJSONResponse) VisitGetProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetProtectionRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *SetProtectionJSONRequestBody
+}
+
+type SetProtectionResponseObject interface {
+	VisitSetProtectionResponse(w http.ResponseWriter) error
+}
+
+type SetProtection200JSONResponse Protection
+
+func (response SetProtection200JSONResponse) VisitSetProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetProtectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetProtectiondefaultApplicationProblemPlusJSONResponse) VisitSetProtectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ResumeOrgRequestObject struct {
 	Org OrgSlug `json:"org"`
 }
@@ -6447,6 +18407,596 @@ type ResumeOrgdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ResumeOrgdefaultApplicationProblemPlusJSONResponse) VisitResumeOrgResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSandboxUsageRequestObject struct {
+	Org    OrgSlug `json:"org"`
+	Params GetSandboxUsageParams
+}
+
+type GetSandboxUsageResponseObject interface {
+	VisitGetSandboxUsageResponse(w http.ResponseWriter) error
+}
+
+type GetSandboxUsage200JSONResponse SandboxUsage
+
+func (response GetSandboxUsage200JSONResponse) VisitGetSandboxUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSandboxUsagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSandboxUsagedefaultApplicationProblemPlusJSONResponse) VisitGetSandboxUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSandboxesRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type ListSandboxesResponseObject interface {
+	VisitListSandboxesResponse(w http.ResponseWriter) error
+}
+
+type ListSandboxes200JSONResponse SandboxList
+
+func (response ListSandboxes200JSONResponse) VisitListSandboxesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSandboxesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListSandboxesdefaultApplicationProblemPlusJSONResponse) VisitListSandboxesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSandboxRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *CreateSandboxJSONRequestBody
+}
+
+type CreateSandboxResponseObject interface {
+	VisitCreateSandboxResponse(w http.ResponseWriter) error
+}
+
+type CreateSandbox201JSONResponse Sandbox
+
+func (response CreateSandbox201JSONResponse) VisitCreateSandboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSandboxdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateSandboxdefaultApplicationProblemPlusJSONResponse) VisitCreateSandboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSandboxRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	SandboxId string  `json:"sandbox_id"`
+}
+
+type DeleteSandboxResponseObject interface {
+	VisitDeleteSandboxResponse(w http.ResponseWriter) error
+}
+
+type DeleteSandbox204Response struct {
+}
+
+func (response DeleteSandbox204Response) VisitDeleteSandboxResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteSandboxdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteSandboxdefaultApplicationProblemPlusJSONResponse) VisitDeleteSandboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSandboxRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	SandboxId string  `json:"sandbox_id"`
+}
+
+type GetSandboxResponseObject interface {
+	VisitGetSandboxResponse(w http.ResponseWriter) error
+}
+
+type GetSandbox200JSONResponse Sandbox
+
+func (response GetSandbox200JSONResponse) VisitGetSandboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSandboxdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSandboxdefaultApplicationProblemPlusJSONResponse) VisitGetSandboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSandboxEnvRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	SandboxId string  `json:"sandbox_id"`
+	Body      *SetSandboxEnvJSONRequestBody
+}
+
+type SetSandboxEnvResponseObject interface {
+	VisitSetSandboxEnvResponse(w http.ResponseWriter) error
+}
+
+type SetSandboxEnv200JSONResponse Sandbox
+
+func (response SetSandboxEnv200JSONResponse) VisitSetSandboxEnvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSandboxEnvdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetSandboxEnvdefaultApplicationProblemPlusJSONResponse) VisitSetSandboxEnvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExtendSandboxRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	SandboxId string  `json:"sandbox_id"`
+	Body      *ExtendSandboxJSONRequestBody
+}
+
+type ExtendSandboxResponseObject interface {
+	VisitExtendSandboxResponse(w http.ResponseWriter) error
+}
+
+type ExtendSandbox200JSONResponse Sandbox
+
+func (response ExtendSandbox200JSONResponse) VisitExtendSandboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExtendSandboxdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ExtendSandboxdefaultApplicationProblemPlusJSONResponse) VisitExtendSandboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSandboxLogsRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	SandboxId string  `json:"sandbox_id"`
+}
+
+type GetSandboxLogsResponseObject interface {
+	VisitGetSandboxLogsResponse(w http.ResponseWriter) error
+}
+
+type GetSandboxLogs200JSONResponse struct {
+	Items []SandboxLogLine `json:"items"`
+}
+
+func (response GetSandboxLogs200JSONResponse) VisitGetSandboxLogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSandboxLogsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSandboxLogsdefaultApplicationProblemPlusJSONResponse) VisitGetSandboxLogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSandboxShellTicketRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	SandboxId string  `json:"sandbox_id"`
+}
+
+type CreateSandboxShellTicketResponseObject interface {
+	VisitCreateSandboxShellTicketResponse(w http.ResponseWriter) error
+}
+
+type CreateSandboxShellTicket201JSONResponse ShellTicket
+
+func (response CreateSandboxShellTicket201JSONResponse) VisitCreateSandboxShellTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSandboxShellTicketdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateSandboxShellTicketdefaultApplicationProblemPlusJSONResponse) VisitCreateSandboxShellTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SnapshotSandboxRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	SandboxId string  `json:"sandbox_id"`
+	Body      *SnapshotSandboxJSONRequestBody
+}
+
+type SnapshotSandboxResponseObject interface {
+	VisitSnapshotSandboxResponse(w http.ResponseWriter) error
+}
+
+type SnapshotSandbox201JSONResponse Snapshot
+
+func (response SnapshotSandbox201JSONResponse) VisitSnapshotSandboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SnapshotSandboxdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SnapshotSandboxdefaultApplicationProblemPlusJSONResponse) VisitSnapshotSandboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopSandboxRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	SandboxId string  `json:"sandbox_id"`
+}
+
+type StopSandboxResponseObject interface {
+	VisitStopSandboxResponse(w http.ResponseWriter) error
+}
+
+type StopSandbox200JSONResponse Sandbox
+
+func (response StopSandbox200JSONResponse) VisitStopSandboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopSandboxdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response StopSandboxdefaultApplicationProblemPlusJSONResponse) VisitStopSandboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSecurityRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type GetSecurityResponseObject interface {
+	VisitGetSecurityResponse(w http.ResponseWriter) error
+}
+
+type GetSecurity200JSONResponse Security
+
+func (response GetSecurity200JSONResponse) VisitGetSecurityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSecuritydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSecuritydefaultApplicationProblemPlusJSONResponse) VisitGetSecurityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSecurityRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *UpdateSecurityJSONRequestBody
+}
+
+type UpdateSecurityResponseObject interface {
+	VisitUpdateSecurityResponse(w http.ResponseWriter) error
+}
+
+type UpdateSecurity200JSONResponse Security
+
+func (response UpdateSecurity200JSONResponse) VisitUpdateSecurityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSecuritydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateSecuritydefaultApplicationProblemPlusJSONResponse) VisitUpdateSecurityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeTeamTokensRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type RevokeTeamTokensResponseObject interface {
+	VisitRevokeTeamTokensResponse(w http.ResponseWriter) error
+}
+
+type RevokeTeamTokens200JSONResponse Security
+
+func (response RevokeTeamTokens200JSONResponse) VisitRevokeTeamTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeTeamTokensdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RevokeTeamTokensdefaultApplicationProblemPlusJSONResponse) VisitRevokeTeamTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTeamTokenRequestObject struct {
+	Org     OrgSlug            `json:"org"`
+	TokenId openapi_types.UUID `json:"token_id"`
+}
+
+type DeleteTeamTokenResponseObject interface {
+	VisitDeleteTeamTokenResponse(w http.ResponseWriter) error
+}
+
+type DeleteTeamToken204Response struct {
+}
+
+func (response DeleteTeamToken204Response) VisitDeleteTeamTokenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteTeamTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteTeamTokendefaultApplicationProblemPlusJSONResponse) VisitDeleteTeamTokenResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6527,6 +19077,710 @@ type GetServiceEnvdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetServiceEnvdefaultApplicationProblemPlusJSONResponse) VisitGetServiceEnvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAnalyticsRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Params       GetAnalyticsParams
+}
+
+type GetAnalyticsResponseObject interface {
+	VisitGetAnalyticsResponse(w http.ResponseWriter) error
+}
+
+type GetAnalytics200JSONResponse Analytics
+
+func (response GetAnalytics200JSONResponse) VisitGetAnalyticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAnalyticsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAnalyticsdefaultApplicationProblemPlusJSONResponse) VisitGetAnalyticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAnalyticsConfigRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type GetAnalyticsConfigResponseObject interface {
+	VisitGetAnalyticsConfigResponse(w http.ResponseWriter) error
+}
+
+type GetAnalyticsConfig200JSONResponse WebStatsConfig
+
+func (response GetAnalyticsConfig200JSONResponse) VisitGetAnalyticsConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAnalyticsConfigdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAnalyticsConfigdefaultApplicationProblemPlusJSONResponse) VisitGetAnalyticsConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAnalyticsConfigRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Body         *PutAnalyticsConfigJSONRequestBody
+}
+
+type PutAnalyticsConfigResponseObject interface {
+	VisitPutAnalyticsConfigResponse(w http.ResponseWriter) error
+}
+
+type PutAnalyticsConfig200JSONResponse WebStatsConfig
+
+func (response PutAnalyticsConfig200JSONResponse) VisitPutAnalyticsConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAnalyticsConfigdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PutAnalyticsConfigdefaultApplicationProblemPlusJSONResponse) VisitPutAnalyticsConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeCacheRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Body         *PurgeCacheJSONRequestBody
+}
+
+type PurgeCacheResponseObject interface {
+	VisitPurgeCacheResponse(w http.ResponseWriter) error
+}
+
+type PurgeCache201JSONResponse Purge
+
+func (response PurgeCache201JSONResponse) VisitPurgeCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeCachedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PurgeCachedefaultApplicationProblemPlusJSONResponse) VisitPurgeCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPurgesRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type ListPurgesResponseObject interface {
+	VisitListPurgesResponse(w http.ResponseWriter) error
+}
+
+type ListPurges200JSONResponse struct {
+	Items []Purge `json:"items"`
+}
+
+func (response ListPurges200JSONResponse) VisitListPurgesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPurgesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListPurgesdefaultApplicationProblemPlusJSONResponse) VisitListPurgesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRedirectsRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type ListRedirectsResponseObject interface {
+	VisitListRedirectsResponse(w http.ResponseWriter) error
+}
+
+type ListRedirects200JSONResponse struct {
+	Items []Redirect `json:"items"`
+
+	// Limit Plan's redirect count
+	Limit *int `json:"limit,omitempty"`
+}
+
+func (response ListRedirects200JSONResponse) VisitListRedirectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRedirectsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRedirectsdefaultApplicationProblemPlusJSONResponse) VisitListRedirectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRedirectRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Body         *CreateRedirectJSONRequestBody
+}
+
+type CreateRedirectResponseObject interface {
+	VisitCreateRedirectResponse(w http.ResponseWriter) error
+}
+
+type CreateRedirect201JSONResponse Redirect
+
+func (response CreateRedirect201JSONResponse) VisitCreateRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRedirectdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateRedirectdefaultApplicationProblemPlusJSONResponse) VisitCreateRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportRedirectsRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Body         *ImportRedirectsJSONRequestBody
+}
+
+type ImportRedirectsResponseObject interface {
+	VisitImportRedirectsResponse(w http.ResponseWriter) error
+}
+
+type ImportRedirects201JSONResponse struct {
+	// Added Redirects created
+	Added int `json:"added"`
+
+	// Skipped Rows whose source already had a redirect (or repeated an earlier row)
+	Skipped int `json:"skipped"`
+}
+
+func (response ImportRedirects201JSONResponse) VisitImportRedirectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportRedirectsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ImportRedirectsdefaultApplicationProblemPlusJSONResponse) VisitImportRedirectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRedirectRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	RedirectId   string       `json:"redirect_id"`
+}
+
+type DeleteRedirectResponseObject interface {
+	VisitDeleteRedirectResponse(w http.ResponseWriter) error
+}
+
+type DeleteRedirect204Response struct {
+}
+
+func (response DeleteRedirect204Response) VisitDeleteRedirectResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteRedirectdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteRedirectdefaultApplicationProblemPlusJSONResponse) VisitDeleteRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRedirectRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	RedirectId   string       `json:"redirect_id"`
+	Body         *UpdateRedirectJSONRequestBody
+}
+
+type UpdateRedirectResponseObject interface {
+	VisitUpdateRedirectResponse(w http.ResponseWriter) error
+}
+
+type UpdateRedirect200JSONResponse Redirect
+
+func (response UpdateRedirect200JSONResponse) VisitUpdateRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRedirectdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateRedirectdefaultApplicationProblemPlusJSONResponse) VisitUpdateRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoutingRulesRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type ListRoutingRulesResponseObject interface {
+	VisitListRoutingRulesResponse(w http.ResponseWriter) error
+}
+
+type ListRoutingRules200JSONResponse struct {
+	Items []RoutingRule `json:"items"`
+
+	// Limit Plan's routing rule count
+	Limit *int `json:"limit,omitempty"`
+}
+
+func (response ListRoutingRules200JSONResponse) VisitListRoutingRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoutingRulesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRoutingRulesdefaultApplicationProblemPlusJSONResponse) VisitListRoutingRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutingRuleRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Body         *CreateRoutingRuleJSONRequestBody
+}
+
+type CreateRoutingRuleResponseObject interface {
+	VisitCreateRoutingRuleResponse(w http.ResponseWriter) error
+}
+
+type CreateRoutingRule201JSONResponse RoutingRule
+
+func (response CreateRoutingRule201JSONResponse) VisitCreateRoutingRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRoutingRuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateRoutingRuledefaultApplicationProblemPlusJSONResponse) VisitCreateRoutingRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoutingHistoryRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type ListRoutingHistoryResponseObject interface {
+	VisitListRoutingHistoryResponse(w http.ResponseWriter) error
+}
+
+type ListRoutingHistory200JSONResponse struct {
+	Items []RoutingHistoryEntry `json:"items"`
+}
+
+func (response ListRoutingHistory200JSONResponse) VisitListRoutingHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoutingHistorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListRoutingHistorydefaultApplicationProblemPlusJSONResponse) VisitListRoutingHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderRoutingRulesRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Body         *ReorderRoutingRulesJSONRequestBody
+}
+
+type ReorderRoutingRulesResponseObject interface {
+	VisitReorderRoutingRulesResponse(w http.ResponseWriter) error
+}
+
+type ReorderRoutingRules200JSONResponse struct {
+	Items []RoutingRule `json:"items"`
+}
+
+func (response ReorderRoutingRules200JSONResponse) VisitReorderRoutingRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderRoutingRulesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReorderRoutingRulesdefaultApplicationProblemPlusJSONResponse) VisitReorderRoutingRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteRoutingRuleRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	RouteId      string       `json:"route_id"`
+}
+
+type DeleteRoutingRuleResponseObject interface {
+	VisitDeleteRoutingRuleResponse(w http.ResponseWriter) error
+}
+
+type DeleteRoutingRule204Response struct {
+}
+
+func (response DeleteRoutingRule204Response) VisitDeleteRoutingRuleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteRoutingRuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteRoutingRuledefaultApplicationProblemPlusJSONResponse) VisitDeleteRoutingRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRoutingRuleRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	RouteId      string       `json:"route_id"`
+	Body         *UpdateRoutingRuleJSONRequestBody
+}
+
+type UpdateRoutingRuleResponseObject interface {
+	VisitUpdateRoutingRuleResponse(w http.ResponseWriter) error
+}
+
+type UpdateRoutingRule200JSONResponse RoutingRule
+
+func (response UpdateRoutingRule200JSONResponse) VisitUpdateRoutingRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRoutingRuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateRoutingRuledefaultApplicationProblemPlusJSONResponse) VisitUpdateRoutingRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCdnSummaryRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Params       GetCdnSummaryParams
+}
+
+type GetCdnSummaryResponseObject interface {
+	VisitGetCdnSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetCdnSummary200JSONResponse CdnSummary
+
+func (response GetCdnSummary200JSONResponse) VisitGetCdnSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCdnSummarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetCdnSummarydefaultApplicationProblemPlusJSONResponse) VisitGetCdnSummaryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6821,6 +20075,47 @@ func (response CreateDomaindefaultApplicationProblemPlusJSONResponse) VisitCreat
 	return err
 }
 
+type GetEdgeSummaryRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Params       GetEdgeSummaryParams
+}
+
+type GetEdgeSummaryResponseObject interface {
+	VisitGetEdgeSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetEdgeSummary200JSONResponse EdgeSummary
+
+func (response GetEdgeSummary200JSONResponse) VisitGetEdgeSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEdgeSummarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetEdgeSummarydefaultApplicationProblemPlusJSONResponse) VisitGetEdgeSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetEnvRequestObject struct {
 	Org          OrgSlug      `json:"org"`
 	ServiceEnvId ServiceEnvId `json:"service_env_id"`
@@ -6891,6 +20186,533 @@ type UpdateEnvdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateEnvdefaultApplicationProblemPlusJSONResponse) VisitUpdateEnvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAttackModeRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Body         *SetAttackModeJSONRequestBody
+}
+
+type SetAttackModeResponseObject interface {
+	VisitSetAttackModeResponse(w http.ResponseWriter) error
+}
+
+type SetAttackMode200JSONResponse FwState
+
+func (response SetAttackMode200JSONResponse) VisitSetAttackModeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAttackModedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetAttackModedefaultApplicationProblemPlusJSONResponse) VisitSetAttackModeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFirewallAuditRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Params       ListFirewallAuditParams
+}
+
+type ListFirewallAuditResponseObject interface {
+	VisitListFirewallAuditResponse(w http.ResponseWriter) error
+}
+
+type ListFirewallAudit200JSONResponse struct {
+	Items []FwAuditEntry `json:"items"`
+}
+
+func (response ListFirewallAudit200JSONResponse) VisitListFirewallAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFirewallAuditdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListFirewallAuditdefaultApplicationProblemPlusJSONResponse) VisitListFirewallAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFirewallBotsRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Params       GetFirewallBotsParams
+}
+
+type GetFirewallBotsResponseObject interface {
+	VisitGetFirewallBotsResponse(w http.ResponseWriter) error
+}
+
+type GetFirewallBots200JSONResponse FwBots
+
+func (response GetFirewallBots200JSONResponse) VisitGetFirewallBotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFirewallBotsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetFirewallBotsdefaultApplicationProblemPlusJSONResponse) VisitGetFirewallBotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFirewallConfigRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type GetFirewallConfigResponseObject interface {
+	VisitGetFirewallConfigResponse(w http.ResponseWriter) error
+}
+
+type GetFirewallConfig200JSONResponse FwState
+
+func (response GetFirewallConfig200JSONResponse) VisitGetFirewallConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFirewallConfigdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetFirewallConfigdefaultApplicationProblemPlusJSONResponse) VisitGetFirewallConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutFirewallDraftRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Body         *PutFirewallDraftJSONRequestBody
+}
+
+type PutFirewallDraftResponseObject interface {
+	VisitPutFirewallDraftResponse(w http.ResponseWriter) error
+}
+
+type PutFirewallDraft200JSONResponse FwState
+
+func (response PutFirewallDraft200JSONResponse) VisitPutFirewallDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutFirewallDraftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PutFirewallDraftdefaultApplicationProblemPlusJSONResponse) VisitPutFirewallDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardFirewallDraftRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type DiscardFirewallDraftResponseObject interface {
+	VisitDiscardFirewallDraftResponse(w http.ResponseWriter) error
+}
+
+type DiscardFirewallDraft200JSONResponse FwState
+
+func (response DiscardFirewallDraft200JSONResponse) VisitDiscardFirewallDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardFirewallDraftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DiscardFirewallDraftdefaultApplicationProblemPlusJSONResponse) VisitDiscardFirewallDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPersistentActionsRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Params       ListPersistentActionsParams
+}
+
+type ListPersistentActionsResponseObject interface {
+	VisitListPersistentActionsResponse(w http.ResponseWriter) error
+}
+
+type ListPersistentActions200JSONResponse struct {
+	Items []PersistentAction `json:"items"`
+}
+
+func (response ListPersistentActions200JSONResponse) VisitListPersistentActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPersistentActionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListPersistentActionsdefaultApplicationProblemPlusJSONResponse) VisitListPersistentActionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemovePersistentActionRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	ActionId     string       `json:"action_id"`
+}
+
+type RemovePersistentActionResponseObject interface {
+	VisitRemovePersistentActionResponse(w http.ResponseWriter) error
+}
+
+type RemovePersistentAction204Response struct {
+}
+
+func (response RemovePersistentAction204Response) VisitRemovePersistentActionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemovePersistentActiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RemovePersistentActiondefaultApplicationProblemPlusJSONResponse) VisitRemovePersistentActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishFirewallRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type PublishFirewallResponseObject interface {
+	VisitPublishFirewallResponse(w http.ResponseWriter) error
+}
+
+type PublishFirewall200JSONResponse FwState
+
+func (response PublishFirewall200JSONResponse) VisitPublishFirewallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishFirewalldefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PublishFirewalldefaultApplicationProblemPlusJSONResponse) VisitPublishFirewallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFirewallTrafficRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Params       GetFirewallTrafficParams
+}
+
+type GetFirewallTrafficResponseObject interface {
+	VisitGetFirewallTrafficResponse(w http.ResponseWriter) error
+}
+
+type GetFirewallTraffic200JSONResponse FwTraffic
+
+func (response GetFirewallTraffic200JSONResponse) VisitGetFirewallTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFirewallTrafficdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetFirewallTrafficdefaultApplicationProblemPlusJSONResponse) VisitGetFirewallTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInsightsRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Params       GetInsightsParams
+}
+
+type GetInsightsResponseObject interface {
+	VisitGetInsightsResponse(w http.ResponseWriter) error
+}
+
+type GetInsights200JSONResponse Insights
+
+func (response GetInsights200JSONResponse) VisitGetInsightsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInsightsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetInsightsdefaultApplicationProblemPlusJSONResponse) VisitGetInsightsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInsightsConfigRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type GetInsightsConfigResponseObject interface {
+	VisitGetInsightsConfigResponse(w http.ResponseWriter) error
+}
+
+type GetInsightsConfig200JSONResponse WebStatsConfig
+
+func (response GetInsightsConfig200JSONResponse) VisitGetInsightsConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInsightsConfigdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetInsightsConfigdefaultApplicationProblemPlusJSONResponse) VisitGetInsightsConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutInsightsConfigRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Body         *PutInsightsConfigJSONRequestBody
+}
+
+type PutInsightsConfigResponseObject interface {
+	VisitPutInsightsConfigResponse(w http.ResponseWriter) error
+}
+
+type PutInsightsConfig200JSONResponse WebStatsConfig
+
+func (response PutInsightsConfig200JSONResponse) VisitPutInsightsConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutInsightsConfigdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PutInsightsConfigdefaultApplicationProblemPlusJSONResponse) VisitPutInsightsConfigResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -7295,6 +21117,171 @@ func (response SuspendServiceEnvdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ListTracesRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	Params       ListTracesParams
+}
+
+type ListTracesResponseObject interface {
+	VisitListTracesResponse(w http.ResponseWriter) error
+}
+
+type ListTraces200JSONResponse TraceList
+
+func (response ListTraces200JSONResponse) VisitListTracesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTracesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListTracesdefaultApplicationProblemPlusJSONResponse) VisitListTracesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTraceRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+	TraceId      string       `json:"trace_id"`
+}
+
+type GetTraceResponseObject interface {
+	VisitGetTraceResponse(w http.ResponseWriter) error
+}
+
+type GetTrace200JSONResponse Trace
+
+func (response GetTrace200JSONResponse) VisitGetTraceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTracedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetTracedefaultApplicationProblemPlusJSONResponse) VisitGetTraceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTracingConfigRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type GetTracingConfigResponseObject interface {
+	VisitGetTracingConfigResponse(w http.ResponseWriter) error
+}
+
+type GetTracingConfig200JSONResponse TracingConfig
+
+func (response GetTracingConfig200JSONResponse) VisitGetTracingConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTracingConfigdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetTracingConfigdefaultApplicationProblemPlusJSONResponse) VisitGetTracingConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WakeServiceEnvRequestObject struct {
+	Org          OrgSlug      `json:"org"`
+	ServiceEnvId ServiceEnvId `json:"service_env_id"`
+}
+
+type WakeServiceEnvResponseObject interface {
+	VisitWakeServiceEnvResponse(w http.ResponseWriter) error
+}
+
+type WakeServiceEnv200JSONResponse struct {
+	// WokeInMs How long the wake took, in milliseconds
+	WokeInMs int `json:"woke_in_ms"`
+}
+
+func (response WakeServiceEnv200JSONResponse) VisitWakeServiceEnvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WakeServiceEnvdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response WakeServiceEnvdefaultApplicationProblemPlusJSONResponse) VisitWakeServiceEnvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListServiceBuildsRequestObject struct {
 	Org       OrgSlug            `json:"org"`
 	ServiceId openapi_types.UUID `json:"service_id"`
@@ -7336,6 +21323,948 @@ func (response ListServiceBuildsdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ListSharedEnvRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type ListSharedEnvResponseObject interface {
+	VisitListSharedEnvResponse(w http.ResponseWriter) error
+}
+
+type ListSharedEnv200JSONResponse SharedEnvList
+
+func (response ListSharedEnv200JSONResponse) VisitListSharedEnvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSharedEnvdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListSharedEnvdefaultApplicationProblemPlusJSONResponse) VisitListSharedEnvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSharedEnvRequestObject struct {
+	Org OrgSlug `json:"org"`
+	Key string  `json:"key"`
+}
+
+type DeleteSharedEnvResponseObject interface {
+	VisitDeleteSharedEnvResponse(w http.ResponseWriter) error
+}
+
+type DeleteSharedEnv204Response struct {
+}
+
+func (response DeleteSharedEnv204Response) VisitDeleteSharedEnvResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteSharedEnvdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteSharedEnvdefaultApplicationProblemPlusJSONResponse) VisitDeleteSharedEnvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSharedEnvRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Key  string  `json:"key"`
+	Body *SetSharedEnvJSONRequestBody
+}
+
+type SetSharedEnvResponseObject interface {
+	VisitSetSharedEnvResponse(w http.ResponseWriter) error
+}
+
+type SetSharedEnv200JSONResponse SharedEnvVar
+
+func (response SetSharedEnv200JSONResponse) VisitSetSharedEnvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSharedEnvdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetSharedEnvdefaultApplicationProblemPlusJSONResponse) VisitSetSharedEnvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSnapshotsRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type ListSnapshotsResponseObject interface {
+	VisitListSnapshotsResponse(w http.ResponseWriter) error
+}
+
+type ListSnapshots200JSONResponse struct {
+	Items []Snapshot `json:"items"`
+}
+
+func (response ListSnapshots200JSONResponse) VisitListSnapshotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSnapshotsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListSnapshotsdefaultApplicationProblemPlusJSONResponse) VisitListSnapshotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSnapshotRequestObject struct {
+	Org        OrgSlug `json:"org"`
+	SnapshotId string  `json:"snapshot_id"`
+}
+
+type DeleteSnapshotResponseObject interface {
+	VisitDeleteSnapshotResponse(w http.ResponseWriter) error
+}
+
+type DeleteSnapshot204Response struct {
+}
+
+func (response DeleteSnapshot204Response) VisitDeleteSnapshotResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteSnapshotdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteSnapshotdefaultApplicationProblemPlusJSONResponse) VisitDeleteSnapshotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBlobStoresRequestObject struct {
+	Org    OrgSlug `json:"org"`
+	Params ListBlobStoresParams
+}
+
+type ListBlobStoresResponseObject interface {
+	VisitListBlobStoresResponse(w http.ResponseWriter) error
+}
+
+type ListBlobStores200JSONResponse struct {
+	Items []BlobStore `json:"items"`
+
+	// Limit Plan's store count
+	Limit *int `json:"limit,omitempty"`
+}
+
+func (response ListBlobStores200JSONResponse) VisitListBlobStoresResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBlobStoresdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListBlobStoresdefaultApplicationProblemPlusJSONResponse) VisitListBlobStoresResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBlobStoreRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *CreateBlobStoreJSONRequestBody
+}
+
+type CreateBlobStoreResponseObject interface {
+	VisitCreateBlobStoreResponse(w http.ResponseWriter) error
+}
+
+type CreateBlobStore201JSONResponse BlobStore
+
+func (response CreateBlobStore201JSONResponse) VisitCreateBlobStoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBlobStoredefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateBlobStoredefaultApplicationProblemPlusJSONResponse) VisitCreateBlobStoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBlobStoreRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	Body    *DeleteBlobStoreJSONRequestBody
+}
+
+type DeleteBlobStoreResponseObject interface {
+	VisitDeleteBlobStoreResponse(w http.ResponseWriter) error
+}
+
+type DeleteBlobStore204Response struct {
+}
+
+func (response DeleteBlobStore204Response) VisitDeleteBlobStoreResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteBlobStoredefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteBlobStoredefaultApplicationProblemPlusJSONResponse) VisitDeleteBlobStoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBlobStoreRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+}
+
+type GetBlobStoreResponseObject interface {
+	VisitGetBlobStoreResponse(w http.ResponseWriter) error
+}
+
+type GetBlobStore200JSONResponse BlobStore
+
+func (response GetBlobStore200JSONResponse) VisitGetBlobStoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBlobStoredefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetBlobStoredefaultApplicationProblemPlusJSONResponse) VisitGetBlobStoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateBlobStoreRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	Body    *UpdateBlobStoreJSONRequestBody
+}
+
+type UpdateBlobStoreResponseObject interface {
+	VisitUpdateBlobStoreResponse(w http.ResponseWriter) error
+}
+
+type UpdateBlobStore200JSONResponse BlobStore
+
+func (response UpdateBlobStore200JSONResponse) VisitUpdateBlobStoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateBlobStoredefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateBlobStoredefaultApplicationProblemPlusJSONResponse) VisitUpdateBlobStoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBlobAccessKeyRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	Body    *CreateBlobAccessKeyJSONRequestBody
+}
+
+type CreateBlobAccessKeyResponseObject interface {
+	VisitCreateBlobAccessKeyResponse(w http.ResponseWriter) error
+}
+
+type CreateBlobAccessKey201JSONResponse BlobAccessKeyCreated
+
+func (response CreateBlobAccessKey201JSONResponse) VisitCreateBlobAccessKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBlobAccessKeydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateBlobAccessKeydefaultApplicationProblemPlusJSONResponse) VisitCreateBlobAccessKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeBlobAccessKeyRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	KeyId   string  `json:"key_id"`
+}
+
+type RevokeBlobAccessKeyResponseObject interface {
+	VisitRevokeBlobAccessKeyResponse(w http.ResponseWriter) error
+}
+
+type RevokeBlobAccessKey204Response struct {
+}
+
+func (response RevokeBlobAccessKey204Response) VisitRevokeBlobAccessKeyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeBlobAccessKeydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RevokeBlobAccessKeydefaultApplicationProblemPlusJSONResponse) VisitRevokeBlobAccessKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBlobRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	Params  DeleteBlobParams
+}
+
+type DeleteBlobResponseObject interface {
+	VisitDeleteBlobResponse(w http.ResponseWriter) error
+}
+
+type DeleteBlob204Response struct {
+}
+
+func (response DeleteBlob204Response) VisitDeleteBlobResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteBlobdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteBlobdefaultApplicationProblemPlusJSONResponse) VisitDeleteBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBlobsRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	Params  ListBlobsParams
+}
+
+type ListBlobsResponseObject interface {
+	VisitListBlobsResponse(w http.ResponseWriter) error
+}
+
+type ListBlobs200JSONResponse BlobListing
+
+func (response ListBlobs200JSONResponse) VisitListBlobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBlobsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListBlobsdefaultApplicationProblemPlusJSONResponse) VisitListBlobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBlobRequestObject struct {
+	Org      OrgSlug `json:"org"`
+	StoreId  string  `json:"store_id"`
+	Params   PutBlobParams
+	JSONBody *PutBlobJSONRequestBody
+	Body     io.Reader
+}
+
+type PutBlobResponseObject interface {
+	VisitPutBlobResponse(w http.ResponseWriter) error
+}
+
+type PutBlob201JSONResponse BlobObject
+
+func (response PutBlob201JSONResponse) VisitPutBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBlobdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PutBlobdefaultApplicationProblemPlusJSONResponse) VisitPutBlobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectBlobStoreRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	Body    *ConnectBlobStoreJSONRequestBody
+}
+
+type ConnectBlobStoreResponseObject interface {
+	VisitConnectBlobStoreResponse(w http.ResponseWriter) error
+}
+
+type ConnectBlobStore201JSONResponse BlobConnection
+
+func (response ConnectBlobStore201JSONResponse) VisitConnectBlobStoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectBlobStoredefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConnectBlobStoredefaultApplicationProblemPlusJSONResponse) VisitConnectBlobStoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectBlobStoreRequestObject struct {
+	Org          OrgSlug `json:"org"`
+	StoreId      string  `json:"store_id"`
+	ConnectionId string  `json:"connection_id"`
+}
+
+type DisconnectBlobStoreResponseObject interface {
+	VisitDisconnectBlobStoreResponse(w http.ResponseWriter) error
+}
+
+type DisconnectBlobStore204Response struct {
+}
+
+func (response DisconnectBlobStore204Response) VisitDisconnectBlobStoreResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DisconnectBlobStoredefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DisconnectBlobStoredefaultApplicationProblemPlusJSONResponse) VisitDisconnectBlobStoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameBlobConnectionRequestObject struct {
+	Org          OrgSlug `json:"org"`
+	StoreId      string  `json:"store_id"`
+	ConnectionId string  `json:"connection_id"`
+	Body         *RenameBlobConnectionJSONRequestBody
+}
+
+type RenameBlobConnectionResponseObject interface {
+	VisitRenameBlobConnectionResponse(w http.ResponseWriter) error
+}
+
+type RenameBlobConnection200JSONResponse BlobConnection
+
+func (response RenameBlobConnection200JSONResponse) VisitRenameBlobConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenameBlobConnectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RenameBlobConnectiondefaultApplicationProblemPlusJSONResponse) VisitRenameBlobConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBlobCredentialsRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+}
+
+type ListBlobCredentialsResponseObject interface {
+	VisitListBlobCredentialsResponse(w http.ResponseWriter) error
+}
+
+type ListBlobCredentials200JSONResponse BlobCredentials
+
+func (response ListBlobCredentials200JSONResponse) VisitListBlobCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBlobCredentialsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListBlobCredentialsdefaultApplicationProblemPlusJSONResponse) VisitListBlobCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueBlobEnvLocalRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	Body    *IssueBlobEnvLocalJSONRequestBody
+}
+
+type IssueBlobEnvLocalResponseObject interface {
+	VisitIssueBlobEnvLocalResponse(w http.ResponseWriter) error
+}
+
+type IssueBlobEnvLocal201JSONResponse BlobEnvLocal
+
+func (response IssueBlobEnvLocal201JSONResponse) VisitIssueBlobEnvLocalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueBlobEnvLocaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response IssueBlobEnvLocaldefaultApplicationProblemPlusJSONResponse) VisitIssueBlobEnvLocalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBlobFolderRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	Body    *CreateBlobFolderJSONRequestBody
+}
+
+type CreateBlobFolderResponseObject interface {
+	VisitCreateBlobFolderResponse(w http.ResponseWriter) error
+}
+
+type CreateBlobFolder201JSONResponse BlobObject
+
+func (response CreateBlobFolder201JSONResponse) VisitCreateBlobFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBlobFolderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateBlobFolderdefaultApplicationProblemPlusJSONResponse) VisitCreateBlobFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateBlobCredentialsRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	Body    *RotateBlobCredentialsJSONRequestBody
+}
+
+type RotateBlobCredentialsResponseObject interface {
+	VisitRotateBlobCredentialsResponse(w http.ResponseWriter) error
+}
+
+type RotateBlobCredentials200JSONResponse BlobRotateResult
+
+func (response RotateBlobCredentials200JSONResponse) VisitRotateBlobCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateBlobCredentialsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RotateBlobCredentialsdefaultApplicationProblemPlusJSONResponse) VisitRotateBlobCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBlobTokenRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	Body    *CreateBlobTokenJSONRequestBody
+}
+
+type CreateBlobTokenResponseObject interface {
+	VisitCreateBlobTokenResponse(w http.ResponseWriter) error
+}
+
+type CreateBlobToken201JSONResponse BlobTokenCreated
+
+func (response CreateBlobToken201JSONResponse) VisitCreateBlobTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBlobTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateBlobTokendefaultApplicationProblemPlusJSONResponse) VisitCreateBlobTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeBlobTokenRequestObject struct {
+	Org     OrgSlug `json:"org"`
+	StoreId string  `json:"store_id"`
+	TokenId string  `json:"token_id"`
+}
+
+type RevokeBlobTokenResponseObject interface {
+	VisitRevokeBlobTokenResponse(w http.ResponseWriter) error
+}
+
+type RevokeBlobToken204Response struct {
+}
+
+func (response RevokeBlobToken204Response) VisitRevokeBlobTokenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeBlobTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RevokeBlobTokendefaultApplicationProblemPlusJSONResponse) VisitRevokeBlobTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SuspendOrgRequestObject struct {
 	Org  OrgSlug `json:"org"`
 	Body *SuspendOrgJSONRequestBody
@@ -7365,6 +22294,319 @@ type SuspendOrgdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SuspendOrgdefaultApplicationProblemPlusJSONResponse) VisitSuspendOrgResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrgUsageRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type GetOrgUsageResponseObject interface {
+	VisitGetOrgUsageResponse(w http.ResponseWriter) error
+}
+
+type GetOrgUsage200JSONResponse OrgUsage
+
+func (response GetOrgUsage200JSONResponse) VisitGetOrgUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOrgUsagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetOrgUsagedefaultApplicationProblemPlusJSONResponse) VisitGetOrgUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUsageHistoryRequestObject struct {
+	Org    OrgSlug `json:"org"`
+	Params GetUsageHistoryParams
+}
+
+type GetUsageHistoryResponseObject interface {
+	VisitGetUsageHistoryResponse(w http.ResponseWriter) error
+}
+
+type GetUsageHistory200JSONResponse UsageHistory
+
+func (response GetUsageHistory200JSONResponse) VisitGetUsageHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUsageHistorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetUsageHistorydefaultApplicationProblemPlusJSONResponse) VisitGetUsageHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWebhooksRequestObject struct {
+	Org OrgSlug `json:"org"`
+}
+
+type ListWebhooksResponseObject interface {
+	VisitListWebhooksResponse(w http.ResponseWriter) error
+}
+
+type ListWebhooks200JSONResponse WebhookList
+
+func (response ListWebhooks200JSONResponse) VisitListWebhooksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWebhooksdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListWebhooksdefaultApplicationProblemPlusJSONResponse) VisitListWebhooksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWebhookRequestObject struct {
+	Org  OrgSlug `json:"org"`
+	Body *CreateWebhookJSONRequestBody
+}
+
+type CreateWebhookResponseObject interface {
+	VisitCreateWebhookResponse(w http.ResponseWriter) error
+}
+
+type CreateWebhook201JSONResponse WebhookCreated
+
+func (response CreateWebhook201JSONResponse) VisitCreateWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWebhookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateWebhookdefaultApplicationProblemPlusJSONResponse) VisitCreateWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWebhookRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	WebhookId string  `json:"webhook_id"`
+}
+
+type DeleteWebhookResponseObject interface {
+	VisitDeleteWebhookResponse(w http.ResponseWriter) error
+}
+
+type DeleteWebhook204Response struct {
+}
+
+func (response DeleteWebhook204Response) VisitDeleteWebhookResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteWebhookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteWebhookdefaultApplicationProblemPlusJSONResponse) VisitDeleteWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWebhookRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	WebhookId string  `json:"webhook_id"`
+	Body      *UpdateWebhookJSONRequestBody
+}
+
+type UpdateWebhookResponseObject interface {
+	VisitUpdateWebhookResponse(w http.ResponseWriter) error
+}
+
+type UpdateWebhook200JSONResponse Webhook
+
+func (response UpdateWebhook200JSONResponse) VisitUpdateWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWebhookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateWebhookdefaultApplicationProblemPlusJSONResponse) VisitUpdateWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWebhookDeliveriesRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	WebhookId string  `json:"webhook_id"`
+}
+
+type ListWebhookDeliveriesResponseObject interface {
+	VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error
+}
+
+type ListWebhookDeliveries200JSONResponse WebhookDeliveryList
+
+func (response ListWebhookDeliveries200JSONResponse) VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWebhookDeliveriesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListWebhookDeliveriesdefaultApplicationProblemPlusJSONResponse) VisitListWebhookDeliveriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestWebhookRequestObject struct {
+	Org       OrgSlug `json:"org"`
+	WebhookId string  `json:"webhook_id"`
+}
+
+type TestWebhookResponseObject interface {
+	VisitTestWebhookResponse(w http.ResponseWriter) error
+}
+
+type TestWebhook201JSONResponse WebhookDelivery
+
+func (response TestWebhook201JSONResponse) VisitTestWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestWebhookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response TestWebhookdefaultApplicationProblemPlusJSONResponse) VisitTestWebhookResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -7448,6 +22690,24 @@ func (response DeleteSessiondefaultApplicationProblemPlusJSONResponse) VisitDele
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// AuthForgotPassword Send a password reset email
+	// (POST /api/v1/auth/forgot-password)
+	AuthForgotPassword(ctx context.Context, request AuthForgotPasswordRequestObject) (AuthForgotPasswordResponseObject, error)
+	// AuthLogin Sign in with an email or username and password; starts a dashboard session
+	// (POST /api/v1/auth/login)
+	AuthLogin(ctx context.Context, request AuthLoginRequestObject) (AuthLoginResponseObject, error)
+	// AuthRegister Create an account
+	// (POST /api/v1/auth/register)
+	AuthRegister(ctx context.Context, request AuthRegisterRequestObject) (AuthRegisterResponseObject, error)
+	// AuthResendVerification Send the confirmation email again
+	// (POST /api/v1/auth/resend-verification)
+	AuthResendVerification(ctx context.Context, request AuthResendVerificationRequestObject) (AuthResendVerificationResponseObject, error)
+	// AuthResetPassword Set a new password with the token from the email
+	// (POST /api/v1/auth/reset-password)
+	AuthResetPassword(ctx context.Context, request AuthResetPasswordRequestObject) (AuthResetPasswordResponseObject, error)
+	// AuthVerifyEmail Confirm an email address with the token from the email
+	// (POST /api/v1/auth/verify-email)
+	AuthVerifyEmail(ctx context.Context, request AuthVerifyEmailRequestObject) (AuthVerifyEmailResponseObject, error)
 	// ListHosts Deploy hosts (platform admin)
 	// (GET /api/v1/hosts)
 	ListHosts(ctx context.Context, request ListHostsRequestObject) (ListHostsResponseObject, error)
@@ -7463,9 +22723,48 @@ type StrictServerInterface interface {
 	// UpdateHost Set the labels placement matches on, and the capacity placement plans with (platform admin)
 	// (PATCH /api/v1/hosts/{host_id}/settings)
 	UpdateHost(ctx context.Context, request UpdateHostRequestObject) (UpdateHostResponseObject, error)
+	// AcceptInvite Accept an invitation (any signed-in user)
+	// (POST /api/v1/invites/{invite_id}/accept)
+	AcceptInvite(ctx context.Context, request AcceptInviteRequestObject) (AcceptInviteResponseObject, error)
+	// DeclineInvite Decline an invitation (any signed-in user)
+	// (POST /api/v1/invites/{invite_id}/decline)
+	DeclineInvite(ctx context.Context, request DeclineInviteRequestObject) (DeclineInviteResponseObject, error)
+	// DeleteMe Delete your account (any signed-in user)
+	// (DELETE /api/v1/me)
+	DeleteMe(ctx context.Context, request DeleteMeRequestObject) (DeleteMeResponseObject, error)
 	// GetMe The signed-in user, their organizations and the CSRF token
 	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// UpdateMe Choose your default team (any signed-in user)
+	// (PATCH /api/v1/me)
+	UpdateMe(ctx context.Context, request UpdateMeRequestObject) (UpdateMeResponseObject, error)
+	// ListIdentities Sign-in methods linked to your account (any signed-in user)
+	// (GET /api/v1/me/identities)
+	ListIdentities(ctx context.Context, request ListIdentitiesRequestObject) (ListIdentitiesResponseObject, error)
+	// UnlinkIdentity Unlink a sign-in method (any signed-in user)
+	// (DELETE /api/v1/me/identities/{provider})
+	UnlinkIdentity(ctx context.Context, request UnlinkIdentityRequestObject) (UnlinkIdentityResponseObject, error)
+	// LinkIdentity Link a sign-in method (any signed-in user)
+	// (POST /api/v1/me/identities/{provider})
+	LinkIdentity(ctx context.Context, request LinkIdentityRequestObject) (LinkIdentityResponseObject, error)
+	// ListMyInvites Invitations to join teams (any signed-in user)
+	// (GET /api/v1/me/invites)
+	ListMyInvites(ctx context.Context, request ListMyInvitesRequestObject) (ListMyInvitesResponseObject, error)
+	// GetNotificationPrefs Which events notify you, and where (any signed-in user)
+	// (GET /api/v1/me/notification-prefs)
+	GetNotificationPrefs(ctx context.Context, request GetNotificationPrefsRequestObject) (GetNotificationPrefsResponseObject, error)
+	// SetNotificationPrefs Replace your notification preferences (any signed-in user)
+	// (PUT /api/v1/me/notification-prefs)
+	SetNotificationPrefs(ctx context.Context, request SetNotificationPrefsRequestObject) (SetNotificationPrefsResponseObject, error)
+	// ListPersonalTokens Your personal access tokens (any signed-in user)
+	// (GET /api/v1/me/tokens)
+	ListPersonalTokens(ctx context.Context, request ListPersonalTokensRequestObject) (ListPersonalTokensResponseObject, error)
+	// CreatePersonalToken Create a personal access token (any signed-in user)
+	// (POST /api/v1/me/tokens)
+	CreatePersonalToken(ctx context.Context, request CreatePersonalTokenRequestObject) (CreatePersonalTokenResponseObject, error)
+	// DeletePersonalToken Revoke a personal access token (any signed-in user)
+	// (DELETE /api/v1/me/tokens/{token_id})
+	DeletePersonalToken(ctx context.Context, request DeletePersonalTokenRequestObject) (DeletePersonalTokenResponseObject, error)
 	// ListOrgs Organizations you belong to
 	// (GET /api/v1/orgs)
 	ListOrgs(ctx context.Context, request ListOrgsRequestObject) (ListOrgsResponseObject, error)
@@ -7478,6 +22777,33 @@ type StrictServerInterface interface {
 	// ListAudit Audit log, newest first (admin)
 	// (GET /api/v1/orgs/{org}/audit)
 	ListAudit(ctx context.Context, request ListAuditRequestObject) (ListAuditResponseObject, error)
+	// GetBilling The plan, price, renewal, payment method and billing email (admin)
+	// (GET /api/v1/orgs/{org}/billing)
+	GetBilling(ctx context.Context, request GetBillingRequestObject) (GetBillingResponseObject, error)
+	// UpdateBilling Change the billing email (owner)
+	// (PATCH /api/v1/orgs/{org}/billing)
+	UpdateBilling(ctx context.Context, request UpdateBillingRequestObject) (UpdateBillingResponseObject, error)
+	// CancelSubscription Go back to Hobby (owner)
+	// (POST /api/v1/orgs/{org}/billing/cancel)
+	CancelSubscription(ctx context.Context, request CancelSubscriptionRequestObject) (CancelSubscriptionResponseObject, error)
+	// StartCheckout Start a paid plan (owner)
+	// (POST /api/v1/orgs/{org}/billing/checkout)
+	StartCheckout(ctx context.Context, request StartCheckoutRequestObject) (StartCheckoutResponseObject, error)
+	// OpenBillingPortal Open the provider's page for the card and invoices (owner)
+	// (POST /api/v1/orgs/{org}/billing/portal)
+	OpenBillingPortal(ctx context.Context, request OpenBillingPortalRequestObject) (OpenBillingPortalResponseObject, error)
+	// GetSpend Spend limit and alert thresholds (admin)
+	// (GET /api/v1/orgs/{org}/billing/spend)
+	GetSpend(ctx context.Context, request GetSpendRequestObject) (GetSpendResponseObject, error)
+	// SetSpend Set the spend limit and alerts (owner)
+	// (PUT /api/v1/orgs/{org}/billing/spend)
+	SetSpend(ctx context.Context, request SetSpendRequestObject) (SetSpendResponseObject, error)
+	// ListBlobRegions Regions a blob store can live in (viewer)
+	// (GET /api/v1/orgs/{org}/blob-regions)
+	ListBlobRegions(ctx context.Context, request ListBlobRegionsRequestObject) (ListBlobRegionsResponseObject, error)
+	// GetBlobUsage Operations and transfer over time, per store (viewer)
+	// (GET /api/v1/orgs/{org}/blob-usage)
+	GetBlobUsage(ctx context.Context, request GetBlobUsageRequestObject) (GetBlobUsageResponseObject, error)
 	// GetBuild One build (viewer)
 	// (GET /api/v1/orgs/{org}/builds/{build_id})
 	GetBuild(ctx context.Context, request GetBuildRequestObject) (GetBuildResponseObject, error)
@@ -7487,15 +22813,24 @@ type StrictServerInterface interface {
 	// GetBuildLogs The build log (viewer). With `Accept - text/event-stream` it follows the build live, as server-sent events; otherwise it returns what exists as one JSON object per line.
 	// (GET /api/v1/orgs/{org}/builds/{build_id}/logs)
 	GetBuildLogs(ctx context.Context, request GetBuildLogsRequestObject) (GetBuildLogsResponseObject, error)
+	// DeleteOrg Delete the organization and everything in it (owner)
+	// (POST /api/v1/orgs/{org}/delete)
+	DeleteOrg(ctx context.Context, request DeleteOrgRequestObject) (DeleteOrgResponseObject, error)
 	// GetDeployment A deployment with where it ran and what happened (viewer)
 	// (GET /api/v1/orgs/{org}/deployments/{deployment_id})
 	GetDeployment(ctx context.Context, request GetDeploymentRequestObject) (GetDeploymentResponseObject, error)
 	// CancelDeployment Cancel a deployment that has not finished (developer)
 	// (POST /api/v1/orgs/{org}/deployments/{deployment_id}/cancel)
 	CancelDeployment(ctx context.Context, request CancelDeploymentRequestObject) (CancelDeploymentResponseObject, error)
+	// ListDisks Every service's disk in the organization (viewer)
+	// (GET /api/v1/orgs/{org}/disks)
+	ListDisks(ctx context.Context, request ListDisksRequestObject) (ListDisksResponseObject, error)
 	// DeleteDomain Stop serving a hostname of your own (admin). The platform's name for the service cannot be removed.
 	// (DELETE /api/v1/orgs/{org}/domains/{domain_id})
 	DeleteDomain(ctx context.Context, request DeleteDomainRequestObject) (DeleteDomainResponseObject, error)
+	// UpdateDomain Make a hostname redirect to another one of the same service, or serve again (admin)
+	// (PATCH /api/v1/orgs/{org}/domains/{domain_id})
+	UpdateDomain(ctx context.Context, request UpdateDomainRequestObject) (UpdateDomainResponseObject, error)
 	// VerifyDomain Check the DNS TXT record and start serving the hostname if it is right (admin)
 	// (POST /api/v1/orgs/{org}/domains/{domain_id}/verify)
 	VerifyDomain(ctx context.Context, request VerifyDomainRequestObject) (VerifyDomainResponseObject, error)
@@ -7508,6 +22843,24 @@ type StrictServerInterface interface {
 	// ListGitHubRepos Repositories an installation can access, and whether each is already a project (admin)
 	// (GET /api/v1/orgs/{org}/github/installations/{installation_id}/repos)
 	ListGitHubRepos(ctx context.Context, request ListGitHubReposRequestObject) (ListGitHubReposResponseObject, error)
+	// InspectGitHubRepo The services a repository's transform.yaml declares, before importing it (admin)
+	// (GET /api/v1/orgs/{org}/github/installations/{installation_id}/repos/{repo_id}/config)
+	InspectGitHubRepo(ctx context.Context, request InspectGitHubRepoRequestObject) (InspectGitHubRepoResponseObject, error)
+	// ListInvoices Invoices, newest first (admin)
+	// (GET /api/v1/orgs/{org}/invoices)
+	ListInvoices(ctx context.Context, request ListInvoicesRequestObject) (ListInvoicesResponseObject, error)
+	// GetInvoicePdf An invoice as a PDF (admin)
+	// (GET /api/v1/orgs/{org}/invoices/{invoice_id}/pdf)
+	GetInvoicePdf(ctx context.Context, request GetInvoicePdfRequestObject) (GetInvoicePdfResponseObject, error)
+	// ListLogDrains Where runtime logs are sent (admin)
+	// (GET /api/v1/orgs/{org}/log-drains)
+	ListLogDrains(ctx context.Context, request ListLogDrainsRequestObject) (ListLogDrainsResponseObject, error)
+	// CreateLogDrain Send runtime logs to an HTTPS address (admin)
+	// (POST /api/v1/orgs/{org}/log-drains)
+	CreateLogDrain(ctx context.Context, request CreateLogDrainRequestObject) (CreateLogDrainResponseObject, error)
+	// DeleteLogDrain Stop sending to an address (admin)
+	// (DELETE /api/v1/orgs/{org}/log-drains/{drain_id})
+	DeleteLogDrain(ctx context.Context, request DeleteLogDrainRequestObject) (DeleteLogDrainResponseObject, error)
 	// ListMembers Members (viewer). Email addresses are shown to admins and owners only.
 	// (GET /api/v1/orgs/{org}/members)
 	ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error)
@@ -7520,12 +22873,48 @@ type StrictServerInterface interface {
 	// UpdateMember Change a member's role (admin). Only owners can change or grant ownership; the last owner cannot be demoted.
 	// (PATCH /api/v1/orgs/{org}/members/{user_id})
 	UpdateMember(ctx context.Context, request UpdateMemberRequestObject) (UpdateMemberResponseObject, error)
+	// ListAlerts Alert rules, evaluated at read time in the mock and every minute for real (viewer)
+	// (GET /api/v1/orgs/{org}/observability/alerts)
+	ListAlerts(ctx context.Context, request ListAlertsRequestObject) (ListAlertsResponseObject, error)
+	// CreateAlert Create an alert rule (developer)
+	// (POST /api/v1/orgs/{org}/observability/alerts)
+	CreateAlert(ctx context.Context, request CreateAlertRequestObject) (CreateAlertResponseObject, error)
+	// DeleteAlert Delete an alert rule (developer)
+	// (DELETE /api/v1/orgs/{org}/observability/alerts/{alert_id})
+	DeleteAlert(ctx context.Context, request DeleteAlertRequestObject) (DeleteAlertResponseObject, error)
+	// UpdateAlert Turn a rule on or off (developer)
+	// (PATCH /api/v1/orgs/{org}/observability/alerts/{alert_id})
+	UpdateAlert(ctx context.Context, request UpdateAlertRequestObject) (UpdateAlertResponseObject, error)
+	// ListNotebooks Saved queries (viewer)
+	// (GET /api/v1/orgs/{org}/observability/notebooks)
+	ListNotebooks(ctx context.Context, request ListNotebooksRequestObject) (ListNotebooksResponseObject, error)
+	// CreateNotebook Create a notebook (developer)
+	// (POST /api/v1/orgs/{org}/observability/notebooks)
+	CreateNotebook(ctx context.Context, request CreateNotebookRequestObject) (CreateNotebookResponseObject, error)
+	// DeleteNotebook Delete a notebook (developer)
+	// (DELETE /api/v1/orgs/{org}/observability/notebooks/{notebook_id})
+	DeleteNotebook(ctx context.Context, request DeleteNotebookRequestObject) (DeleteNotebookResponseObject, error)
+	// GetNotebook One notebook (viewer)
+	// (GET /api/v1/orgs/{org}/observability/notebooks/{notebook_id})
+	GetNotebook(ctx context.Context, request GetNotebookRequestObject) (GetNotebookResponseObject, error)
+	// UpdateNotebook Replace a notebook's name and cells (developer)
+	// (PUT /api/v1/orgs/{org}/observability/notebooks/{notebook_id})
+	UpdateNotebook(ctx context.Context, request UpdateNotebookRequestObject) (UpdateNotebookResponseObject, error)
+	// RunObservabilityQuery Run a metric query (viewer)
+	// (POST /api/v1/orgs/{org}/observability/query)
+	RunObservabilityQuery(ctx context.Context, request RunObservabilityQueryRequestObject) (RunObservabilityQueryResponseObject, error)
+	// GetObservabilitySummary The edge summary across the services in scope (viewer)
+	// (GET /api/v1/orgs/{org}/observability/summary)
+	GetObservabilitySummary(ctx context.Context, request GetObservabilitySummaryRequestObject) (GetObservabilitySummaryResponseObject, error)
 	// GetOrgPlan The organization's plan with its limits, feature flags and the instance types it may use (viewer)
 	// (GET /api/v1/orgs/{org}/plan)
 	GetOrgPlan(ctx context.Context, request GetOrgPlanRequestObject) (GetOrgPlanResponseObject, error)
 	// SetOrgPlan Move an organization to another plan (platform admin; audited)
 	// (PUT /api/v1/orgs/{org}/plan)
 	SetOrgPlan(ctx context.Context, request SetOrgPlanRequestObject) (SetOrgPlanResponseObject, error)
+	// GetPlatformLimits What the plan includes of the platform areas (viewer)
+	// (GET /api/v1/orgs/{org}/platform-limits)
+	GetPlatformLimits(ctx context.Context, request GetPlatformLimitsRequestObject) (GetPlatformLimitsResponseObject, error)
 	// ListProjects Projects (viewer)
 	// (GET /api/v1/orgs/{org}/projects)
 	ListProjects(ctx context.Context, request ListProjectsRequestObject) (ListProjectsResponseObject, error)
@@ -7538,6 +22927,15 @@ type StrictServerInterface interface {
 	// GetProject A project with its environments and services (viewer)
 	// (GET /api/v1/orgs/{org}/projects/{project_id})
 	GetProject(ctx context.Context, request GetProjectRequestObject) (GetProjectResponseObject, error)
+	// UpdateProject A project's name and whether commits get a check (admin)
+	// (PATCH /api/v1/orgs/{org}/projects/{project_id})
+	UpdateProject(ctx context.Context, request UpdateProjectRequestObject) (UpdateProjectResponseObject, error)
+	// ListDaemons A project's container services that run all the time (viewer)
+	// (GET /api/v1/orgs/{org}/projects/{project_id}/daemons)
+	ListDaemons(ctx context.Context, request ListDaemonsRequestObject) (ListDaemonsResponseObject, error)
+	// DeleteProject Delete a project and everything in it (admin)
+	// (POST /api/v1/orgs/{org}/projects/{project_id}/delete)
+	DeleteProject(ctx context.Context, request DeleteProjectRequestObject) (DeleteProjectResponseObject, error)
 	// DeployProject Resolve the head of an environment's branch as if it had just been pushed (developer). With force, services are redeployed even if nothing changed.
 	// (POST /api/v1/orgs/{org}/projects/{project_id}/deploy)
 	DeployProject(ctx context.Context, request DeployProjectRequestObject) (DeployProjectResponseObject, error)
@@ -7550,6 +22948,9 @@ type StrictServerInterface interface {
 	// RevokeDeployHook Stop a hook from working; its address answers 404 from now on (admin)
 	// (DELETE /api/v1/orgs/{org}/projects/{project_id}/deploy-hooks/{hook_id})
 	RevokeDeployHook(ctx context.Context, request RevokeDeployHookRequestObject) (RevokeDeployHookResponseObject, error)
+	// ListEnvWarnings Secrets that have the same value in production as in another environment (developer)
+	// (GET /api/v1/orgs/{org}/projects/{project_id}/env-warnings)
+	ListEnvWarnings(ctx context.Context, request ListEnvWarningsRequestObject) (ListEnvWarningsResponseObject, error)
 	// CreateEnvironment Add an environment that deploys a branch (admin)
 	// (POST /api/v1/orgs/{org}/projects/{project_id}/environments)
 	CreateEnvironment(ctx context.Context, request CreateEnvironmentRequestObject) (CreateEnvironmentResponseObject, error)
@@ -7559,21 +22960,138 @@ type StrictServerInterface interface {
 	// UpdateEnvironment Rename an environment, point it at another branch, hold its pushes back (auto_deploy false) or change where its services may run (admin). Send only what changes.
 	// (PATCH /api/v1/orgs/{org}/projects/{project_id}/environments/{environment_id})
 	UpdateEnvironment(ctx context.Context, request UpdateEnvironmentRequestObject) (UpdateEnvironmentResponseObject, error)
+	// GetProjectProtection A project's protection, or that it follows the organization (admin)
+	// (GET /api/v1/orgs/{org}/projects/{project_id}/protection)
+	GetProjectProtection(ctx context.Context, request GetProjectProtectionRequestObject) (GetProjectProtectionResponseObject, error)
+	// SetProjectProtection Override protection for one project (admin)
+	// (PUT /api/v1/orgs/{org}/projects/{project_id}/protection)
+	SetProjectProtection(ctx context.Context, request SetProjectProtectionRequestObject) (SetProjectProtectionResponseObject, error)
+	// DeleteProtectionBypass Revoke the bypass secret (admin)
+	// (DELETE /api/v1/orgs/{org}/projects/{project_id}/protection/bypass)
+	DeleteProtectionBypass(ctx context.Context, request DeleteProtectionBypassRequestObject) (DeleteProtectionBypassResponseObject, error)
+	// CreateProtectionBypass Make a new bypass secret for automation, replacing any old one (admin)
+	// (POST /api/v1/orgs/{org}/projects/{project_id}/protection/bypass)
+	CreateProtectionBypass(ctx context.Context, request CreateProtectionBypassRequestObject) (CreateProtectionBypassResponseObject, error)
+	// CreateProtectionLink A link that lets one person open a protected deployment without signing in (developer)
+	// (POST /api/v1/orgs/{org}/projects/{project_id}/protection/links)
+	CreateProtectionLink(ctx context.Context, request CreateProtectionLinkRequestObject) (CreateProtectionLinkResponseObject, error)
 	// ListPushes The push timeline, newest first, with what was decided for every service (viewer)
 	// (GET /api/v1/orgs/{org}/projects/{project_id}/pushes)
 	ListPushes(ctx context.Context, request ListPushesRequestObject) (ListPushesResponseObject, error)
 	// ListServiceEnvs Every service in every environment of the project, and what each runs (viewer)
 	// (GET /api/v1/orgs/{org}/projects/{project_id}/service-envs)
 	ListServiceEnvs(ctx context.Context, request ListServiceEnvsRequestObject) (ListServiceEnvsResponseObject, error)
+	// GetProtection Protection of non-production deployments (admin)
+	// (GET /api/v1/orgs/{org}/protection)
+	GetProtection(ctx context.Context, request GetProtectionRequestObject) (GetProtectionResponseObject, error)
+	// SetProtection Protect non-production deployments (owner)
+	// (PUT /api/v1/orgs/{org}/protection)
+	SetProtection(ctx context.Context, request SetProtectionRequestObject) (SetProtectionResponseObject, error)
 	// ResumeOrg Lift an organization's suspension (platform admin; audited)
 	// (POST /api/v1/orgs/{org}/resume)
 	ResumeOrg(ctx context.Context, request ResumeOrgRequestObject) (ResumeOrgResponseObject, error)
+	// GetSandboxUsage Creations, running count and use per sandbox (viewer)
+	// (GET /api/v1/orgs/{org}/sandbox-usage)
+	GetSandboxUsage(ctx context.Context, request GetSandboxUsageRequestObject) (GetSandboxUsageResponseObject, error)
+	// ListSandboxes Sandboxes and how many may run at once (viewer)
+	// (GET /api/v1/orgs/{org}/sandboxes)
+	ListSandboxes(ctx context.Context, request ListSandboxesRequestObject) (ListSandboxesResponseObject, error)
+	// CreateSandbox Start a sandbox (developer)
+	// (POST /api/v1/orgs/{org}/sandboxes)
+	CreateSandbox(ctx context.Context, request CreateSandboxRequestObject) (CreateSandboxResponseObject, error)
+	// DeleteSandbox Delete a sandbox, running or not (developer)
+	// (DELETE /api/v1/orgs/{org}/sandboxes/{sandbox_id})
+	DeleteSandbox(ctx context.Context, request DeleteSandboxRequestObject) (DeleteSandboxResponseObject, error)
+	// GetSandbox One sandbox; a running one past its timeout reads as stopped (viewer)
+	// (GET /api/v1/orgs/{org}/sandboxes/{sandbox_id})
+	GetSandbox(ctx context.Context, request GetSandboxRequestObject) (GetSandboxResponseObject, error)
+	// SetSandboxEnv Replace a sandbox's environment variables (developer)
+	// (PUT /api/v1/orgs/{org}/sandboxes/{sandbox_id}/env)
+	SetSandboxEnv(ctx context.Context, request SetSandboxEnvRequestObject) (SetSandboxEnvResponseObject, error)
+	// ExtendSandbox Add time to a running sandbox (developer)
+	// (POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/extend)
+	ExtendSandbox(ctx context.Context, request ExtendSandboxRequestObject) (ExtendSandboxResponseObject, error)
+	// GetSandboxLogs What happened in a sandbox (viewer)
+	// (GET /api/v1/orgs/{org}/sandboxes/{sandbox_id}/logs)
+	GetSandboxLogs(ctx context.Context, request GetSandboxLogsRequestObject) (GetSandboxLogsResponseObject, error)
+	// CreateSandboxShellTicket A one-use ticket (30 seconds) for a shell in a running sandbox (developer)
+	// (POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/shell-tickets)
+	CreateSandboxShellTicket(ctx context.Context, request CreateSandboxShellTicketRequestObject) (CreateSandboxShellTicketResponseObject, error)
+	// SnapshotSandbox Keep the sandbox's filesystem (developer)
+	// (POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/snapshots)
+	SnapshotSandbox(ctx context.Context, request SnapshotSandboxRequestObject) (SnapshotSandboxResponseObject, error)
+	// StopSandbox Stop a running sandbox (developer)
+	// (POST /api/v1/orgs/{org}/sandboxes/{sandbox_id}/stop)
+	StopSandbox(ctx context.Context, request StopSandboxRequestObject) (StopSandboxResponseObject, error)
+	// GetSecurity The team's security rules and the access tokens that reach it (admin)
+	// (GET /api/v1/orgs/{org}/security)
+	GetSecurity(ctx context.Context, request GetSecurityRequestObject) (GetSecurityResponseObject, error)
+	// UpdateSecurity Change the security rules (owner)
+	// (PATCH /api/v1/orgs/{org}/security)
+	UpdateSecurity(ctx context.Context, request UpdateSecurityRequestObject) (UpdateSecurityResponseObject, error)
+	// RevokeTeamTokens Refuse every access token made before now (owner)
+	// (POST /api/v1/orgs/{org}/security/revoke-tokens)
+	RevokeTeamTokens(ctx context.Context, request RevokeTeamTokensRequestObject) (RevokeTeamTokensResponseObject, error)
+	// DeleteTeamToken Delete a token that is scoped to this team (admin)
+	// (DELETE /api/v1/orgs/{org}/security/tokens/{token_id})
+	DeleteTeamToken(ctx context.Context, request DeleteTeamTokenRequestObject) (DeleteTeamTokenResponseObject, error)
 	// DeleteServiceEnv Stop a service in this environment and take it out of use; pushes no longer deploy it. History is kept and it can be restored (admin)
 	// (DELETE /api/v1/orgs/{org}/service-envs/{service_env_id})
 	DeleteServiceEnv(ctx context.Context, request DeleteServiceEnvRequestObject) (DeleteServiceEnvResponseObject, error)
 	// GetServiceEnv One service in one environment (viewer)
 	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id})
 	GetServiceEnv(ctx context.Context, request GetServiceEnvRequestObject) (GetServiceEnvResponseObject, error)
+	// GetAnalytics Visitors, page views, bounce rate and the cards under them (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics)
+	GetAnalytics(ctx context.Context, request GetAnalyticsRequestObject) (GetAnalyticsResponseObject, error)
+	// GetAnalyticsConfig Whether Analytics is switched on (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config)
+	GetAnalyticsConfig(ctx context.Context, request GetAnalyticsConfigRequestObject) (GetAnalyticsConfigResponseObject, error)
+	// PutAnalyticsConfig Switch Analytics on or off (admin)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/analytics/config)
+	PutAnalyticsConfig(ctx context.Context, request PutAnalyticsConfigRequestObject) (PutAnalyticsConfigResponseObject, error)
+	// PurgeCache Purge cached content (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purge)
+	PurgeCache(ctx context.Context, request PurgeCacheRequestObject) (PurgeCacheResponseObject, error)
+	// ListPurges Purge history (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/purges)
+	ListPurges(ctx context.Context, request ListPurgesRequestObject) (ListPurgesResponseObject, error)
+	// ListRedirects Redirects (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects)
+	ListRedirects(ctx context.Context, request ListRedirectsRequestObject) (ListRedirectsResponseObject, error)
+	// CreateRedirect Add a redirect (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects)
+	CreateRedirect(ctx context.Context, request CreateRedirectRequestObject) (CreateRedirectResponseObject, error)
+	// ImportRedirects Add many redirects (CSV import) (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/import)
+	ImportRedirects(ctx context.Context, request ImportRedirectsRequestObject) (ImportRedirectsResponseObject, error)
+	// DeleteRedirect Delete a redirect (developer)
+	// (DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id})
+	DeleteRedirect(ctx context.Context, request DeleteRedirectRequestObject) (DeleteRedirectResponseObject, error)
+	// UpdateRedirect Change a redirect (developer)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/redirects/{redirect_id})
+	UpdateRedirect(ctx context.Context, request UpdateRedirectRequestObject) (UpdateRedirectResponseObject, error)
+	// ListRoutingRules Routing rules, in the order they run (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes)
+	ListRoutingRules(ctx context.Context, request ListRoutingRulesRequestObject) (ListRoutingRulesResponseObject, error)
+	// CreateRoutingRule Add a routing rule (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes)
+	CreateRoutingRule(ctx context.Context, request CreateRoutingRuleRequestObject) (CreateRoutingRuleResponseObject, error)
+	// ListRoutingHistory Who changed routing rules and when (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/history)
+	ListRoutingHistory(ctx context.Context, request ListRoutingHistoryRequestObject) (ListRoutingHistoryResponseObject, error)
+	// ReorderRoutingRules Set the order rules run in (developer)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/order)
+	ReorderRoutingRules(ctx context.Context, request ReorderRoutingRulesRequestObject) (ReorderRoutingRulesResponseObject, error)
+	// DeleteRoutingRule Delete a rule (developer)
+	// (DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id})
+	DeleteRoutingRule(ctx context.Context, request DeleteRoutingRuleRequestObject) (DeleteRoutingRuleResponseObject, error)
+	// UpdateRoutingRule Change a rule (also enables or disables it) (developer)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/routes/{route_id})
+	UpdateRoutingRule(ctx context.Context, request UpdateRoutingRuleRequestObject) (UpdateRoutingRuleResponseObject, error)
+	// GetCdnSummary Edge routers, hosts, requests, caching and static assets (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/cdn/summary)
+	GetCdnSummary(ctx context.Context, request GetCdnSummaryRequestObject) (GetCdnSummaryResponseObject, error)
 	// GetServiceEnvConnect How to reach a service and how to work with it (viewer)
 	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/connect)
 	GetServiceEnvConnect(ctx context.Context, request GetServiceEnvConnectRequestObject) (GetServiceEnvConnectResponseObject, error)
@@ -7595,12 +23113,54 @@ type StrictServerInterface interface {
 	// CreateDomain Claim a hostname of your own (admin). It serves nothing until its DNS TXT record is verified.
 	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/domains)
 	CreateDomain(ctx context.Context, request CreateDomainRequestObject) (CreateDomainResponseObject, error)
+	// GetEdgeSummary What the edge routers saw for one service environment (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/edge/summary)
+	GetEdgeSummary(ctx context.Context, request GetEdgeSummaryRequestObject) (GetEdgeSummaryResponseObject, error)
 	// GetEnv Environment variables. Secret values are never returned (viewer).
 	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/env)
 	GetEnv(ctx context.Context, request GetEnvRequestObject) (GetEnvResponseObject, error)
 	// UpdateEnv Set and remove up to 200 variables in one step: one new version, and one redeploy of a running service with the new values (developer)
 	// (PATCH /api/v1/orgs/{org}/service-envs/{service_env_id}/env)
 	UpdateEnv(ctx context.Context, request UpdateEnvRequestObject) (UpdateEnvResponseObject, error)
+	// SetAttackMode Turn Attack Mode on or off (admin)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/attack-mode)
+	SetAttackMode(ctx context.Context, request SetAttackModeRequestObject) (SetAttackModeResponseObject, error)
+	// ListFirewallAudit Firewall changes (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/audit)
+	ListFirewallAudit(ctx context.Context, request ListFirewallAuditRequestObject) (ListFirewallAuditResponseObject, error)
+	// GetFirewallBots Bot traffic, verified and unknown (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/bots)
+	GetFirewallBots(ctx context.Context, request GetFirewallBotsRequestObject) (GetFirewallBotsResponseObject, error)
+	// GetFirewallConfig Live and draft configuration, and what differs (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config)
+	GetFirewallConfig(ctx context.Context, request GetFirewallConfigRequestObject) (GetFirewallConfigResponseObject, error)
+	// PutFirewallDraft Replace the draft configuration (staged, not live) (developer)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/config)
+	PutFirewallDraft(ctx context.Context, request PutFirewallDraftRequestObject) (PutFirewallDraftResponseObject, error)
+	// DiscardFirewallDraft Throw the draft away (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/discard)
+	DiscardFirewallDraft(ctx context.Context, request DiscardFirewallDraftRequestObject) (DiscardFirewallDraftResponseObject, error)
+	// ListPersistentActions IPs persistently denied or challenged (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions)
+	ListPersistentActions(ctx context.Context, request ListPersistentActionsRequestObject) (ListPersistentActionsResponseObject, error)
+	// RemovePersistentAction Stop a persistent action (developer)
+	// (DELETE /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/persistent-actions/{action_id})
+	RemovePersistentAction(ctx context.Context, request RemovePersistentActionRequestObject) (RemovePersistentActionResponseObject, error)
+	// PublishFirewall Make the draft live (admin)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/publish)
+	PublishFirewall(ctx context.Context, request PublishFirewallRequestObject) (PublishFirewallResponseObject, error)
+	// GetFirewallTraffic Requests by firewall decision, grouped by a dimension (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/firewall/traffic)
+	GetFirewallTraffic(ctx context.Context, request GetFirewallTrafficRequestObject) (GetFirewallTrafficResponseObject, error)
+	// GetInsights Real-user web vitals (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/insights)
+	GetInsights(ctx context.Context, request GetInsightsRequestObject) (GetInsightsResponseObject, error)
+	// GetInsightsConfig Whether Insights is switched on (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config)
+	GetInsightsConfig(ctx context.Context, request GetInsightsConfigRequestObject) (GetInsightsConfigResponseObject, error)
+	// PutInsightsConfig Switch Insights on or off (admin)
+	// (PUT /api/v1/orgs/{org}/service-envs/{service_env_id}/insights/config)
+	PutInsightsConfig(ctx context.Context, request PutInsightsConfigRequestObject) (PutInsightsConfigResponseObject, error)
 	// GetServiceEnvInstances How many copies of the service run, their size, and where each one is (viewer)
 	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/instances)
 	GetServiceEnvInstances(ctx context.Context, request GetServiceEnvInstancesRequestObject) (GetServiceEnvInstancesResponseObject, error)
@@ -7628,12 +23188,120 @@ type StrictServerInterface interface {
 	// SuspendServiceEnv Stop the service; its addresses answer 503 and deployments wait until it is resumed (developer)
 	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/suspend)
 	SuspendServiceEnv(ctx context.Context, request SuspendServiceEnvRequestObject) (SuspendServiceEnvResponseObject, error)
+	// ListTraces Spans or traces of a service environment (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/traces)
+	ListTraces(ctx context.Context, request ListTracesRequestObject) (ListTracesResponseObject, error)
+	// GetTrace All spans of one trace (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/traces/{trace_id})
+	GetTrace(ctx context.Context, request GetTraceRequestObject) (GetTraceResponseObject, error)
+	// GetTracingConfig Where an app sends OTLP traces, and the token to use (viewer)
+	// (GET /api/v1/orgs/{org}/service-envs/{service_env_id}/tracing/config)
+	GetTracingConfig(ctx context.Context, request GetTracingConfigRequestObject) (GetTracingConfigResponseObject, error)
+	// WakeServiceEnv Wake a sleeping service now instead of on its next request (developer)
+	// (POST /api/v1/orgs/{org}/service-envs/{service_env_id}/wake)
+	WakeServiceEnv(ctx context.Context, request WakeServiceEnvRequestObject) (WakeServiceEnvResponseObject, error)
 	// ListServiceBuilds A service's builds, newest first (viewer)
 	// (GET /api/v1/orgs/{org}/services/{service_id}/builds)
 	ListServiceBuilds(ctx context.Context, request ListServiceBuildsRequestObject) (ListServiceBuildsResponseObject, error)
+	// ListSharedEnv Variables the team shares with chosen projects (viewer)
+	// (GET /api/v1/orgs/{org}/shared-env)
+	ListSharedEnv(ctx context.Context, request ListSharedEnvRequestObject) (ListSharedEnvResponseObject, error)
+	// DeleteSharedEnv Remove a shared variable (admin)
+	// (DELETE /api/v1/orgs/{org}/shared-env/{key})
+	DeleteSharedEnv(ctx context.Context, request DeleteSharedEnvRequestObject) (DeleteSharedEnvResponseObject, error)
+	// SetSharedEnv Add or change a shared variable and the projects that get it (admin)
+	// (PUT /api/v1/orgs/{org}/shared-env/{key})
+	SetSharedEnv(ctx context.Context, request SetSharedEnvRequestObject) (SetSharedEnvResponseObject, error)
+	// ListSnapshots Snapshots (viewer)
+	// (GET /api/v1/orgs/{org}/snapshots)
+	ListSnapshots(ctx context.Context, request ListSnapshotsRequestObject) (ListSnapshotsResponseObject, error)
+	// DeleteSnapshot Delete a snapshot (developer)
+	// (DELETE /api/v1/orgs/{org}/snapshots/{snapshot_id})
+	DeleteSnapshot(ctx context.Context, request DeleteSnapshotRequestObject) (DeleteSnapshotResponseObject, error)
+	// ListBlobStores Blob stores (of a project, when asked) (viewer)
+	// (GET /api/v1/orgs/{org}/stores)
+	ListBlobStores(ctx context.Context, request ListBlobStoresRequestObject) (ListBlobStoresResponseObject, error)
+	// CreateBlobStore Create a blob store (developer)
+	// (POST /api/v1/orgs/{org}/stores)
+	CreateBlobStore(ctx context.Context, request CreateBlobStoreRequestObject) (CreateBlobStoreResponseObject, error)
+	// DeleteBlobStore Delete a store and its blobs (admin)
+	// (DELETE /api/v1/orgs/{org}/stores/{store_id})
+	DeleteBlobStore(ctx context.Context, request DeleteBlobStoreRequestObject) (DeleteBlobStoreResponseObject, error)
+	// GetBlobStore One store with its connections and usage (viewer)
+	// (GET /api/v1/orgs/{org}/stores/{store_id})
+	GetBlobStore(ctx context.Context, request GetBlobStoreRequestObject) (GetBlobStoreResponseObject, error)
+	// UpdateBlobStore Rename a store or change who can read it (admin)
+	// (PATCH /api/v1/orgs/{org}/stores/{store_id})
+	UpdateBlobStore(ctx context.Context, request UpdateBlobStoreRequestObject) (UpdateBlobStoreResponseObject, error)
+	// CreateBlobAccessKey Create an S3 access key (admin)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/access-keys)
+	CreateBlobAccessKey(ctx context.Context, request CreateBlobAccessKeyRequestObject) (CreateBlobAccessKeyResponseObject, error)
+	// RevokeBlobAccessKey Revoke an S3 access key (admin)
+	// (DELETE /api/v1/orgs/{org}/stores/{store_id}/access-keys/{key_id})
+	RevokeBlobAccessKey(ctx context.Context, request RevokeBlobAccessKeyRequestObject) (RevokeBlobAccessKeyResponseObject, error)
+	// DeleteBlob Delete a blob, or a folder when the path ends in / (developer)
+	// (DELETE /api/v1/orgs/{org}/stores/{store_id}/blobs)
+	DeleteBlob(ctx context.Context, request DeleteBlobRequestObject) (DeleteBlobResponseObject, error)
+	// ListBlobs Blobs one level down (viewer)
+	// (GET /api/v1/orgs/{org}/stores/{store_id}/blobs)
+	ListBlobs(ctx context.Context, request ListBlobsRequestObject) (ListBlobsResponseObject, error)
+	// PutBlob Add or replace a blob (developer)
+	// (PUT /api/v1/orgs/{org}/stores/{store_id}/blobs)
+	PutBlob(ctx context.Context, request PutBlobRequestObject) (PutBlobResponseObject, error)
+	// ConnectBlobStore Connect a store to a project (developer)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/connections)
+	ConnectBlobStore(ctx context.Context, request ConnectBlobStoreRequestObject) (ConnectBlobStoreResponseObject, error)
+	// DisconnectBlobStore Disconnect a store from a project (developer)
+	// (DELETE /api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id})
+	DisconnectBlobStore(ctx context.Context, request DisconnectBlobStoreRequestObject) (DisconnectBlobStoreResponseObject, error)
+	// RenameBlobConnection Change a connection's prefix (developer)
+	// (PATCH /api/v1/orgs/{org}/stores/{store_id}/connections/{connection_id})
+	RenameBlobConnection(ctx context.Context, request RenameBlobConnectionRequestObject) (RenameBlobConnectionResponseObject, error)
+	// ListBlobCredentials S3 access keys and tokens of a store (viewer)
+	// (GET /api/v1/orgs/{org}/stores/{store_id}/credentials)
+	ListBlobCredentials(ctx context.Context, request ListBlobCredentialsRequestObject) (ListBlobCredentialsResponseObject, error)
+	// IssueBlobEnvLocal Issue credentials for a local .env file (developer)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/env-local)
+	IssueBlobEnvLocal(ctx context.Context, request IssueBlobEnvLocalRequestObject) (IssueBlobEnvLocalResponseObject, error)
+	// CreateBlobFolder Make a folder (developer)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/folders)
+	CreateBlobFolder(ctx context.Context, request CreateBlobFolderRequestObject) (CreateBlobFolderResponseObject, error)
+	// RotateBlobCredentials Issue new tokens to every connection (admin)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/rotate)
+	RotateBlobCredentials(ctx context.Context, request RotateBlobCredentialsRequestObject) (RotateBlobCredentialsResponseObject, error)
+	// CreateBlobToken Create a store token (developer)
+	// (POST /api/v1/orgs/{org}/stores/{store_id}/tokens)
+	CreateBlobToken(ctx context.Context, request CreateBlobTokenRequestObject) (CreateBlobTokenResponseObject, error)
+	// RevokeBlobToken Revoke a store token (developer)
+	// (DELETE /api/v1/orgs/{org}/stores/{store_id}/tokens/{token_id})
+	RevokeBlobToken(ctx context.Context, request RevokeBlobTokenRequestObject) (RevokeBlobTokenResponseObject, error)
 	// SuspendOrg Suspend an organization (platform admin; audited). Its sites answer 503, nothing in it can be changed or started, its containers keep running.
 	// (POST /api/v1/orgs/{org}/suspend)
 	SuspendOrg(ctx context.Context, request SuspendOrgRequestObject) (SuspendOrgResponseObject, error)
+	// GetOrgUsage What the organization uses now, to compare with its plan's limits (viewer)
+	// (GET /api/v1/orgs/{org}/usage)
+	GetOrgUsage(ctx context.Context, request GetOrgUsageRequestObject) (GetOrgUsageResponseObject, error)
+	// GetUsageHistory What each project used per day (viewer)
+	// (GET /api/v1/orgs/{org}/usage/history)
+	GetUsageHistory(ctx context.Context, request GetUsageHistoryRequestObject) (GetUsageHistoryResponseObject, error)
+	// ListWebhooks Webhooks of the organization (admin)
+	// (GET /api/v1/orgs/{org}/webhooks)
+	ListWebhooks(ctx context.Context, request ListWebhooksRequestObject) (ListWebhooksResponseObject, error)
+	// CreateWebhook Create a webhook (admin)
+	// (POST /api/v1/orgs/{org}/webhooks)
+	CreateWebhook(ctx context.Context, request CreateWebhookRequestObject) (CreateWebhookResponseObject, error)
+	// DeleteWebhook Delete a webhook (admin)
+	// (DELETE /api/v1/orgs/{org}/webhooks/{webhook_id})
+	DeleteWebhook(ctx context.Context, request DeleteWebhookRequestObject) (DeleteWebhookResponseObject, error)
+	// UpdateWebhook Turn a webhook on or off, or change what it listens to (admin)
+	// (PATCH /api/v1/orgs/{org}/webhooks/{webhook_id})
+	UpdateWebhook(ctx context.Context, request UpdateWebhookRequestObject) (UpdateWebhookResponseObject, error)
+	// ListWebhookDeliveries The last 10 deliveries (admin)
+	// (GET /api/v1/orgs/{org}/webhooks/{webhook_id}/deliveries)
+	ListWebhookDeliveries(ctx context.Context, request ListWebhookDeliveriesRequestObject) (ListWebhookDeliveriesResponseObject, error)
+	// TestWebhook Send a ping and record the delivery (admin)
+	// (POST /api/v1/orgs/{org}/webhooks/{webhook_id}/test)
+	TestWebhook(ctx context.Context, request TestWebhookRequestObject) (TestWebhookResponseObject, error)
 	// ListPlans Every plan, smallest first, so a client can show what an upgrade would add (any signed-in user)
 	// (GET /api/v1/plans)
 	ListPlans(ctx context.Context, request ListPlansRequestObject) (ListPlansResponseObject, error)
@@ -7682,6 +23350,192 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// AuthForgotPassword operation middleware
+func (sh *strictHandler) AuthForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var request AuthForgotPasswordRequestObject
+
+	var body AuthForgotPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthForgotPassword(ctx, request.(AuthForgotPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthForgotPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthForgotPasswordResponseObject); ok {
+		if err := validResponse.VisitAuthForgotPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthLogin operation middleware
+func (sh *strictHandler) AuthLogin(w http.ResponseWriter, r *http.Request) {
+	var request AuthLoginRequestObject
+
+	var body AuthLoginJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthLogin(ctx, request.(AuthLoginRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthLogin")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthLoginResponseObject); ok {
+		if err := validResponse.VisitAuthLoginResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthRegister operation middleware
+func (sh *strictHandler) AuthRegister(w http.ResponseWriter, r *http.Request) {
+	var request AuthRegisterRequestObject
+
+	var body AuthRegisterJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthRegister(ctx, request.(AuthRegisterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthRegister")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthRegisterResponseObject); ok {
+		if err := validResponse.VisitAuthRegisterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthResendVerification operation middleware
+func (sh *strictHandler) AuthResendVerification(w http.ResponseWriter, r *http.Request) {
+	var request AuthResendVerificationRequestObject
+
+	var body AuthResendVerificationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthResendVerification(ctx, request.(AuthResendVerificationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthResendVerification")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthResendVerificationResponseObject); ok {
+		if err := validResponse.VisitAuthResendVerificationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthResetPassword operation middleware
+func (sh *strictHandler) AuthResetPassword(w http.ResponseWriter, r *http.Request) {
+	var request AuthResetPasswordRequestObject
+
+	var body AuthResetPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthResetPassword(ctx, request.(AuthResetPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthResetPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthResetPasswordResponseObject); ok {
+		if err := validResponse.VisitAuthResetPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthVerifyEmail operation middleware
+func (sh *strictHandler) AuthVerifyEmail(w http.ResponseWriter, r *http.Request) {
+	var request AuthVerifyEmailRequestObject
+
+	var body AuthVerifyEmailJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthVerifyEmail(ctx, request.(AuthVerifyEmailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthVerifyEmail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthVerifyEmailResponseObject); ok {
+		if err := validResponse.VisitAuthVerifyEmailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListHosts operation middleware
@@ -7819,6 +23673,89 @@ func (sh *strictHandler) UpdateHost(w http.ResponseWriter, r *http.Request, host
 	}
 }
 
+// AcceptInvite operation middleware
+func (sh *strictHandler) AcceptInvite(w http.ResponseWriter, r *http.Request, inviteId string) {
+	var request AcceptInviteRequestObject
+
+	request.InviteId = inviteId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AcceptInvite(ctx, request.(AcceptInviteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcceptInvite")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcceptInviteResponseObject); ok {
+		if err := validResponse.VisitAcceptInviteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeclineInvite operation middleware
+func (sh *strictHandler) DeclineInvite(w http.ResponseWriter, r *http.Request, inviteId string) {
+	var request DeclineInviteRequestObject
+
+	request.InviteId = inviteId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeclineInvite(ctx, request.(DeclineInviteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeclineInvite")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeclineInviteResponseObject); ok {
+		if err := validResponse.VisitDeclineInviteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteMe operation middleware
+func (sh *strictHandler) DeleteMe(w http.ResponseWriter, r *http.Request) {
+	var request DeleteMeRequestObject
+
+	var body DeleteMeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteMe(ctx, request.(DeleteMeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteMe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteMeResponseObject); ok {
+		if err := validResponse.VisitDeleteMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -7836,6 +23773,273 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateMe operation middleware
+func (sh *strictHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
+	var request UpdateMeRequestObject
+
+	var body UpdateMeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateMe(ctx, request.(UpdateMeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateMeResponseObject); ok {
+		if err := validResponse.VisitUpdateMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIdentities operation middleware
+func (sh *strictHandler) ListIdentities(w http.ResponseWriter, r *http.Request) {
+	var request ListIdentitiesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIdentities(ctx, request.(ListIdentitiesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIdentities")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIdentitiesResponseObject); ok {
+		if err := validResponse.VisitListIdentitiesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnlinkIdentity operation middleware
+func (sh *strictHandler) UnlinkIdentity(w http.ResponseWriter, r *http.Request, provider string) {
+	var request UnlinkIdentityRequestObject
+
+	request.Provider = provider
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UnlinkIdentity(ctx, request.(UnlinkIdentityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnlinkIdentity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnlinkIdentityResponseObject); ok {
+		if err := validResponse.VisitUnlinkIdentityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LinkIdentity operation middleware
+func (sh *strictHandler) LinkIdentity(w http.ResponseWriter, r *http.Request, provider string) {
+	var request LinkIdentityRequestObject
+
+	request.Provider = provider
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LinkIdentity(ctx, request.(LinkIdentityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LinkIdentity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LinkIdentityResponseObject); ok {
+		if err := validResponse.VisitLinkIdentityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyInvites operation middleware
+func (sh *strictHandler) ListMyInvites(w http.ResponseWriter, r *http.Request) {
+	var request ListMyInvitesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyInvites(ctx, request.(ListMyInvitesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyInvites")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyInvitesResponseObject); ok {
+		if err := validResponse.VisitListMyInvitesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNotificationPrefs operation middleware
+func (sh *strictHandler) GetNotificationPrefs(w http.ResponseWriter, r *http.Request) {
+	var request GetNotificationPrefsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNotificationPrefs(ctx, request.(GetNotificationPrefsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNotificationPrefs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNotificationPrefsResponseObject); ok {
+		if err := validResponse.VisitGetNotificationPrefsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetNotificationPrefs operation middleware
+func (sh *strictHandler) SetNotificationPrefs(w http.ResponseWriter, r *http.Request) {
+	var request SetNotificationPrefsRequestObject
+
+	var body SetNotificationPrefsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetNotificationPrefs(ctx, request.(SetNotificationPrefsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetNotificationPrefs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetNotificationPrefsResponseObject); ok {
+		if err := validResponse.VisitSetNotificationPrefsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPersonalTokens operation middleware
+func (sh *strictHandler) ListPersonalTokens(w http.ResponseWriter, r *http.Request) {
+	var request ListPersonalTokensRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPersonalTokens(ctx, request.(ListPersonalTokensRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPersonalTokens")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPersonalTokensResponseObject); ok {
+		if err := validResponse.VisitListPersonalTokensResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreatePersonalToken operation middleware
+func (sh *strictHandler) CreatePersonalToken(w http.ResponseWriter, r *http.Request) {
+	var request CreatePersonalTokenRequestObject
+
+	var body CreatePersonalTokenJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreatePersonalToken(ctx, request.(CreatePersonalTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreatePersonalToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreatePersonalTokenResponseObject); ok {
+		if err := validResponse.VisitCreatePersonalTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePersonalToken operation middleware
+func (sh *strictHandler) DeletePersonalToken(w http.ResponseWriter, r *http.Request, tokenId string) {
+	var request DeletePersonalTokenRequestObject
+
+	request.TokenId = tokenId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeletePersonalToken(ctx, request.(DeletePersonalTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePersonalToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePersonalTokenResponseObject); ok {
+		if err := validResponse.VisitDeletePersonalTokenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7951,6 +24155,262 @@ func (sh *strictHandler) ListAudit(w http.ResponseWriter, r *http.Request, org O
 	}
 }
 
+// GetBilling operation middleware
+func (sh *strictHandler) GetBilling(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request GetBillingRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBilling(ctx, request.(GetBillingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBilling")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBillingResponseObject); ok {
+		if err := validResponse.VisitGetBillingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateBilling operation middleware
+func (sh *strictHandler) UpdateBilling(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request UpdateBillingRequestObject
+
+	request.Org = org
+
+	var body UpdateBillingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateBilling(ctx, request.(UpdateBillingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateBilling")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateBillingResponseObject); ok {
+		if err := validResponse.VisitUpdateBillingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelSubscription operation middleware
+func (sh *strictHandler) CancelSubscription(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request CancelSubscriptionRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelSubscription(ctx, request.(CancelSubscriptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelSubscription")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelSubscriptionResponseObject); ok {
+		if err := validResponse.VisitCancelSubscriptionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartCheckout operation middleware
+func (sh *strictHandler) StartCheckout(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request StartCheckoutRequestObject
+
+	request.Org = org
+
+	var body StartCheckoutJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartCheckout(ctx, request.(StartCheckoutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartCheckout")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartCheckoutResponseObject); ok {
+		if err := validResponse.VisitStartCheckoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OpenBillingPortal operation middleware
+func (sh *strictHandler) OpenBillingPortal(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request OpenBillingPortalRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.OpenBillingPortal(ctx, request.(OpenBillingPortalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OpenBillingPortal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OpenBillingPortalResponseObject); ok {
+		if err := validResponse.VisitOpenBillingPortalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSpend operation middleware
+func (sh *strictHandler) GetSpend(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request GetSpendRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSpend(ctx, request.(GetSpendRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSpend")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSpendResponseObject); ok {
+		if err := validResponse.VisitGetSpendResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetSpend operation middleware
+func (sh *strictHandler) SetSpend(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request SetSpendRequestObject
+
+	request.Org = org
+
+	var body SetSpendJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetSpend(ctx, request.(SetSpendRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetSpend")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetSpendResponseObject); ok {
+		if err := validResponse.VisitSetSpendResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBlobRegions operation middleware
+func (sh *strictHandler) ListBlobRegions(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ListBlobRegionsRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListBlobRegions(ctx, request.(ListBlobRegionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBlobRegions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBlobRegionsResponseObject); ok {
+		if err := validResponse.VisitListBlobRegionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBlobUsage operation middleware
+func (sh *strictHandler) GetBlobUsage(w http.ResponseWriter, r *http.Request, org OrgSlug, params GetBlobUsageParams) {
+	var request GetBlobUsageRequestObject
+
+	request.Org = org
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBlobUsage(ctx, request.(GetBlobUsageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBlobUsage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBlobUsageResponseObject); ok {
+		if err := validResponse.VisitGetBlobUsageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetBuild operation middleware
 func (sh *strictHandler) GetBuild(w http.ResponseWriter, r *http.Request, org OrgSlug, buildId BuildId) {
 	var request GetBuildRequestObject
@@ -8033,6 +24493,39 @@ func (sh *strictHandler) GetBuildLogs(w http.ResponseWriter, r *http.Request, or
 	}
 }
 
+// DeleteOrg operation middleware
+func (sh *strictHandler) DeleteOrg(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request DeleteOrgRequestObject
+
+	request.Org = org
+
+	var body DeleteOrgJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteOrg(ctx, request.(DeleteOrgRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteOrg")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteOrgResponseObject); ok {
+		if err := validResponse.VisitDeleteOrgResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDeployment operation middleware
 func (sh *strictHandler) GetDeployment(w http.ResponseWriter, r *http.Request, org OrgSlug, deploymentId DeploymentId) {
 	var request GetDeploymentRequestObject
@@ -8087,6 +24580,32 @@ func (sh *strictHandler) CancelDeployment(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ListDisks operation middleware
+func (sh *strictHandler) ListDisks(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ListDisksRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDisks(ctx, request.(ListDisksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDisks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDisksResponseObject); ok {
+		if err := validResponse.VisitListDisksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteDomain operation middleware
 func (sh *strictHandler) DeleteDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, domainId DomainId) {
 	var request DeleteDomainRequestObject
@@ -8107,6 +24626,40 @@ func (sh *strictHandler) DeleteDomain(w http.ResponseWriter, r *http.Request, or
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteDomainResponseObject); ok {
 		if err := validResponse.VisitDeleteDomainResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateDomain operation middleware
+func (sh *strictHandler) UpdateDomain(w http.ResponseWriter, r *http.Request, org OrgSlug, domainId DomainId) {
+	var request UpdateDomainRequestObject
+
+	request.Org = org
+	request.DomainId = domainId
+
+	var body UpdateDomainJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateDomain(ctx, request.(UpdateDomainRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateDomain")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateDomainResponseObject); ok {
+		if err := validResponse.VisitUpdateDomainResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8214,6 +24767,174 @@ func (sh *strictHandler) ListGitHubRepos(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListGitHubReposResponseObject); ok {
 		if err := validResponse.VisitListGitHubReposResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InspectGitHubRepo operation middleware
+func (sh *strictHandler) InspectGitHubRepo(w http.ResponseWriter, r *http.Request, org OrgSlug, installationId openapi_types.UUID, repoId int64, params InspectGitHubRepoParams) {
+	var request InspectGitHubRepoRequestObject
+
+	request.Org = org
+	request.InstallationId = installationId
+	request.RepoId = repoId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InspectGitHubRepo(ctx, request.(InspectGitHubRepoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InspectGitHubRepo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InspectGitHubRepoResponseObject); ok {
+		if err := validResponse.VisitInspectGitHubRepoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListInvoices operation middleware
+func (sh *strictHandler) ListInvoices(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ListInvoicesRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListInvoices(ctx, request.(ListInvoicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListInvoices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListInvoicesResponseObject); ok {
+		if err := validResponse.VisitListInvoicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInvoicePdf operation middleware
+func (sh *strictHandler) GetInvoicePdf(w http.ResponseWriter, r *http.Request, org OrgSlug, invoiceId string) {
+	var request GetInvoicePdfRequestObject
+
+	request.Org = org
+	request.InvoiceId = invoiceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInvoicePdf(ctx, request.(GetInvoicePdfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInvoicePdf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInvoicePdfResponseObject); ok {
+		if err := validResponse.VisitGetInvoicePdfResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLogDrains operation middleware
+func (sh *strictHandler) ListLogDrains(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ListLogDrainsRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLogDrains(ctx, request.(ListLogDrainsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLogDrains")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLogDrainsResponseObject); ok {
+		if err := validResponse.VisitListLogDrainsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateLogDrain operation middleware
+func (sh *strictHandler) CreateLogDrain(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request CreateLogDrainRequestObject
+
+	request.Org = org
+
+	var body CreateLogDrainJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateLogDrain(ctx, request.(CreateLogDrainRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateLogDrain")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateLogDrainResponseObject); ok {
+		if err := validResponse.VisitCreateLogDrainResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteLogDrain operation middleware
+func (sh *strictHandler) DeleteLogDrain(w http.ResponseWriter, r *http.Request, org OrgSlug, drainId openapi_types.UUID) {
+	var request DeleteLogDrainRequestObject
+
+	request.Org = org
+	request.DrainId = drainId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteLogDrain(ctx, request.(DeleteLogDrainRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteLogDrain")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteLogDrainResponseObject); ok {
+		if err := validResponse.VisitDeleteLogDrainResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8341,6 +25062,333 @@ func (sh *strictHandler) UpdateMember(w http.ResponseWriter, r *http.Request, or
 	}
 }
 
+// ListAlerts operation middleware
+func (sh *strictHandler) ListAlerts(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ListAlertsRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAlerts(ctx, request.(ListAlertsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAlerts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAlertsResponseObject); ok {
+		if err := validResponse.VisitListAlertsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAlert operation middleware
+func (sh *strictHandler) CreateAlert(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request CreateAlertRequestObject
+
+	request.Org = org
+
+	var body CreateAlertJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAlert(ctx, request.(CreateAlertRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAlert")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAlertResponseObject); ok {
+		if err := validResponse.VisitCreateAlertResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAlert operation middleware
+func (sh *strictHandler) DeleteAlert(w http.ResponseWriter, r *http.Request, org OrgSlug, alertId string) {
+	var request DeleteAlertRequestObject
+
+	request.Org = org
+	request.AlertId = alertId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAlert(ctx, request.(DeleteAlertRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAlert")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAlertResponseObject); ok {
+		if err := validResponse.VisitDeleteAlertResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAlert operation middleware
+func (sh *strictHandler) UpdateAlert(w http.ResponseWriter, r *http.Request, org OrgSlug, alertId string) {
+	var request UpdateAlertRequestObject
+
+	request.Org = org
+	request.AlertId = alertId
+
+	var body UpdateAlertJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAlert(ctx, request.(UpdateAlertRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAlert")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAlertResponseObject); ok {
+		if err := validResponse.VisitUpdateAlertResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNotebooks operation middleware
+func (sh *strictHandler) ListNotebooks(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ListNotebooksRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNotebooks(ctx, request.(ListNotebooksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotebooks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNotebooksResponseObject); ok {
+		if err := validResponse.VisitListNotebooksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateNotebook operation middleware
+func (sh *strictHandler) CreateNotebook(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request CreateNotebookRequestObject
+
+	request.Org = org
+
+	var body CreateNotebookJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateNotebook(ctx, request.(CreateNotebookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateNotebook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateNotebookResponseObject); ok {
+		if err := validResponse.VisitCreateNotebookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteNotebook operation middleware
+func (sh *strictHandler) DeleteNotebook(w http.ResponseWriter, r *http.Request, org OrgSlug, notebookId string) {
+	var request DeleteNotebookRequestObject
+
+	request.Org = org
+	request.NotebookId = notebookId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteNotebook(ctx, request.(DeleteNotebookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteNotebook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteNotebookResponseObject); ok {
+		if err := validResponse.VisitDeleteNotebookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNotebook operation middleware
+func (sh *strictHandler) GetNotebook(w http.ResponseWriter, r *http.Request, org OrgSlug, notebookId string) {
+	var request GetNotebookRequestObject
+
+	request.Org = org
+	request.NotebookId = notebookId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNotebook(ctx, request.(GetNotebookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNotebook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNotebookResponseObject); ok {
+		if err := validResponse.VisitGetNotebookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateNotebook operation middleware
+func (sh *strictHandler) UpdateNotebook(w http.ResponseWriter, r *http.Request, org OrgSlug, notebookId string) {
+	var request UpdateNotebookRequestObject
+
+	request.Org = org
+	request.NotebookId = notebookId
+
+	var body UpdateNotebookJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateNotebook(ctx, request.(UpdateNotebookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateNotebook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateNotebookResponseObject); ok {
+		if err := validResponse.VisitUpdateNotebookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RunObservabilityQuery operation middleware
+func (sh *strictHandler) RunObservabilityQuery(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request RunObservabilityQueryRequestObject
+
+	request.Org = org
+
+	var body RunObservabilityQueryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RunObservabilityQuery(ctx, request.(RunObservabilityQueryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunObservabilityQuery")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RunObservabilityQueryResponseObject); ok {
+		if err := validResponse.VisitRunObservabilityQueryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetObservabilitySummary operation middleware
+func (sh *strictHandler) GetObservabilitySummary(w http.ResponseWriter, r *http.Request, org OrgSlug, params GetObservabilitySummaryParams) {
+	var request GetObservabilitySummaryRequestObject
+
+	request.Org = org
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetObservabilitySummary(ctx, request.(GetObservabilitySummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetObservabilitySummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetObservabilitySummaryResponseObject); ok {
+		if err := validResponse.VisitGetObservabilitySummaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetOrgPlan operation middleware
 func (sh *strictHandler) GetOrgPlan(w http.ResponseWriter, r *http.Request, org OrgSlug) {
 	var request GetOrgPlanRequestObject
@@ -8393,6 +25441,32 @@ func (sh *strictHandler) SetOrgPlan(w http.ResponseWriter, r *http.Request, org 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetOrgPlanResponseObject); ok {
 		if err := validResponse.VisitSetOrgPlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPlatformLimits operation middleware
+func (sh *strictHandler) GetPlatformLimits(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request GetPlatformLimitsRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPlatformLimits(ctx, request.(GetPlatformLimitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPlatformLimits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPlatformLimitsResponseObject); ok {
+		if err := validResponse.VisitGetPlatformLimitsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8507,6 +25581,102 @@ func (sh *strictHandler) GetProject(w http.ResponseWriter, r *http.Request, org 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProjectResponseObject); ok {
 		if err := validResponse.VisitGetProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateProject operation middleware
+func (sh *strictHandler) UpdateProject(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID) {
+	var request UpdateProjectRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+
+	var body UpdateProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateProject(ctx, request.(UpdateProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateProjectResponseObject); ok {
+		if err := validResponse.VisitUpdateProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDaemons operation middleware
+func (sh *strictHandler) ListDaemons(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string, params ListDaemonsParams) {
+	var request ListDaemonsRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDaemons(ctx, request.(ListDaemonsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDaemons")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDaemonsResponseObject); ok {
+		if err := validResponse.VisitListDaemonsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteProject operation middleware
+func (sh *strictHandler) DeleteProject(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string) {
+	var request DeleteProjectRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+
+	var body DeleteProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteProject(ctx, request.(DeleteProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteProjectResponseObject); ok {
+		if err := validResponse.VisitDeleteProjectResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8637,6 +25807,33 @@ func (sh *strictHandler) RevokeDeployHook(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ListEnvWarnings operation middleware
+func (sh *strictHandler) ListEnvWarnings(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID) {
+	var request ListEnvWarningsRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListEnvWarnings(ctx, request.(ListEnvWarningsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListEnvWarnings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListEnvWarningsResponseObject); ok {
+		if err := validResponse.VisitListEnvWarningsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateEnvironment operation middleware
 func (sh *strictHandler) CreateEnvironment(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID) {
 	var request CreateEnvironmentRequestObject
@@ -8734,6 +25931,155 @@ func (sh *strictHandler) UpdateEnvironment(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// GetProjectProtection operation middleware
+func (sh *strictHandler) GetProjectProtection(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string) {
+	var request GetProjectProtectionRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProjectProtection(ctx, request.(GetProjectProtectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProjectProtection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProjectProtectionResponseObject); ok {
+		if err := validResponse.VisitGetProjectProtectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetProjectProtection operation middleware
+func (sh *strictHandler) SetProjectProtection(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string) {
+	var request SetProjectProtectionRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+
+	var body SetProjectProtectionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetProjectProtection(ctx, request.(SetProjectProtectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetProjectProtection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetProjectProtectionResponseObject); ok {
+		if err := validResponse.VisitSetProjectProtectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteProtectionBypass operation middleware
+func (sh *strictHandler) DeleteProtectionBypass(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string) {
+	var request DeleteProtectionBypassRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteProtectionBypass(ctx, request.(DeleteProtectionBypassRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteProtectionBypass")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteProtectionBypassResponseObject); ok {
+		if err := validResponse.VisitDeleteProtectionBypassResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateProtectionBypass operation middleware
+func (sh *strictHandler) CreateProtectionBypass(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string) {
+	var request CreateProtectionBypassRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateProtectionBypass(ctx, request.(CreateProtectionBypassRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateProtectionBypass")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateProtectionBypassResponseObject); ok {
+		if err := validResponse.VisitCreateProtectionBypassResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateProtectionLink operation middleware
+func (sh *strictHandler) CreateProtectionLink(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId string) {
+	var request CreateProtectionLinkRequestObject
+
+	request.Org = org
+	request.ProjectId = projectId
+
+	var body CreateProtectionLinkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateProtectionLink(ctx, request.(CreateProtectionLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateProtectionLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateProtectionLinkResponseObject); ok {
+		if err := validResponse.VisitCreateProtectionLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListPushes operation middleware
 func (sh *strictHandler) ListPushes(w http.ResponseWriter, r *http.Request, org OrgSlug, projectId openapi_types.UUID, params ListPushesParams) {
 	var request ListPushesRequestObject
@@ -8790,6 +26136,65 @@ func (sh *strictHandler) ListServiceEnvs(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// GetProtection operation middleware
+func (sh *strictHandler) GetProtection(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request GetProtectionRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProtection(ctx, request.(GetProtectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProtection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProtectionResponseObject); ok {
+		if err := validResponse.VisitGetProtectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetProtection operation middleware
+func (sh *strictHandler) SetProtection(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request SetProtectionRequestObject
+
+	request.Org = org
+
+	var body SetProtectionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetProtection(ctx, request.(SetProtectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetProtection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetProtectionResponseObject); ok {
+		if err := validResponse.VisitSetProtectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ResumeOrg operation middleware
 func (sh *strictHandler) ResumeOrg(w http.ResponseWriter, r *http.Request, org OrgSlug) {
 	var request ResumeOrgRequestObject
@@ -8809,6 +26214,441 @@ func (sh *strictHandler) ResumeOrg(w http.ResponseWriter, r *http.Request, org O
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResumeOrgResponseObject); ok {
 		if err := validResponse.VisitResumeOrgResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSandboxUsage operation middleware
+func (sh *strictHandler) GetSandboxUsage(w http.ResponseWriter, r *http.Request, org OrgSlug, params GetSandboxUsageParams) {
+	var request GetSandboxUsageRequestObject
+
+	request.Org = org
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSandboxUsage(ctx, request.(GetSandboxUsageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSandboxUsage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSandboxUsageResponseObject); ok {
+		if err := validResponse.VisitGetSandboxUsageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSandboxes operation middleware
+func (sh *strictHandler) ListSandboxes(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ListSandboxesRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSandboxes(ctx, request.(ListSandboxesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSandboxes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSandboxesResponseObject); ok {
+		if err := validResponse.VisitListSandboxesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSandbox operation middleware
+func (sh *strictHandler) CreateSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request CreateSandboxRequestObject
+
+	request.Org = org
+
+	var body CreateSandboxJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSandbox(ctx, request.(CreateSandboxRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSandbox")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSandboxResponseObject); ok {
+		if err := validResponse.VisitCreateSandboxResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteSandbox operation middleware
+func (sh *strictHandler) DeleteSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string) {
+	var request DeleteSandboxRequestObject
+
+	request.Org = org
+	request.SandboxId = sandboxId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteSandbox(ctx, request.(DeleteSandboxRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSandbox")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteSandboxResponseObject); ok {
+		if err := validResponse.VisitDeleteSandboxResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSandbox operation middleware
+func (sh *strictHandler) GetSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string) {
+	var request GetSandboxRequestObject
+
+	request.Org = org
+	request.SandboxId = sandboxId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSandbox(ctx, request.(GetSandboxRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSandbox")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSandboxResponseObject); ok {
+		if err := validResponse.VisitGetSandboxResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetSandboxEnv operation middleware
+func (sh *strictHandler) SetSandboxEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string) {
+	var request SetSandboxEnvRequestObject
+
+	request.Org = org
+	request.SandboxId = sandboxId
+
+	var body SetSandboxEnvJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetSandboxEnv(ctx, request.(SetSandboxEnvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetSandboxEnv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetSandboxEnvResponseObject); ok {
+		if err := validResponse.VisitSetSandboxEnvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExtendSandbox operation middleware
+func (sh *strictHandler) ExtendSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string) {
+	var request ExtendSandboxRequestObject
+
+	request.Org = org
+	request.SandboxId = sandboxId
+
+	var body ExtendSandboxJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExtendSandbox(ctx, request.(ExtendSandboxRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExtendSandbox")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExtendSandboxResponseObject); ok {
+		if err := validResponse.VisitExtendSandboxResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSandboxLogs operation middleware
+func (sh *strictHandler) GetSandboxLogs(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string) {
+	var request GetSandboxLogsRequestObject
+
+	request.Org = org
+	request.SandboxId = sandboxId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSandboxLogs(ctx, request.(GetSandboxLogsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSandboxLogs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSandboxLogsResponseObject); ok {
+		if err := validResponse.VisitGetSandboxLogsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSandboxShellTicket operation middleware
+func (sh *strictHandler) CreateSandboxShellTicket(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string) {
+	var request CreateSandboxShellTicketRequestObject
+
+	request.Org = org
+	request.SandboxId = sandboxId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSandboxShellTicket(ctx, request.(CreateSandboxShellTicketRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSandboxShellTicket")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSandboxShellTicketResponseObject); ok {
+		if err := validResponse.VisitCreateSandboxShellTicketResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SnapshotSandbox operation middleware
+func (sh *strictHandler) SnapshotSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string) {
+	var request SnapshotSandboxRequestObject
+
+	request.Org = org
+	request.SandboxId = sandboxId
+
+	var body SnapshotSandboxJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SnapshotSandbox(ctx, request.(SnapshotSandboxRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SnapshotSandbox")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SnapshotSandboxResponseObject); ok {
+		if err := validResponse.VisitSnapshotSandboxResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopSandbox operation middleware
+func (sh *strictHandler) StopSandbox(w http.ResponseWriter, r *http.Request, org OrgSlug, sandboxId string) {
+	var request StopSandboxRequestObject
+
+	request.Org = org
+	request.SandboxId = sandboxId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopSandbox(ctx, request.(StopSandboxRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopSandbox")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopSandboxResponseObject); ok {
+		if err := validResponse.VisitStopSandboxResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSecurity operation middleware
+func (sh *strictHandler) GetSecurity(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request GetSecurityRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSecurity(ctx, request.(GetSecurityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSecurity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSecurityResponseObject); ok {
+		if err := validResponse.VisitGetSecurityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateSecurity operation middleware
+func (sh *strictHandler) UpdateSecurity(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request UpdateSecurityRequestObject
+
+	request.Org = org
+
+	var body UpdateSecurityJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateSecurity(ctx, request.(UpdateSecurityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateSecurity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateSecurityResponseObject); ok {
+		if err := validResponse.VisitUpdateSecurityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeTeamTokens operation middleware
+func (sh *strictHandler) RevokeTeamTokens(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request RevokeTeamTokensRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeTeamTokens(ctx, request.(RevokeTeamTokensRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeTeamTokens")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeTeamTokensResponseObject); ok {
+		if err := validResponse.VisitRevokeTeamTokensResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteTeamToken operation middleware
+func (sh *strictHandler) DeleteTeamToken(w http.ResponseWriter, r *http.Request, org OrgSlug, tokenId openapi_types.UUID) {
+	var request DeleteTeamTokenRequestObject
+
+	request.Org = org
+	request.TokenId = tokenId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteTeamToken(ctx, request.(DeleteTeamTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteTeamToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteTeamTokenResponseObject); ok {
+		if err := validResponse.VisitDeleteTeamTokenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8863,6 +26703,527 @@ func (sh *strictHandler) GetServiceEnv(w http.ResponseWriter, r *http.Request, o
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetServiceEnvResponseObject); ok {
 		if err := validResponse.VisitGetServiceEnvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAnalytics operation middleware
+func (sh *strictHandler) GetAnalytics(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetAnalyticsParams) {
+	var request GetAnalyticsRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAnalytics(ctx, request.(GetAnalyticsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAnalytics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAnalyticsResponseObject); ok {
+		if err := validResponse.VisitGetAnalyticsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAnalyticsConfig operation middleware
+func (sh *strictHandler) GetAnalyticsConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request GetAnalyticsConfigRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAnalyticsConfig(ctx, request.(GetAnalyticsConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAnalyticsConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAnalyticsConfigResponseObject); ok {
+		if err := validResponse.VisitGetAnalyticsConfigResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAnalyticsConfig operation middleware
+func (sh *strictHandler) PutAnalyticsConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request PutAnalyticsConfigRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	var body PutAnalyticsConfigJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutAnalyticsConfig(ctx, request.(PutAnalyticsConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAnalyticsConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAnalyticsConfigResponseObject); ok {
+		if err := validResponse.VisitPutAnalyticsConfigResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PurgeCache operation middleware
+func (sh *strictHandler) PurgeCache(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request PurgeCacheRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	var body PurgeCacheJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PurgeCache(ctx, request.(PurgeCacheRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PurgeCache")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PurgeCacheResponseObject); ok {
+		if err := validResponse.VisitPurgeCacheResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPurges operation middleware
+func (sh *strictHandler) ListPurges(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request ListPurgesRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPurges(ctx, request.(ListPurgesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPurges")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPurgesResponseObject); ok {
+		if err := validResponse.VisitListPurgesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRedirects operation middleware
+func (sh *strictHandler) ListRedirects(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request ListRedirectsRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRedirects(ctx, request.(ListRedirectsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRedirects")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRedirectsResponseObject); ok {
+		if err := validResponse.VisitListRedirectsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRedirect operation middleware
+func (sh *strictHandler) CreateRedirect(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request CreateRedirectRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	var body CreateRedirectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRedirect(ctx, request.(CreateRedirectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRedirect")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRedirectResponseObject); ok {
+		if err := validResponse.VisitCreateRedirectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportRedirects operation middleware
+func (sh *strictHandler) ImportRedirects(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request ImportRedirectsRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	var body ImportRedirectsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportRedirects(ctx, request.(ImportRedirectsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportRedirects")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportRedirectsResponseObject); ok {
+		if err := validResponse.VisitImportRedirectsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRedirect operation middleware
+func (sh *strictHandler) DeleteRedirect(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, redirectId string) {
+	var request DeleteRedirectRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.RedirectId = redirectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteRedirect(ctx, request.(DeleteRedirectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRedirect")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteRedirectResponseObject); ok {
+		if err := validResponse.VisitDeleteRedirectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateRedirect operation middleware
+func (sh *strictHandler) UpdateRedirect(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, redirectId string) {
+	var request UpdateRedirectRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.RedirectId = redirectId
+
+	var body UpdateRedirectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateRedirect(ctx, request.(UpdateRedirectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateRedirect")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateRedirectResponseObject); ok {
+		if err := validResponse.VisitUpdateRedirectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRoutingRules operation middleware
+func (sh *strictHandler) ListRoutingRules(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request ListRoutingRulesRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRoutingRules(ctx, request.(ListRoutingRulesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRoutingRules")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRoutingRulesResponseObject); ok {
+		if err := validResponse.VisitListRoutingRulesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRoutingRule operation middleware
+func (sh *strictHandler) CreateRoutingRule(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request CreateRoutingRuleRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	var body CreateRoutingRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRoutingRule(ctx, request.(CreateRoutingRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRoutingRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRoutingRuleResponseObject); ok {
+		if err := validResponse.VisitCreateRoutingRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRoutingHistory operation middleware
+func (sh *strictHandler) ListRoutingHistory(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request ListRoutingHistoryRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRoutingHistory(ctx, request.(ListRoutingHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRoutingHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRoutingHistoryResponseObject); ok {
+		if err := validResponse.VisitListRoutingHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReorderRoutingRules operation middleware
+func (sh *strictHandler) ReorderRoutingRules(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request ReorderRoutingRulesRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	var body ReorderRoutingRulesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReorderRoutingRules(ctx, request.(ReorderRoutingRulesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReorderRoutingRules")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReorderRoutingRulesResponseObject); ok {
+		if err := validResponse.VisitReorderRoutingRulesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteRoutingRule operation middleware
+func (sh *strictHandler) DeleteRoutingRule(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, routeId string) {
+	var request DeleteRoutingRuleRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.RouteId = routeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteRoutingRule(ctx, request.(DeleteRoutingRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteRoutingRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteRoutingRuleResponseObject); ok {
+		if err := validResponse.VisitDeleteRoutingRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateRoutingRule operation middleware
+func (sh *strictHandler) UpdateRoutingRule(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, routeId string) {
+	var request UpdateRoutingRuleRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.RouteId = routeId
+
+	var body UpdateRoutingRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateRoutingRule(ctx, request.(UpdateRoutingRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateRoutingRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateRoutingRuleResponseObject); ok {
+		if err := validResponse.VisitUpdateRoutingRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCdnSummary operation middleware
+func (sh *strictHandler) GetCdnSummary(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetCdnSummaryParams) {
+	var request GetCdnSummaryRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCdnSummary(ctx, request.(GetCdnSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCdnSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCdnSummaryResponseObject); ok {
+		if err := validResponse.VisitGetCdnSummaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -9074,6 +27435,34 @@ func (sh *strictHandler) CreateDomain(w http.ResponseWriter, r *http.Request, or
 	}
 }
 
+// GetEdgeSummary operation middleware
+func (sh *strictHandler) GetEdgeSummary(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetEdgeSummaryParams) {
+	var request GetEdgeSummaryRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEdgeSummary(ctx, request.(GetEdgeSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEdgeSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEdgeSummaryResponseObject); ok {
+		if err := validResponse.VisitGetEdgeSummaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetEnv operation middleware
 func (sh *strictHandler) GetEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
 	var request GetEnvRequestObject
@@ -9128,6 +27517,384 @@ func (sh *strictHandler) UpdateEnv(w http.ResponseWriter, r *http.Request, org O
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateEnvResponseObject); ok {
 		if err := validResponse.VisitUpdateEnvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAttackMode operation middleware
+func (sh *strictHandler) SetAttackMode(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request SetAttackModeRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	var body SetAttackModeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetAttackMode(ctx, request.(SetAttackModeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAttackMode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAttackModeResponseObject); ok {
+		if err := validResponse.VisitSetAttackModeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListFirewallAudit operation middleware
+func (sh *strictHandler) ListFirewallAudit(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params ListFirewallAuditParams) {
+	var request ListFirewallAuditRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListFirewallAudit(ctx, request.(ListFirewallAuditRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFirewallAudit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFirewallAuditResponseObject); ok {
+		if err := validResponse.VisitListFirewallAuditResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFirewallBots operation middleware
+func (sh *strictHandler) GetFirewallBots(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetFirewallBotsParams) {
+	var request GetFirewallBotsRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFirewallBots(ctx, request.(GetFirewallBotsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFirewallBots")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFirewallBotsResponseObject); ok {
+		if err := validResponse.VisitGetFirewallBotsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFirewallConfig operation middleware
+func (sh *strictHandler) GetFirewallConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request GetFirewallConfigRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFirewallConfig(ctx, request.(GetFirewallConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFirewallConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFirewallConfigResponseObject); ok {
+		if err := validResponse.VisitGetFirewallConfigResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutFirewallDraft operation middleware
+func (sh *strictHandler) PutFirewallDraft(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request PutFirewallDraftRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	var body PutFirewallDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutFirewallDraft(ctx, request.(PutFirewallDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutFirewallDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutFirewallDraftResponseObject); ok {
+		if err := validResponse.VisitPutFirewallDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DiscardFirewallDraft operation middleware
+func (sh *strictHandler) DiscardFirewallDraft(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request DiscardFirewallDraftRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DiscardFirewallDraft(ctx, request.(DiscardFirewallDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DiscardFirewallDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DiscardFirewallDraftResponseObject); ok {
+		if err := validResponse.VisitDiscardFirewallDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPersistentActions operation middleware
+func (sh *strictHandler) ListPersistentActions(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params ListPersistentActionsParams) {
+	var request ListPersistentActionsRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPersistentActions(ctx, request.(ListPersistentActionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPersistentActions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPersistentActionsResponseObject); ok {
+		if err := validResponse.VisitListPersistentActionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemovePersistentAction operation middleware
+func (sh *strictHandler) RemovePersistentAction(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, actionId string) {
+	var request RemovePersistentActionRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.ActionId = actionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemovePersistentAction(ctx, request.(RemovePersistentActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemovePersistentAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemovePersistentActionResponseObject); ok {
+		if err := validResponse.VisitRemovePersistentActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PublishFirewall operation middleware
+func (sh *strictHandler) PublishFirewall(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request PublishFirewallRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PublishFirewall(ctx, request.(PublishFirewallRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PublishFirewall")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PublishFirewallResponseObject); ok {
+		if err := validResponse.VisitPublishFirewallResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFirewallTraffic operation middleware
+func (sh *strictHandler) GetFirewallTraffic(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetFirewallTrafficParams) {
+	var request GetFirewallTrafficRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFirewallTraffic(ctx, request.(GetFirewallTrafficRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFirewallTraffic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFirewallTrafficResponseObject); ok {
+		if err := validResponse.VisitGetFirewallTrafficResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInsights operation middleware
+func (sh *strictHandler) GetInsights(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params GetInsightsParams) {
+	var request GetInsightsRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInsights(ctx, request.(GetInsightsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInsights")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInsightsResponseObject); ok {
+		if err := validResponse.VisitGetInsightsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInsightsConfig operation middleware
+func (sh *strictHandler) GetInsightsConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request GetInsightsConfigRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInsightsConfig(ctx, request.(GetInsightsConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInsightsConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInsightsConfigResponseObject); ok {
+		if err := validResponse.VisitGetInsightsConfigResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutInsightsConfig operation middleware
+func (sh *strictHandler) PutInsightsConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request PutInsightsConfigRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	var body PutInsightsConfigJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutInsightsConfig(ctx, request.(PutInsightsConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutInsightsConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutInsightsConfigResponseObject); ok {
+		if err := validResponse.VisitPutInsightsConfigResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -9397,6 +28164,116 @@ func (sh *strictHandler) SuspendServiceEnv(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// ListTraces operation middleware
+func (sh *strictHandler) ListTraces(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, params ListTracesParams) {
+	var request ListTracesRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTraces(ctx, request.(ListTracesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTraces")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTracesResponseObject); ok {
+		if err := validResponse.VisitListTracesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTrace operation middleware
+func (sh *strictHandler) GetTrace(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId, traceId string) {
+	var request GetTraceRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+	request.TraceId = traceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTrace(ctx, request.(GetTraceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTrace")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTraceResponseObject); ok {
+		if err := validResponse.VisitGetTraceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTracingConfig operation middleware
+func (sh *strictHandler) GetTracingConfig(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request GetTracingConfigRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTracingConfig(ctx, request.(GetTracingConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTracingConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTracingConfigResponseObject); ok {
+		if err := validResponse.VisitGetTracingConfigResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WakeServiceEnv operation middleware
+func (sh *strictHandler) WakeServiceEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceEnvId ServiceEnvId) {
+	var request WakeServiceEnvRequestObject
+
+	request.Org = org
+	request.ServiceEnvId = serviceEnvId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WakeServiceEnv(ctx, request.(WakeServiceEnvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WakeServiceEnv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WakeServiceEnvResponseObject); ok {
+		if err := validResponse.VisitWakeServiceEnvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListServiceBuilds operation middleware
 func (sh *strictHandler) ListServiceBuilds(w http.ResponseWriter, r *http.Request, org OrgSlug, serviceId openapi_types.UUID, params ListServiceBuildsParams) {
 	var request ListServiceBuildsRequestObject
@@ -9418,6 +28295,748 @@ func (sh *strictHandler) ListServiceBuilds(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListServiceBuildsResponseObject); ok {
 		if err := validResponse.VisitListServiceBuildsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSharedEnv operation middleware
+func (sh *strictHandler) ListSharedEnv(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ListSharedEnvRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSharedEnv(ctx, request.(ListSharedEnvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSharedEnv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSharedEnvResponseObject); ok {
+		if err := validResponse.VisitListSharedEnvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteSharedEnv operation middleware
+func (sh *strictHandler) DeleteSharedEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, key string) {
+	var request DeleteSharedEnvRequestObject
+
+	request.Org = org
+	request.Key = key
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteSharedEnv(ctx, request.(DeleteSharedEnvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSharedEnv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteSharedEnvResponseObject); ok {
+		if err := validResponse.VisitDeleteSharedEnvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetSharedEnv operation middleware
+func (sh *strictHandler) SetSharedEnv(w http.ResponseWriter, r *http.Request, org OrgSlug, key string) {
+	var request SetSharedEnvRequestObject
+
+	request.Org = org
+	request.Key = key
+
+	var body SetSharedEnvJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetSharedEnv(ctx, request.(SetSharedEnvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetSharedEnv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetSharedEnvResponseObject); ok {
+		if err := validResponse.VisitSetSharedEnvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSnapshots operation middleware
+func (sh *strictHandler) ListSnapshots(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ListSnapshotsRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSnapshots(ctx, request.(ListSnapshotsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSnapshots")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSnapshotsResponseObject); ok {
+		if err := validResponse.VisitListSnapshotsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteSnapshot operation middleware
+func (sh *strictHandler) DeleteSnapshot(w http.ResponseWriter, r *http.Request, org OrgSlug, snapshotId string) {
+	var request DeleteSnapshotRequestObject
+
+	request.Org = org
+	request.SnapshotId = snapshotId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteSnapshot(ctx, request.(DeleteSnapshotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSnapshot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteSnapshotResponseObject); ok {
+		if err := validResponse.VisitDeleteSnapshotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBlobStores operation middleware
+func (sh *strictHandler) ListBlobStores(w http.ResponseWriter, r *http.Request, org OrgSlug, params ListBlobStoresParams) {
+	var request ListBlobStoresRequestObject
+
+	request.Org = org
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListBlobStores(ctx, request.(ListBlobStoresRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBlobStores")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBlobStoresResponseObject); ok {
+		if err := validResponse.VisitListBlobStoresResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateBlobStore operation middleware
+func (sh *strictHandler) CreateBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request CreateBlobStoreRequestObject
+
+	request.Org = org
+
+	var body CreateBlobStoreJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateBlobStore(ctx, request.(CreateBlobStoreRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateBlobStore")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateBlobStoreResponseObject); ok {
+		if err := validResponse.VisitCreateBlobStoreResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteBlobStore operation middleware
+func (sh *strictHandler) DeleteBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string) {
+	var request DeleteBlobStoreRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+
+	var body DeleteBlobStoreJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteBlobStore(ctx, request.(DeleteBlobStoreRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteBlobStore")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteBlobStoreResponseObject); ok {
+		if err := validResponse.VisitDeleteBlobStoreResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBlobStore operation middleware
+func (sh *strictHandler) GetBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string) {
+	var request GetBlobStoreRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBlobStore(ctx, request.(GetBlobStoreRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBlobStore")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBlobStoreResponseObject); ok {
+		if err := validResponse.VisitGetBlobStoreResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateBlobStore operation middleware
+func (sh *strictHandler) UpdateBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string) {
+	var request UpdateBlobStoreRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+
+	var body UpdateBlobStoreJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateBlobStore(ctx, request.(UpdateBlobStoreRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateBlobStore")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateBlobStoreResponseObject); ok {
+		if err := validResponse.VisitUpdateBlobStoreResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateBlobAccessKey operation middleware
+func (sh *strictHandler) CreateBlobAccessKey(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string) {
+	var request CreateBlobAccessKeyRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+
+	var body CreateBlobAccessKeyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateBlobAccessKey(ctx, request.(CreateBlobAccessKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateBlobAccessKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateBlobAccessKeyResponseObject); ok {
+		if err := validResponse.VisitCreateBlobAccessKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeBlobAccessKey operation middleware
+func (sh *strictHandler) RevokeBlobAccessKey(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, keyId string) {
+	var request RevokeBlobAccessKeyRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+	request.KeyId = keyId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeBlobAccessKey(ctx, request.(RevokeBlobAccessKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeBlobAccessKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeBlobAccessKeyResponseObject); ok {
+		if err := validResponse.VisitRevokeBlobAccessKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteBlob operation middleware
+func (sh *strictHandler) DeleteBlob(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, params DeleteBlobParams) {
+	var request DeleteBlobRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteBlob(ctx, request.(DeleteBlobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteBlob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteBlobResponseObject); ok {
+		if err := validResponse.VisitDeleteBlobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBlobs operation middleware
+func (sh *strictHandler) ListBlobs(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, params ListBlobsParams) {
+	var request ListBlobsRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListBlobs(ctx, request.(ListBlobsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBlobs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBlobsResponseObject); ok {
+		if err := validResponse.VisitListBlobsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutBlob operation middleware
+func (sh *strictHandler) PutBlob(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, params PutBlobParams) {
+	var request PutBlobRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+	request.Params = params
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+
+		var body PutBlobJSONRequestBody
+		if err := runtime.BindJSONBody(r, &body); err != nil {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+		request.JSONBody = &body
+
+	}
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "application/octet-stream") {
+		request.Body = r.Body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutBlob(ctx, request.(PutBlobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutBlob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutBlobResponseObject); ok {
+		if err := validResponse.VisitPutBlobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConnectBlobStore operation middleware
+func (sh *strictHandler) ConnectBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string) {
+	var request ConnectBlobStoreRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+
+	var body ConnectBlobStoreJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConnectBlobStore(ctx, request.(ConnectBlobStoreRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConnectBlobStore")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConnectBlobStoreResponseObject); ok {
+		if err := validResponse.VisitConnectBlobStoreResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisconnectBlobStore operation middleware
+func (sh *strictHandler) DisconnectBlobStore(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, connectionId string) {
+	var request DisconnectBlobStoreRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+	request.ConnectionId = connectionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DisconnectBlobStore(ctx, request.(DisconnectBlobStoreRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisconnectBlobStore")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisconnectBlobStoreResponseObject); ok {
+		if err := validResponse.VisitDisconnectBlobStoreResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RenameBlobConnection operation middleware
+func (sh *strictHandler) RenameBlobConnection(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, connectionId string) {
+	var request RenameBlobConnectionRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+	request.ConnectionId = connectionId
+
+	var body RenameBlobConnectionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RenameBlobConnection(ctx, request.(RenameBlobConnectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RenameBlobConnection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RenameBlobConnectionResponseObject); ok {
+		if err := validResponse.VisitRenameBlobConnectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBlobCredentials operation middleware
+func (sh *strictHandler) ListBlobCredentials(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string) {
+	var request ListBlobCredentialsRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListBlobCredentials(ctx, request.(ListBlobCredentialsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBlobCredentials")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBlobCredentialsResponseObject); ok {
+		if err := validResponse.VisitListBlobCredentialsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IssueBlobEnvLocal operation middleware
+func (sh *strictHandler) IssueBlobEnvLocal(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string) {
+	var request IssueBlobEnvLocalRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+
+	var body IssueBlobEnvLocalJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.IssueBlobEnvLocal(ctx, request.(IssueBlobEnvLocalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IssueBlobEnvLocal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IssueBlobEnvLocalResponseObject); ok {
+		if err := validResponse.VisitIssueBlobEnvLocalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateBlobFolder operation middleware
+func (sh *strictHandler) CreateBlobFolder(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string) {
+	var request CreateBlobFolderRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+
+	var body CreateBlobFolderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateBlobFolder(ctx, request.(CreateBlobFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateBlobFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateBlobFolderResponseObject); ok {
+		if err := validResponse.VisitCreateBlobFolderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RotateBlobCredentials operation middleware
+func (sh *strictHandler) RotateBlobCredentials(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string) {
+	var request RotateBlobCredentialsRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+
+	var body RotateBlobCredentialsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RotateBlobCredentials(ctx, request.(RotateBlobCredentialsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RotateBlobCredentials")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RotateBlobCredentialsResponseObject); ok {
+		if err := validResponse.VisitRotateBlobCredentialsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateBlobToken operation middleware
+func (sh *strictHandler) CreateBlobToken(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string) {
+	var request CreateBlobTokenRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+
+	var body CreateBlobTokenJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateBlobToken(ctx, request.(CreateBlobTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateBlobToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateBlobTokenResponseObject); ok {
+		if err := validResponse.VisitCreateBlobTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeBlobToken operation middleware
+func (sh *strictHandler) RevokeBlobToken(w http.ResponseWriter, r *http.Request, org OrgSlug, storeId string, tokenId string) {
+	var request RevokeBlobTokenRequestObject
+
+	request.Org = org
+	request.StoreId = storeId
+	request.TokenId = tokenId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeBlobToken(ctx, request.(RevokeBlobTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeBlobToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeBlobTokenResponseObject); ok {
+		if err := validResponse.VisitRevokeBlobTokenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -9451,6 +29070,233 @@ func (sh *strictHandler) SuspendOrg(w http.ResponseWriter, r *http.Request, org 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SuspendOrgResponseObject); ok {
 		if err := validResponse.VisitSuspendOrgResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOrgUsage operation middleware
+func (sh *strictHandler) GetOrgUsage(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request GetOrgUsageRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOrgUsage(ctx, request.(GetOrgUsageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOrgUsage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOrgUsageResponseObject); ok {
+		if err := validResponse.VisitGetOrgUsageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUsageHistory operation middleware
+func (sh *strictHandler) GetUsageHistory(w http.ResponseWriter, r *http.Request, org OrgSlug, params GetUsageHistoryParams) {
+	var request GetUsageHistoryRequestObject
+
+	request.Org = org
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUsageHistory(ctx, request.(GetUsageHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUsageHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUsageHistoryResponseObject); ok {
+		if err := validResponse.VisitGetUsageHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWebhooks operation middleware
+func (sh *strictHandler) ListWebhooks(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request ListWebhooksRequestObject
+
+	request.Org = org
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWebhooks(ctx, request.(ListWebhooksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWebhooks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWebhooksResponseObject); ok {
+		if err := validResponse.VisitListWebhooksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateWebhook operation middleware
+func (sh *strictHandler) CreateWebhook(w http.ResponseWriter, r *http.Request, org OrgSlug) {
+	var request CreateWebhookRequestObject
+
+	request.Org = org
+
+	var body CreateWebhookJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateWebhook(ctx, request.(CreateWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateWebhookResponseObject); ok {
+		if err := validResponse.VisitCreateWebhookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteWebhook operation middleware
+func (sh *strictHandler) DeleteWebhook(w http.ResponseWriter, r *http.Request, org OrgSlug, webhookId string) {
+	var request DeleteWebhookRequestObject
+
+	request.Org = org
+	request.WebhookId = webhookId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteWebhook(ctx, request.(DeleteWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteWebhookResponseObject); ok {
+		if err := validResponse.VisitDeleteWebhookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateWebhook operation middleware
+func (sh *strictHandler) UpdateWebhook(w http.ResponseWriter, r *http.Request, org OrgSlug, webhookId string) {
+	var request UpdateWebhookRequestObject
+
+	request.Org = org
+	request.WebhookId = webhookId
+
+	var body UpdateWebhookJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateWebhook(ctx, request.(UpdateWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateWebhookResponseObject); ok {
+		if err := validResponse.VisitUpdateWebhookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWebhookDeliveries operation middleware
+func (sh *strictHandler) ListWebhookDeliveries(w http.ResponseWriter, r *http.Request, org OrgSlug, webhookId string) {
+	var request ListWebhookDeliveriesRequestObject
+
+	request.Org = org
+	request.WebhookId = webhookId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWebhookDeliveries(ctx, request.(ListWebhookDeliveriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWebhookDeliveries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWebhookDeliveriesResponseObject); ok {
+		if err := validResponse.VisitListWebhookDeliveriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestWebhook operation middleware
+func (sh *strictHandler) TestWebhook(w http.ResponseWriter, r *http.Request, org OrgSlug, webhookId string) {
+	var request TestWebhookRequestObject
+
+	request.Org = org
+	request.WebhookId = webhookId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestWebhook(ctx, request.(TestWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestWebhookResponseObject); ok {
+		if err := validResponse.VisitTestWebhookResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -9511,229 +29357,574 @@ func (sh *strictHandler) DeleteSession(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"v1rb8Gk7dx/u/t8A",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -1,0 +1,145 @@
+/*
+ * Home page effects. Loaded with the home route only. Every loop is gated twice: by prefers-reduced-motion here, and by
+ * a data-phase / data-run attribute that the scripts only advance while the element is on screen. The resting state of
+ * every visual is its finished state (awake, built, revealed), which is what reduced motion and jsdom see.
+ */
+@property --mk-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+
+:root, .dark {
+  --mk-bloom: radial-gradient(circle closest-side at 50% 50%, rgb(255 255 255 / 0.9) 0%, rgb(255 255 255 / 0.75) 34%, color-mix(in oklab, var(--ds-teal-700) 75%, transparent) 46%, color-mix(in oklab, var(--ds-teal-700) 25%, transparent) 66%, color-mix(in oklab, var(--ds-blue-700) 10%, transparent) 82%, transparent 100%);
+  --mk-core-bg: linear-gradient(180deg, hsl(0 0% 9%), hsl(0 0% 3%));
+  --mk-core-ring: 0 0 0 1px rgb(255 255 255 / 0.14), 0 30px 80px -20px rgb(0 0 0 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --mk-panel-glow: radial-gradient(60% 70% at 50% 40%, rgb(255 255 255 / 0.07), transparent 70%);
+  --mk-comet: #fff;
+}
+.light {
+  --mk-bloom: radial-gradient(circle closest-side at 50% 50%, color-mix(in oklab, var(--ds-teal-700) 70%, transparent) 0%, color-mix(in oklab, var(--ds-teal-700) 55%, transparent) 36%, color-mix(in oklab, var(--ds-teal-700) 22%, transparent) 56%, color-mix(in oklab, var(--ds-blue-700) 8%, transparent) 78%, transparent 100%);
+  --mk-core-bg: linear-gradient(180deg, #fff, hsl(0 0% 97%));
+  --mk-core-ring: 0 0 0 1px rgb(0 0 0 / 0.08), 0 30px 70px -24px rgb(0 0 0 / 0.28), inset 0 1px 0 #fff;
+  --mk-panel-glow: radial-gradient(60% 70% at 50% 40%, rgb(0 0 0 / 0.035), transparent 70%);
+  --mk-comet: var(--ds-teal-700);
+}
+
+/* -- backdrops ------------------------------------------------------------------------------------------------------- */
+.mk-grid {
+  background-image: linear-gradient(to right, var(--ds-alpha-100) 1px, transparent 1px), linear-gradient(to bottom, var(--ds-alpha-100) 1px, transparent 1px);
+  background-size: 64px 64px;
+  background-position: center top;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
+}
+.mk-panel { position: relative; isolation: isolate; border-radius: 16px; box-shadow: 0 0 0 1px var(--ds-alpha-200); background: var(--ds-bg-200); overflow: hidden; }
+.mk-panel::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--mk-panel-glow); }
+.mk-dots { background-image: radial-gradient(var(--ds-alpha-400) 1px, transparent 1px); background-size: 16px 16px; }
+
+/* Rotating conic border: a lit segment travels round the element. Static under reduced motion. */
+.mk-beam { position: relative; }
+.mk-beam::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--mk-angle), transparent 0deg 250deg, color-mix(in oklab, var(--ds-teal-700) 80%, transparent) 300deg, var(--mk-comet) 330deg, transparent 360deg);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  opacity: var(--mk-beam-o, 1); transition: opacity 400ms var(--mk-ease);
+}
+@keyframes mk-spin { to { --mk-angle: 360deg; } }
+@keyframes mk-rotate { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: no-preference) { .mk-beam::after { animation: mk-spin 3.2s linear infinite; } }
+
+/* Hero entrance: each piece rises out of a blur, in order. */
+@keyframes mk-enter { from { opacity: 0; filter: blur(8px); transform: translateY(12px); } to { opacity: 1; filter: none; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .mk-enter { animation: mk-enter 900ms var(--mk-ease) backwards; animation-delay: var(--enter, 0ms); }
+}
+
+/* -- hero: the wake core ----------------------------------------------------------------------------------------------- */
+.wc { --t: 500ms; }
+.wc-bloom { position: absolute; inset: 4%; border-radius: 9999px; background: var(--mk-bloom); filter: blur(36px); opacity: 1; transform: scale(1); transition: opacity 700ms var(--mk-ease), transform 900ms var(--mk-ease); }
+.wc[data-phase="sleep"] .wc-bloom { opacity: 0.12; transform: scale(0.72); }
+.wc[data-phase="request"] .wc-bloom { opacity: 0.22; transform: scale(0.78); }
+.wc[data-phase="wake"] .wc-bloom { opacity: 1; transform: scale(1.08); transition-duration: 180ms, 260ms; }
+
+.wc-rings circle { transition: stroke-opacity 600ms var(--mk-ease); }
+.wc[data-phase="sleep"] .wc-rings circle, .wc[data-phase="request"] .wc-rings circle { stroke-opacity: 0.45; }
+.wc-orbit { transform-origin: 260px 260px; transform-box: view-box; }
+@media (prefers-reduced-motion: no-preference) {
+  .wc[data-run="true"] .wc-orbit { animation: mk-rotate 48s linear infinite; }
+  .wc[data-run="true"] .wc-orbit.rev { animation-duration: 72s; animation-direction: reverse; }
+}
+
+.wc-core { background: var(--mk-core-bg); box-shadow: var(--mk-core-ring); transition: transform 500ms var(--mk-ease); }
+.wc[data-phase="wake"] .wc-core { transform: scale(1.04); transition-duration: 160ms; }
+.wc-core.mk-beam { --mk-beam-o: 1; }
+.wc[data-phase="sleep"] .wc-core.mk-beam, .wc[data-phase="request"] .wc-core.mk-beam { --mk-beam-o: 0; }
+.wc-bar { background: var(--ds-alpha-200); transition: background-color 400ms var(--mk-ease); }
+.wc-bar > i { display: block; height: 100%; border-radius: inherit; background: color-mix(in oklab, var(--ds-teal-700) 80%, transparent); transform-origin: left; transform: scaleX(var(--w, 1)); transition: transform 700ms var(--mk-ease); }
+.wc[data-phase="sleep"] .wc-bar > i, .wc[data-phase="request"] .wc-bar > i { transform: scaleX(0.04); }
+.wc-led { background: var(--ds-teal-700); box-shadow: 0 0 12px 2px color-mix(in oklab, var(--ds-teal-700) 70%, transparent); transition: background-color 300ms, box-shadow 300ms; }
+.wc[data-phase="sleep"] .wc-led, .wc[data-phase="request"] .wc-led { background: var(--ds-gray-600); box-shadow: none; }
+
+.wc-z { opacity: 0; }
+@keyframes wc-z { 0% { opacity: 0; transform: translate(0, 0) scale(0.8); } 25% { opacity: 0.9; } 100% { opacity: 0; transform: translate(14px, -34px) scale(1.15); } }
+@media (prefers-reduced-motion: no-preference) {
+  .wc[data-phase="sleep"] .wc-z { animation: wc-z 1.8s ease-out infinite; animation-delay: var(--d, 0ms); }
+}
+
+/* Comets: a short dash runs along a path (pathLength=1). */
+.wc-comet { stroke-dasharray: 0.16 1.2; stroke-dashoffset: 0.16; opacity: 0; }
+@keyframes wc-comet { 0% { stroke-dashoffset: 0.16; opacity: 1; } 90% { opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .wc[data-phase="request"] .wc-comet.in { animation: wc-comet 780ms cubic-bezier(0.55, 0, 0.75, 0.3) forwards; animation-delay: var(--d, 0ms); }
+  .wc[data-phase="ready"] .wc-comet.out { animation: wc-comet 900ms cubic-bezier(0.25, 0.7, 0.4, 1) forwards; animation-delay: var(--d, 0ms); }
+}
+.wc-ripple { transform-origin: 260px 260px; transform-box: view-box; opacity: 0; }
+@keyframes wc-ripple { from { opacity: 0.9; transform: scale(0.6); } to { opacity: 0; transform: scale(2.1); } }
+@media (prefers-reduced-motion: no-preference) {
+  .wc[data-phase="wake"] .wc-ripple { animation: wc-ripple 1100ms var(--mk-ease) forwards; animation-delay: var(--d, 0ms); }
+}
+
+.wc-tag { opacity: 0; transform: translateY(4px); transition: opacity 300ms var(--mk-ease), transform 300ms var(--mk-ease); }
+.wc[data-phase="request"] .wc-tag.req, .wc[data-phase="ready"] .wc-tag.res { opacity: 1; transform: none; }
+
+/* -- proof 1: service monitor ----------------------------------------------------------------------------------------- */
+.sm-pill { transition: background-color 300ms, color 300ms; }
+.tl-hatch { stroke: var(--ds-alpha-200); }
+@keyframes tl-scan { from { transform: translateX(0); } to { transform: translateX(520px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .tl[data-in="true"] .tl-cursor { animation: tl-scan 8s linear infinite; }
+}
+
+/* -- proof 2: deploy flow --------------------------------------------------------------------------------------------- */
+.df-wire { stroke: var(--ds-alpha-400); }
+.df-pulse { stroke-dasharray: 0.12 1.2; stroke-dashoffset: 0.12; opacity: 0; }
+@keyframes df-pulse { 0% { stroke-dashoffset: 0.12; opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .df[data-stage="build"] .df-pulse { animation: df-pulse 1.1s linear infinite; }
+}
+.df-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--ds-teal-700); transform-origin: left; transform: scaleX(1); }
+@keyframes df-bar { from { transform: scaleX(0.05); } to { transform: scaleX(0.92); } }
+@media (prefers-reduced-motion: no-preference) {
+  .df[data-stage="build"] .df-bar > i { animation: df-bar 1.4s var(--mk-ease) forwards; }
+  .df[data-stage="idle"] .df-bar > i { transform: scaleX(0); }
+}
+@keyframes mk-spinner { to { transform: rotate(360deg); } }
+.mk-spinner { animation: mk-spinner 800ms linear infinite; }
+
+/* -- recently shipped ------------------------------------------------------------------------------------------------- */
+.rs-iso { transform: perspective(1200px) rotateX(52deg) rotateZ(-38deg); transform-origin: 50% 50%; }
+.rs-win { box-shadow: 0 0 0 1px var(--ds-alpha-400); background: var(--ds-bg-100); transition: box-shadow 400ms, background-color 400ms, transform 400ms var(--mk-ease); }
+.rs-win[data-lit="true"] { box-shadow: 0 0 0 1px color-mix(in oklab, var(--ds-teal-700) 70%, transparent), 0 0 24px -4px color-mix(in oklab, var(--ds-teal-700) 60%, transparent); transform: translateZ(14px); }
+@keyframes rs-shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+.rs-shimmer { background: linear-gradient(90deg, transparent 30%, var(--ds-alpha-400) 50%, transparent 70%) var(--ds-alpha-100); background-size: 200% 100%; }
+@media (prefers-reduced-motion: no-preference) { .rs-shimmer { animation: rs-shimmer 2.4s linear infinite; } }
+.rs-card { transition: box-shadow 200ms var(--td-ease), transform 300ms var(--mk-ease); }
+.rs-card:hover { transform: translateY(-2px); }
+
+/* -- closing: the horizon lights up ----------------------------------------------------------------------------------- */
+.mk-horizon {
+  position: absolute; left: 50%; top: 58%; width: 150%; aspect-ratio: 2 / 1; transform: translateX(-50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, var(--ds-bg-200) 96%, transparent 100%);
+  box-shadow: 0 -1px 0 0 color-mix(in oklab, var(--ds-teal-700) 70%, transparent), 0 -40px 120px -30px color-mix(in oklab, var(--ds-teal-700) 70%, transparent), 0 -10px 60px -20px rgb(255 255 255 / 0.25);
+  transition: top 1400ms var(--mk-ease), opacity 1400ms var(--mk-ease);
+}
+.light .mk-horizon { box-shadow: 0 -1px 0 0 color-mix(in oklab, var(--ds-teal-700) 60%, transparent), 0 -40px 120px -30px color-mix(in oklab, var(--ds-teal-700) 45%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-in="false"] > .mk-horizon { top: 80%; opacity: 0.2; }
+}

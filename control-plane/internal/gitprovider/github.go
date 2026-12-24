@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -280,6 +281,59 @@ func (g *GitHub) Repo(ctx context.Context, installationID, repoID int64) (Repo, 
 		return Repo{}, err
 	}
 	return out.repo(), nil
+}
+
+// CommitVerified implements Provider.
+func (g *GitHub) CommitVerified(ctx context.Context, installationID int64, repoFullName, sha string) (bool, error) {
+	if !validRepoName(repoFullName) || sha == "" || len(sha) > 64 {
+		return false, ErrNotFound
+	}
+	var out struct {
+		Commit struct {
+			Verification struct {
+				Verified bool `json:"verified"`
+			} `json:"verification"`
+		} `json:"commit"`
+	}
+	err := g.withToken(ctx, installationID, ScopeResolve, func(token string) error {
+		return g.call(ctx, http.MethodGet, "/repos/"+repoFullName+"/commits/"+url.PathEscape(sha), token, nil, &out)
+	})
+	return out.Commit.Verification.Verified, err
+}
+
+// File implements Provider.
+func (g *GitHub) File(ctx context.Context, installationID int64, repoFullName, ref, path string) ([]byte, error) {
+	if !validRepoName(repoFullName) || ref == "" || path == "" || len(path) > 500 {
+		return nil, ErrNotFound
+	}
+	segs := strings.Split(path, "/")
+	for i, s := range segs {
+		if s == "" || s == "." || s == ".." {
+			return nil, ErrNotFound
+		}
+		segs[i] = url.PathEscape(s)
+	}
+	var raw json.RawMessage
+	err := g.withToken(ctx, installationID, ScopeResolve, func(token string) error {
+		return g.call(ctx, http.MethodGet, "/repos/"+repoFullName+"/contents/"+strings.Join(segs, "/")+"?ref="+url.QueryEscape(ref), token, nil, &raw)
+	})
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Type     string `json:"type"`
+		Encoding string `json:"encoding"`
+		Content  string `json:"content"`
+	}
+	// A directory comes back as a list, which does not decode into this.
+	if json.Unmarshal(raw, &out) != nil || out.Type != "file" || out.Encoding != "base64" {
+		return nil, ErrNotFound
+	}
+	data, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(out.Content, "\n", ""))
+	if err != nil {
+		return nil, fmt.Errorf("github contents: %w", err)
+	}
+	return data, nil
 }
 
 // BranchHead implements Provider.

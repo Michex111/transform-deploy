@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 
 /** `9s`, `1m 12s`, `2h 3m`. */
 export function duration(ms: number): string {
@@ -14,21 +13,35 @@ export function durationBetween(start?: string | null, end?: string | null, now 
   return duration((end ? Date.parse(end) : now) - Date.parse(start));
 }
 
-/** Relative under a day ("12m ago"), "May 15" within the year, else with the year. */
+const two = (n: number) => String(n).padStart(2, "0");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "May 15", with the year when it is not this one. */
+const dayText = (d: Date, now: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === now.getFullYear() ? "" : `, ${d.getFullYear()}`}`;
+/** Local time of day, 24-hour. */
+export const clockTime = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+export const isoDay = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+
+/** Relative under a day ("12m ago", "in 3h"), "May 15" within the year, else with the year. */
 export function when(iso: string, now = new Date()): string {
   const d = new Date(iso);
   const sec = Math.round((now.getTime() - d.getTime()) / 1000);
+  if (sec <= -60) { // a moment that has not come yet: a renewal, an expiry
+    if (sec > -3600) return `in ${Math.floor(-sec / 60)}m`;
+    if (sec > -86400) return `in ${Math.floor(-sec / 3600)}h`;
+    return dayText(d, now);
+  }
   if (sec < 60) return "just now";
   if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
   if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
-  return format(d, d.getFullYear() === now.getFullYear() ? "MMM d" : "MMM d, yyyy");
+  return dayText(d, now);
 }
 
 export const shortSha = (sha: string) => sha.slice(0, 7);
 
 /** `15:03:43.181`, in local time, for log rows. */
 export function logTime(iso: string): string {
-  return format(new Date(iso), "HH:mm:ss.SSS");
+  const d = new Date(iso);
+  return `${clockTime(d)}.${String(d.getMilliseconds()).padStart(3, "0")}`;
 }
 
 export function bytes(n: number): string {
@@ -59,3 +72,6 @@ export function number(n: number, unit?: string): string {
       return Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
   }
 }
+
+/** Sizes the way plans and instance types name them: 512 MB means 512 MiB, 20 GB means 20 GiB. */
+export const binarySize = (n: number) => (n >= 2 ** 30 ? `${+(n / 2 ** 30).toFixed(1)} GB` : `${Math.round(n / 2 ** 20)} MB`);

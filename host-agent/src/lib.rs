@@ -12,6 +12,8 @@ pub mod logs;
 pub mod logship;
 pub mod metrics;
 pub mod redact;
+pub mod sleep;
+pub mod snapshot;
 pub mod state;
 pub mod volume;
 pub mod static_site;

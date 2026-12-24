@@ -66,6 +66,12 @@ The boundaries that matter, and who is trusted on each side:
 - **Cookie CSRF.** An `Authorization` header never falls back to a cookie. Cookie requests that change state must carry the per-session CSRF header and a matching `Origin`.
 - **Guessing credentials.** Requests that arrive with bad credentials are counted per client address; past the limit the address is refused *before* its credentials are looked at (`auth_fail`, 30 a minute, burst 10). All token failures return the same body.
 - **Account takeover by sign-in replay.** Login state is a sealed, short-lived cookie bound to the browser.
+- **Personal access tokens.** 190 random bits after `trf_pat_`, shown once, stored as a SHA-256 hash and looked up by it; an
+  expired, revoked or malformed token, or one whose account is disabled, is refused like any bad credential (so the `auth_fail`
+  limit applies). A token scoped to one team gets 404 for every other, exactly as a non-member does; it cannot create a team,
+  mint tokens, link or unlink sign-in methods or delete the account (those need a sign-in). Its value never reaches a log or
+  the audit log. *Residual:* a token is a bearer credential; whoever holds it acts as its owner within its scope until it
+  expires or is revoked.
 
 *Held by:* `tests/integration/api` (auth, login, rate limit), `tests/unit/auth`.
 
@@ -105,7 +111,7 @@ The boundaries that matter, and who is trusted on each side:
 - A hostname routes only if it is a platform subdomain or a custom domain **verified** by a DNS TXT record; the first verified claim wins and a squatter's later claim fails. On-demand TLS issues certificates only for hostnames in the route table, so an attacker cannot make us request certificates for arbitrary names.
 - The router adds its own `X-Forwarded-For` and does not trust a client's unless `CP_EDGE_TRUST_FORWARDED` is set (only behind a load balancer you control). Header sizes and response times are bounded.
 - The number of custom domains per organization is a plan limit (`max_domains`), because each asks a certificate authority for a certificate.
-- **Per-tenant limits:** before a request is proxied, the router checks the organization's plan (`edge_requests_per_sec`: free 50, starter 500, pro 5000, burst twice that) and the client (`CP_EDGE_CLIENT_PER_SEC` per address and hostname, default 100). A refusal is a 429 with `Retry-After`, counted as `kind="limited"` and in the tenant's own metrics. The plan's rate is divided by the number of routers alive (the api says how many in the reply to each report), which is exact under an even balancer and errs towards refusing a little early otherwise. A router keeps the last count it was told; before its first report it assumes it is alone, so it is then more permissive, never stricter. The client is the connection's address, or the last `X-Forwarded-For` entry only with `CP_EDGE_TRUST_FORWARDED`; what a client writes first in that header is never used.
+- **Per-tenant limits:** before a request is proxied, the router checks the organization's plan (`edge_requests_per_sec`: Hobby 20, Pro 200, Scale 2000, burst twice that) and the client (`CP_EDGE_CLIENT_PER_SEC` per address and hostname, default 100). A refusal is a 429 with `Retry-After`, counted as `kind="limited"` and in the tenant's own metrics. The plan's rate is divided by the number of routers alive (the api says how many in the reply to each report), which is exact under an even balancer and errs towards refusing a little early otherwise. A router keeps the last count it was told; before its first report it assumes it is alone, so it is then more permissive, never stricter. The client is the connection's address, or the last `X-Forwarded-For` entry only with `CP_EDGE_TRUST_FORWARDED`; what a client writes first in that header is never used.
 - **Residual:** one upstream cannot be made to serve another tenant's hostname. The limits keep a tenant from using more than its share of requests, but not of CPU per request or of bandwidth; a flood of connections or bytes is for the front load balancer and the network provider. Limits are per router process, so a plan rate is only held across routers by the division above.
 
 ### 5.8 Webhooks (GitHub)
@@ -142,6 +148,103 @@ A shell is remote code execution as the service's user, by design. It is the mos
 - A report is believed no further than the token: every service environment id must exist, the organization comes from the database and not from the report, the timestamp is ours, counts are clamped, and a batch is at most 2 MiB and 5000 items.
 - **Residual:** anyone with a router's token (a compromised router) can inflate or zero any service's request counts, and can claim to be alive, which makes the other routers' shares of every plan rate smaller (at most as many routers as are registered). Revoke it (`transform-cp edges revoke`) and the token stops working at once. Metrics are informational; they gate nothing, but the live count feeds the request limits. Not done: mutual TLS for routers, as agents have.
 
+### 5.12a The request log (one record per request, from the router)
+- `POST /internal/edge/requests` authenticates exactly like the metrics report (5.12), on a rate bucket of its own. A batch is at most 16 MiB on the wire (gzip), 64 MiB expanded and 20,000 records; every field is clipped, the organization comes from the database, the router's name from its `edges` row, and times older than two days are refused (newer than five minutes ahead are taken as now).
+- **What is kept** (`edge_requests`, `internal/requestlog`): time, host, path, a route pattern, method, status, duration and time to first byte, bytes, cache result, the client's address, country and network when known, the user agent and a bot classification, the referrer, the five `utm_*` query parameters, the router, the firewall decision. **Never** another query parameter, a header, a cookie or a body. The client address is kept raw because firewall traffic and persistent actions show it; it leaves with the rest of the row when the plan's observability retention (`metrics_retention_days`) ends. Days older than `CP_REQUEST_LOG_RAW_DAYS` are thinned to a weighted sample.
+- Reads are always scoped by organization (and service environment) in the SQL, never filtered after the fact; a grouping dimension is chosen from a fixed list, never interpolated from the request.
+- **Residual:** a compromised router can write records for any existing service environment (they show in that tenant's observability and analytics) until its token is revoked; the tenant's billing and limits do not depend on them.
+
+### 5.12b Billing
+- **Card data** never reaches the control plane or the dashboard: with an external provider the browser is sent to the provider's
+  hosted pages, and only the brand, last four digits and expiry come back.
+- **The provider's webhook** (`POST /webhooks/billing`) is believed only with a valid HMAC-SHA256 signature over the exact body
+  under `CP_BILLING_WEBHOOK_SECRET` (compared in constant time); without the secret nothing is accepted, and a bad signature counts
+  against the `auth_fail` limit. A valid event can move a team between plans: the secret is as sensitive as the provider's account.
+- **Who:** billing details and invoices are for admins, changing them (checkout, cancel, the spend limit) for owners.
+- *Residual:* with the manual provider, plans are changed by owners without payment; the operator must reconcile the open invoices.
+
+### 5.12c Outgoing webhooks
+- **Server-side request forgery.** A team chooses the address the control plane posts to. Registration takes https only and
+  refuses address literals and names (`localhost`, `*.internal`) on private networks; every delivery checks each address it
+  dials after resolution (so DNS rebinding cannot pass), dials directly rather than through a proxy that would hide the
+  destination, follows no redirect, reads at most 64 KiB of the answer and records only its status. `CP_WEBHOOK_ALLOW_PRIVATE`
+  turns the check off and is for platforms whose receivers are on their own network.
+- **Signing secrets** are random (`whsec_` and 32 characters), shown once, sealed with the team's data key and bound to the
+  webhook's id; the API shows the last four characters only. A receiver verifies the HMAC over the exact body; the body has
+  the delivery id and time so it can refuse replays.
+- **What leaves:** ids, names and short messages of the team's own events, never secrets. Addresses may carry a token in their
+  query, so the audit log and the operator log name the host only, and delivery errors never include the address.
+- **Load:** 10 webhooks a team, 8 deliveries in flight, 10 s each, five attempts in all.
+
+### 5.12d Deployment protection
+- **What it is:** access control for previews, not for production and not for data the service itself must protect. A
+  service that holds secrets still needs its own authentication.
+- **Forgery:** every token (cookie, members request and answer, link) is an HMAC under a key derived per purpose from the
+  platform's edge key and bound to one hostname and an expiry; a token for one host or purpose is refused for another.
+  The edge key is in the database: anyone who can read `platform_keys` can admit themselves to every protected preview.
+- **Passwords:** argon2id (19 MiB, 2 passes) at rest; checked by the routers, which limit guesses per client and hostname.
+  A cookie carries a tag of the hash that admitted it, so changing the password ends every session it opened.
+- **Members:** the api checks the dashboard session and the membership of the team named in the router's signed request,
+  then sends the browser only to the hostname that request named. Removing a member does not end a cookie already
+  given (at most 12 hours).
+- **Links:** bearer secrets; anyone holding one gets in until it expires. Turning links off revokes all of them, and turning
+  them back on uses a new key. The link parameter is removed by a redirect so it does not stay in the address bar.
+- **The service never sees** the protection cookie: the router removes it before forwarding.
+
+### 5.12e Tenant firewall
+- **Rules are tenants' code paths at the router:** conditions are compiled with RE2 (linear time) and checked when saved;
+  a configuration has at most 500 rules and 5,000 address entries, and the plan's own caps.
+- **The browser check** stops simple automation, not a determined attacker with a headless browser; it is 16 bits of work
+  per hour per client and hostname. Its cookie is bound to the client address and hostname and signed with the edge key.
+- **Rate-limit state** is per router and in memory: a restart forgets counters, and a client spread across routers may
+  get each router's share. Persistent actions are kept in the database and apply on every router.
+- **Reports from routers** (`POST /internal/edge/firewall`) need a router token and are checked (type, action, at most 7
+  days, the service environment must exist); a router can still keep a client out of a tenant's site, as it already can
+  by refusing to serve it.
+
+### 5.12f CDN
+- **Cache poisoning and leaks:** only responses a service marks for shared caches are kept, never one that sets a cookie,
+  varies by anything but encoding, or answers a request with `Authorization`; keys include the service environment, the
+  host and the full path with its query, so one tenant's entries can never answer another's hostname.
+- **Rewrites to other origins** are fetched by the router, so they are guarded like webhooks: public addresses only after
+  resolution, no proxy, and the visitor's cookies and `Authorization` are not forwarded.
+- **Memory:** the cache is bounded in bytes and least recently used entries go first; one entry is at most 4 MiB.
+
+### 5.12g Trace ingest
+- **Tokens** only let an app add spans to one service environment; they are readable by every member (the tracing page
+  shows them) and cannot be revoked one by one: deleting `platform_keys` row `tracing` and restarting the api replicas
+  makes new tokens for everyone. A wrong token counts against the `auth_fail` limit.
+- **Size:** 8 MiB on the wire, 32 MiB expanded, 10,000 spans, 64 attributes of at most 1 KiB each per span.
+
+### 5.12h Blob stores
+- **Credentials:** blob tokens are kept as SHA-256 hashes and shown once; S3 secrets are sealed with the organization's data
+  key (SigV4 needs them to check a signature) and shown once; a connection's token and secret reach services only as
+  secret variables. A token or key works for one store only; revoking is immediate.
+- **Public stores** serve their objects to anyone with the address; listings still need a token.
+- **Paths:** object names are checked (no `..`, no empty segment) and every key is under the store's own prefix in the
+  platform's storage, so one store cannot reach another's bytes.
+- **SigV4:** the date must be within 15 minutes; with `aws-chunked` bodies only the request's signature is checked, not
+  each chunk's, so a body could be altered on the wire without TLS.
+- **Size and abuse:** 5 GiB an object, the plan's storage, and its monthly operation and transfer counts.
+
+### 5.12i Sandboxes
+- **What runs:** anything a developer (or the agent they gave a sandbox to) types. A sandbox is a container, not a
+  virtual machine: it shares the host's kernel. It keeps eight capabilities (none of `NET_RAW`, `SYS_ADMIN`,
+  `SYS_PTRACE`, ...), cannot gain privileges, has an init, and the size and process limits of its plan. Hosts that need a
+  stronger boundary run sandboxes under gVisor (`AGENT_SANDBOX_RUNTIME=runsc`) or run no sandboxes
+  (`AGENT_SANDBOXES=false`), and placement then avoids them.
+- **Neighbours:** a sandbox joins its organization's sandbox network: other organizations' containers and its own
+  organization's services are on other networks. It reaches the internet (to clone, to install packages), so it can do
+  what any client on the internet can; egress is not filtered.
+- **Variables:** secrets are sealed with the organization's data key and opened for each command or shell only; they are
+  never put in the container's own environment, never returned, and not written to the sandbox's log. Credentials in a
+  repository address are masked in the log; the address itself is shown to the organization's members as it was given.
+- **Ports:** only the ports asked for are published, on the host's private address, and served by the routers at
+  names made from the sandbox's id; anyone with the address can reach them while the sandbox runs.
+- **Snapshots** are kept in the organization's registry repository, pushed and pulled with tickets that name only it.
+- **Lifetime:** the plan's longest time, extensions included; the `sandboxes` task stops one whose time is up even if
+  the replica that started it is gone, and a stopped sandbox's container is removed.
+
 ### 5.13 Denial of service and abuse
 - **Request rates** (`internal/ratelimit`; per process, or shared by every api replica through Redis when `CP_REDIS_URL` is set): `anon` (sign-in, token endpoint, hooks; per address), `api` (per user), `heavy` (deploys, imports, shell tickets, settings, domains; per user), `auth_fail` (per address). A refused request is `429` with `Retry-After`, and counted in `cp_rate_limited_total{class}`.
 - **Quotas by plan:** services, instances, instance types, disk size, concurrent builds, **builds per day** and **custom domains**, with the platform-wide caps `CP_MAX_OWNED_ORGS` and `CP_MAX_DEPLOY_HOOKS`, and a build concurrency per organization so one tenant cannot hold every worker.
@@ -161,7 +264,8 @@ A shell is remote code execution as the service's user, by design. It is the mos
 ## 6. Data we keep, and for how long
 | Data | Where | Kept |
 |---|---|---|
-| Accounts, organizations, membership, projects, deployments | PostgreSQL | until the organization is deleted |
+| Accounts, organizations, membership, projects, deployments | PostgreSQL | until the project or the organization is deleted (`deleteProject`, `deleteOrg`): gone for the API at once, its rows, files, disks and containers within minutes (a day at most for a host that is away) |
+| Registry images (builds, sandbox snapshots) | the registry | until the registry's garbage collection, after the build, snapshot, project or organization is deleted |
 | Timeline events and deployment events | PostgreSQL, then object storage | the plan's `event_retention_days`; older rows are archived (`archive/<org>/<table>/...`), then deleted |
 | Audit log | PostgreSQL, then object storage | `CP_AUDIT_RETENTION` (400 days), then archived and deleted |
 | Host events | PostgreSQL, then object storage | `CP_HOST_EVENT_RETENTION` (90 days), then archived and deleted |

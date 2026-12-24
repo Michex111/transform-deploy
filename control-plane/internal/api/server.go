@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"mime"
 	"net/http"
+	"regexp"
+	"sync"
 
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
@@ -16,6 +19,7 @@ import (
 	"transform-deploy/control-plane/internal/agentgw"
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
+	"transform-deploy/control-plane/internal/background"
 	"transform-deploy/control-plane/internal/billing"
 	"transform-deploy/control-plane/internal/blob"
 	"transform-deploy/control-plane/internal/compute"
@@ -26,9 +30,13 @@ import (
 	"transform-deploy/control-plane/internal/gitprovider"
 	"transform-deploy/control-plane/internal/logstore"
 	"transform-deploy/control-plane/internal/metricstore"
+	"transform-deploy/control-plane/internal/protection"
+	"transform-deploy/control-plane/internal/requestlog"
+	"transform-deploy/control-plane/internal/sandbox"
 	"transform-deploy/control-plane/internal/secrets"
 	"transform-deploy/control-plane/internal/store"
 	"transform-deploy/control-plane/internal/store/db"
+	"transform-deploy/control-plane/internal/webhooks"
 )
 
 // Server implements apigen.StrictServerInterface.
@@ -42,8 +50,14 @@ type Server struct {
 	Jobs   Resolver
 	// Gateway is nil when the agent gateway is not configured.
 	Gateway *agentgw.Gateway
+	// Sandboxes runs sandboxes; nil when the agent gateway is not configured.
+	Sandboxes sandbox.Runtime
 	// Blob holds archived build logs; nil when no object storage is configured.
 	Blob blob.Store
+	// Background runs the platform areas' periodic tasks; handlers register theirs at start-up.
+	Background *background.Runner
+	// RequestLog is what the edge routers served, one record per request.
+	RequestLog *requestlog.Store
 	// Vault seals environment variables; nil when CP_SECRETS_KEYS is not set.
 	Vault *secrets.Vault
 	// Deploys plans deployments; nil unless GitHub, the gateway and the queue are configured.
@@ -66,6 +80,15 @@ type Server struct {
 	Logs *logstore.Store
 	// Billing applies plan changes; nil means billing.Manual.
 	Billing billing.Provider
+	// Identity and Verifier serve the dashboard's own sign-in pages; nil means those answer 503.
+	Identity *auth.Identity
+	Verifier *auth.Verifier
+	// WebhookClient sends webhook deliveries; nil builds one from Cfg.Webhooks.
+	WebhookClient *http.Client
+
+	protMu   sync.Mutex
+	protKeys protection.Keys // the keys shared with the routers (protectionKeys)
+	traceKey []byte          // the key ingest tokens are made with (tracingKey)
 }
 
 // plans returns the entitlement checker.
@@ -90,6 +113,14 @@ func (s *Server) billing() billing.Provider {
 	return billing.Manual{}
 }
 
+func (s *Server) webhookClient() *http.Client {
+	if s.WebhookClient != nil {
+		return s.WebhookClient
+	}
+	w := s.Cfg.Webhooks
+	return webhooks.NewClient(webhooks.ClientConfig{Timeout: w.Timeout, AllowPrivate: w.AllowPrivate, RootCAs: w.RootCAs})
+}
+
 var _ apigen.StrictServerInterface = (*Server)(nil)
 
 // Handler returns the /api/v1 handler: request validation against the OpenAPI
@@ -100,25 +131,42 @@ func (s *Server) Handler() (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	validator := oapimw.OapiRequestValidatorWithOptions(spec, &oapimw.Options{
-		SilenceServersWarning: true,
-		Options: openapi3filter.Options{
-			// Authentication already happened in middleware; the spec's security
-			// schemes are documentation for clients.
-			AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
-		},
-		ErrorHandlerWithOpts: func(_ context.Context, err error, w http.ResponseWriter, r *http.Request, _ oapimw.ErrorHandlerOpts) {
-			writeProblem(w, r, validationError(err))
-		},
-	})
+	validatorWith := func(excludeBody bool) func(http.Handler) http.Handler {
+		return oapimw.OapiRequestValidatorWithOptions(spec, &oapimw.Options{
+			SilenceServersWarning: true,
+			Options: openapi3filter.Options{
+				// Authentication already happened in middleware; the spec's security
+				// schemes are documentation for clients.
+				AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
+				ExcludeRequestBody: excludeBody,
+			},
+			ErrorHandlerWithOpts: func(_ context.Context, err error, w http.ResponseWriter, r *http.Request, _ oapimw.ErrorHandlerOpts) {
+				writeProblem(w, r, validationError(err))
+			},
+		})
+	}
+	checked, unbuffered := validatorWith(false), validatorWith(true)
+	// A file uploaded to a blob store is any bytes: the validator would read all of it into memory to check that it is
+	// "a string", so its body is streamed to the handler unchecked (the path and query still are).
+	validator := func(next http.Handler) http.Handler {
+		all, files := checked(next), unbuffered(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if IsBlobFileUpload(r) {
+				files.ServeHTTP(w, r)
+				return
+			}
+			all.ServeHTTP(w, r)
+		})
+	}
 	name := func(next apigen.StrictHandlerFunc, operationID string) apigen.StrictHandlerFunc {
 		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, req any) (any, error) {
 			setRoute(ctx, operationID)
 			if err := s.Rates.takeHeavy(ctx, operationID); err != nil {
 				return nil, err
 			}
-			// Streaming handlers need the request (for Accept and Last-Event-ID).
-			return next(context.WithValue(ctx, requestKey{}, r), w, r, req)
+			// Streaming handlers need the request (for Accept and Last-Event-ID); sign-in sets a cookie.
+			ctx = context.WithValue(context.WithValue(ctx, requestKey{}, r), writerKey{}, w)
+			return next(ctx, w, r, req)
 		}
 	}
 	strict := apigen.NewStrictHandlerWithOptions(s, []apigen.StrictMiddlewareFunc{name}, apigen.StrictHTTPServerOptions{
@@ -212,6 +260,14 @@ func (s *Server) requireOrg(ctx context.Context, slug string, min auth.Role) (*o
 		}
 		return nil, err
 	}
+	// A personal access token scoped to one organization sees no other, as if it did not exist.
+	if !p.InScope(org.ID) {
+		return nil, notFound
+	}
+	// The team can end every token made before a moment (Security settings).
+	if p.PersonalToken && org.TokensRevokedAt != nil && !p.TokenCreatedAt.After(*org.TokensRevokedAt) {
+		return nil, errForbidden("token_revoked", "this organization revoked access tokens made before "+org.TokensRevokedAt.UTC().Format("2006-01-02 15:04")+" UTC; make a new one")
+	}
 	role, err := s.Store.GetMemberRole(ctx, db.GetMemberRoleParams{OrgID: org.ID, UserID: p.UserID})
 	if err != nil {
 		if errors.Is(store.NotFound(err), store.ErrNotFound) {
@@ -279,6 +335,22 @@ func (s *Server) audit(ctx context.Context, q *db.Queries, org uuid.UUID, p *aut
 	})
 }
 
+// auditSystem writes an audit entry for something the platform did by itself (a sandbox that expired, an alert that
+// fired, a service put to sleep): no person is the actor.
+func (s *Server) auditSystem(ctx context.Context, q *db.Queries, org uuid.UUID, action, targetKind, targetID string, meta map[string]any) error {
+	if meta == nil {
+		meta = map[string]any{}
+	}
+	raw, err := json.Marshal(meta)
+	if err != nil {
+		return err
+	}
+	return q.InsertAudit(ctx, db.InsertAuditParams{
+		OrgID:     uuid.NullUUID{UUID: org, Valid: org != uuid.Nil},
+		ActorKind: "system", Action: action, TargetKind: targetKind, TargetID: targetID, Metadata: raw,
+	})
+}
+
 // isUniqueViolation reports a Postgres unique_violation (23505), optionally on one constraint.
 func isUniqueViolation(err error, constraint string) bool {
 	var pe *pgconn.PgError
@@ -286,4 +358,16 @@ func isUniqueViolation(err error, constraint string) bool {
 		return false
 	}
 	return constraint == "" || pe.ConstraintName == constraint
+}
+
+var reBlobFileUpload = regexp.MustCompile(`^/api/v1/orgs/[^/]+/stores/[^/]+/blobs$`)
+
+// IsBlobFileUpload is a file sent to a blob store through the API (putBlob's application/octet-stream form): its body
+// may be as large as a blob, and is streamed to storage.
+func IsBlobFileUpload(r *http.Request) bool {
+	if r.Method != http.MethodPut || !reBlobFileUpload.MatchString(r.URL.Path) {
+		return false
+	}
+	ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return ct == "application/octet-stream"
 }

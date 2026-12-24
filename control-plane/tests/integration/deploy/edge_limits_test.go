@@ -29,7 +29,7 @@ func TestAnOrganizationPastItsPlansRequestRateGets429AtTheRouterAndSeesItInItsMe
 	h := w.addHost("host-1", capacity(8, 16384))
 	_, name := w.deployAPI(h, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { _, _ = rw.Write([]byte("hello")) }))
 	ctx := context.Background()
-	if _, err := w.app.Store.Pool.Exec(ctx, `update plans set limits = jsonb_set(limits, '{edge_requests_per_sec}', '5') where id = 'free'`); err != nil {
+	if _, err := w.app.Store.Pool.Exec(ctx, `update plans set limits = jsonb_set(limits, '{edge_requests_per_sec}', '5') where id = 'hobby'`); err != nil {
 		t.Fatal(err)
 	}
 	token := w.ownToken("edge-1")
@@ -73,7 +73,7 @@ func TestAnOrganizationPastItsPlansRequestRateGets429AtTheRouterAndSeesItInItsMe
 	}
 
 	// A bigger plan lifts it once the router has read the routes again.
-	if _, err := w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'pro'`); err != nil {
+	if _, err := w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'scale'`); err != nil {
 		t.Fatal(err)
 	}
 	before := time.Now()

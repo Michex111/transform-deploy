@@ -16,6 +16,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"golang.org/x/sync/errgroup"
 
+	"transform-deploy/control-plane/internal/cdn"
 	"transform-deploy/control-plane/internal/config"
 	"transform-deploy/control-plane/internal/store"
 )
@@ -57,7 +58,9 @@ func New(cfg *config.EdgeRole, log *slog.Logger, st *store.Store) (*Server, erro
 
 func (s *Server) build() {
 	e := s.Cfg.Edge
-	s.Loader = &Loader{Pool: s.Store.Pool, Store: s.Store, Log: s.Log, SitesPrefix: s.Cfg.SitesPrefix, Every: e.ReloadEvery}
+	cache := cdn.NewCache(int64(e.CacheMB) << 20)
+	s.Loader = &Loader{Pool: s.Store.Pool, Store: s.Store, Log: s.Log, SitesPrefix: s.Cfg.SitesPrefix, Every: e.ReloadEvery, SandboxDomain: s.Cfg.SandboxDomain,
+		Sources: []ConfigSource{ProtectionSource{APIOrigin: e.APIOrigin}, &FirewallSource{}, &CdnSource{Cache: cache}, WebSource{}}}
 	br := &Breakers{}
 	m := NewMetrics(s.Metrics)
 	s.Loader.OnLoad(func(t *Table) {
@@ -73,6 +76,14 @@ func (s *Server) build() {
 	s.Handler = &Handler{
 		Table: s.Loader.Table, Log: s.Log, Sites: s.Sites, Breakers: br, Metrics: m,
 		TrustForwarded: e.TrustForwarded,
+		Reserved:       &ChallengeStage{},
+		Firewall:       &FirewallStage{},
+		Protection:     &ProtectionStage{},
+		Beacons:        &BeaconStage{},
+		Redirects:      RedirectStage{},
+		Routing:        &RoutingStage{},
+		Cache:          &CacheStage{Cache: cache},
+		Sleep:          &SleepStage{Table: s.Loader.Table},
 		Transport: &http.Transport{
 			DialContext:           (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 			MaxIdleConns:          512,
@@ -86,10 +97,18 @@ func (s *Server) build() {
 	s.openGauge = func() { m.open.Set(float64(len(br.Open()))) }
 	if e.IngestURL != "" && e.IngestToken != "" {
 		s.Handler.Telemetry = &Telemetry{URL: e.IngestURL, Token: e.IngestToken, Log: s.Log, Every: e.MetricsFlush}
+		s.Handler.RequestLog = e.RequestLog
+	}
+	if e.TrustForwarded && (e.GeoCountryHeader != "" || e.GeoASNHeader != "" || e.GeoASNameHeader != "") {
+		s.Handler.Geo = HeaderGeo{Country: e.GeoCountryHeader, ASN: e.GeoASNHeader, ASName: e.GeoASNameHeader}
 	}
 	s.Handler.Limits = &Limits{ClientPerSec: e.ClientPerSec, TrustForwarded: e.TrustForwarded}
 	if tel := s.Handler.Telemetry; tel != nil {
 		s.Handler.Limits.Live = tel.Live // a router that reports learns how many others there are
+		fw := s.Handler.Firewall.(*FirewallStage)
+		fw.Live, fw.Report = tel.Live, tel.PostPersistent
+		s.Handler.Beacons.(*BeaconStage).Report = tel.AddVital
+		s.Handler.Sleep.(*SleepStage).Wake = tel.PostWake
 	}
 }
 
@@ -129,7 +148,7 @@ func (s *Server) Serve(ctx context.Context, lns Listeners) error {
 	if e.TLS != "off" {
 		var err error
 		tlsCfg, err = NewTLS(ctx, TLSOptions{
-			Mode: e.TLS, CertFile: e.CertFile, KeyFile: e.KeyFile, Domain: e.Domain,
+			Mode: e.TLS, CertFile: e.CertFile, KeyFile: e.KeyFile, Domain: e.Domain, SandboxDomain: s.Cfg.SandboxDomain,
 			Allowed: func(host string) bool { _, ok := s.Loader.Table().Lookup(host); return ok },
 			Email:   e.ACMEEmail, CA: e.ACMECA, Dir: e.ACMEDir, DNSProvider: e.DNSProvider, DNSToken: e.DNSToken,
 			Issuer: s.Issuer, WildcardIssuer: s.WildcardIssuer, Log: s.Log,

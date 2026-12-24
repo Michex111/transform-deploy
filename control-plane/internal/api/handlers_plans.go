@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"time"
 
 	"transform-deploy/control-plane/internal/api/apigen"
 	"transform-deploy/control-plane/internal/auth"
@@ -110,19 +111,7 @@ func (s *Server) SetOrgPlan(ctx context.Context, req apigen.SetOrgPlanRequestObj
 			return nil, err
 		}
 	}
-	err = s.Store.WithTx(ctx, func(q *db.Queries) error {
-		if _, err := q.SetOrgPlan(ctx, db.SetOrgPlanParams{ID: org.ID, PlanID: target.ID}); err != nil {
-			return err
-		}
-		if _, err := events.Record(ctx, q, events.Event{
-			OrgID: org.ID, Kind: events.PlanChanged, Actor: eventActor(p),
-			Payload: map[string]any{"from": org.PlanID, "to": target.ID},
-		}); err != nil {
-			return err
-		}
-		return s.audit(ctx, q, org.ID, p, "org.plan_changed", "org", org.ID.String(),
-			map[string]any{"from": org.PlanID, "to": target.ID})
-	})
+	err = s.Store.WithTx(ctx, func(q *db.Queries) error { return s.applyPlan(ctx, q, org, target, p, nil) })
 	if err != nil {
 		return nil, err
 	}
@@ -135,4 +124,95 @@ func eventActor(p *auth.Principal) events.Actor {
 		return events.Actor{Kind: "api_key", ID: p.UserID}
 	}
 	return events.Actor{Kind: "user", ID: p.UserID}
+}
+
+// toPlatformLimits is what a plan includes of the platform areas, as the dashboard reads it.
+func toPlatformLimits(l entitlements.Limits) apigen.PlatformLimits {
+	out := apigen.PlatformLimits{
+		RoutingRules: l.RoutingRules, Redirects: l.Redirects, Notebooks: l.Notebooks, Alerts: l.Alerts,
+		BlobStores: l.BlobStores, Sandboxes: l.Sandboxes, SandboxMaxMin: l.SandboxMaxMin,
+		ProRanges: l.ProRanges, ObservabilityPlus: l.ObservabilityPlus, Analytics: l.Analytics,
+		SpeedInsights: l.SpeedInsights, AlwaysOn: l.AlwaysOn, SleepAfterMaxMin: l.SleepAfterMaxMin,
+		DeploymentProtection: l.DeploymentProtection,
+	}
+	out.Firewall.Rules, out.Firewall.RateLimits = l.Firewall.Rules, l.Firewall.RateLimits
+	out.Firewall.IpBlocks, out.Firewall.Bypasses = l.Firewall.IPBlocks, l.Firewall.Bypasses
+	return out
+}
+
+func (s *Server) GetPlatformLimits(ctx context.Context, req apigen.GetPlatformLimitsRequestObject) (apigen.GetPlatformLimitsResponseObject, error) {
+	a, err := s.requireOrg(ctx, req.Org, auth.RoleViewer)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.plans().PlanOf(ctx, a.Org.ID)
+	if err != nil {
+		return nil, err
+	}
+	return apigen.GetPlatformLimits200JSONResponse{Plan: p.ID, Limits: toPlatformLimits(p.Limits)}, nil
+}
+
+// usageStaleAfter is how old a running build's heartbeat may be and still count as running (the build runner's own
+// default), so the Usage page counts the builds the concurrency limit counts.
+const usageStaleAfter = 60.0
+
+func (s *Server) GetOrgUsage(ctx context.Context, req apigen.GetOrgUsageRequestObject) (apigen.GetOrgUsageResponseObject, error) {
+	a, err := s.requireOrg(ctx, req.Org, auth.RoleViewer)
+	if err != nil {
+		return nil, err
+	}
+	org := a.Org.ID
+	services, err := s.Store.CountActiveServices(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	instances, err := s.Store.SumOrgDesiredInstances(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	domains, err := s.Store.CountOrgCustomDomains(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	builds, err := s.Store.CountBuildsInLastDay(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	running, err := s.Store.CountOrgBuildsRunningNow(ctx, db.CountOrgBuildsRunningNowParams{OrgID: org, StaleSecs: usageStaleAfter})
+	if err != nil {
+		return nil, err
+	}
+	disk, err := s.Store.LargestOrgDiskBytes(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	return apigen.GetOrgUsage200JSONResponse{
+		Services: int(services), Instances: int(instances), Domains: int(domains), BuildsToday: int(builds),
+		ConcurrentBuilds: int(running), LargestDiskBytes: disk, AsOf: time.Now().UTC(),
+	}, nil
+}
+
+// applyPlan moves the organization to a plan, with the timeline event and the audit entry, in the caller's
+// transaction. actor nil is the platform itself (a payment provider's webhook); extra goes into the audit entry.
+func (s *Server) applyPlan(ctx context.Context, q *db.Queries, org db.Org, target entitlements.Plan, actor *auth.Principal, extra map[string]any) error {
+	if _, err := q.SetOrgPlan(ctx, db.SetOrgPlanParams{ID: org.ID, PlanID: target.ID}); err != nil {
+		return err
+	}
+	ev := events.System
+	if actor != nil {
+		ev = eventActor(actor)
+	}
+	if _, err := events.Record(ctx, q, events.Event{
+		OrgID: org.ID, Kind: events.PlanChanged, Actor: ev, Payload: map[string]any{"from": org.PlanID, "to": target.ID},
+	}); err != nil {
+		return err
+	}
+	meta := map[string]any{"from": org.PlanID, "to": target.ID}
+	for k, v := range extra {
+		meta[k] = v
+	}
+	if actor == nil {
+		return s.auditSystem(ctx, q, org.ID, "org.plan_changed", "org", org.ID.String(), meta)
+	}
+	return s.audit(ctx, q, org.ID, actor, "org.plan_changed", "org", org.ID.String(), meta)
 }

@@ -211,7 +211,7 @@ func TestDeployHooksStartADeployFromASecretAddress(t *testing.T) {
 
 func TestAPlanThatHasNoRoomForAnotherServiceSaysSoAndKeepsTheRest(t *testing.T) {
 	w := newWorld(t)
-	if _, err := w.app.Store.Pool.Exec(context.Background(), `update plans set limits = jsonb_set(limits, '{max_services}', '1') where id = 'free'`); err != nil {
+	if _, err := w.app.Store.Pool.Exec(context.Background(), `update plans set limits = jsonb_set(limits, '{max_services}', '1') where id = 'hobby'`); err != nil {
 		t.Fatal(err)
 	}
 	_, p := w.pushHead(zero)
@@ -228,7 +228,7 @@ func TestAPlanThatHasNoRoomForAnotherServiceSaysSoAndKeepsTheRest(t *testing.T) 
 		}
 		return false
 	})
-	if !strings.Contains(summary, "Free plan allows 1 services") || !strings.Contains(summary, "starter plan has room") {
+	if !strings.Contains(summary, "Hobby plan allows 1 services") || !strings.Contains(summary, "team plan has room") {
 		t.Fatalf("%s", summary)
 	}
 
@@ -237,7 +237,7 @@ func TestAPlanThatHasNoRoomForAnotherServiceSaysSoAndKeepsTheRest(t *testing.T) 
 	if n := w.count(`select count(*) from services where status = 'active'`); n != 1 {
 		t.Fatalf("%d services after another push", n)
 	}
-	if _, err := w.app.Store.Pool.Exec(context.Background(), `update orgs set plan_id = 'pro'`); err != nil {
+	if _, err := w.app.Store.Pool.Exec(context.Background(), `update orgs set plan_id = 'scale'`); err != nil {
 		t.Fatal(err)
 	}
 	r := w.dev.Do("POST", w.deployPath(), map[string]any{"environment": "production"})

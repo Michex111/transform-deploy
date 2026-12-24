@@ -25,6 +25,9 @@ message ControlMessage {
     ExecInput exec_input = 18;
     ExecResize exec_resize = 19;
     RemoveVolume remove_volume = 20;
+    SleepContainer sleep_container = 21;
+    WakeContainer wake_container = 22;
+    SnapshotContainer snapshot_container = 23;
   }
 }
 
@@ -104,6 +107,27 @@ message StopContainer {
   bool remove = 2;
 }
 
+// Puts an idle service to sleep: its container is paused (frozen with its memory), so waking it is a resume,
+// not a cold start. Its port stays allocated. Needs the "sleep" capability. A paused container's own events
+// are not reported as crashes.
+message SleepContainer {
+  string app = 1;
+}
+
+// Wakes a sleeping service: the container is resumed. The answer's detail is a WakeResult. Waking a container
+// that is not asleep succeeds and says so (wake_ms 0). Needs the "sleep" capability.
+message WakeContainer {
+  string app = 1;
+}
+
+// Saves a container's filesystem as an image and pushes it to the platform registry (a sandbox snapshot).
+// The answer's detail is a SnapshotResult. Needs the "snapshot" capability.
+message SnapshotContainer {
+  string app = 1;
+  string image = 2;            // where to push: registry/repository:tag
+  string registry_auth = 3;    // base64 JSON {username,password,serveraddress}, as DeployContainer's
+}
+
 message ContainerStatus { string app = 1; }
 
 message StreamLogs {
@@ -137,6 +161,8 @@ message ExecStart {
   bool tty = 3;                 // a pseudo-terminal: one combined output stream, echo, line editing, signals from the keyboard
   uint32 cols = 4;              // the terminal's size; 0 = 80
   uint32 rows = 5;              // 0 = 24
+  repeated string env = 6;      // KEY=VALUE for this command only (a sandbox's variables); needs "exec_env"
+  string workdir = 7;           // where the command starts; empty = the image's; needs "exec_env"
 }
 
 // Bytes for a running ExecStart's standard input. It has no reply of its own. Input for a command
@@ -242,7 +268,18 @@ message CommandResult {
     StatusResult status = 3;
     StaticSiteResult static_site = 4;
     ExecResult exec = 5;
+    WakeResult wake = 6;
+    SnapshotResult snapshot = 7;
   }
+}
+
+message WakeResult {
+  uint32 wake_ms = 1;          // how long resuming took; 0 when it was not asleep
+}
+
+message SnapshotResult {
+  uint64 size_bytes = 1;       // the image's size
+  string digest = 2;           // what the registry stored (sha256:...)
 }
 
 message ExecResult {

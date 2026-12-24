@@ -30,6 +30,41 @@ type Limits struct {
 	EdgeRequestsPerSec int `json:"edge_requests_per_sec"`
 	// EventRetentionDays is how long the timeline and deployment history are kept; 0 or Unlimited keeps them all.
 	EventRetentionDays int `json:"event_retention_days"`
+
+	// The platform areas (GET /orgs/{org}/platform-limits).
+	Firewall             FirewallLimits `json:"firewall"`
+	RoutingRules         int            `json:"routing_rules"`
+	Redirects            int            `json:"redirects"`
+	Notebooks            int            `json:"notebooks"`
+	Alerts               int            `json:"alerts"`
+	BlobStores           int            `json:"blob_stores"`
+	Sandboxes            int            `json:"sandboxes"`             // running at once
+	SandboxMaxMin        int            `json:"sandbox_max_min"`       // the longest a sandbox may run, extensions included
+	ProRanges            bool           `json:"pro_ranges"`            // observability ranges up to 24 hours
+	ObservabilityPlus    bool           `json:"observability_plus"`    // ranges up to 30 days and custom queries
+	Analytics            bool           `json:"analytics"`             // web analytics
+	SpeedInsights        bool           `json:"speed_insights"`        // speed insights
+	AlwaysOn             bool           `json:"always_on"`             // may turn sleep off
+	SleepAfterMaxMin     int            `json:"sleep_after_max_min"`   // the longest run.sleep.after
+	DeploymentProtection bool           `json:"deployment_protection"` // password or members-only previews
+	// Blob is what one blob store may hold and do in a month.
+	Blob BlobLimits `json:"blob"`
+}
+
+// FirewallLimits caps the rules of one service environment's firewall.
+type FirewallLimits struct {
+	Rules      int `json:"rules"` // custom rules other than rate limits
+	RateLimits int `json:"rate_limits"`
+	IPBlocks   int `json:"ip_blocks"`
+	Bypasses   int `json:"bypasses"`
+}
+
+// BlobLimits caps one blob store; the operation and transfer counts are per calendar month.
+type BlobLimits struct {
+	StorageBytes  int64 `json:"storage_bytes"`
+	SimpleOps     int64 `json:"simple_ops"`
+	AdvancedOps   int64 `json:"advanced_ops"`
+	TransferBytes int64 `json:"transfer_bytes"`
 }
 
 // Plan is one row of the plans table.
@@ -45,12 +80,19 @@ type Feature string
 
 // Features. The strings are part of the API (402 responses and /plan).
 const (
-	FeatureShell Feature = "shell"
-	FeatureDisk  Feature = "disk"
+	FeatureShell                Feature = "shell"
+	FeatureDisk                 Feature = "disk"
+	FeatureAnalytics            Feature = "analytics"
+	FeatureSpeedInsights        Feature = "speed_insights"
+	FeatureProRanges            Feature = "pro_ranges"
+	FeatureObservabilityPlus    Feature = "observability_plus"
+	FeatureAlwaysOn             Feature = "always_on"
+	FeatureDeploymentProtection Feature = "deployment_protection"
 )
 
 // Features lists every Feature, in the order the API reports them.
-var Features = []Feature{FeatureShell, FeatureDisk}
+var Features = []Feature{FeatureShell, FeatureDisk, FeatureAnalytics, FeatureSpeedInsights, FeatureProRanges,
+	FeatureObservabilityPlus, FeatureAlwaysOn, FeatureDeploymentProtection}
 
 // Allows reports whether the plan includes the feature.
 func (l Limits) Allows(f Feature) bool {
@@ -59,6 +101,18 @@ func (l Limits) Allows(f Feature) bool {
 		return l.Shell
 	case FeatureDisk:
 		return l.DiskMaxGB != 0
+	case FeatureAnalytics:
+		return l.Analytics
+	case FeatureSpeedInsights:
+		return l.SpeedInsights
+	case FeatureProRanges:
+		return l.ProRanges
+	case FeatureObservabilityPlus:
+		return l.ObservabilityPlus
+	case FeatureAlwaysOn:
+		return l.AlwaysOn
+	case FeatureDeploymentProtection:
+		return l.DeploymentProtection
 	}
 	return false
 }
@@ -74,6 +128,19 @@ const (
 	LimitConcurrentBuilds Limit = "concurrent_builds"
 	LimitBuildsPerDay     Limit = "builds_per_day"
 	LimitDomains          Limit = "domains"
+
+	LimitFirewallRules Limit = "firewall_rules"
+	LimitRateLimits    Limit = "rate_limits"
+	LimitIPBlocks      Limit = "ip_blocks"
+	LimitBypasses      Limit = "bypasses"
+	LimitRoutingRules  Limit = "routing_rules"
+	LimitRedirects     Limit = "redirects"
+	LimitNotebooks     Limit = "notebooks"
+	LimitAlerts        Limit = "alerts"
+	LimitBlobStores    Limit = "blob_stores"
+	LimitSandboxes     Limit = "sandboxes"
+	LimitSandboxMin    Limit = "sandbox_minutes"
+	LimitSleepAfterMin Limit = "sleep_after_minutes"
 )
 
 // Cap returns the cap for a limit; Unlimited means no cap.
@@ -91,6 +158,30 @@ func (l Limits) Cap(x Limit) int {
 		return l.BuildsPerDay
 	case LimitDomains:
 		return l.MaxDomains
+	case LimitFirewallRules:
+		return l.Firewall.Rules
+	case LimitRateLimits:
+		return l.Firewall.RateLimits
+	case LimitIPBlocks:
+		return l.Firewall.IPBlocks
+	case LimitBypasses:
+		return l.Firewall.Bypasses
+	case LimitRoutingRules:
+		return l.RoutingRules
+	case LimitRedirects:
+		return l.Redirects
+	case LimitNotebooks:
+		return l.Notebooks
+	case LimitAlerts:
+		return l.Alerts
+	case LimitBlobStores:
+		return l.BlobStores
+	case LimitSandboxes:
+		return l.Sandboxes
+	case LimitSandboxMin:
+		return l.SandboxMaxMin
+	case LimitSleepAfterMin:
+		return l.SleepAfterMaxMin
 	}
 	return 0
 }

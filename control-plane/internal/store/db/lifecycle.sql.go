@@ -112,7 +112,7 @@ update service_envs
 set deleted_at = case when $3::bool then coalesce(deleted_at, now()) else null end,
     suspended_at = null
 where org_id = $1 and id = $2
-returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances
+returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances, slept_at
 `
 
 type SetServiceEnvDeletedParams struct {
@@ -142,6 +142,7 @@ func (q *Queries) SetServiceEnvDeleted(ctx context.Context, arg SetServiceEnvDel
 		&i.SuspendedAt,
 		&i.DeletedAt,
 		&i.DeployedInstances,
+		&i.SleptAt,
 	)
 	return i, err
 }
@@ -150,7 +151,7 @@ const setServiceEnvSuspended = `-- name: SetServiceEnvSuspended :one
 update service_envs
 set suspended_at = case when $3::bool then coalesce(suspended_at, now()) else null end
 where org_id = $1 and id = $2
-returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances
+returning id, org_id, project_id, service_id, environment_id, deployed_release_key, deployed_content_key, last_deployed_sha, current_build_id, current_deployment_id, env_version, created_at, base_spec, suspended_at, deleted_at, deployed_instances, slept_at
 `
 
 type SetServiceEnvSuspendedParams struct {
@@ -179,6 +180,7 @@ func (q *Queries) SetServiceEnvSuspended(ctx context.Context, arg SetServiceEnvS
 		&i.SuspendedAt,
 		&i.DeletedAt,
 		&i.DeployedInstances,
+		&i.SleptAt,
 	)
 	return i, err
 }

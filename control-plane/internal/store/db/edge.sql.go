@@ -40,6 +40,22 @@ func (q *Queries) CountOrgCustomDomains(ctx context.Context, orgID uuid.UUID) (i
 	return count, err
 }
 
+const countRedirectsTo = `-- name: CountRedirectsTo :one
+select count(*) from domains where service_env_id = $1 and redirect_to = $2
+`
+
+type CountRedirectsToParams struct {
+	ServiceEnvID uuid.UUID
+	RedirectTo   *string
+}
+
+func (q *Queries) CountRedirectsTo(ctx context.Context, arg CountRedirectsToParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRedirectsTo, arg.ServiceEnvID, arg.RedirectTo)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteCustomDomain = `-- name: DeleteCustomDomain :execrows
 delete from domains where org_id = $1 and id = $2 and kind = 'custom'
 `
@@ -58,7 +74,7 @@ func (q *Queries) DeleteCustomDomain(ctx context.Context, arg DeleteCustomDomain
 }
 
 const getDomain = `-- name: GetDomain :one
-select id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind from domains where org_id = $1 and id = $2
+select id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind, redirect_to from domains where org_id = $1 and id = $2
 `
 
 type GetDomainParams struct {
@@ -78,12 +94,13 @@ func (q *Queries) GetDomain(ctx context.Context, arg GetDomainParams) (Domain, e
 		&i.VerifiedAt,
 		&i.CreatedAt,
 		&i.Kind,
+		&i.RedirectTo,
 	)
 	return i, err
 }
 
 const getPlatformDomain = `-- name: GetPlatformDomain :one
-select id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind from domains where service_env_id = $1 and kind = 'platform'
+select id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind, redirect_to from domains where service_env_id = $1 and kind = 'platform'
 `
 
 func (q *Queries) GetPlatformDomain(ctx context.Context, serviceEnvID uuid.UUID) (Domain, error) {
@@ -98,6 +115,7 @@ func (q *Queries) GetPlatformDomain(ctx context.Context, serviceEnvID uuid.UUID)
 		&i.VerifiedAt,
 		&i.CreatedAt,
 		&i.Kind,
+		&i.RedirectTo,
 	)
 	return i, err
 }
@@ -137,7 +155,7 @@ func (q *Queries) GetPlatformNameParts(ctx context.Context, id uuid.UUID) (GetPl
 const insertCustomDomain = `-- name: InsertCustomDomain :one
 insert into domains (org_id, service_env_id, hostname, kind, verification_token)
 values ($1, $2, $3, 'custom', $4)
-returning id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind
+returning id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind, redirect_to
 `
 
 type InsertCustomDomainParams struct {
@@ -164,6 +182,7 @@ func (q *Queries) InsertCustomDomain(ctx context.Context, arg InsertCustomDomain
 		&i.VerifiedAt,
 		&i.CreatedAt,
 		&i.Kind,
+		&i.RedirectTo,
 	)
 	return i, err
 }
@@ -172,7 +191,7 @@ const insertPlatformDomain = `-- name: InsertPlatformDomain :one
 insert into domains (org_id, service_env_id, hostname, kind, verified_at)
 values ($1, $2, $3, 'platform', now())
 on conflict do nothing
-returning id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind
+returning id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind, redirect_to
 `
 
 type InsertPlatformDomainParams struct {
@@ -194,12 +213,13 @@ func (q *Queries) InsertPlatformDomain(ctx context.Context, arg InsertPlatformDo
 		&i.VerifiedAt,
 		&i.CreatedAt,
 		&i.Kind,
+		&i.RedirectTo,
 	)
 	return i, err
 }
 
 const listDomains = `-- name: ListDomains :many
-select id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind from domains where org_id = $1 and service_env_id = $2 order by kind, hostname
+select id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind, redirect_to from domains where org_id = $1 and service_env_id = $2 order by kind, hostname
 `
 
 type ListDomainsParams struct {
@@ -225,6 +245,7 @@ func (q *Queries) ListDomains(ctx context.Context, arg ListDomainsParams) ([]Dom
 			&i.VerifiedAt,
 			&i.CreatedAt,
 			&i.Kind,
+			&i.RedirectTo,
 		); err != nil {
 			return nil, err
 		}
@@ -246,36 +267,51 @@ select dom.hostname,
        s.type      as service_type,
        t.host_ip   as upstream_ip,
        t.port      as upstream_port,
-       (se.suspended_at is not null or o.suspended_at is not null)::bool as suspended,
+       (se.suspended_at is not null or o.suspended_at is not null or ba.paused_at is not null)::bool as suspended,
        (o.suspended_at is not null)::bool as org_suspended,
-       coalesce((p.limits ->> 'edge_requests_per_sec')::integer, 0)::integer as org_rate
+       (ba.paused_at is not null)::bool as spend_paused,
+       coalesce((p.limits ->> 'edge_requests_per_sec')::integer, 0)::integer as org_rate,
+       se.project_id,
+       e.name      as environment_name,
+       (e.branch = pr.default_branch)::boolean as is_default,
+       (se.slept_at is not null)::bool as sleeping,
+       dom.redirect_to
 from domains dom
 join service_envs se on se.id = dom.service_env_id
 join services s on s.id = se.service_id
+join environments e on e.id = se.environment_id
+join projects pr on pr.id = se.project_id
 join orgs o on o.id = dom.org_id
 left join plans p on p.id = o.plan_id
+left join billing_accounts ba on ba.org_id = o.id
 join deployment_targets t on t.deployment_id = se.current_deployment_id
 where dom.verified_at is not null
-  and se.deleted_at is null
+  and se.deleted_at is null and pr.deleting_at is null and o.deleting_at is null
   and se.current_deployment_id is not null
-  and (s.type = 'static' or se.suspended_at is not null or o.suspended_at is not null or (t.host_ip is not null and t.port is not null))
-  and (t.draining_at is null or se.suspended_at is not null or o.suspended_at is not null or s.type = 'static')
+  and (s.type = 'static' or se.suspended_at is not null or o.suspended_at is not null or ba.paused_at is not null or (t.host_ip is not null and t.port is not null))
+  and (t.draining_at is null or se.suspended_at is not null or o.suspended_at is not null or ba.paused_at is not null or s.type = 'static')
 order by dom.hostname, t.instance
 `
 
 type ListRoutesRow struct {
-	Hostname     string
-	Kind         string
-	OrgID        uuid.UUID
-	ServiceEnvID uuid.UUID
-	OrgSlug      string
-	ServiceName  string
-	ServiceType  string
-	UpstreamIp   *netip.Addr
-	UpstreamPort pgtype.Int4
-	Suspended    bool
-	OrgSuspended bool
-	OrgRate      int32
+	Hostname        string
+	Kind            string
+	OrgID           uuid.UUID
+	ServiceEnvID    uuid.UUID
+	OrgSlug         string
+	ServiceName     string
+	ServiceType     string
+	UpstreamIp      *netip.Addr
+	UpstreamPort    pgtype.Int4
+	Suspended       bool
+	OrgSuspended    bool
+	SpendPaused     bool
+	OrgRate         int32
+	ProjectID       uuid.UUID
+	EnvironmentName string
+	IsDefault       bool
+	Sleeping        bool
+	RedirectTo      *string
 }
 
 // Every hostname the router answers, with where it goes. A name routes only while its service
@@ -303,7 +339,13 @@ func (q *Queries) ListRoutes(ctx context.Context) ([]ListRoutesRow, error) {
 			&i.UpstreamPort,
 			&i.Suspended,
 			&i.OrgSuspended,
+			&i.SpendPaused,
 			&i.OrgRate,
+			&i.ProjectID,
+			&i.EnvironmentName,
+			&i.IsDefault,
+			&i.Sleeping,
+			&i.RedirectTo,
 		); err != nil {
 			return nil, err
 		}
@@ -348,8 +390,35 @@ func (q *Queries) ListServiceEnvsWithoutPlatformDomain(ctx context.Context, limi
 	return items, nil
 }
 
+const setDomainRedirect = `-- name: SetDomainRedirect :one
+update domains set redirect_to = $3 where org_id = $1 and id = $2 returning id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind, redirect_to
+`
+
+type SetDomainRedirectParams struct {
+	OrgID      uuid.UUID
+	ID         uuid.UUID
+	RedirectTo *string
+}
+
+func (q *Queries) SetDomainRedirect(ctx context.Context, arg SetDomainRedirectParams) (Domain, error) {
+	row := q.db.QueryRow(ctx, setDomainRedirect, arg.OrgID, arg.ID, arg.RedirectTo)
+	var i Domain
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.ServiceEnvID,
+		&i.Hostname,
+		&i.VerificationToken,
+		&i.VerifiedAt,
+		&i.CreatedAt,
+		&i.Kind,
+		&i.RedirectTo,
+	)
+	return i, err
+}
+
 const verifyDomain = `-- name: VerifyDomain :one
-update domains set verified_at = now() where id = $1 and kind = 'custom' and verified_at is null returning id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind
+update domains set verified_at = now() where id = $1 and kind = 'custom' and verified_at is null returning id, org_id, service_env_id, hostname, verification_token, verified_at, created_at, kind, redirect_to
 `
 
 // Fails with a unique violation when another claim of the name is already verified.
@@ -365,6 +434,7 @@ func (q *Queries) VerifyDomain(ctx context.Context, id uuid.UUID) (Domain, error
 		&i.VerifiedAt,
 		&i.CreatedAt,
 		&i.Kind,
+		&i.RedirectTo,
 	)
 	return i, err
 }

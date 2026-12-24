@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -171,6 +172,9 @@ var Catalog = []Series{
 	{"latency_p50", "seconds", "Median time to answer"},
 	{"latency_p95", "seconds", "95th percentile time to answer"},
 	{"latency_p99", "seconds", "99th percentile time to answer"},
+	{"wake_p50", "seconds", "Median time a sleeping service took to wake"},
+	{"wake_p95", "seconds", "95th percentile time a sleeping service took to wake"},
+	{"wakes", "count", "Times the service was woken in each step"},
 }
 
 // Names lists the series names.
@@ -291,11 +295,13 @@ func (s *Store) Query(ctx context.Context, r Range, names []string) ([]Result, P
 		}
 	}
 	var out []Result
-	resources, requests := map[string][]*float64{}, map[string][]*float64{}
-	needResources, needRequests := false, false
+	resources, requests, wakes := map[string][]*float64{}, map[string][]*float64{}, map[string][]*float64{}
+	needResources, needRequests, needWakes := false, false, false
 	for n := range want {
 		if n == "requests" || strings.HasPrefix(n, "status_") || strings.HasPrefix(n, "latency_") {
 			needRequests = true
+		} else if isWakeSeries(n) {
+			needWakes = true
 		} else {
 			needResources = true
 		}
@@ -310,6 +316,11 @@ func (s *Store) Query(ctx context.Context, r Range, names []string) ([]Result, P
 			return nil, plan, err
 		}
 	}
+	if needWakes {
+		if wakes, err = s.wakeSeries(ctx, r, plan); err != nil {
+			return nil, plan, err
+		}
+	}
 	buckets := plan.buckets()
 	for _, info := range Catalog {
 		if !want[info.Name] {
@@ -318,6 +329,9 @@ func (s *Store) Query(ctx context.Context, r Range, names []string) ([]Result, P
 		vals := resources[info.Name]
 		if vals == nil {
 			vals = requests[info.Name]
+		}
+		if vals == nil {
+			vals = wakes[info.Name]
 		}
 		res := Result{Series: info, Points: make([]Point, len(buckets))}
 		for i, t := range buckets {
@@ -332,6 +346,53 @@ func (s *Store) Query(ctx context.Context, r Range, names []string) ([]Result, P
 }
 
 func f(v float64) *float64 { return &v }
+
+func isWakeSeries(n string) bool { return n == "wakes" || strings.HasPrefix(n, "wake_") }
+
+// wakeSeries reads the wakes of a range: how many in each step, and their median and 95th percentile in seconds.
+// A step without a wake has no time (and zero wakes). A service environment that is not the organization's has
+// nothing at all, not even zeros.
+func (s *Store) wakeSeries(ctx context.Context, r Range, p Plan) (map[string][]*float64, error) {
+	n := len(p.buckets())
+	out := map[string][]*float64{"wakes": make([]*float64, n), "wake_p50": make([]*float64, n), "wake_p95": make([]*float64, n)}
+	var owned bool
+	if err := s.Pool.QueryRow(ctx, `select exists (select 1 from service_envs where id = $1 and org_id = $2)`, r.ServiceEnvID, r.OrgID).Scan(&owned); err != nil {
+		return nil, err
+	}
+	if !owned {
+		return out, nil
+	}
+	rows, err := s.Pool.Query(ctx, `select woke_at, ms from service_wakes where service_env_id = $1 and org_id = $2 and woke_at >= $3 and woke_at < $4`,
+		r.ServiceEnvID, r.OrgID, p.From, p.To)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	per := make([][]float64, n)
+	for rows.Next() {
+		var ts time.Time
+		var ms int32
+		if err := rows.Scan(&ts, &ms); err != nil {
+			return nil, err
+		}
+		if i := p.index(ts); i >= 0 && i < n {
+			per[i] = append(per[i], float64(ms)/1000)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i, xs := range per {
+		out["wakes"][i] = f(float64(len(xs)))
+		if len(xs) == 0 {
+			continue
+		}
+		slices.Sort(xs)
+		at := func(q float64) *float64 { return f(xs[min(len(xs)-1, int(math.Ceil(q*float64(len(xs))))-1)]) }
+		out["wake_p50"][i], out["wake_p95"][i] = at(0.5), at(0.95)
+	}
+	return out, nil
+}
 
 type bucketAcc struct {
 	cpu, mem, memLimit float64

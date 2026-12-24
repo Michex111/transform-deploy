@@ -22,7 +22,7 @@ where provider = $1 and installation_id = $2;
 select * from users where github_user_id = $1;
 
 -- name: LinkGitHubAccount :execrows
-update users set github_user_id = $2, github_login = $3
+update users set github_user_id = $2, github_login = $3, github_linked_at = coalesce(github_linked_at, now())
 where id = $1 and (github_user_id is null or github_user_id = $2);
 
 -- name: GetProjectByRepo :one

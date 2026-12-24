@@ -242,6 +242,9 @@ func TestMetricsAreForMembersOfTheOrganizationAndNoOneElse(t *testing.T) {
 
 func TestAPlanReadsMetricsOnlyAsFarBackAsItKeeps(t *testing.T) {
 	w := newWorld(t)
+	w.retentionDays("hobby", 1)
+	w.retentionDays("team", 7)
+	w.retentionDays("scale", 30)
 	_, se := w.runningAPI()
 	ctx := context.Background()
 	three := time.Now().UTC().Add(-3 * 24 * time.Hour).Truncate(time.Minute)
@@ -252,14 +255,14 @@ func TestAPlanReadsMetricsOnlyAsFarBackAsItKeeps(t *testing.T) {
 	must(t, err)
 	qThree := fmt.Sprintf("series=cpu&from=%d&to=%d", three.Unix(), three.Add(time.Minute).Unix())
 	qTen := fmt.Sprintf("series=cpu&from=%d&to=%d", ten.Unix(), ten.Add(time.Hour).Unix())
-	// Free keeps one day: both ranges are entirely older.
+	// Hobby keeps one day here: both ranges are entirely older.
 	for _, q := range []string{qThree, qTen} {
 		if _, status, body := w.metrics(w.viewer, se, q); status != 400 || !strings.Contains(body, "beyond_retention") {
 			t.Fatalf("free: %d %s", status, body)
 		}
 	}
-	// Starter keeps a week: three days back is readable, ten is not.
-	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'starter' where id = $1`, w.org.ID)
+	// Pro keeps a week here: three days back is readable, ten is not.
+	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'team' where id = $1`, w.org.ID)
 	must(t, err)
 	got, status, body := w.metrics(w.viewer, se, qThree)
 	if status != 200 || got.ResolutionSeconds != 60 {
@@ -272,7 +275,7 @@ func TestAPlanReadsMetricsOnlyAsFarBackAsItKeeps(t *testing.T) {
 		t.Fatalf("starter, ten days: %d %s", status, body)
 	}
 	// The plan above keeps a month, and ten days back is read from the hours.
-	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'pro' where id = $1`, w.org.ID)
+	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'scale' where id = $1`, w.org.ID)
 	must(t, err)
 	got, status, body = w.metrics(w.viewer, se, qTen)
 	if status != 200 || got.ResolutionSeconds != 3600 {
@@ -285,6 +288,9 @@ func TestAPlanReadsMetricsOnlyAsFarBackAsItKeeps(t *testing.T) {
 
 func TestRollupsAreMadeFromWholeMinutesAndHoursAndExpiredByPlan(t *testing.T) {
 	w := newWorld(t)
+	w.retentionDays("hobby", 1)
+	w.retentionDays("team", 7)
+	w.retentionDays("scale", 30)
 	_, se := w.runningAPI()
 	ctx := context.Background()
 	store := w.app.App.MetricStore
@@ -372,8 +378,8 @@ func TestRollupsAreMadeFromWholeMinutesAndHoursAndExpiredByPlan(t *testing.T) {
 	if got := w.count(`select count(*) from service_metrics where res = 3600 and ts > now() - interval '4 hours'`); got < 1 {
 		t.Error("an hour inside the plan was removed")
 	}
-	// The starter plan keeps a week of hours: the three-day-old one would have stayed.
-	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'starter' where id = $1`, w.org.ID)
+	// Pro keeps a week of hours here: the three-day-old one would have stayed.
+	_, err = w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'team' where id = $1`, w.org.ID)
 	must(t, err)
 	_, err = w.app.Store.Pool.Exec(ctx, `insert into service_metrics (service_env_id, org_id, instance, res, ts, cpu_avg, cpu_max, mem_avg, mem_max, samples)
 		values ($1, $2, 0, 3600, now() - interval '3 days', 1, 1, 1, 1, 1)`, se, w.org.ID)
@@ -493,3 +499,56 @@ func TestTheRoutersCountsReachTheSeriesThroughTheRealEndpoint(t *testing.T) {
 func slogDiscard() *slog.Logger { return slog.New(slog.DiscardHandler) }
 
 var _ = httptest.NewServer
+
+// The request log end to end: a router serves real requests, reports them, and the summary the dashboard reads adds
+// them up by route.
+func TestServedRequestsReachTheEdgeSummaryThroughTheRealEndpoint(t *testing.T) {
+	w := newWorld(t, withEnv("CP_EDGE_INGEST_TOKEN", ingestToken), withEnv("CP_EDGE_DOMAIN", platformDomain))
+	h := w.addHost("host-1", capacity(8, 16384))
+	_, name := w.deployAPI(h, http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/v1/orders/") {
+			http.Error(rw, "broken", http.StatusInternalServerError)
+			return
+		}
+		_, _ = fmt.Fprint(rw, "hello")
+	}))
+	e := w.startEdge(func(_ *config.EdgeRole, srv *edge.Server) {
+		srv.Handler.Telemetry = &edge.Telemetry{URL: w.app.URL, Token: ingestToken, Log: slogDiscard(), Every: 200 * time.Millisecond}
+		srv.Handler.RequestLog = true
+	})
+	e.waitServes(name, 200)
+	for range 5 {
+		e.get(name, "/")
+	}
+	e.get(name, "/v1/orders/8812")
+	e.get(name, "/v1/orders/9034")
+	se := w.serviceEnv("api").ID
+	eventually(t, 15*time.Second, "the requests to be in the log", func() bool {
+		return w.count(`select count(*) from edge_requests where service_env_id = $1 and route = '/v1/orders/:id'`, se) >= 2
+	})
+	r := w.viewer.Do("GET", fmt.Sprintf("/api/v1/orgs/acme/service-envs/%s/edge/summary?group=route&from=%d&to=%d", se,
+		time.Now().Add(-10*time.Minute).Unix(), time.Now().Add(time.Minute).Unix()), nil)
+	if r.Status != 200 {
+		t.Fatalf("%d %s", r.Status, r.Body)
+	}
+	var sum struct {
+		Total  int64
+		Groups []struct {
+			Key      string
+			Requests int64
+			Errors   int64
+		}
+	}
+	r.JSON(&sum)
+	byRoute := map[string][2]int64{}
+	for _, g := range sum.Groups {
+		byRoute[g.Key] = [2]int64{g.Requests, g.Errors}
+	}
+	// Five of /, perhaps more from waiting for the route; both orders under one route, both errors.
+	if got := byRoute["/v1/orders/:id"]; got != [2]int64{2, 2} {
+		t.Fatalf("orders: %v (%+v)", got, sum)
+	}
+	if got := byRoute["/"]; got[0] < 5 || got[1] != 0 {
+		t.Fatalf("root: %v (%+v)", got, sum)
+	}
+}

@@ -39,6 +39,22 @@ type AgentSession struct {
 	AgentVersion string
 }
 
+type Alert struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	Name          string
+	Query         []byte
+	WindowMin     int32
+	Op            string
+	Threshold     float64
+	Enabled       bool
+	State         string
+	Value         pgtype.Float8
+	LastFiredAt   *time.Time
+	LastCheckedAt *time.Time
+	CreatedAt     time.Time
+}
+
 type ArchiveBatch struct {
 	ID        int64
 	Scope     string
@@ -62,6 +78,96 @@ type AuditLog struct {
 	TargetID    string
 	Metadata    []byte
 	CreatedAt   time.Time
+}
+
+type BillingAccount struct {
+	OrgID            uuid.UUID
+	BillingEmail     string
+	Interval         string
+	RenewsAt         *time.Time
+	Provider         string
+	ProviderCustomer *string
+	CardBrand        *string
+	CardLast4        *string
+	CardExpMonth     pgtype.Int4
+	CardExpYear      pgtype.Int4
+	SpendLimitCents  pgtype.Int4
+	SpendAlerts      []int32
+	PauseAtLimit     bool
+	SpendAlerted     []int32
+	PeriodStart      time.Time
+	PausedAt         *time.Time
+	UpdatedAt        time.Time
+}
+
+type BlobConnection struct {
+	ID           uuid.UUID
+	StoreID      uuid.UUID
+	OrgID        uuid.UUID
+	ProjectID    uuid.UUID
+	Prefix       string
+	Environments []string
+	Token        bool
+	TokenKind    string
+	S3           bool
+	CreatedAt    time.Time
+}
+
+type BlobKey struct {
+	ID           uuid.UUID
+	StoreID      uuid.UUID
+	OrgID        uuid.UUID
+	Name         string
+	AccessKeyID  string
+	SecretEnc    []byte
+	Hint         string
+	CreatedAt    time.Time
+	LastUsedAt   *time.Time
+	RevokedAt    *time.Time
+	ConnectionID uuid.NullUUID
+}
+
+type BlobObject struct {
+	StoreID     uuid.UUID
+	Pathname    string
+	Size        int64
+	ContentType string
+	UploadedAt  time.Time
+}
+
+type BlobStore struct {
+	ID             uuid.UUID
+	OrgID          uuid.UUID
+	Name           string
+	Region         string
+	Access         string
+	CreatedAt      time.Time
+	TokenRotatedAt *time.Time
+}
+
+type BlobToken struct {
+	ID           uuid.UUID
+	StoreID      uuid.UUID
+	OrgID        uuid.UUID
+	Name         string
+	Kind         string
+	TokenHash    []byte
+	Hint         string
+	CreatedAt    time.Time
+	ExpiresAt    *time.Time
+	LastUsedAt   *time.Time
+	RevokedAt    *time.Time
+	ConnectionID uuid.NullUUID
+}
+
+type BlobUsage struct {
+	StoreID     uuid.UUID
+	OrgID       uuid.UUID
+	Hour        time.Time
+	Simple      int64
+	Advanced    int64
+	TransferIn  int64
+	TransferOut int64
 }
 
 type Build struct {
@@ -96,6 +202,55 @@ type BuildLog struct {
 	At      time.Time
 	Stream  string
 	Line    string
+}
+
+type CdnHistory struct {
+	ID           uuid.UUID
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	At           time.Time
+	Actor        string
+	Text         string
+}
+
+type CdnPurge struct {
+	ID           uuid.UUID
+	Seq          int64
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	At           time.Time
+	Actor        string
+	Kind         string
+	Targets      []string
+	Layer        string
+}
+
+type CdnRedirect struct {
+	ID            uuid.UUID
+	ServiceEnvID  uuid.UUID
+	OrgID         uuid.UUID
+	Source        string
+	SourceKey     string
+	Destination   string
+	Status        int32
+	CaseSensitive bool
+	CreatedAt     time.Time
+	Seq           int64
+}
+
+type CdnRoute struct {
+	ID            uuid.UUID
+	ServiceEnvID  uuid.UUID
+	OrgID         uuid.UUID
+	Position      int32
+	Name          string
+	Description   string
+	Enabled       bool
+	Conditions    []byte
+	CaseSensitive bool
+	Actions       []byte
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type Decision struct {
@@ -196,6 +351,7 @@ type Domain struct {
 	VerifiedAt        *time.Time
 	CreatedAt         time.Time
 	Kind              string
+	RedirectTo        *string
 }
 
 type Edge struct {
@@ -208,6 +364,46 @@ type Edge struct {
 	RevokedAt  *time.Time
 }
 
+type EdgeRequest struct {
+	ID           *int64
+	Ts           time.Time
+	OrgID        uuid.UUID
+	ServiceEnvID uuid.UUID
+	W            int32
+	Host         string
+	Path         string
+	Route        string
+	Method       string
+	Status       int16
+	Ms           int32
+	TtfbMs       int32
+	BytesIn      int64
+	BytesOut     int64
+	Cache        string
+	Ip           *netip.Addr
+	Country      string
+	Asn          int32
+	AsName       string
+	Ua           string
+	BotName      string
+	BotCategory  string
+	BotVerified  bool
+	Referrer     string
+	UtmSource    string
+	UtmMedium    string
+	UtmCampaign  string
+	UtmTerm      string
+	UtmContent   string
+	Router       string
+	FwAction     string
+	FwRule       string
+}
+
+type EdgeRequestDay struct {
+	Day       pgtype.Date
+	SampledAt *time.Time
+}
+
 type EnvVar struct {
 	ID           uuid.UUID
 	OrgID        uuid.UUID
@@ -218,6 +414,7 @@ type EnvVar struct {
 	Version      int64
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	UpdatedBy    uuid.NullUUID
 }
 
 type Environment struct {
@@ -229,6 +426,43 @@ type Environment struct {
 	CreatedAt    time.Time
 	HostSelector []byte
 	AutoDeploy   bool
+}
+
+type FirewallAudit struct {
+	ID           uuid.UUID
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	At           time.Time
+	Actor        string
+	Kind         string
+	Text         string
+}
+
+type FirewallConfig struct {
+	ServiceEnvID  uuid.UUID
+	OrgID         uuid.UUID
+	Live          []byte
+	Draft         []byte
+	DraftAt       time.Time
+	Version       int64
+	AttackEnabled bool
+	AttackUntil   *time.Time
+	UpdatedAt     time.Time
+}
+
+type FirewallPersistent struct {
+	ID           uuid.UUID
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	Type         string
+	Action       string
+	RuleID       string
+	RuleName     string
+	Host         string
+	Ip           netip.Addr
+	StartedAt    time.Time
+	EndsAt       time.Time
+	RemovedAt    *time.Time
 }
 
 type GitInstallation struct {
@@ -285,6 +519,58 @@ type HostMetric struct {
 	Payload     []byte
 }
 
+type Invite struct {
+	ID         uuid.UUID
+	OrgID      uuid.UUID
+	Email      string
+	Role       string
+	InvitedBy  uuid.NullUUID
+	CreatedAt  time.Time
+	AnsweredAt *time.Time
+	Accepted   pgtype.Bool
+}
+
+type Invoice struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	Number      string
+	IssuedAt    time.Time
+	AmountCents int32
+	Status      string
+	PlanID      string
+	PlanName    string
+	Interval    string
+	PeriodStart time.Time
+	PeriodEnd   time.Time
+	BilledTo    string
+}
+
+type LogDrain struct {
+	ID         uuid.UUID
+	OrgID      uuid.UUID
+	Url        string
+	SecretEnc  []byte
+	SecretHint string
+	Projects   []uuid.UUID
+	Cursor     int64
+	LastSentAt *time.Time
+	LastError  *string
+	CreatedAt  time.Time
+}
+
+type MailOutbox struct {
+	ID        int64
+	OrgID     uuid.NullUUID
+	Kind      string
+	ToAddr    string
+	Subject   string
+	Body      string
+	CreatedAt time.Time
+	SentAt    *time.Time
+	Attempts  int32
+	LastError *string
+}
+
 type Member struct {
 	OrgID     uuid.UUID
 	UserID    uuid.UUID
@@ -292,16 +578,36 @@ type Member struct {
 	CreatedAt time.Time
 }
 
+type Notebook struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	Name      string
+	CreatedBy string
+	Cells     []byte
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type NotificationPref struct {
+	UserID    uuid.UUID
+	Prefs     []byte
+	UpdatedAt time.Time
+}
+
 type Org struct {
-	ID              uuid.UUID
-	Slug            string
-	Name            string
-	CreatedBy       uuid.NullUUID
-	CreatedAt       time.Time
-	PlanID          string
-	SuspendedAt     *time.Time
-	SuspendedReason *string
-	SuspendedBy     uuid.NullUUID
+	ID                     uuid.UUID
+	Slug                   string
+	Name                   string
+	CreatedBy              uuid.NullUUID
+	CreatedAt              time.Time
+	PlanID                 string
+	SuspendedAt            *time.Time
+	SuspendedReason        *string
+	SuspendedBy            uuid.NullUUID
+	DeletingAt             *time.Time
+	DeletionStoppedAt      *time.Time
+	RequireVerifiedCommits bool
+	TokensRevokedAt        *time.Time
 }
 
 type OrgKey struct {
@@ -311,17 +617,46 @@ type OrgKey struct {
 	CreatedAt time.Time
 }
 
+type OrgProtection struct {
+	OrgID          uuid.UUID
+	Mode           string
+	PasswordHash   *string
+	ShareableLinks bool
+	LinkKey        []byte
+	UpdatedAt      time.Time
+}
+
+type PersonalToken struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	OrgID      uuid.NullUUID
+	Name       string
+	TokenHash  []byte
+	TokenHint  string
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
+	ExpiresAt  *time.Time
+}
+
 type Plan struct {
-	ID        string
-	Name      string
-	Rank      int32
-	Limits    []byte
-	CreatedAt time.Time
+	ID               string
+	Name             string
+	Rank             int32
+	Limits           []byte
+	CreatedAt        time.Time
+	PriceCents       int32
+	AnnualPriceCents int32
 }
 
 type PlatformAdmin struct {
 	UserID    uuid.UUID
 	GrantedBy uuid.NullUUID
+	CreatedAt time.Time
+}
+
+type PlatformKey struct {
+	Name      string
+	Key       []byte
 	CreatedAt time.Time
 }
 
@@ -334,16 +669,30 @@ type PortAllocation struct {
 }
 
 type Project struct {
-	ID             uuid.UUID
-	OrgID          uuid.UUID
-	InstallationID uuid.UUID
-	Provider       string
-	RepoID         int64
-	FullName       string
-	DefaultBranch  string
-	ConfigPath     string
-	CreatedAt      time.Time
-	ArchivedAt     *time.Time
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	InstallationID    uuid.UUID
+	Provider          string
+	RepoID            int64
+	FullName          string
+	DefaultBranch     string
+	ConfigPath        string
+	CreatedAt         time.Time
+	ArchivedAt        *time.Time
+	DeletingAt        *time.Time
+	DeletionStoppedAt *time.Time
+	DisplayName       *string
+	CommitChecks      bool
+}
+
+type ProjectProtection struct {
+	ProjectID    uuid.UUID
+	OrgID        uuid.UUID
+	Mode         string
+	PasswordHash *string
+	UpdatedAt    time.Time
+	BypassHash   *string
+	TrustedIps   []string
 }
 
 type Push struct {
@@ -392,6 +741,67 @@ type RuntimeLog struct {
 	Line         string
 }
 
+type Sandbox struct {
+	ID            uuid.UUID
+	OrgID         uuid.UUID
+	Name          string
+	Runtime       string
+	Image         string
+	Vcpu          int32
+	MemoryGb      int32
+	TimeoutMin    int32
+	Status        string
+	StoppedReason *string
+	CreatedAt     time.Time
+	CreatedBy     uuid.NullUUID
+	ExpiresAt     time.Time
+	StoppedAt     *time.Time
+	RepoUrl       *string
+	Ref           *string
+	SnapshotID    uuid.NullUUID
+	Ports         []int32
+	Env           []byte
+	HostID        uuid.NullUUID
+	HostIp        *netip.Addr
+	StartRequest  *string
+	ReadyAt       *time.Time
+	CpuSeconds    float64
+	TransferIn    int64
+	TransferOut   int64
+	MetricsAt     *time.Time
+}
+
+type SandboxLog struct {
+	ID        int64
+	SandboxID uuid.UUID
+	T         time.Time
+	Stream    string
+	Text      string
+}
+
+type SandboxPort struct {
+	HostID        uuid.UUID
+	Port          int32
+	SandboxID     uuid.UUID
+	ContainerPort int32
+}
+
+type SandboxSnapshot struct {
+	ID          uuid.UUID
+	OrgID       uuid.UUID
+	Name        string
+	SandboxID   uuid.UUID
+	SandboxName string
+	Runtime     string
+	Vcpu        int32
+	MemoryGb    int32
+	Image       string
+	Digest      *string
+	SizeBytes   int64
+	Status      string
+	CreatedAt   time.Time
+}
+
 type Service struct {
 	ID        uuid.UUID
 	OrgID     uuid.UUID
@@ -419,6 +829,7 @@ type ServiceEnv struct {
 	SuspendedAt         *time.Time
 	DeletedAt           *time.Time
 	DeployedInstances   int32
+	SleptAt             *time.Time
 }
 
 type ServiceEnvSetting struct {
@@ -459,6 +870,15 @@ type ServiceMetric struct {
 	Samples      int32
 }
 
+type ServiceWake struct {
+	ID           int64
+	ServiceEnvID uuid.UUID
+	OrgID        uuid.UUID
+	WokeAt       time.Time
+	Ms           int32
+	Trigger      string
+}
+
 type Session struct {
 	ID            uuid.UUID
 	TokenHash     []byte
@@ -470,10 +890,21 @@ type Session struct {
 	UserAgent     string
 }
 
+type SharedEnvVar struct {
+	ID        uuid.UUID
+	OrgID     uuid.UUID
+	Key       string
+	ValueEnc  []byte
+	IsSecret  bool
+	Projects  []uuid.UUID
+	UpdatedBy uuid.NullUUID
+	UpdatedAt time.Time
+}
+
 type ShellTicket struct {
 	ID           uuid.UUID
 	OrgID        uuid.UUID
-	ServiceEnvID uuid.UUID
+	ServiceEnvID uuid.NullUUID
 	UserID       uuid.UUID
 	Credential   string
 	Instance     int32
@@ -481,19 +912,44 @@ type ShellTicket struct {
 	CreatedAt    time.Time
 	ExpiresAt    time.Time
 	UsedAt       *time.Time
+	SandboxID    uuid.NullUUID
+}
+
+type Span struct {
+	OrgID        uuid.UUID
+	ServiceEnvID uuid.UUID
+	TraceID      string
+	SpanID       string
+	ParentID     *string
+	Name         string
+	Service      string
+	Kind         string
+	Status       string
+	StartMs      int64
+	DurationMs   float64
+	Attributes   []byte
+	ReceivedAt   time.Time
+}
+
+type UsageAlert struct {
+	OrgID uuid.UUID
+	What  string
+	Day   pgtype.Date
 }
 
 type User struct {
-	ID           uuid.UUID
-	IdentitySub  string
-	Username     string
-	Email        *string
-	DisplayName  string
-	GithubUserID *int64
-	CreatedAt    time.Time
-	LastLoginAt  *time.Time
-	DisabledAt   *time.Time
-	GithubLogin  *string
+	ID             uuid.UUID
+	IdentitySub    string
+	Username       string
+	Email          *string
+	DisplayName    string
+	GithubUserID   *int64
+	CreatedAt      time.Time
+	LastLoginAt    *time.Time
+	DisabledAt     *time.Time
+	GithubLogin    *string
+	DefaultOrgID   uuid.NullUUID
+	GithubLinkedAt *time.Time
 }
 
 type Volume struct {
@@ -512,4 +968,69 @@ type Volume struct {
 	RemoveRequest *string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+}
+
+type WebStat struct {
+	ServiceEnvID     uuid.UUID
+	OrgID            uuid.UUID
+	AnalyticsEnabled bool
+	AnalyticsSince   *time.Time
+	InsightsEnabled  bool
+	InsightsSince    *time.Time
+}
+
+type WebVital struct {
+	OrgID        uuid.UUID
+	ServiceEnvID uuid.UUID
+	Ts           time.Time
+	Route        string
+	Path         string
+	Country      string
+	Device       string
+	Nav          string
+	Fcp          pgtype.Float8
+	Lcp          pgtype.Float8
+	Inp          pgtype.Float8
+	Cls          pgtype.Float8
+	Ttfb         pgtype.Float8
+}
+
+type Webhook struct {
+	ID         uuid.UUID
+	OrgID      uuid.UUID
+	Url        string
+	Events     []string
+	Enabled    bool
+	SecretEnc  []byte
+	SecretHint string
+	CreatedBy  uuid.NullUUID
+	CreatedAt  time.Time
+}
+
+type WebhookDelivery struct {
+	ID            uuid.UUID
+	WebhookID     uuid.UUID
+	OrgID         uuid.UUID
+	OutboxID      *int64
+	Event         string
+	Body          []byte
+	Attempts      int32
+	NextAttemptAt *time.Time
+	At            *time.Time
+	Status        pgtype.Int4
+	Ms            int32
+	Ok            bool
+	LastError     *string
+	CreatedAt     time.Time
+}
+
+type WebhookOutbox struct {
+	ID           int64
+	OrgID        uuid.UUID
+	Kind         string
+	ProjectID    uuid.NullUUID
+	ServiceEnvID uuid.NullUUID
+	Payload      []byte
+	CreatedAt    time.Time
+	DispatchedAt *time.Time
 }

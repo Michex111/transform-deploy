@@ -62,6 +62,14 @@ func (g *Gateway) reconcile(ctx context.Context, hostID uuid.UUID, apps []app) {
 	for _, e := range expected {
 		want[InstanceApp(e.ServiceEnvID, int(e.Instance))] = true
 	}
+	sandboxes, err := g.Store.ListRunningSandboxesOnHost(ctx, uuid.NullUUID{UUID: hostID, Valid: true})
+	if err != nil {
+		g.Log.ErrorContext(ctx, "agent gateway: expected sandboxes", "err", err)
+		return
+	}
+	for _, id := range sandboxes {
+		want[SandboxApp(id)] = true
+	}
 	have := map[string]app{}
 	for _, a := range apps {
 		have[a.App] = a

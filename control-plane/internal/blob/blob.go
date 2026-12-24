@@ -245,3 +245,78 @@ func (s *S3) EnsureBucket(ctx context.Context) error {
 	}
 	return s.c.MakeBucket(ctx, s.bucket, minio.MakeBucketOptions{})
 }
+
+// PrefixDeleter is a Store that can delete every object under a prefix (what a deleted project or organization left).
+type PrefixDeleter interface {
+	// DeletePrefix removes every object whose key starts with prefix, which must end with "/". It returns how many.
+	DeletePrefix(ctx context.Context, prefix string) (int, error)
+}
+
+// ErrNoPrefixDelete is returned by DeletePrefix for a store that cannot list its objects.
+var ErrNoPrefixDelete = errors.New("this object storage cannot delete by prefix")
+
+// DeletePrefix removes everything under prefix from s.
+func DeletePrefix(ctx context.Context, s Store, prefix string) (int, error) {
+	if !strings.HasSuffix(prefix, "/") || checkKey(strings.TrimSuffix(prefix, "/")) != nil {
+		return 0, fmt.Errorf("invalid blob prefix %q", prefix)
+	}
+	d, ok := s.(PrefixDeleter)
+	if !ok {
+		return 0, ErrNoPrefixDelete
+	}
+	return d.DeletePrefix(ctx, prefix)
+}
+
+// DeletePrefix implements PrefixDeleter: the directory that holds the prefix, and everything in it.
+func (f *FS) DeletePrefix(_ context.Context, prefix string) (int, error) {
+	p, err := f.path(strings.TrimSuffix(prefix, "/"))
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	err = filepath.WalkDir(p, func(_ string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			n++
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	if err := os.RemoveAll(p); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+// DeletePrefix implements PrefixDeleter.
+func (s *S3) DeletePrefix(ctx context.Context, prefix string) (int, error) {
+	objects := s.c.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: prefix, Recursive: true})
+	keys := make(chan minio.ObjectInfo)
+	var listErr error
+	go func() {
+		defer close(keys)
+		for o := range objects {
+			if o.Err != nil {
+				listErr = o.Err
+				return
+			}
+			keys <- o
+		}
+	}()
+	n := 0
+	counted := make(chan minio.ObjectInfo)
+	go func() {
+		defer close(counted)
+		for o := range keys {
+			n++
+			counted <- o
+		}
+	}()
+	for e := range s.c.RemoveObjects(ctx, s.bucket, counted, minio.RemoveObjectsOptions{}) {
+		if e.Err != nil {
+			return n, e.Err
+		}
+	}
+	return n, listErr
+}

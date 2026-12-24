@@ -28,7 +28,7 @@ values ($1, $2, $3, $4, $5, $6, $7)
 
 type InsertShellTicketParams struct {
 	OrgID        uuid.UUID
-	ServiceEnvID uuid.UUID
+	ServiceEnvID uuid.NullUUID
 	UserID       uuid.UUID
 	Credential   string
 	Instance     int32
@@ -52,7 +52,7 @@ func (q *Queries) InsertShellTicket(ctx context.Context, arg InsertShellTicketPa
 const useShellTicket = `-- name: UseShellTicket :one
 update shell_tickets set used_at = now()
 where token_hash = $1 and used_at is null and expires_at > now()
-returning id, org_id, service_env_id, user_id, credential, instance, token_hash, created_at, expires_at, used_at
+returning id, org_id, service_env_id, user_id, credential, instance, token_hash, created_at, expires_at, used_at, sandbox_id
 `
 
 // Spends a ticket: only the first caller with an unexpired one gets it.
@@ -70,6 +70,7 @@ func (q *Queries) UseShellTicket(ctx context.Context, tokenHash []byte) (ShellTi
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.UsedAt,
+		&i.SandboxID,
 	)
 	return i, err
 }

@@ -275,6 +275,9 @@ func TestLinesAreCutAndCleanedAndAFloodIsCountedInTheLog(t *testing.T) {
 
 func TestAPlanReadsOnlyAsFarBackAsItKeepsAndUpgradingBringsTheRestBack(t *testing.T) {
 	w := newWorld(t)
+	w.retentionDays("hobby", 1)
+	w.retentionDays("team", 7)
+	w.retentionDays("scale", 30)
 	h, app, path := w.shipper()
 	old := time.Now().Add(-72 * time.Hour)
 	h.Agent.Reply("", &pb.LogBatch{App: app, Records: []*pb.LogRecord{
@@ -283,7 +286,7 @@ func TestAPlanReadsOnlyAsFarBackAsItKeepsAndUpgradingBringsTheRestBack(t *testin
 		rec(pb.LogChunk_STDOUT, time.Now().Add(-10*24*time.Hour), "ten days ago"),
 	}})
 	w.storedCount(2)
-	// Free keeps one day: the three-day-old line is stored but not readable.
+	// Hobby keeps one day here: the three-day-old line is stored but not readable.
 	lines, _ := w.readStored(w.viewer, path+"?tail=0")
 	if strings.Join(texts(lines), "|") != "a minute ago" {
 		t.Fatalf("free: %v", texts(lines))
@@ -291,7 +294,7 @@ func TestAPlanReadsOnlyAsFarBackAsItKeepsAndUpgradingBringsTheRestBack(t *testin
 	if n := w.count(`select count(*) from runtime_logs where line = 'ten days ago'`); n != 0 {
 		t.Fatalf("a line from before the oldest partition we make was kept")
 	}
-	if _, err := w.app.Store.Pool.Exec(context.Background(), `update orgs set plan_id = 'starter' where id = $1`, w.org.ID); err != nil {
+	if _, err := w.app.Store.Pool.Exec(context.Background(), `update orgs set plan_id = 'team' where id = $1`, w.org.ID); err != nil {
 		t.Fatal(err)
 	}
 	lines, _ = w.readStored(w.viewer, path+"?tail=0")
@@ -302,6 +305,9 @@ func TestAPlanReadsOnlyAsFarBackAsItKeepsAndUpgradingBringsTheRestBack(t *testin
 
 func TestExpiredDaysAreArchivedThenRemovedAndKeptDaysAreNot(t *testing.T) {
 	w := newWorld(t)
+	w.retentionDays("hobby", 1)
+	w.retentionDays("team", 7)
+	w.retentionDays("scale", 30)
 	h, app, _ := w.shipper()
 	h.Agent.Reply("", &pb.LogBatch{App: app, Records: []*pb.LogRecord{
 		rec(pb.LogChunk_STDOUT, time.Now().Add(-72*time.Hour), "old news"),
@@ -347,7 +353,7 @@ func TestExpiredDaysAreArchivedThenRemovedAndKeptDaysAreNot(t *testing.T) {
 	// A longer plan keeps its old days: nothing is touched.
 	h.Agent.Reply("", &pb.LogBatch{App: app, Records: []*pb.LogRecord{rec(pb.LogChunk_STDOUT, time.Now().Add(-72*time.Hour), "kept for a week")}})
 	w.storedCount(2)
-	if _, err := w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'starter' where id = $1`, w.org.ID); err != nil {
+	if _, err := w.app.Store.Pool.Exec(ctx, `update orgs set plan_id = 'team' where id = $1`, w.org.ID); err != nil {
 		t.Fatal(err)
 	}
 	if rep, err := w.app.App.Logs.Maintain(ctx, retention); err != nil || rep.Deleted != 0 || rep.Dropped != 0 {
@@ -464,6 +470,7 @@ func (brokenBlob) Delete(context.Context, string) error { return fmt.Errorf("sto
 
 func TestNothingIsDeletedThatCouldNotBeArchived(t *testing.T) {
 	w := newWorld(t)
+	w.retentionDays("hobby", 1)
 	h, app, _ := w.shipper()
 	h.Agent.Reply("", &pb.LogBatch{App: app, Records: []*pb.LogRecord{rec(pb.LogChunk_STDOUT, time.Now().Add(-72*time.Hour), "only copy")}})
 	w.storedCount(1)

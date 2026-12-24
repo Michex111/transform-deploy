@@ -19,7 +19,7 @@ func TestASuspendedOrganizationGoesDarkAtTheEdgeClosesItsShellsAndRefusesPushesA
 	w := newWorld(t, withEnv("CP_EDGE_DOMAIN", platformDomain), withEnv("CP_BOOTSTRAP_ADMIN_SUBS", "sub-root"))
 	h := w.addHost("host-1", capacity(8, 16384))
 	_, name := w.deployAPI(h, http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { _, _ = rw.Write([]byte("hello")) }))
-	w.setPlan("starter")
+	w.setPlan("team")
 	e := w.startEdge()
 	e.waitServes(name, 200)
 	se := w.serviceEnv("api").ID.String()

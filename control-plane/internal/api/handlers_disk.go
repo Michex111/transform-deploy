@@ -56,7 +56,7 @@ func (s *Server) overridesOf(ctx context.Context, org, id uuid.UUID) (map[string
 }
 
 func (s *Server) diskState(ctx context.Context, org uuid.UUID, se db.GetServiceEnvDetailRow) (apigen.DiskState, error) {
-	out := apigen.DiskState{Driver: "local", Limit: apigen.Soft}
+	out := apigen.DiskState{Driver: "local", Limit: apigen.DiskStateLimitSoft}
 	overrides, err := s.overridesOf(ctx, org, se.ID)
 	if err != nil {
 		return out, err
@@ -93,10 +93,10 @@ func (s *Server) diskState(ctx context.Context, org uuid.UUID, se db.GetServiceE
 	}
 	switch vol.WarnLevel {
 	case 1:
-		w := apigen.NearlyFull
+		w := apigen.DiskStateWarningNearlyFull
 		out.Warning = &w
 	case 2:
-		w := apigen.Full
+		w := apigen.DiskStateWarningFull
 		out.Warning = &w
 	}
 	return out, nil

@@ -53,6 +53,15 @@ func (w *world) setPlan(plan string) {
 	must(w.t, err)
 }
 
+// retentionDays pins how long a plan keeps logs and metrics, so a test of the retention mechanism does not depend on
+// the catalogue's numbers (tests/integration/api/plans_test.go checks those).
+func (w *world) retentionDays(plan string, days int) {
+	w.t.Helper()
+	_, err := w.app.Store.Pool.Exec(context.Background(), `update plans set limits = limits ||
+		jsonb_build_object('log_retention_days', $2::int, 'metrics_retention_days', $2::int) where id = $1`, plan, days)
+	must(w.t, err)
+}
+
 // changeSettings sets the api's settings as a developer and waits for the push that applies them.
 func (w *world) changeSettings(set map[string]string, unset ...string) {
 	w.t.Helper()
@@ -115,34 +124,34 @@ func TestTheSizeAndNumberOfInstancesAreWhatThePlanAllows(t *testing.T) {
 		r := w.dev.Do("PATCH", path, map[string]any{"set": set})
 		return &support_reply{r.Status, r.Body}
 	}
-	// Free: one instance, the free size.
-	if r := patch(map[string]string{"run.instances": "2"}); r.status != 402 || !strings.Contains(r.body, "plan_required") || !strings.Contains(r.body, "starter") {
-		t.Fatalf("two instances on free: %d %s", r.status, r.body)
+	// Hobby: up to three instances, the nano size only.
+	if r := patch(map[string]string{"run.instances": "4"}); r.status != 402 || !strings.Contains(r.body, "plan_required") || !strings.Contains(r.body, `"required_plan":"team"`) {
+		t.Fatalf("four instances on hobby: %d %s", r.status, r.body)
 	}
-	if r := patch(map[string]string{"run.instance_type": "standard"}); r.status != 402 || !strings.Contains(r.body, "instance_type:standard") {
-		t.Fatalf("a standard size on free: %d %s", r.status, r.body)
+	if r := patch(map[string]string{"run.instance_type": "medium"}); r.status != 402 || !strings.Contains(r.body, "instance_type:medium") {
+		t.Fatalf("a medium size on hobby: %d %s", r.status, r.body)
 	}
-	if r := patch(map[string]string{"run.instance_type": "gigantic"}); r.status != 422 || !strings.Contains(r.body, "free, starter, standard, pro") {
+	if r := patch(map[string]string{"run.instance_type": "gigantic"}); r.status != 422 || !strings.Contains(r.body, "nano, small, medium, large") {
 		t.Fatalf("a size that does not exist: %d %s", r.status, r.body)
 	}
-	if r := patch(map[string]string{"run.instance_type": "free", "run.resources.memory": "1Gi"}); r.status != 422 || !strings.Contains(r.body, "do not fit") {
+	if r := patch(map[string]string{"run.instance_type": "nano", "run.resources.memory": "1Gi"}); r.status != 422 || !strings.Contains(r.body, "do not fit") {
 		t.Fatalf("limits above the size: %d %s", r.status, r.body)
 	}
 	if n := w.count(`select count(*) from service_env_settings`); n != 0 {
 		t.Fatalf("a refused change was kept (%d rows)", n)
 	}
 
-	// Starter allows two instances of two sizes.
-	w.setPlan("starter")
-	if r := patch(map[string]string{"run.instances": "3"}); r.status != 402 || !strings.Contains(r.body, "pro") {
-		t.Fatalf("three instances on starter: %d %s", r.status, r.body)
+	// Pro (team) allows 25 instances of three sizes.
+	w.setPlan("team")
+	if r := patch(map[string]string{"run.instances": "26"}); r.status != 402 || !strings.Contains(r.body, `"required_plan":"scale"`) {
+		t.Fatalf("26 instances on team: %d %s", r.status, r.body)
 	}
-	if r := patch(map[string]string{"run.instance_type": "starter"}); r.status != 200 {
+	if r := patch(map[string]string{"run.instance_type": "small"}); r.status != 200 {
 		t.Fatalf("%d %s", r.status, r.body)
 	}
 	w.settled()
-	if got := getSettings(t, w, path); func() string { v, _ := got.get("run.instance_type"); return v }() != "starter" {
-		t.Fatal("the starter size was not kept")
+	if got := getSettings(t, w, path); func() string { v, _ := got.get("run.instance_type"); return v }() != "small" {
+		t.Fatal("the small size was not kept")
 	}
 }
 
@@ -156,7 +165,7 @@ func TestScalingAddsInstancesWithoutTouchingTheOnesThatRun(t *testing.T) {
 	h1 := w.addHost("host-1", capacity(8, 16384))
 	w.apiRunning(h1)
 	h2 := w.addHost("host-2", capacity(8, 16384), privateIP("127.0.0.2"))
-	w.setPlan("starter")
+	w.setPlan("team")
 	first := w.lastDeployment("api")
 	builds := len(w.buildsOf("api"))
 	se := w.serviceEnv("api")
@@ -245,7 +254,7 @@ func TestInstancesShareAHostOnlyWhenNoOtherCanTakeThem(t *testing.T) {
 	w := newWorld(t)
 	h := w.addHost("host-1", capacity(8, 16384))
 	w.apiRunning(h)
-	w.setPlan("starter")
+	w.setPlan("team")
 	w.changeSettings(map[string]string{"run.instances": "2"})
 	cmd := h.next()
 	if cmd.GetDeployContainer() == nil || cmd.GetDeployContainer().App != agentgw.InstanceApp(w.serviceEnv("api").ID, 1) {
@@ -262,7 +271,7 @@ func TestInstancesShareAHostOnlyWhenNoOtherCanTakeThem(t *testing.T) {
 	}
 	// A second host appears: the next instance to be placed goes there, but the two that run stay put.
 	h2 := w.addHost("host-2", capacity(8, 16384), privateIP("127.0.0.2"))
-	w.setPlan("pro")
+	w.setPlan("scale")
 	w.changeSettings(map[string]string{"run.instances": "3"})
 	cmd = h2.next()
 	if cmd.GetDeployContainer() == nil || cmd.GetDeployContainer().App != agentgw.InstanceApp(w.serviceEnv("api").ID, 2) {
@@ -277,7 +286,7 @@ func TestAHostWithNoRoomLeavesTheInstanceWaitingNotHalfPlaced(t *testing.T) {
 	w := newWorld(t)
 	h := w.addHost("host-1", capacity(8, 700)) // room for one 512 MiB instance, not two
 	w.apiRunning(h)
-	w.setPlan("starter")
+	w.setPlan("team")
 	w.changeSettings(map[string]string{"run.instances": "2"})
 	eventually(t, 20*time.Second, "the deployment to say what it waits for", func() bool {
 		return strings.Contains(strings.Join(w.events(w.lastDeployment("api").ID), " | "), "waiting for a host")
@@ -320,7 +329,7 @@ func (w *world) twoInstances() (h1, h2 *host, s1, s2 *httptest.Server) {
 	h1.succeed(cmd)
 	w.waitStatus(w.lastDeployment("api").ID, "succeeded")
 	h2 = w.addHost("host-2", capacity(8, 16384), privateIP("127.0.0.2"))
-	w.setPlan("starter")
+	w.setPlan("team")
 	w.changeSettings(map[string]string{"run.instances": "2"})
 	cmd = h2.next()
 	s2 = publish(w.t, cmd, named("two"))
@@ -518,6 +527,7 @@ func (l *load) served(name string) int64 {
 func TestRequestsSeeNoErrorsWhileInstancesAreReplacedOrLost(t *testing.T) {
 	w := newWorld(t, withEnv("CP_EDGE_DOMAIN", platformDomain))
 	h1, h2, s1, s2 := w.twoInstances()
+	w.setPlan("scale") // the load below is more than a smaller plan's requests a second
 	e := w.startEdge()
 	name := w.platformHostname("api")
 	e.waitServes(name, 200)
@@ -532,7 +542,16 @@ func TestRequestsSeeNoErrorsWhileInstancesAreReplacedOrLost(t *testing.T) {
 	w.newRelease("v2")
 	cmd0 := h1.next()
 	eventually(t, 5*time.Second, "instance 0 to leave the rotation", func() bool { return len(w.routesOf("api")) == 1 })
-	time.Sleep(300 * time.Millisecond) // the router has reloaded by now
+	// The router's own table, not a guess at how long its reload takes: each reload also reads every platform area.
+	routed := func() []string {
+		rt, ok := e.srv.Loader.Table().Lookup(name)
+		if !ok {
+			return nil
+		}
+		return rt.Upstreams
+	}
+	eventually(t, 5*time.Second, "the router to stop sending instance 0 requests", func() bool { return len(routed()) == 1 })
+	time.Sleep(100 * time.Millisecond) // requests already on their way to it finish
 	s1.Close()                         // the old container is gone; the new one is not up yet
 	time.Sleep(400 * time.Millisecond)
 	s1 = publish(t, cmd0, named("one-v2"))
@@ -543,7 +562,11 @@ func TestRequestsSeeNoErrorsWhileInstancesAreReplacedOrLost(t *testing.T) {
 		r := w.routesOf("api")
 		return len(r) == 1 && r[0] == first
 	})
-	time.Sleep(300 * time.Millisecond)
+	eventually(t, 5*time.Second, "the router to send everything to instance 0", func() bool {
+		r := routed()
+		return len(r) == 1 && r[0] == first
+	})
+	time.Sleep(100 * time.Millisecond)
 	s2.Close()
 	time.Sleep(400 * time.Millisecond)
 	s2 = publish(t, cmd1, named("two-v2"))
@@ -553,6 +576,10 @@ func TestRequestsSeeNoErrorsWhileInstancesAreReplacedOrLost(t *testing.T) {
 
 	// An instance that dies without warning: requests that cannot reach it go to the other (those that can be sent again).
 	l.posts.Store(false)
+	// The load sends one request at a time: two more answers mean the POST that may have been on its way is answered
+	// (a POST that reached a dying instance cannot be sent again, and its 502 is right).
+	sent := l.ok.Load() + l.bad.Load()
+	eventually(t, 5*time.Second, "the requests on their way to be answered", func() bool { return l.ok.Load()+l.bad.Load() >= sent+2 })
 	s1.Close()
 	time.Sleep(800 * time.Millisecond)
 	l.finish()

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
+	"transform-deploy/core/spec"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -129,6 +131,69 @@ func (s *Server) ListGitHubRepos(ctx context.Context, req apigen.ListGitHubRepos
 	return apigen.ListGitHubRepos200JSONResponse(out), nil
 }
 
+// InspectGitHubRepo reads a repository's configuration file so that an import can show what it will create.
+func (s *Server) InspectGitHubRepo(ctx context.Context, req apigen.InspectGitHubRepoRequestObject) (apigen.InspectGitHubRepoResponseObject, error) {
+	a, err := s.requireOrg(ctx, req.Org, auth.RoleAdmin)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.needGitHub(); err != nil {
+		return nil, err
+	}
+	configPath := "transform.yaml"
+	if req.Params.Path != nil && *req.Params.Path != "" {
+		configPath = *req.Params.Path
+	}
+	if !validConfigPath(configPath) {
+		return nil, errBadRequest("invalid_config_path", "path must be a clean path inside the repository")
+	}
+	inst, err := s.usableInstallation(ctx, a.Org.ID, req.InstallationId)
+	if err != nil {
+		return nil, err
+	}
+	repo, err := s.GitHub.Repo(ctx, inst.InstallationID, req.RepoId)
+	if err != nil {
+		return nil, providerError(err)
+	}
+	out := apigen.GitHubRepoConfig{Path: configPath, Errors: []string{}, Services: []struct {
+		Name string `json:"name"`
+		Type string `json:"type"`
+	}{}}
+	data, err := s.GitHub.File(ctx, inst.InstallationID, repo.FullName, repo.DefaultBranch, configPath)
+	if errors.Is(err, gitprovider.ErrNotFound) {
+		return apigen.InspectGitHubRepo200JSONResponse(out), nil
+	}
+	if err != nil {
+		return nil, providerError(err)
+	}
+	out.Found = true
+	if len(data) > spec.MaxFileBytes {
+		out.Errors = append(out.Errors, "the file is too large")
+		return apigen.InspectGitHubRepo200JSONResponse(out), nil
+	}
+	res := spec.Parse(data)
+	if res.HasErrors() {
+		for _, i := range res.Errors() {
+			msg := i.Message
+			if i.Path != "" {
+				msg = i.Path + ": " + msg
+			}
+			if i.Line > 0 {
+				msg = "line " + strconv.Itoa(i.Line) + ": " + msg
+			}
+			out.Errors = append(out.Errors, msg)
+		}
+		return apigen.InspectGitHubRepo200JSONResponse(out), nil
+	}
+	for _, name := range res.File.Names() {
+		out.Services = append(out.Services, struct {
+			Name string `json:"name"`
+			Type string `json:"type"`
+		}{Name: name, Type: res.File.Services[name].Type})
+	}
+	return apigen.InspectGitHubRepo200JSONResponse(out), nil
+}
+
 func (s *Server) ImportProject(ctx context.Context, req apigen.ImportProjectRequestObject) (apigen.ImportProjectResponseObject, error) {
 	a, err := s.requireOrg(ctx, req.Org, auth.RoleAdmin)
 	if err != nil {
@@ -150,6 +215,14 @@ func (s *Server) ImportProject(ctx context.Context, req apigen.ImportProjectRequ
 	inst, err := s.usableInstallation(ctx, a.Org.ID, body.InstallationId)
 	if err != nil {
 		return nil, err
+	}
+	// A project is someone's GitHub repository: the person connecting it has to have said which GitHub account is theirs.
+	u, err := s.Store.GetUser(ctx, a.P.UserID)
+	if err != nil {
+		return nil, err
+	}
+	if u.GithubUserID == nil {
+		return nil, errForbidden("github_required", "link your GitHub account before importing a repository")
 	}
 	// Ask GitHub through this installation: a repository the installation cannot
 	// see cannot be imported, whatever id the caller sends.

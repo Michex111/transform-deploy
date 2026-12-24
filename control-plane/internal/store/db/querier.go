@@ -17,14 +17,19 @@ type Querier interface {
 	AddMember(ctx context.Context, arg AddMemberParams) (Member, error)
 	// The deployed pointer moves only when a deployment succeeded.
 	AdvanceServiceEnv(ctx context.Context, arg AdvanceServiceEnvParams) error
-	// The lowest free port of the range on the host, or no row when the range is full.
+	// The lowest free port of the range on the host (that no service and no sandbox holds), or no row when the range is full.
 	AllocatePort(ctx context.Context, arg AllocatePortParams) (PortAllocation, error)
+	// The lowest port of the range that no service and no sandbox holds on the host. Run under LockHostPorts.
+	AllocateSandboxPort(ctx context.Context, arg AllocateSandboxPortParams) (SandboxPort, error)
+	AnswerInvite(ctx context.Context, arg AnswerInviteParams) error
 	// What the agent says about its machine. A fact the agent does not know (null) and a field an
 	// administrator set by hand both stay as they are.
 	ApplyHostReport(ctx context.Context, arg ApplyHostReportParams) error
 	ArchiveProject(ctx context.Context, arg ArchiveProjectParams) (int64, error)
 	// The disk is wanted: kept for good again, at the size and place the release asks for.
 	AttachVolume(ctx context.Context, arg AttachVolumeParams) (Volume, error)
+	BlobMonthUsage(ctx context.Context, storeID uuid.UUID) (BlobMonthUsageRow, error)
+	BlobStoreTotals(ctx context.Context, storeID uuid.UUID) (BlobStoreTotalsRow, error)
 	BumpEnvVersion(ctx context.Context, arg BumpEnvVersionParams) (ServiceEnv, error)
 	// A suspended organization's queued builds end at once and its running ones are told to stop.
 	CancelOrgBuilds(ctx context.Context, orgID uuid.UUID) ([]CancelOrgBuildsRow, error)
@@ -35,14 +40,24 @@ type Querier interface {
 	// A build is claimable when it is queued, or running under a worker that stopped
 	// heartbeating. A cancellation request wins over a claim.
 	ClaimBuild(ctx context.Context, arg ClaimBuildParams) (Build, error)
+	// Deliveries whose time has come. Each is leased (moved forward by the lease) so a crash in the middle of a send only
+	// delays it; recording the attempt replaces the lease.
+	ClaimDueWebhookDeliveries(ctx context.Context, arg ClaimDueWebhookDeliveriesParams) ([]WebhookDelivery, error)
+	// Events not yet turned into deliveries, oldest first. Locked until the caller's transaction ends.
+	ClaimWebhookOutbox(ctx context.Context, limit int32) ([]WebhookOutbox, error)
 	ClearDrainingOfDeployment(ctx context.Context, deploymentID uuid.UUID) error
 	ClearHostApps(ctx context.Context, hostID uuid.UUID) error
 	// A rollout that died with an instance out of rotation must not leave it there: only a deployment in
 	// progress has a reason to drain anything.
 	ClearStaleDraining(ctx context.Context) (int64, error)
+	ClearSubscription(ctx context.Context, orgID uuid.UUID) error
 	// Only the host the command belongs to can complete it, and only once.
 	CompleteCommand(ctx context.Context, arg CompleteCommandParams) (AgentCommand, error)
+	CountActiveBlobKeys(ctx context.Context, storeID uuid.UUID) (int64, error)
 	CountActiveServices(ctx context.Context, orgID uuid.UUID) (int64, error)
+	CountAlerts(ctx context.Context, orgID uuid.UUID) (int64, error)
+	CountBlobStores(ctx context.Context, orgID uuid.UUID) (int64, error)
+	CountBlobUsage(ctx context.Context, arg CountBlobUsageParams) error
 	// Builds the organization started in the last 24 hours, for the daily build quota.
 	CountBuildsInLastDay(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CountCustomDomains(ctx context.Context, arg CountCustomDomainsParams) (int64, error)
@@ -51,11 +66,23 @@ type Querier interface {
 	// Edges that reported in the last 90 seconds.
 	CountLiveEdges(ctx context.Context) (int64, error)
 	CountLiveServiceEnvsInEnvironment(ctx context.Context, environmentID uuid.UUID) (int64, error)
+	CountNotebooks(ctx context.Context, orgID uuid.UUID) (int64, error)
+	// Builds a live worker is on (heartbeat within the given seconds), for the Usage page.
+	CountOrgBuildsRunningNow(ctx context.Context, arg CountOrgBuildsRunningNowParams) (int64, error)
 	CountOrgCustomDomains(ctx context.Context, orgID uuid.UUID) (int64, error)
+	CountOrgProjects(ctx context.Context, orgID uuid.UUID) (int32, error)
 	CountOrgsOwnedBy(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountOwners(ctx context.Context, orgID uuid.UUID) (int64, error)
+	CountProjectVolumesLeft(ctx context.Context, projectID uuid.UUID) (int32, error)
+	CountRedirects(ctx context.Context, serviceEnvID uuid.UUID) (int64, error)
+	CountRedirectsTo(ctx context.Context, arg CountRedirectsToParams) (int64, error)
+	// How often a service environment's containers were started again, or exited on their own, in a window.
+	CountRestarts(ctx context.Context, arg CountRestartsParams) (int32, error)
 	// Builds of the organization that a live worker is on, other than this one.
 	CountRunningOrgBuilds(ctx context.Context, arg CountRunningOrgBuildsParams) (int64, error)
+	// Running and not yet past their time: what the plan's limit counts.
+	CountRunningSandboxes(ctx context.Context, orgID uuid.UUID) (int32, error)
+	CountWebhooks(ctx context.Context, orgID uuid.UUID) (int64, error)
 	CreateEnvironment(ctx context.Context, arg CreateEnvironmentParams) (Environment, error)
 	CreateHost(ctx context.Context, arg CreateHostParams) (Host, error)
 	CreateInstallation(ctx context.Context, arg CreateInstallationParams) (GitInstallation, error)
@@ -63,25 +90,63 @@ type Querier interface {
 	CreateProject(ctx context.Context, arg CreateProjectParams) (Project, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
 	DeleteAgentSession(ctx context.Context, arg DeleteAgentSessionParams) (int64, error)
+	DeleteAlert(ctx context.Context, arg DeleteAlertParams) (int64, error)
+	DeleteBlobConnection(ctx context.Context, id uuid.UUID) error
+	// One object, or everything under a folder (a pathname ending in /).
+	DeleteBlobObjects(ctx context.Context, arg DeleteBlobObjectsParams) ([]string, error)
+	DeleteBlobStore(ctx context.Context, arg DeleteBlobStoreParams) (int64, error)
 	DeleteBuildLogs(ctx context.Context, buildID uuid.UUID) error
 	DeleteCustomDomain(ctx context.Context, arg DeleteCustomDomainParams) (int64, error)
+	DeleteEdgeRequestsOf(ctx context.Context, arg DeleteEdgeRequestsOfParams) error
 	DeleteEnvVar(ctx context.Context, arg DeleteEnvVarParams) (int64, error)
 	DeleteEnvironment(ctx context.Context, arg DeleteEnvironmentParams) (int64, error)
 	DeleteExpiredSessions(ctx context.Context) (int64, error)
+	DeleteLogDrain(ctx context.Context, arg DeleteLogDrainParams) (int64, error)
+	DeleteNotebook(ctx context.Context, arg DeleteNotebookParams) (int64, error)
 	DeleteOldShellTickets(ctx context.Context) error
+	DeleteOrgRow(ctx context.Context, id uuid.UUID) error
+	// Only a token scoped to the team is the team's to delete; an unscoped one is its owner's.
+	DeleteOrgToken(ctx context.Context, arg DeleteOrgTokenParams) (int64, error)
+	DeletePersonalToken(ctx context.Context, arg DeletePersonalTokenParams) (int64, error)
+	DeletePersonalTokensOfUser(ctx context.Context, userID uuid.UUID) error
 	DeletePortAllocation(ctx context.Context, arg DeletePortAllocationParams) error
+	DeleteProjectRow(ctx context.Context, id uuid.UUID) error
+	DeleteRedirect(ctx context.Context, arg DeleteRedirectParams) (int64, error)
+	DeleteRequestMetricsOf(ctx context.Context, arg DeleteRequestMetricsOfParams) error
+	DeleteRoute(ctx context.Context, arg DeleteRouteParams) (string, error)
+	DeleteRuntimeLogsOf(ctx context.Context, arg DeleteRuntimeLogsOfParams) error
+	DeleteSandbox(ctx context.Context, arg DeleteSandboxParams) error
+	DeleteServiceMetricsOf(ctx context.Context, arg DeleteServiceMetricsOfParams) error
 	DeleteSessionByHash(ctx context.Context, tokenHash []byte) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) error
 	DeleteSessionsForUser(ctx context.Context, userID uuid.UUID) error
+	DeleteSharedEnvVar(ctx context.Context, arg DeleteSharedEnvVarParams) (SharedEnvVar, error)
+	DeleteSnapshot(ctx context.Context, arg DeleteSnapshotParams) (SandboxSnapshot, error)
+	DeleteSpansOf(ctx context.Context, arg DeleteSpansOfParams) error
 	DeleteVolumeNow(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
+	DeleteWebVitalsOf(ctx context.Context, arg DeleteWebVitalsOfParams) error
+	DeleteWebhook(ctx context.Context, arg DeleteWebhookParams) (int64, error)
 	// Takes pending commands for sending. skip locked keeps two deliverers from sending one twice.
 	DeliverPending(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
+	// What deleting an account can do here (the login itself belongs to transform-identity): it can no longer sign in, and
+	// its sessions, tokens, GitHub link and memberships of shared teams are gone.
+	DisableUser(ctx context.Context, id uuid.UUID) error
+	DiscardFirewallDraft(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
+	DrainLines(ctx context.Context, arg DrainLinesParams) ([]DrainLinesRow, error)
+	// A team's billing row, made with its creator's address the first time it is needed.
+	EnsureBillingAccount(ctx context.Context, id uuid.UUID) (BillingAccount, error)
+	EnsureFirewallConfig(ctx context.Context, arg EnsureFirewallConfigParams) (FirewallConfig, error)
+	// The key named $1, made with $2 if there is none yet.
+	EnsurePlatformKey(ctx context.Context, arg EnsurePlatformKeyParams) ([]byte, error)
 	// Creates a bare account for a subject that has not signed in yet; never touches an existing one.
 	EnsureUserBySub(ctx context.Context, identitySub string) (User, error)
 	// What the control plane believes runs on the host (a port allocation is made at deploy time): one app
 	// per instance.
 	ExpectedApps(ctx context.Context, hostID uuid.UUID) ([]ExpectedAppsRow, error)
 	ExpireCommands(ctx context.Context) ([]AgentCommand, error)
+	// Rotation: the connection's tokens stop working at $2 (now, or after the overlap).
+	ExpireConnectionTokens(ctx context.Context, arg ExpireConnectionTokensParams) error
+	ExtendSandbox(ctx context.Context, arg ExtendSandboxParams) (Sandbox, error)
 	// The service environment an agent's app name (s-, the first 12 hex digits of its id, and for an instance after
 	// the first -N) refers to,
 	// but only when that environment has a port on this host: an agent cannot speak for another host's.
@@ -90,7 +155,21 @@ type Querier interface {
 	FinishBuildSucceeded(ctx context.Context, arg FinishBuildSucceededParams) (Build, error)
 	FinishDeployment(ctx context.Context, arg FinishDeploymentParams) (Deployment, error)
 	FinishDeploymentTarget(ctx context.Context, arg FinishDeploymentTargetParams) error
+	FinishSnapshot(ctx context.Context, arg FinishSnapshotParams) (SandboxSnapshot, error)
+	// Ends a delivery without an attempt (its webhook was turned off).
+	FinishWebhookDelivery(ctx context.Context, arg FinishWebhookDeliveryParams) error
+	FreeSandboxPorts(ctx context.Context, sandboxID uuid.UUID) error
 	GetAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
+	GetAlert(ctx context.Context, arg GetAlertParams) (Alert, error)
+	GetBillingAccount(ctx context.Context, orgID uuid.UUID) (BillingAccount, error)
+	GetBlobConnection(ctx context.Context, arg GetBlobConnectionParams) (GetBlobConnectionRow, error)
+	GetBlobKey(ctx context.Context, arg GetBlobKeyParams) (BlobKey, error)
+	GetBlobKeyByAccessKey(ctx context.Context, accessKeyID string) (BlobKey, error)
+	GetBlobObject(ctx context.Context, arg GetBlobObjectParams) (BlobObject, error)
+	GetBlobStore(ctx context.Context, arg GetBlobStoreParams) (BlobStore, error)
+	GetBlobStoreByID(ctx context.Context, id uuid.UUID) (BlobStore, error)
+	GetBlobToken(ctx context.Context, arg GetBlobTokenParams) (BlobToken, error)
+	GetBlobTokenByHash(ctx context.Context, tokenHash []byte) (GetBlobTokenByHashRow, error)
 	GetBuild(ctx context.Context, id uuid.UUID) (Build, error)
 	GetBuildForOrg(ctx context.Context, arg GetBuildForOrgParams) (Build, error)
 	// Everything a worker needs to fetch a build's commit, and nothing a build may see.
@@ -98,6 +177,8 @@ type Querier interface {
 	GetCachedBuild(ctx context.Context, arg GetCachedBuildParams) (Build, error)
 	GetCommand(ctx context.Context, requestID string) (AgentCommand, error)
 	GetDecision(ctx context.Context, id uuid.UUID) (Decision, error)
+	// The default team, only while the person still belongs to it.
+	GetDefaultOrgSlug(ctx context.Context, id uuid.UUID) (string, error)
 	GetDeployHookByToken(ctx context.Context, tokenHash []byte) (GetDeployHookByTokenRow, error)
 	GetDeployment(ctx context.Context, id uuid.UUID) (Deployment, error)
 	GetDeploymentForOrg(ctx context.Context, arg GetDeploymentForOrgParams) (Deployment, error)
@@ -110,21 +191,32 @@ type Querier interface {
 	// What a changed environment should redeploy: the newest deployment that is running or ran.
 	GetEnvChangeBase(ctx context.Context, serviceEnvID uuid.UUID) (Deployment, error)
 	GetEnvironment(ctx context.Context, arg GetEnvironmentParams) (Environment, error)
+	GetFirewallConfig(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
 	GetHost(ctx context.Context, id uuid.UUID) (Host, error)
 	GetHostByAgentID(ctx context.Context, agentID string) (Host, error)
 	GetHostByName(ctx context.Context, name string) (Host, error)
+	// The service environment a hostname of the organization serves, and whether it is production.
+	GetHostTarget(ctx context.Context, arg GetHostTargetParams) (GetHostTargetRow, error)
 	GetInflightBuild(ctx context.Context, arg GetInflightBuildParams) (Build, error)
 	GetInstallation(ctx context.Context, arg GetInstallationParams) (GitInstallation, error)
 	GetInstallationByID(ctx context.Context, id uuid.UUID) (GitInstallation, error)
 	GetInstallationByProviderID(ctx context.Context, arg GetInstallationByProviderIDParams) (GitInstallation, error)
+	GetInvoice(ctx context.Context, arg GetInvoiceParams) (Invoice, error)
 	GetLiveVolume(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
 	GetMemberDetail(ctx context.Context, arg GetMemberDetailParams) (GetMemberDetailRow, error)
 	GetMemberRole(ctx context.Context, arg GetMemberRoleParams) (string, error)
+	GetNotebook(ctx context.Context, arg GetNotebookParams) (Notebook, error)
+	GetNotificationPrefs(ctx context.Context, userID uuid.UUID) ([]byte, error)
+	GetOpenInviteForUser(ctx context.Context, arg GetOpenInviteForUserParams) (Invite, error)
 	GetOrg(ctx context.Context, id uuid.UUID) (Org, error)
 	GetOrgByID(ctx context.Context, id uuid.UUID) (Org, error)
+	// An organization being deleted is gone.
 	GetOrgBySlug(ctx context.Context, slug string) (Org, error)
 	GetOrgKey(ctx context.Context, orgID uuid.UUID) (OrgKey, error)
 	GetOrgPlan(ctx context.Context, id uuid.UUID) (Plan, error)
+	GetOrgProtection(ctx context.Context, orgID uuid.UUID) (OrgProtection, error)
+	GetOrgSecurity(ctx context.Context, id uuid.UUID) (GetOrgSecurityRow, error)
+	GetPersonalTokenByHash(ctx context.Context, tokenHash []byte) (GetPersonalTokenByHashRow, error)
 	GetPlan(ctx context.Context, id string) (Plan, error)
 	GetPlatformDomain(ctx context.Context, serviceEnvID uuid.UUID) (Domain, error)
 	// What a platform hostname is made of.
@@ -136,19 +228,28 @@ type Querier interface {
 	GetProjectByRepo(ctx context.Context, arg GetProjectByRepoParams) (Project, error)
 	// Including archived projects: a repository belongs to one project for good, so re-importing revives it.
 	GetProjectByRepoAny(ctx context.Context, arg GetProjectByRepoAnyParams) (Project, error)
+	GetProjectProtection(ctx context.Context, projectID uuid.UUID) (ProjectProtection, error)
 	GetPush(ctx context.Context, id uuid.UUID) (Push, error)
 	GetPushForProject(ctx context.Context, arg GetPushForProjectParams) (Push, error)
+	GetSandbox(ctx context.Context, arg GetSandboxParams) (GetSandboxRow, error)
+	GetSandboxByID(ctx context.Context, id uuid.UUID) (Sandbox, error)
 	GetServiceByName(ctx context.Context, arg GetServiceByNameParams) (Service, error)
+	GetServiceEnvByID(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
 	// Everything needed to describe, place and deploy a service environment.
 	GetServiceEnvDetail(ctx context.Context, id uuid.UUID) (GetServiceEnvDetailRow, error)
 	GetServiceEnvForDecision(ctx context.Context, arg GetServiceEnvForDecisionParams) (ServiceEnv, error)
 	GetServiceEnvForOrg(ctx context.Context, arg GetServiceEnvForOrgParams) (ServiceEnv, error)
 	GetServiceEnvSettings(ctx context.Context, arg GetServiceEnvSettingsParams) (ServiceEnvSetting, error)
 	GetSessionByHash(ctx context.Context, tokenHash []byte) (GetSessionByHashRow, error)
+	GetSharedEnvVar(ctx context.Context, arg GetSharedEnvVarParams) (SharedEnvVar, error)
+	GetSnapshot(ctx context.Context, arg GetSnapshotParams) (SandboxSnapshot, error)
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByEmail(ctx context.Context, lower string) (User, error)
 	GetUserByGitHubID(ctx context.Context, githubUserID *int64) (User, error)
 	GetUserBySub(ctx context.Context, identitySub string) (User, error)
+	GetWebStats(ctx context.Context, serviceEnvID uuid.UUID) (WebStat, error)
+	GetWebhook(ctx context.Context, arg GetWebhookParams) (Webhook, error)
+	GetWebhookByID(ctx context.Context, id uuid.UUID) (Webhook, error)
 	GrantPlatformAdmin(ctx context.Context, userID uuid.UUID) error
 	HasDeploymentEvent(ctx context.Context, arg HasDeploymentEventParams) (bool, error)
 	// A later push to the same branch has already begun resolving, so this one is stale.
@@ -156,9 +257,15 @@ type Querier interface {
 	HasPendingDeployment(ctx context.Context, serviceEnvID uuid.UUID) (bool, error)
 	// Returns the cancellation request, or no row when the claim was lost.
 	HeartbeatBuild(ctx context.Context, arg HeartbeatBuildParams) (*time.Time, error)
+	InsertAlert(ctx context.Context, arg InsertAlertParams) (Alert, error)
 	InsertAudit(ctx context.Context, arg InsertAuditParams) error
+	InsertBlobConnection(ctx context.Context, arg InsertBlobConnectionParams) (BlobConnection, error)
+	InsertBlobKey(ctx context.Context, arg InsertBlobKeyParams) (BlobKey, error)
+	InsertBlobStore(ctx context.Context, arg InsertBlobStoreParams) (BlobStore, error)
+	InsertBlobToken(ctx context.Context, arg InsertBlobTokenParams) (BlobToken, error)
 	InsertBuild(ctx context.Context, arg InsertBuildParams) (Build, error)
 	InsertBuildLog(ctx context.Context, arg []InsertBuildLogParams) (int64, error)
+	InsertCdnHistory(ctx context.Context, arg InsertCdnHistoryParams) error
 	InsertCommand(ctx context.Context, arg InsertCommandParams) (AgentCommand, error)
 	InsertCustomDomain(ctx context.Context, arg InsertCustomDomainParams) (Domain, error)
 	InsertDeployHook(ctx context.Context, arg InsertDeployHookParams) (DeployHook, error)
@@ -169,63 +276,141 @@ type Querier interface {
 	InsertDeploymentEventOnce(ctx context.Context, arg InsertDeploymentEventOnceParams) error
 	InsertDeploymentTarget(ctx context.Context, arg InsertDeploymentTargetParams) (DeploymentTarget, error)
 	InsertEdge(ctx context.Context, arg InsertEdgeParams) (Edge, error)
+	InsertFirewallAudit(ctx context.Context, arg InsertFirewallAuditParams) error
 	// $2 is a JSON array of {app, container_id, image, state}.
 	InsertHostApps(ctx context.Context, arg InsertHostAppsParams) error
 	InsertHostEvent(ctx context.Context, arg InsertHostEventParams) error
 	InsertHostMetrics(ctx context.Context, arg InsertHostMetricsParams) error
+	InsertInvite(ctx context.Context, arg InsertInviteParams) (Invite, error)
+	InsertInvoice(ctx context.Context, arg InsertInvoiceParams) (Invoice, error)
 	// An instance a deployment leaves running as it is. It is already succeeded, since nothing is sent to it.
 	InsertKeptDeploymentTarget(ctx context.Context, arg InsertKeptDeploymentTargetParams) (DeploymentTarget, error)
+	// Starts at what is already there: a drain sends what comes after it was made.
+	InsertLogDrain(ctx context.Context, arg InsertLogDrainParams) (LogDrain, error)
+	InsertMail(ctx context.Context, arg InsertMailParams) (int64, error)
+	InsertNotebook(ctx context.Context, arg InsertNotebookParams) (Notebook, error)
 	InsertOrgKey(ctx context.Context, arg InsertOrgKeyParams) (OrgKey, error)
+	InsertPersistent(ctx context.Context, arg InsertPersistentParams) error
+	InsertPersonalToken(ctx context.Context, arg InsertPersonalTokenParams) (PersonalToken, error)
 	// Takes the name unless somebody else already holds it (then it returns no row).
 	InsertPlatformDomain(ctx context.Context, arg InsertPlatformDomainParams) (Domain, error)
+	InsertPurge(ctx context.Context, arg InsertPurgeParams) (CdnPurge, error)
 	InsertPush(ctx context.Context, arg InsertPushParams) (Push, error)
+	InsertRedirect(ctx context.Context, arg InsertRedirectParams) (CdnRedirect, error)
+	InsertRoute(ctx context.Context, arg InsertRouteParams) (CdnRoute, error)
+	InsertSandbox(ctx context.Context, arg InsertSandboxParams) (Sandbox, error)
+	InsertSandboxLog(ctx context.Context, arg InsertSandboxLogParams) error
+	// A line about a sandbox from its host: only one that runs there.
+	InsertSandboxLogOnHost(ctx context.Context, arg InsertSandboxLogOnHostParams) error
+	InsertSandboxShellTicket(ctx context.Context, arg InsertSandboxShellTicketParams) error
 	// The project is taken from the service environment when one is given, so callers cannot
 	// disagree with the database about which project it belongs to.
 	InsertServiceEvent(ctx context.Context, arg InsertServiceEventParams) (ServiceEvent, error)
 	InsertShellTicket(ctx context.Context, arg InsertShellTicketParams) error
+	InsertSnapshot(ctx context.Context, arg InsertSnapshotParams) (SandboxSnapshot, error)
 	InsertVolume(ctx context.Context, arg InsertVolumeParams) (Volume, error)
+	InsertWake(ctx context.Context, arg InsertWakeParams) error
+	InsertWebhook(ctx context.Context, arg InsertWebhookParams) (Webhook, error)
+	InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDeliveryParams) (WebhookDelivery, error)
+	InsertWebhookOutbox(ctx context.Context, arg InsertWebhookOutboxParams) error
 	InterruptAccepted(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	IsPlatformAdmin(ctx context.Context, userID uuid.UUID) (bool, error)
 	KeepVolume(ctx context.Context, serviceEnvID uuid.UUID) error
+	// The size of the biggest disk that still holds data: disk_max_gb caps one disk, not the total.
+	LargestOrgDiskBytes(ctx context.Context, orgID uuid.UUID) (int64, error)
 	// How a build was last configured to run in this service environment, for rolling back to it.
 	LastRuntimeSpecForBuild(ctx context.Context, arg LastRuntimeSpecForBuildParams) ([]byte, error)
 	LatestHostMetrics(ctx context.Context, hostID uuid.UUID) (HostMetric, error)
 	// The newest reading of each instance in the last few minutes.
 	LatestInstanceMetrics(ctx context.Context, serviceEnvID uuid.UUID) ([]LatestInstanceMetricsRow, error)
 	LatestServiceEventID(ctx context.Context, orgID uuid.UUID) (int64, error)
+	LeaveSharedOrgs(ctx context.Context, userID uuid.UUID) error
 	LinkGitHubAccount(ctx context.Context, arg LinkGitHubAccountParams) (int64, error)
+	LinkedGitHub(ctx context.Context, id uuid.UUID) (LinkedGitHubRow, error)
+	ListActivePersistent(ctx context.Context) ([]FirewallPersistent, error)
+	ListAlerts(ctx context.Context, orgID uuid.UUID) ([]Alert, error)
+	// Every alert, oldest check first (disabled ones only to show them as disabled).
+	ListAlertsToCheck(ctx context.Context) ([]Alert, error)
+	ListAllLogDrains(ctx context.Context) ([]LogDrain, error)
 	// The objects that hold a scope's rows of one table whose timestamps may fall in [from, to).
 	ListArchiveBatches(ctx context.Context, arg ListArchiveBatchesParams) ([]ArchiveBatch, error)
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
+	ListBillingAccountsWithLimits(ctx context.Context) ([]ListBillingAccountsWithLimitsRow, error)
+	ListBlobConnections(ctx context.Context, storeID uuid.UUID) ([]ListBlobConnectionsRow, error)
+	ListBlobKeys(ctx context.Context, storeID uuid.UUID) ([]BlobKey, error)
+	// What is under a prefix, in order (folders are worked out by the caller).
+	ListBlobObjects(ctx context.Context, arg ListBlobObjectsParams) ([]BlobObject, error)
+	ListBlobStores(ctx context.Context, orgID uuid.UUID) ([]BlobStore, error)
+	ListBlobTokens(ctx context.Context, storeID uuid.UUID) ([]BlobToken, error)
+	ListBlobUsage(ctx context.Context, arg ListBlobUsageParams) ([]BlobUsage, error)
 	ListBuildLogs(ctx context.Context, arg ListBuildLogsParams) ([]ListBuildLogsRow, error)
+	// Every service environment's redirects and enabled routing rules, for the routers.
+	ListCdnConfigs(ctx context.Context) ([]ListCdnConfigsRow, error)
+	ListCdnHistory(ctx context.Context, serviceEnvID uuid.UUID) ([]CdnHistory, error)
 	ListCommandsForHost(ctx context.Context, arg ListCommandsForHostParams) ([]AgentCommand, error)
 	ListDecisionsForPushes(ctx context.Context, arg ListDecisionsForPushesParams) ([]ListDecisionsForPushesRow, error)
 	// Build decisions whose build succeeded and that nobody deployed, and that no later push has overruled.
 	ListDecisionsToDeploy(ctx context.Context, arg ListDecisionsToDeployParams) ([]ListDecisionsToDeployRow, error)
+	ListDeletingOrgs(ctx context.Context) ([]Org, error)
+	ListDeletingProjects(ctx context.Context) ([]Project, error)
 	ListDeployHooks(ctx context.Context, arg ListDeployHooksParams) ([]ListDeployHooksRow, error)
 	ListDeploymentEvents(ctx context.Context, arg ListDeploymentEventsParams) ([]DeploymentEvent, error)
 	ListDeploymentTargets(ctx context.Context, deploymentID uuid.UUID) ([]ListDeploymentTargetsRow, error)
 	ListDomains(ctx context.Context, arg ListDomainsParams) ([]Domain, error)
 	ListEdges(ctx context.Context) ([]Edge, error)
+	ListEnvVarAuthors(ctx context.Context, arg ListEnvVarAuthorsParams) ([]ListEnvVarAuthorsRow, error)
 	ListEnvVars(ctx context.Context, arg ListEnvVarsParams) ([]EnvVar, error)
 	ListEnvironments(ctx context.Context, arg ListEnvironmentsParams) ([]Environment, error)
 	ListEnvironmentsForBranch(ctx context.Context, arg ListEnvironmentsForBranchParams) ([]Environment, error)
+	ListExpiredSandboxes(ctx context.Context) ([]Sandbox, error)
+	ListFirewallAudit(ctx context.Context, arg ListFirewallAuditParams) ([]FirewallAudit, error)
 	ListHostApps(ctx context.Context, hostID uuid.UUID) ([]HostApp, error)
 	ListHostEvents(ctx context.Context, arg ListHostEventsParams) ([]HostEvent, error)
 	// The service environments that hold a port on a host, with their organizations.
 	ListHostServiceEnvs(ctx context.Context, hostID uuid.UUID) ([]ListHostServiceEnvsRow, error)
 	ListHosts(ctx context.Context) ([]Host, error)
+	// The service environments whose routers serve the Speed Insights script and take its beacon.
+	ListInsightsEnabled(ctx context.Context) ([]uuid.UUID, error)
 	ListInstallations(ctx context.Context, orgID uuid.UUID) ([]GitInstallation, error)
+	ListInvoices(ctx context.Context, orgID uuid.UUID) ([]Invoice, error)
+	// The last attempted delivery of each of an organization's webhooks.
+	ListLastWebhookDeliveries(ctx context.Context, orgID uuid.UUID) ([]WebhookDelivery, error)
 	// For the janitor: of the given builds, the ones a live worker is running.
 	ListLiveBuilds(ctx context.Context, arg ListLiveBuildsParams) ([]uuid.UUID, error)
+	// What the routers enforce: every service environment with a firewall (live configuration and Attack Mode).
+	ListLiveFirewalls(ctx context.Context) ([]ListLiveFirewallsRow, error)
+	ListLogDrains(ctx context.Context, orgID uuid.UUID) ([]LogDrain, error)
 	ListMembers(ctx context.Context, orgID uuid.UUID) ([]ListMembersRow, error)
+	ListNotebooks(ctx context.Context, orgID uuid.UUID) ([]Notebook, error)
+	// Invitations to the person's e-mail address, to teams they are not in yet.
+	ListOpenInvitesForUser(ctx context.Context, id uuid.UUID) ([]ListOpenInvitesForUserRow, error)
+	ListOrgAdminsEmails(ctx context.Context, orgID uuid.UUID) ([]ListOrgAdminsEmailsRow, error)
+	ListOrgBlobConnections(ctx context.Context, orgID uuid.UUID) ([]ListOrgBlobConnectionsRow, error)
+	ListOrgBlobStoreIDs(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
+	// The organization's service environments that have a disk with data (attached or kept after a detach).
+	ListOrgDiskServiceEnvs(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
 	ListOrgIDs(ctx context.Context) ([]uuid.UUID, error)
 	ListOrgKeys(ctx context.Context) ([]OrgKey, error)
+	ListOrgMemberEmails(ctx context.Context, orgID uuid.UUID) ([]ListOrgMemberEmailsRow, error)
+	// The organization's live service environments with the names a request-log summary shows ("api · production").
+	ListOrgServiceEnvLabels(ctx context.Context, orgID uuid.UUID) ([]ListOrgServiceEnvLabelsRow, error)
+	// The personal access tokens that can act in this team: those scoped to it, and members' unscoped ones.
+	ListOrgTokens(ctx context.Context, orgID uuid.UUID) ([]ListOrgTokensRow, error)
 	ListOrgsForUser(ctx context.Context, userID uuid.UUID) ([]ListOrgsForUserRow, error)
+	ListPendingSnapshots(ctx context.Context) ([]SandboxSnapshot, error)
+	ListPersistent(ctx context.Context, arg ListPersistentParams) ([]ListPersistentRow, error)
+	ListPersonalTokens(ctx context.Context, userID uuid.UUID) ([]ListPersonalTokensRow, error)
 	ListPlans(ctx context.Context) ([]Plan, error)
+	ListProjectBuildIDs(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error)
 	ListProjectRepoIDs(ctx context.Context, orgID uuid.UUID) ([]ListProjectRepoIDsRow, error)
+	ListProjectServiceEnvIDs(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error)
 	ListProjects(ctx context.Context, arg ListProjectsParams) ([]Project, error)
+	// What the routers enforce for every service environment whose deployment protection is not off (production is
+	// skipped by the router, which knows which environment that is).
+	ListProtectionPolicies(ctx context.Context) ([]ListProtectionPoliciesRow, error)
+	ListPurges(ctx context.Context, serviceEnvID uuid.UUID) ([]CdnPurge, error)
 	ListPushes(ctx context.Context, arg ListPushesParams) ([]Push, error)
+	ListRedirects(ctx context.Context, serviceEnvID uuid.UUID) ([]CdnRedirect, error)
 	// What is running or about to run on each host, for placement: the runtime spec of the
 	// deployment in flight, else of the one that is live (null when neither is known yet).
 	ListReservations(ctx context.Context) ([]ListReservationsRow, error)
@@ -234,8 +419,20 @@ type Querier interface {
 	// one keeps its names (so they answer 503 instead of 404) but has no upstream. A service that runs several
 	// instances has a row for each, except those being replaced (draining), which get no new requests.
 	ListRoutes(ctx context.Context) ([]ListRoutesRow, error)
+	ListRoutingRules(ctx context.Context, serviceEnvID uuid.UUID) ([]CdnRoute, error)
+	ListRunningSandboxesOnHost(ctx context.Context, hostID uuid.NullUUID) ([]uuid.UUID, error)
+	ListSandboxLogs(ctx context.Context, arg ListSandboxLogsParams) ([]ListSandboxLogsRow, error)
+	ListSandboxPorts(ctx context.Context, sandboxID uuid.UUID) ([]SandboxPort, error)
+	// What running sandboxes hold on each host, for placement.
+	ListSandboxReservations(ctx context.Context) ([]ListSandboxReservationsRow, error)
+	// Every port of every running, started sandbox, for the routers.
+	ListSandboxRoutes(ctx context.Context) ([]ListSandboxRoutesRow, error)
+	// Sandboxes that existed in [from, to).
+	ListSandboxUsage(ctx context.Context, arg ListSandboxUsageParams) ([]ListSandboxUsageRow, error)
+	ListSandboxes(ctx context.Context, orgID uuid.UUID) ([]ListSandboxesRow, error)
 	ListServiceBuilds(ctx context.Context, arg ListServiceBuildsParams) ([]Build, error)
 	ListServiceEnvDeployments(ctx context.Context, arg ListServiceEnvDeploymentsParams) ([]Deployment, error)
+	ListServiceEnvIDsOfProjects(ctx context.Context, arg ListServiceEnvIDsOfProjectsParams) ([]uuid.UUID, error)
 	ListServiceEnvSettingsForProject(ctx context.Context, projectID uuid.UUID) ([]ServiceEnvSetting, error)
 	// Service environments with where they run, for one project or one id.
 	ListServiceEnvViews(ctx context.Context, arg ListServiceEnvViewsParams) ([]ListServiceEnvViewsRow, error)
@@ -246,40 +443,106 @@ type Querier interface {
 	// Oldest first, for following a stream: everything newer than the cursor.
 	ListServiceEventsAfter(ctx context.Context, arg ListServiceEventsAfterParams) ([]ServiceEvent, error)
 	ListServices(ctx context.Context, arg ListServicesParams) ([]Service, error)
+	ListSharedEnvVars(ctx context.Context, orgID uuid.UUID) ([]ListSharedEnvVarsRow, error)
+	ListSharedEnvVarsForServiceEnv(ctx context.Context, arg ListSharedEnvVarsForServiceEnvParams) ([]SharedEnvVar, error)
+	// Awake, running container services, with what decides whether they sleep: their settings, their plan, and when they
+	// were last busy (a request, their deployment, or their last wake).
+	ListSleepCandidates(ctx context.Context) ([]ListSleepCandidatesRow, error)
+	ListSnapshots(ctx context.Context, orgID uuid.UUID) ([]SandboxSnapshot, error)
+	// Teams where this person is the only owner and somebody else is a member: they cannot leave those behind ownerless.
+	ListSoleOwnedOrgsWithOthers(ctx context.Context, userID uuid.UUID) ([]string, error)
+	ListStartingSandboxes(ctx context.Context) ([]Sandbox, error)
 	// Deployments a job should be handling but may not be (a crashed replica, a lost job).
 	ListStuckDeployments(ctx context.Context, dollar_1 float64) ([]uuid.UUID, error)
+	// The enabled webhooks that listen to kind and existed when the event happened.
+	ListSubscribedWebhooks(ctx context.Context, arg ListSubscribedWebhooksParams) ([]Webhook, error)
 	ListTargetsOfDeployment(ctx context.Context, deploymentID uuid.UUID) ([]DeploymentTarget, error)
 	ListUnfinishedDeployments(ctx context.Context, serviceEnvID uuid.UUID) ([]Deployment, error)
+	ListUnsentMail(ctx context.Context, arg ListUnsentMailParams) ([]MailOutbox, error)
+	ListVitals(ctx context.Context, arg ListVitalsParams) ([]WebVital, error)
 	ListVolumesDue(ctx context.Context, deleteAfter *time.Time) ([]Volume, error)
 	ListVolumesOnHost(ctx context.Context, hostID uuid.UUID) ([]Volume, error)
+	ListWebhookDeliveries(ctx context.Context, arg ListWebhookDeliveriesParams) ([]WebhookDelivery, error)
+	ListWebhooks(ctx context.Context, orgID uuid.UUID) ([]Webhook, error)
 	// The host's current session, locked, so a replacement can tell who it replaced.
 	LockAgentSession(ctx context.Context, hostID uuid.UUID) (AgentSession, error)
+	LockAlert(ctx context.Context, id uuid.UUID) (Alert, error)
+	LockBlobStores(ctx context.Context, orgID uuid.UUID) error
+	// Serializes changes to one service environment's redirects and routing rules (counts and order must hold).
+	LockCdn(ctx context.Context, serviceEnvID uuid.UUID) error
+	LockFirewallConfig(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
 	LockHostPorts(ctx context.Context, dollar_1 string) error
 	LockLiveVolume(ctx context.Context, serviceEnvID uuid.UUID) (Volume, error)
 	// Serialises role changes in one organization so the last owner cannot be removed concurrently.
 	LockOrgMembers(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
+	LockOrgObservability(ctx context.Context, orgID uuid.UUID) error
+	LockOrgSandboxes(ctx context.Context, dollar_1 string) error
+	// Serializes creating webhooks in one organization, so the count limit holds.
+	LockOrgWebhooks(ctx context.Context, orgID uuid.UUID) error
+	LockSandbox(ctx context.Context, arg LockSandboxParams) (Sandbox, error)
 	LockServiceEnv(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
+	MarkAsleep(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
+	MarkAwake(ctx context.Context, id uuid.UUID) (ServiceEnv, error)
 	MarkCommandAccepted(ctx context.Context, arg MarkCommandAcceptedParams) (AgentCommand, error)
 	MarkHostOffline(ctx context.Context, id uuid.UUID) error
 	MarkHostOnline(ctx context.Context, arg MarkHostOnlineParams) error
+	MarkMailFailed(ctx context.Context, arg MarkMailFailedParams) error
+	MarkMailSent(ctx context.Context, id int64) error
+	MarkOrgDeleting(ctx context.Context, id uuid.UUID) (Org, error)
+	MarkOrgProjectsDeleting(ctx context.Context, orgID uuid.UUID) error
+	MarkOrgStopped(ctx context.Context, id uuid.UUID) (Org, error)
+	// Archived as well, so that every lookup of an active project already misses it.
+	MarkProjectDeleting(ctx context.Context, arg MarkProjectDeletingParams) (Project, error)
+	// The first caller stops the project's services; later ones see no row.
+	MarkProjectStopped(ctx context.Context, id uuid.UUID) (Project, error)
+	// The first caller to see the start succeed does what follows (the clone); everyone else gets no row.
+	MarkSandboxReady(ctx context.Context, id uuid.UUID) (Sandbox, error)
+	MarkSpendAlerted(ctx context.Context, arg MarkSpendAlertedParams) error
+	MarkUsageAlerted(ctx context.Context, arg MarkUsageAlertedParams) (int64, error)
 	MarkVolumeRemoved(ctx context.Context, id uuid.UUID) error
 	MarkVolumeRemoving(ctx context.Context, arg MarkVolumeRemovingParams) error
+	MarkWebhookOutboxDispatched(ctx context.Context, ids []int64) error
+	MaxPurgeSeq(ctx context.Context) (int64, error)
 	// A deployment from a later push to this service environment is already waiting, running or live.
 	NewerPushDeploymentExists(ctx context.Context, arg NewerPushDeploymentExistsParams) (bool, error)
+	NotifyRoutes(ctx context.Context) error
 	// Hosts marked online whose session row is gone (a replica died, or it was reaped).
 	OfflineOrphanedHosts(ctx context.Context) ([]uuid.UUID, error)
 	OrgSuspension(ctx context.Context, id uuid.UUID) (OrgSuspensionRow, error)
 	OrphanServicesNotIn(ctx context.Context, arg OrphanServicesNotInParams) error
 	OtherActiveDeployment(ctx context.Context, arg OtherActiveDeploymentParams) (bool, error)
+	PersistentExists(ctx context.Context, arg PersistentExistsParams) (int64, error)
+	PlaceSandbox(ctx context.Context, arg PlaceSandboxParams) (Sandbox, error)
+	ProjectEnvironmentNames(ctx context.Context, projectID uuid.UUID) ([]string, error)
+	// The live service environments of a project, with their environment's name (what a connection writes to).
+	ProjectServiceEnvs(ctx context.Context, projectID uuid.UUID) ([]ProjectServiceEnvsRow, error)
+	PruneCdn(ctx context.Context, before time.Time) error
+	PruneFirewall(ctx context.Context, endsAt time.Time) error
 	PruneHostMetrics(ctx context.Context, collectedAt time.Time) (int64, error)
+	// Spans older than their organization's metrics retention (7 days when the plan names none).
+	PruneSpans(ctx context.Context) (int64, error)
+	PruneVitals(ctx context.Context) (int64, error)
+	PruneWebhookDeliveries(ctx context.Context, createdAt time.Time) (int64, error)
+	PruneWebhookOutbox(ctx context.Context, dispatchedAt *time.Time) (int64, error)
+	PublishFirewall(ctx context.Context, serviceEnvID uuid.UUID) (FirewallConfig, error)
+	// Purges for the routers to apply, oldest first.
+	PurgesSince(ctx context.Context, seq int64) ([]PurgesSinceRow, error)
 	// Sessions whose replica stopped refreshing them (it crashed or lost the database).
 	ReapStaleSessions(ctx context.Context, heartbeatAt time.Time) ([]ReapStaleSessionsRow, error)
+	// The newest spans of a window (the list filters them further).
+	RecentSpans(ctx context.Context, arg RecentSpansParams) ([]Span, error)
+	RecordAlertCheck(ctx context.Context, arg RecordAlertCheckParams) (Alert, error)
+	// A host's reading of a sandbox's container: CPU in percent of a core since the last one, and the network counters.
+	RecordSandboxMetrics(ctx context.Context, arg RecordSandboxMetricsParams) error
+	RecordWebhookAttempt(ctx context.Context, arg RecordWebhookAttemptParams) error
 	// On reconnect: whatever was sent but never accepted goes again (the agent drops what it
 	// was told once the stream ends), together with anything still pending.
 	Redeliver(ctx context.Context, hostID uuid.UUID) ([]AgentCommand, error)
 	// Back to the queue after an infrastructure failure, so the retry can claim it.
 	ReleaseBuild(ctx context.Context, arg ReleaseBuildParams) error
 	RemoveMember(ctx context.Context, arg RemoveMemberParams) (int64, error)
+	RemovePersistent(ctx context.Context, arg RemovePersistentParams) (int64, error)
+	RemoveProjectVolumesNow(ctx context.Context, projectID uuid.UUID) error
 	// A queued build is canceled at once; a running one is told to stop by its worker.
 	RequestBuildCancel(ctx context.Context, arg RequestBuildCancelParams) (Build, error)
 	RequestDeploymentCancel(ctx context.Context, arg RequestDeploymentCancelParams) (Deployment, error)
@@ -291,31 +554,70 @@ type Querier interface {
 	// The same organization connects an installation again (after uninstalling, or to refresh its account).
 	ReviveInstallation(ctx context.Context, arg ReviveInstallationParams) (GitInstallation, error)
 	ReviveProject(ctx context.Context, arg ReviveProjectParams) (Project, error)
+	RevokeBlobKey(ctx context.Context, arg RevokeBlobKeyParams) (int64, error)
+	RevokeBlobToken(ctx context.Context, arg RevokeBlobTokenParams) (int64, error)
+	RevokeConnectionKeys(ctx context.Context, connectionID uuid.NullUUID) error
+	RevokeConnectionTokens(ctx context.Context, connectionID uuid.NullUUID) error
 	RevokeDeployHook(ctx context.Context, arg RevokeDeployHookParams) (int64, error)
 	RevokeEdge(ctx context.Context, name string) (int64, error)
+	RevokeOrgTokens(ctx context.Context, id uuid.UUID) (Org, error)
+	SandboxNameRunning(ctx context.Context, arg SandboxNameRunningParams) (bool, error)
+	SetAlertEnabled(ctx context.Context, arg SetAlertEnabledParams) (Alert, error)
+	SetAnalyticsEnabled(ctx context.Context, arg SetAnalyticsEnabledParams) (WebStat, error)
+	SetAttackMode(ctx context.Context, arg SetAttackModeParams) (FirewallConfig, error)
+	SetBillingEmail(ctx context.Context, arg SetBillingEmailParams) error
+	SetBlobConnectionPrefix(ctx context.Context, arg SetBlobConnectionPrefixParams) error
+	SetBlobRotated(ctx context.Context, id uuid.UUID) error
 	SetBuildLogKey(ctx context.Context, arg SetBuildLogKeyParams) error
+	SetCard(ctx context.Context, arg SetCardParams) error
 	SetCommandProgress(ctx context.Context, arg SetCommandProgressParams) (AgentCommand, error)
+	SetDefaultOrg(ctx context.Context, arg SetDefaultOrgParams) error
 	SetDeploymentProviderID(ctx context.Context, arg SetDeploymentProviderIDParams) error
 	SetDeploymentTargetStatus(ctx context.Context, arg SetDeploymentTargetStatusParams) error
+	SetDomainRedirect(ctx context.Context, arg SetDomainRedirectParams) (Domain, error)
+	SetFirewallDraft(ctx context.Context, arg SetFirewallDraftParams) (FirewallConfig, error)
 	// Issuing a new certificate revokes the old one: only the pinned fingerprint is accepted.
 	SetHostCert(ctx context.Context, arg SetHostCertParams) (Host, error)
 	// Disabled hosts are refused at connect time; enabling returns them to pending until they connect.
 	SetHostDisabled(ctx context.Context, arg SetHostDisabledParams) (Host, error)
 	SetHostResources(ctx context.Context, arg SetHostResourcesParams) error
+	SetInsightsEnabled(ctx context.Context, arg SetInsightsEnabledParams) (WebStat, error)
 	SetInstallationState(ctx context.Context, arg SetInstallationStateParams) error
+	SetLogDrainError(ctx context.Context, arg SetLogDrainErrorParams) error
+	SetLogDrainSent(ctx context.Context, arg SetLogDrainSentParams) error
 	SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (int64, error)
+	SetNotificationPrefs(ctx context.Context, arg SetNotificationPrefsParams) error
 	SetOrgKey(ctx context.Context, arg SetOrgKeyParams) error
 	SetOrgPlan(ctx context.Context, arg SetOrgPlanParams) (Org, error)
+	SetOrgVerifiedCommits(ctx context.Context, arg SetOrgVerifiedCommitsParams) (Org, error)
+	SetPaused(ctx context.Context, arg SetPausedParams) error
+	// The row is made when the project follows its team and has none yet.
+	SetProjectBypass(ctx context.Context, arg SetProjectBypassParams) (ProjectProtection, error)
+	SetProjectTrustedIPs(ctx context.Context, arg SetProjectTrustedIPsParams) (ProjectProtection, error)
 	SetPushCheckRun(ctx context.Context, arg SetPushCheckRunParams) error
 	SetPushStatus(ctx context.Context, arg SetPushStatusParams) error
+	SetRoutePosition(ctx context.Context, arg SetRoutePositionParams) error
+	SetSandboxEnv(ctx context.Context, arg SetSandboxEnvParams) (Sandbox, error)
 	SetServiceEnvBaseSpec(ctx context.Context, arg SetServiceEnvBaseSpecParams) error
 	// Deleting also ends a suspension: what comes back on restore is a service that runs.
 	SetServiceEnvDeleted(ctx context.Context, arg SetServiceEnvDeletedParams) (ServiceEnv, error)
 	SetServiceEnvSuspended(ctx context.Context, arg SetServiceEnvSuspendedParams) (ServiceEnv, error)
+	SetSpend(ctx context.Context, arg SetSpendParams) error
+	SetSubscription(ctx context.Context, arg SetSubscriptionParams) error
 	// Takes an instance out of the router's rotation (draining) or puts it back.
 	SetTargetDraining(ctx context.Context, arg SetTargetDrainingParams) error
 	SetVolumeUsage(ctx context.Context, arg SetVolumeUsageParams) error
+	SoftDeleteProjectServiceEnvs(ctx context.Context, projectID uuid.UUID) ([]uuid.UUID, error)
 	StartDeployment(ctx context.Context, arg StartDeploymentParams) (Deployment, error)
+	StartSpendPeriod(ctx context.Context, arg StartSpendPeriodParams) error
+	// Marks a running sandbox stopped. No row when it was not running. Its ports are freed with FreeSandboxPorts.
+	StopSandbox(ctx context.Context, arg StopSandboxParams) (Sandbox, error)
+	// Instances wanted across the organization's active services that are neither suspended nor deleted (what
+	// max_instances caps); the platform's own counting for the Usage page.
+	SumOrgDesiredInstances(ctx context.Context, orgID uuid.UUID) (int64, error)
+	// What the organization used since a time, for spend: requests and bytes the edge served (from the hourly rollups where
+	// an hour has one, else from the raw points, so each hour is counted once) and build minutes.
+	SumOrgUsageSince(ctx context.Context, arg SumOrgUsageSinceParams) (SumOrgUsageSinceRow, error)
 	SupersedePendingDeployments(ctx context.Context, arg SupersedePendingDeploymentsParams) ([]uuid.UUID, error)
 	// A newer push has decided for this service environment, so deployments that older pushes
 	// still have waiting are obsolete, whatever the newer push decided.
@@ -325,28 +627,52 @@ type Querier interface {
 	SuspendOrg(ctx context.Context, arg SuspendOrgParams) (Org, error)
 	// Zero rows means the session was replaced or reaped, or the host was disabled: the caller must hang up.
 	TouchAgentSession(ctx context.Context, arg TouchAgentSessionParams) (int64, error)
+	TouchBlobKey(ctx context.Context, id uuid.UUID) error
+	TouchBlobToken(ctx context.Context, id uuid.UUID) error
 	// Claims a call: at most one per interval, so a stuck loop on the caller's side cannot flood the queue.
 	TouchDeployHook(ctx context.Context, arg TouchDeployHookParams) (uuid.UUID, error)
 	// At most once every 20 seconds: a report arrives every few seconds and this is the only write on that path.
 	TouchEdge(ctx context.Context, id uuid.UUID) error
 	TouchHostSeen(ctx context.Context, id uuid.UUID) error
+	// Written at most once a minute per token.
+	TouchPersonalToken(ctx context.Context, id uuid.UUID) error
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
+	// The root spans of some traces (no parent, or a parent that is not in the trace).
+	TraceRoots(ctx context.Context, arg TraceRootsParams) ([]Span, error)
+	TraceSpans(ctx context.Context, arg TraceSpansParams) ([]Span, error)
+	UnlinkGitHub(ctx context.Context, id uuid.UUID) (int64, error)
+	UpdateBlobStore(ctx context.Context, arg UpdateBlobStoreParams) (BlobStore, error)
 	UpdateEnvironment(ctx context.Context, arg UpdateEnvironmentParams) (Environment, error)
 	UpdateHostSettings(ctx context.Context, arg UpdateHostSettingsParams) (Host, error)
+	UpdateNotebook(ctx context.Context, arg UpdateNotebookParams) (Notebook, error)
 	UpdateProjectRepo(ctx context.Context, arg UpdateProjectRepoParams) error
+	UpdateProjectSettings(ctx context.Context, arg UpdateProjectSettingsParams) (Project, error)
+	UpdateRedirect(ctx context.Context, arg UpdateRedirectParams) (CdnRedirect, error)
+	UpdateRoute(ctx context.Context, arg UpdateRouteParams) (CdnRoute, error)
+	UpdateWebhook(ctx context.Context, arg UpdateWebhookParams) (Webhook, error)
 	UpsertAgentSession(ctx context.Context, arg UpsertAgentSessionParams) error
 	UpsertArchiveBatch(ctx context.Context, arg UpsertArchiveBatchParams) error
+	UpsertBlobObject(ctx context.Context, arg UpsertBlobObjectParams) (BlobObject, error)
 	UpsertDecision(ctx context.Context, arg UpsertDecisionParams) (uuid.UUID, error)
 	UpsertEnvVar(ctx context.Context, arg UpsertEnvVarParams) error
+	UpsertOrgProtection(ctx context.Context, arg UpsertOrgProtectionParams) (OrgProtection, error)
+	UpsertProjectProtection(ctx context.Context, arg UpsertProjectProtectionParams) (ProjectProtection, error)
 	UpsertService(ctx context.Context, arg UpsertServiceParams) (Service, error)
 	UpsertServiceEnv(ctx context.Context, arg UpsertServiceEnvParams) (ServiceEnv, error)
 	// The version counts edits. An empty set of overrides is kept (as {}) so the history of edits stays.
 	UpsertServiceEnvSettings(ctx context.Context, arg UpsertServiceEnvSettingsParams) (ServiceEnvSetting, error)
+	UpsertSharedEnvVar(ctx context.Context, arg UpsertSharedEnvVarParams) (SharedEnvVar, error)
 	UpsertUserBySub(ctx context.Context, arg UpsertUserBySubParams) (User, error)
+	// What each project used per UTC day since a time: requests and bytes from the hourly rollups (and the raw points of
+	// the current hour), build time, and instance-hours with memory from the hourly resource rollups.
+	UsageHistory(ctx context.Context, arg UsageHistoryParams) ([]UsageHistoryRow, error)
 	// Spends a ticket: only the first caller with an unexpired one gets it.
 	UseShellTicket(ctx context.Context, tokenHash []byte) (ShellTicket, error)
+	UserNames(ctx context.Context, ids []uuid.UUID) ([]UserNamesRow, error)
 	// Fails with a unique violation when another claim of the name is already verified.
 	VerifyDomain(ctx context.Context, id uuid.UUID) (Domain, error)
+	// Wakes in the last 24 hours and their median time.
+	WakeStats(ctx context.Context, serviceEnvID uuid.UUID) (WakeStatsRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

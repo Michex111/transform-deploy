@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -23,6 +24,12 @@ type Principal struct {
 	KeyID     string    // API key id, when Method is MethodAPIKey
 	SessionID uuid.UUID // when Method is MethodSession
 	CSRF      string    // expected CSRF token for this session (empty otherwise)
+	// OrgScope limits a personal access token to one organization; zero means every organization the user is in.
+	OrgScope uuid.UUID
+	// PersonalToken is true for a personal access token (Method is MethodAPIKey and KeyID is "pat:<id>").
+	PersonalToken bool
+	// TokenCreatedAt is when a personal access token was made (a team can refuse those made before a moment).
+	TokenCreatedAt time.Time
 }
 
 type ctxKey struct{}
