@@ -21,9 +21,10 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } fr
 import { Skeleton } from "@/components/ui/skeleton";
 import { SplitButton } from "@/components/ui/split-button";
 import { toast } from "@/components/ui/toaster";
+import { Tooltip } from "@/components/ui/tooltip";
 import { bytes, durationBetween, logTime, when } from "@/lib/format";
 import { paths } from "@/lib/paths";
-import { deploymentStatus, TRIGGER_LABEL } from "@/lib/status";
+import { deploymentStatus, triggerLabel } from "@/lib/status";
 import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
 import { useDeploymentActions } from "./actions";
 import { TargetList } from "./targets";
@@ -38,7 +39,8 @@ export function DeploymentDetailPage() {
   const { selected } = useSelectedServiceEnv(org, projectId, se);
   const project = useProject(org, projectId).data;
   const pushes = usePushes(org, projectId).data;
-  const domains = useDomains(org, selected?.id).data ?? [];
+  const domainsQ = useDomains(org, selected?.id);
+  const domains = domainsQ.data ?? [];
   const all = useDeployments(org, selected?.id).data ?? [];
   const { forDeployment, dialog, developer } = useDeploymentActions(org, selected, all);
   const cancelBuild = useCancelBuild(org);
@@ -55,6 +57,7 @@ export function DeploymentDetailPage() {
   const dur = durationBetween(d.started_at, d.finished_at);
   const events = detail.events;
   const live = domains.filter((x) => x.verified && x.url);
+  const isStatic = selected?.service_type === "static"; // files on the edge: no runtime logs, no instances
   const act = forDeployment(d);
   const github = project ? `https://github.com/${project.project.full_name}/commit/${d.sha}` : undefined;
   const hasChange = act.redeploy || act.switchTo || act.cancel;
@@ -66,10 +69,10 @@ export function DeploymentDetailPage() {
           <h2 className="font-semibold tracking-[var(--tracking-ui)]">Deployment Details</h2>
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={() => void copyToast(location.href, "Copied a link to this deployment")}><Share2 strokeWidth={1.5} /> Share</Button>
-            <Button asChild variant="secondary"><NavLink href={paths.deploymentTab(org, projectId, se, d.id, "logs")}><ScrollText strokeWidth={1.5} /> Logs</NavLink></Button>
+            {!isStatic && <Button asChild variant="secondary"><NavLink href={paths.deploymentTab(org, projectId, se, d.id, "logs")}><ScrollText strokeWidth={1.5} /> Logs</NavLink></Button>}
             {current && (live[0]
               ? <SplitButton asChild menu={<><MenuLabel>Domains</MenuLabel>{live.map((x) => <MenuItem key={x.id} asChild><a href={x.url} target="_blank" rel="noreferrer">{x.hostname} <ExternalLink strokeWidth={1.5} /></a></MenuItem>)}</>}><a href={live[0].url} target="_blank" rel="noreferrer">Visit</a></SplitButton>
-              : <Button disabled>Visit</Button>)}
+              : <Tooltip content={domainsQ.isLoading ? "Looking for its address" : "Add a domain to visit this service"}><span><Button disabled>Visit</Button></span></Tooltip>)}
             <Menu>
               <MenuTrigger asChild><Button variant="secondary" size="icon" aria-label="More actions"><Ellipsis strokeWidth={1.5} /></Button></MenuTrigger>
               <MenuContent>
@@ -93,7 +96,7 @@ export function DeploymentDetailPage() {
             <KV label="Status"><StatusDot {...s} /></KV>
             <KV label="Duration"><span className="num">{dur ?? "—"}</span></KV>
             <KV label="Environment"><span className="inline-flex items-center gap-2 capitalize">{selected?.environment_name ?? "—"}{current && <Pill solid className="h-5 text-[11px]">Current</Pill>}</span></KV>
-            <KV label="Trigger">{TRIGGER_LABEL[d.trigger]}</KV>
+            <KV label="Trigger">{triggerLabel(d.trigger)}</KV>
             {build?.image_size ? <KV label="Image size"><span className="num">{bytes(build.image_size)}</span></KV> : <span />}
             {current && domains.length > 0 && (
               <div className="col-span-2">
@@ -152,7 +155,7 @@ export function DeploymentDetailPage() {
             </ul>
           </StepRow>
         )}
-        <StepRow
+        {!isStatic && <StepRow
           title="Deploy Targets"
           right={
             <>
@@ -162,7 +165,7 @@ export function DeploymentDetailPage() {
           }
         >
           <TargetList targets={detail.targets} waiting={running} />
-        </StepRow>
+        </StepRow>}
         <StepRow
           title="Deployment Summary"
           last

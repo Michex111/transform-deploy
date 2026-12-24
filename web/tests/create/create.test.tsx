@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { db } from "@/api/mock/data";
-import { TRIGGER_LABEL } from "@/lib/status";
 import { openApp } from "../support/app";
 
 async function openCreate(user: ReturnType<typeof userEvent.setup>, item: string) {
@@ -32,7 +31,7 @@ describe("Create New menu", () => {
 });
 
 describe("Create Deployment", () => {
-  it("deploys an environment and opens its deployments", async () => {
+  it("deploys an environment and stays with the project, which lists every service", async () => {
     const user = userEvent.setup();
     const router = openApp("/acme/p/p-1");
     await openCreate(user, "Deployment");
@@ -41,20 +40,21 @@ describe("Create Deployment", () => {
     expect(await within(sheet).findByRole("group", { name: "Services" })).toBeInTheDocument(); // api and web share production
 
     await user.click(within(sheet).getByRole("button", { name: "Deploy" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/acme/p/p-1/s/se-1/deployments"));
-    expect((await screen.findAllByText(TRIGGER_LABEL.manual)).length).toBeGreaterThan(0);
-    expect(db.deployments["se-2"]!.some((d) => d.trigger === "manual")).toBe(true); // no service selected means all of them
+    await waitFor(() => expect(db.releases).toHaveLength(1));
+    expect(db.releases[0]!.items.map((i) => i.se)).toEqual(["se-1", "se-2"]); // no service selected means all of them
+    expect(router.state.location.pathname).toBe("/acme/p/p-1"); // several: the project shows them all
   });
 
   it("limits the deployment to the services ticked", async () => {
     const user = userEvent.setup();
-    openApp("/acme/p/p-1");
+    const router = openApp("/acme/p/p-1");
     await openCreate(user, "Deployment");
     const sheet = await screen.findByRole("dialog", { name: "Create Deployment" });
     await user.click(await within(sheet).findByRole("checkbox", { name: "web" }));
     await user.click(within(sheet).getByRole("button", { name: "Deploy" }));
-    await waitFor(() => expect(db.deployments["se-2"]!.some((d) => d.trigger === "manual")).toBe(true));
-    expect(db.deployments["se-1"]!.some((d) => d.trigger === "manual")).toBe(false);
+    // The service that was deployed, not the first of the environment.
+    await waitFor(() => expect(router.state.location.pathname).toBe("/acme/p/p-1/s/se-2/deployments"));
+    expect(db.releases[0]!.items.map((i) => i.se)).toEqual(["se-2"]);
   });
 
   it("starts from the service the person is on", async () => {
@@ -63,6 +63,18 @@ describe("Create Deployment", () => {
     await openCreate(user, "Deployment");
     const sheet = await screen.findByRole("dialog", { name: "Create Deployment" });
     await waitFor(() => expect(within(sheet).getByRole("button", { name: "Environment" })).toHaveTextContent("staging"));
+  });
+
+  it("opened from a static site, it deploys that site and stays with it", async () => {
+    const user = userEvent.setup();
+    const router = openApp("/acme/p/p-1/s/se-2");
+    await openCreate(user, "Deployment");
+    const sheet = await screen.findByRole("dialog", { name: "Create Deployment" });
+    await waitFor(() => expect(within(sheet).getByRole("checkbox", { name: "web" })).toBeChecked());
+    expect(within(sheet).getByRole("checkbox", { name: "api" })).not.toBeChecked();
+    await user.click(within(sheet).getByRole("button", { name: "Deploy" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/acme/p/p-1/s/se-2/deployments"));
+    expect(db.releases[0]!.items.map((i) => i.se)).toEqual(["se-2"]);
   });
 });
 

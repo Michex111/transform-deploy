@@ -22,10 +22,14 @@ export function PillTabs({ tabs, label }: { tabs: TabLink[]; label: string }) {
   );
 }
 
-/** Underline tabs for settings-style pages: state-driven, with a foreground-colored underline under the active tab. */
-export function UnderlineTabs<T extends string>({ value, onChange, tabs, label }: { value: T; onChange: (v: T) => void; tabs: { value: T; label: ReactNode }[]; label: string }) {
+/**
+ * Underline tabs for settings-style pages: state-driven, with a foreground-colored underline under the active tab. The rule
+ * below the strip is drawn as a shadow, so the tabs fit it exactly and it never scrolls up and down; tabs that are wider
+ * than the page swipe sideways without a scroll bar. `bare` leaves the rule out, for a header that has its own.
+ */
+export function UnderlineTabs<T extends string>({ value, onChange, tabs, label, bare }: { value: T; onChange: (v: T) => void; tabs: { value: T; label: ReactNode }[]; label: string; bare?: boolean }) {
   return (
-    <div role="tablist" aria-label={label} onKeyDown={onArrowKeys} className="flex min-w-0 max-w-full gap-5 overflow-x-auto border-b border-line">
+    <div role="tablist" aria-label={label} onKeyDown={onArrowKeys} className={cn("flex h-11 min-w-0 max-w-full gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]", !bare && "shadow-[inset_0_-1px_0_var(--ds-divider)]")}>
       {tabs.map((t) => (
         <button
           key={t.value}
@@ -33,7 +37,7 @@ export function UnderlineTabs<T extends string>({ value, onChange, tabs, label }
           aria-selected={t.value === value}
           tabIndex={t.value === value ? 0 : -1}
           onClick={() => onChange(t.value)}
-          className={cn("-mb-px h-11 border-b-2 px-0.5 tracking-[var(--tracking-ui)]", t.value === value ? "border-fg font-medium text-fg" : "border-transparent text-muted hover:text-fg")}
+          className={cn("h-11 shrink-0 whitespace-nowrap border-b-2 px-0.5 tracking-[var(--tracking-ui)]", t.value === value ? "border-fg font-medium text-fg" : "border-transparent text-muted hover:text-fg")}
         >
           {t.label}
         </button>

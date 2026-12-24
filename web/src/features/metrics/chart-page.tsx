@@ -1,3 +1,4 @@
+import { ContainerOnly } from "@/components/app/container-only";
 import { LoadErrorCard } from "@/components/app/load-error";
 import { useParams } from "@tanstack/react-router";
 import { ChevronLeft, FileQuestion } from "lucide-react";
@@ -15,7 +16,9 @@ import { seriesValues } from "./metrics";
 import { MetricsControls, useMetricsView } from "./shared";
 
 /** One chart large, with min, average, p95 and max of every line underneath. */
-export function MetricsChartPage() {
+export const MetricsChartPage = () => <ContainerOnly title="Instances"><MetricsChartView /></ContainerOnly>;
+
+function MetricsChartView() {
   const { chart } = useParams({ strict: false }) as { chart?: string };
   const def = chartById(chart);
   const v = useMetricsView(def ? [def] : []);

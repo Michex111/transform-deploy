@@ -190,12 +190,12 @@ describe("page", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
-  it("offers other data sources when a service has no runtime logs at all", async () => {
+  it("a static site has none: an old link says so and where to look instead", async () => {
     openApp("/acme/p/p-1/s/se-2/logs");
-    expect(await screen.findByText("No runtime logs yet")).toBeInTheDocument();
+    expect(await screen.findByText("Not part of a static site")).toBeInTheDocument();
     const main = within(screen.getByRole("main"));
-    expect(main.getByRole("link", { name: /Build logs/ })).toHaveAttribute("href", "/acme/p/p-1/s/se-2/deployments/d-5");
-    expect(main.getByRole("link", { name: /Activity/ })).toHaveAttribute("href", "/acme/p/p-1/activity");
-    expect(main.getByRole("link", { name: /Metrics/ })).toHaveAttribute("href", "/acme/p/p-1/s/se-2/observability/instances");
+    expect(main.getByRole("link", { name: "Build logs" })).toHaveAttribute("href", "/acme/p/p-1/s/se-2/deployments");
+    expect(main.getByRole("link", { name: "Edge requests" })).toHaveAttribute("href", "/acme/p/p-1/s/se-2/observability/edge-requests");
+    expect(screen.queryByText("Filters")).not.toBeInTheDocument(); // the sidebar does not open a panel of filters for nothing
   });
 });

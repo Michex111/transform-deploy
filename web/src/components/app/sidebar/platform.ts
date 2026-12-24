@@ -1,4 +1,5 @@
 import { paths } from "@/lib/paths";
+import type { ServiceType } from "@/lib/service-type";
 import type { NavCtx, PanelId, Scope } from "./nav";
 
 /**
@@ -6,8 +7,8 @@ import type { NavCtx, PanelId, Scope } from "./nav";
  * an external link (↗), and a nested panel (a chevron row that pushes another panel; Back pops one level).
  */
 export type PanelLink =
-  | { label: string; to: string; exact?: boolean; scopes?: Scope[] }
-  | { heading: string; scopes?: Scope[] }
+  | { label: string; to: string; exact?: boolean; scopes?: Scope[]; only?: ServiceType }
+  | { heading: string; scopes?: Scope[]; only?: ServiceType }
   | { label: string; external: string }
   | { label: string; panel: PanelId };
 
@@ -21,6 +22,8 @@ export interface PanelSpec {
 }
 
 const page = (label: string, to: string, scopes?: Scope[]): PanelLink => ({ label, to, scopes, exact: to === "" });
+/** A page about what runs: a static site runs nothing, so its panel leaves it out. */
+const running = (label: string, to: string): PanelLink => ({ label, to, only: "container" });
 
 /**
  * The panels that are plain lists of pages (the ones with filters, logs and metrics, have their own components).
@@ -36,10 +39,10 @@ export const PLATFORM_PANELS: Partial<Record<PanelId, PanelSpec>> = {
       page("Query", "query"),
       page("Notebooks", "notebooks"),
       page("Alerts", "alerts"),
-      { heading: "Compute" },
+      { heading: "Compute", only: "container" },
       page("Services", "services"),
-      page("Instances", "instances"),
-      page("Disks", "disks"),
+      running("Instances", "instances"),
+      running("Disks", "disks"),
       page("Sandboxes", "sandboxes", ["org"]),
       { heading: "Edge" },
       page("Edge Requests", "edge-requests"),
@@ -86,18 +89,18 @@ export function panelBase(spec: PanelSpec, c: NavCtx): string | undefined {
   return paths.orgArea(c.org, spec.area);
 }
 
-/** The pages of a panel for a scope, with hrefs. Headings whose pages are all hidden are dropped. */
-export function panelRows(spec: PanelSpec, c: NavCtx) {
+/** The pages of a panel for a scope, with hrefs; `type` is the service's, in a service. Headings whose pages are all hidden are dropped. */
+export function panelRows(spec: PanelSpec, c: NavCtx, type?: ServiceType) {
   const base = panelBase(spec, c);
   const scope = c.se && spec.base !== "org" ? "service" : "org";
   const rows: ({ kind: "heading"; label: string } | { kind: "page"; label: string; href: string; exact?: boolean } | { kind: "external"; label: string; href: string } | { kind: "panel"; label: string; panel: PanelId })[] = [];
   if (!base) return rows;
   for (const l of spec.links) {
     if ("heading" in l) {
-      if (!l.scopes || l.scopes.includes(scope)) rows.push({ kind: "heading", label: l.heading });
+      if ((!l.scopes || l.scopes.includes(scope)) && (!l.only || scope !== "service" || l.only === type)) rows.push({ kind: "heading", label: l.heading });
     } else if ("external" in l) rows.push({ kind: "external", label: l.label, href: l.external });
     else if ("panel" in l) rows.push({ kind: "panel", label: l.label, panel: l.panel });
-    else if (!l.scopes || l.scopes.includes(scope)) rows.push({ kind: "page", label: l.label, href: l.to ? `${base}/${l.to}` : base, exact: l.exact });
+    else if ((!l.scopes || l.scopes.includes(scope)) && (!l.only || scope !== "service" || l.only === type)) rows.push({ kind: "page", label: l.label, href: l.to ? `${base}/${l.to}` : base, exact: l.exact });
   }
   // A heading with no page under it (all hidden for this scope) is dropped.
   return rows.filter((r, i) => r.kind !== "heading" || (rows[i + 1] && rows[i + 1]!.kind !== "heading"));

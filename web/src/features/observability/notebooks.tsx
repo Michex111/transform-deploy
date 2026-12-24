@@ -14,6 +14,7 @@ import { Modal } from "@/components/ui/dialog";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm";
 import { DataTable } from "@/components/ui/data-table";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { when } from "@/lib/format";
@@ -44,7 +45,7 @@ function NameDialog({ open, onOpenChange, title, initial = "", action, onSubmit 
       }
     >
       <form id={formId} onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await onSubmit(name.trim()); onOpenChange(false); } catch { /* the failed mutation has already said why */ } finally { setBusy(false); } }}>
-        <Input aria-label="Notebook name" autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={64} />
+        <Field label="Name"><Input aria-label="Notebook name" placeholder="Checkout latency" autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={64} /></Field>
       </form>
     </Modal>
   );

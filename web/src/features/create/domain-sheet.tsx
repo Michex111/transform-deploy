@@ -57,9 +57,9 @@ export function DomainSheet({ org, initial, onClose, existing, scoped }: { org: 
     <Sheet open onOpenChange={(o) => !o && onClose()} title={domain ? `Verify ${domain.hostname}` : "Add Domain"}
       description={domain ? "Add these DNS records at your DNS provider, then check them." : "Serve a service on a hostname of your own."}
       footer={domain ? (
-        <><Button variant="secondary" onClick={onClose}>Verify later</Button><Button disabled={verify.isPending} onClick={() => void check()}>{verify.isPending ? "Checking…" : "Verify"}</Button></>
+        <><Button variant="secondary" onClick={onClose}>Verify later</Button><Button variant="primary" disabled={verify.isPending} onClick={() => void check()}>{verify.isPending ? "Checking…" : "Verify"}</Button></>
       ) : (
-        <><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={!valid || !scope.seId || create.isPending} onClick={() => void claim()}>{create.isPending ? "Adding…" : "Add Domain"}</Button></>
+        <><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid || !scope.seId || create.isPending} onClick={() => void claim()}>{create.isPending ? "Adding…" : "Add Domain"}</Button></>
       )}>
       <div className="space-y-5 pb-4">
         {domain ? (

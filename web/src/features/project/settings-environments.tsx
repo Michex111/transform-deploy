@@ -46,7 +46,7 @@ function EnvironmentSheet({ org, projectId, env, defaultBranch, onClose }: { org
   }
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={env ? `Edit ${env.name}` : "Add Environment"} description={env ? undefined : "An environment deploys one branch of the repository."}
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={!name || nameBad || !branch.trim() || !changed || pending} onClick={() => void submit()}>{pending ? "Saving…" : "Save"}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!name || nameBad || !branch.trim() || !changed || pending} onClick={() => void submit()}>{pending ? "Saving…" : "Save"}</Button></>}>
       <form className="space-y-5 pb-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <Field label="Name" hint={nameBad ? "Use lowercase letters, digits and dashes, starting with a letter." : env ? "Renaming changes the environment's name everywhere it is shown." : "For example staging or preview."}>
           <Input aria-label="Name" className="font-mono" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
@@ -95,7 +95,7 @@ export function ProjectEnvironmentsPage() {
   return (
     <div className="mx-auto max-w-4xl p-6">
       <PageHeader title="Environments" description="Each environment deploys a branch. Services run once per environment."
-        actions={admin ? <Button onClick={() => setEditing("new")}>Add Environment</Button> : <Tooltip content="Only admins can change environments"><span><Button disabled>Add Environment</Button></span></Tooltip>} />
+        actions={admin ? <Button variant="primary" onClick={() => setEditing("new")}>Add Environment</Button> : <Tooltip content="Only admins can change environments"><span><Button disabled>Add Environment</Button></span></Tooltip>} />
       <DataTable query={detail} what="environments" columns={columns} rows={envs} getKey={(e) => e.id} loading={detail.isLoading} empty={<EmptyState icon={<Layers />} title="No environments">Add one to start deploying a branch.</EmptyState>} />
       {editing && detail.data && <EnvironmentSheet org={org} projectId={projectId} env={editing === "new" ? undefined : editing} defaultBranch={detail.data.project.default_branch} onClose={() => setEditing(undefined)} />}
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(undefined)} tone="danger" requireText={deleting?.name} confirmLabel="Delete" title={`Delete ${deleting?.name}?`}

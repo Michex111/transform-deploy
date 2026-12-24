@@ -14,7 +14,7 @@ type Kind = "secret" | "config";
 
 /** Add environment variables to a service: one by hand, or several by pasting or importing `.env` text. */
 export function EnvSheet({ org, initial, onClose, edit, scoped }: { org: string; initial: { projectId?: string; se?: string }; onClose: () => void; edit?: { key: string; secret: boolean; value: string | null }; scoped?: boolean }) {
-  const scope = useScope(org, initial);
+  const scope = useScope(org, initial, "container");
   const save = useSetEnv(org, scope.seId);
   const [kind, setKind] = useState<Kind>(edit ? (edit.secret ? "secret" : "config") : "secret");
   const [key, setKey] = useState(edit?.key ?? "");
@@ -64,7 +64,7 @@ export function EnvSheet({ org, initial, onClose, edit, scoped }: { org: string;
             <span className="hidden text-muted sm:inline">or paste .env contents in Key input</span>
             <input ref={file} type="file" hidden aria-label="Import .env file" onChange={async (e) => { const f = e.target.files?.[0]; if (f) takeEnvText(await f.text()); e.target.value = ""; }} />
           </div>
-          <Button disabled={!ready} onClick={() => void submit()}>{save.isPending ? "Saving…" : "Save"}</Button>
+          <Button variant="primary" disabled={!ready} onClick={() => void submit()}>{save.isPending ? "Saving…" : "Save"}</Button>
         </>
       }>
       <div className="space-y-5 pb-4">

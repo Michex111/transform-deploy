@@ -14,6 +14,7 @@ describe("service settings panel", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(base));
     const p = within(panel());
     expect(p.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
+    await p.findByRole("link", { name: "Runtime" });
     for (const l of ["Runtime", "Environment", "Advanced"]) expect(p.getByRole("link", { name: l })).toBeInTheDocument();
     expect(p.getByRole("link", { name: "Runtime" })).toHaveAttribute("href", `${base}/runtime`);
   });

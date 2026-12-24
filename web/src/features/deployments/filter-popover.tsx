@@ -9,7 +9,7 @@ import { TRIGGER_LABEL } from "@/lib/status";
 
 export const STATUS_FACETS: { value: Deployment["status"]; label: string; dot: string }[] = [
   { value: "succeeded", label: "Ready", dot: "var(--ds-teal-700)" },
-  { value: "in_progress", label: "Building", dot: "var(--ds-amber-700)" },
+  { value: "in_progress", label: "In progress", dot: "var(--ds-amber-700)" },
   { value: "pending", label: "Queued", dot: "var(--ds-gray-600)" },
   { value: "failed", label: "Error", dot: "var(--ds-red-700)" },
   { value: "canceled", label: "Canceled", dot: "var(--ds-gray-600)" },

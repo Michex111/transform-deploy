@@ -45,7 +45,7 @@ function EditSheet({ org, edit, projects, onClose }: { org: string; edit?: Share
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={edit ? `Edit ${edit.key}` : "Add Shared Variable"} description="Every service in the linked projects gets it. A service's own variable of the same name wins."
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={!ready} onClick={() => void submit()}>{set.isPending ? "Saving…" : "Save"}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!ready} onClick={() => void submit()}>{set.isPending ? "Saving…" : "Save"}</Button></>}>
       <div className="space-y-5 pb-4">
         <Field label="Name"><Input aria-label="Name" className="font-mono" value={key} readOnly={!!edit} onChange={(e) => setKey(e.target.value)} placeholder="SENTRY_DSN" /></Field>
         <Field label="Value" hint={edit?.secret ? "Leave empty to keep the current value." : undefined}><Input aria-label="Value" className="font-mono" type={secret ? "password" : "text"} autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} /></Field>
@@ -69,7 +69,7 @@ function Body({ org, admin }: { org: string; admin: boolean }) {
   const names = (ids: string[]) => projects.filter((p) => ids.includes(p.id)).map((p) => projectName(p)).join(", ");
   return (
     <>
-      <div className="flex justify-end">{admin && <Button onClick={() => setSheet({})}><Plus strokeWidth={1.5} /> Add Variable</Button>}</div>
+      <div className="flex justify-end">{admin && <Button variant="primary" onClick={() => setSheet({})}><Plus strokeWidth={1.5} /> Add Variable</Button>}</div>
       <DataTable<SharedEnvVar>
         rows={q.data ?? []}
         getKey={(v) => v.key}

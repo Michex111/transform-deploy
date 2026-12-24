@@ -19,12 +19,12 @@ export function ScopeSwitcher({ icon, label, items, currentId, onSelect, onClear
   const [open, setOpen] = useState(false);
   const shown = items.filter((i) => `${i.label} ${i.hint ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <div className="flex items-center">
+    <div className="flex min-w-0 items-center">
       <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setQ(""); }}>
         <PopoverTrigger asChild>
-          <button aria-label={`Switch ${placeholder.toLowerCase()}`} className="flex h-8 items-center gap-2 rounded-md px-2 hover:bg-hover [&_svg]:size-4 [&_svg]:text-muted">
+          <button aria-label={`Switch ${placeholder.toLowerCase()}`} title={label} className="flex h-8 min-w-0 items-center gap-2 rounded-md px-2 hover:bg-hover [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted">
             {icon}
-            <span className="max-w-32 truncate md:max-w-48 font-medium tracking-[var(--tracking-ui)]">{label}</span>
+            <span className="min-w-6 max-w-32 truncate font-medium tracking-[var(--tracking-ui)] @3xl:max-w-44">{label}</span>
             <ChevronsUpDown strokeWidth={1.5} />
           </button>
         </PopoverTrigger>
@@ -58,7 +58,7 @@ export function ScopeSwitcher({ icon, label, items, currentId, onSelect, onClear
         </PopoverContent>
       </Popover>
       {onClear && (
-        <button aria-label={`Clear ${placeholder.toLowerCase()}`} onClick={onClear} className="flex size-6 items-center justify-center rounded-md text-faint hover:bg-hover hover:text-fg">
+        <button aria-label={`Clear ${placeholder.toLowerCase()}`} onClick={onClear} className="flex size-6 shrink-0 items-center justify-center rounded-md text-faint hover:bg-hover hover:text-fg">
           <X className="size-3.5" strokeWidth={1.5} />
         </button>
       )}

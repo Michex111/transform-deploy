@@ -4,6 +4,7 @@ import { db } from "./data";
 import "./create";
 import "./project";
 import "./service";
+import { advance, eventListeners } from "./pipeline";
 import { empty, json, problem, route } from "./router";
 
 const O = "/api/v1/orgs/{org}";
@@ -131,11 +132,19 @@ export function mockFollowEvents(kinds: string[], onEvent: (e: ApiEvent) => void
     ["deploy.succeeded", "se-2", { deployment_id: "d-5", build_id: "b-5", trigger: "push", message: "fix: round cart totals to cents" }],
   ];
   let i = 0;
+  const hear = (e: ApiEvent) => (!kinds.length || kinds.includes(e.kind)) && (!project || project === e.project_id) && onEvent(e);
   const id = setInterval(() => {
     const [kind, seId, payload] = templates[i++ % templates.length]!;
     const e: ApiEvent = { id: db.nextEventId++, kind, project_id: "p-1", service_env_id: seId, actor_kind: "system", actor_id: null, payload, created_at: new Date().toISOString() };
     db.events.unshift(e);
-    if ((!kinds.length || kinds.includes(kind)) && (!project || project === e.project_id)) onEvent(e);
+    hear(e);
   }, 6000);
-  return () => clearInterval(id);
+  // A release moves on by itself, and says so when it does.
+  const tick = setInterval(() => advance(), 1000);
+  eventListeners.add(hear);
+  return () => {
+    clearInterval(id);
+    clearInterval(tick);
+    eventListeners.delete(hear);
+  };
 }

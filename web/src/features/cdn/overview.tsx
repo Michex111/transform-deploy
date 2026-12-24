@@ -11,7 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/cn";
 import { bytes, number } from "@/lib/format";
+import { useServiceType } from "@/lib/service-type";
 import { ROUTING_ORDER } from "@/lib/cdn";
 import { OrderSheet, pct, useCdn } from "./shared";
 
@@ -39,6 +41,7 @@ function Panel({ title, href, children }: { title: string; href: string; childre
 
 export function CdnOverview() {
   const cdn = useCdn();
+  const isStatic = useServiceType(cdn.org, cdn.projectId, cdn.se) === "static"; // only a static site has files to serve
   const [order, setOrder] = useState(false);
   const [list, setList] = useState<"routers" | "hosts">("routers");
   const q = useCdnSummary(cdn.org, cdn.se, cdn.range);
@@ -78,7 +81,7 @@ export function CdnOverview() {
           </ul>
         )}
       </Card>
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+      <div className={cn("mt-4 grid gap-4", isStatic ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
         {q.isLoadingError ? null : q.isLoading || !s ? (
           [0, 1, 2].map((i) => <Skeleton key={i} className="h-48" />)
         ) : (
@@ -93,7 +96,7 @@ export function CdnOverview() {
               <Metric label="Misses" value={number(s.caching.misses)} series={s.caching.miss_series} />
               <Metric label="Bypasses" value={number(s.caching.bypasses)} series={s.caching.bypass_series} />
             </Panel>
-            <Panel title="Static assets" href={cdn.obs("caching")}>
+            {isStatic && <Panel title="Static assets" href={cdn.obs("caching")}>
               {s.static.requests === 0 ? (
                 <li className="px-4 pb-6 pt-2 text-center text-muted">This service has not served any files in this time range.</li>
               ) : (
@@ -104,7 +107,7 @@ export function CdnOverview() {
                   ))}
                 </>
               )}
-            </Panel>
+            </Panel>}
           </>
         )}
       </div>

@@ -10,7 +10,7 @@ describe("project overview", () => {
     expect(await within(api).findByRole("link", { name: "Open api in production" })).toHaveAttribute("href", "/acme/p/p-1/s/se-1");
     expect(within(api).getByRole("link", { name: "Open api in staging" })).toHaveAttribute("href", "/acme/p/p-1/s/se-3");
     expect(within(screen.getByRole("region", { name: "web" })).getAllByRole("link")).toHaveLength(1);
-    expect(await within(api).findByText("Building")).toBeInTheDocument(); // the production build in progress
+    expect(await within(api).findByText("Deploying")).toBeInTheDocument(); // the production deployment in progress
   });
 
   it("a row's menu opens the service's logs", async () => {
@@ -32,8 +32,7 @@ describe("project overview", () => {
 
     await user.click(screen.getByRole("button", { name: "More options" }));
     await user.click(await screen.findByRole("menuitem", { name: /Deploy staging/ }));
-    await waitFor(() => expect(db.deployments["se-3"]!.some((d) => d.trigger === "manual")).toBe(true));
-    expect(db.deployments["se-1"]!.some((d) => d.trigger === "manual")).toBe(false);
+    await waitFor(() => expect(db.releases[0]?.items.map((i) => i.se)).toEqual(["se-3"]));
   });
 
   it("links to GitHub, and viewers can't deploy", async () => {

@@ -1,9 +1,10 @@
-import { Outlet, useRouterState } from "@tanstack/react-router";
+import { Outlet, useParams, useRouterState } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/cn";
+import { useLiveData } from "@/lib/live";
 import { UserRow } from "./account-menu";
 import { rememberPage } from "./find/recent";
 import { EdgeToggle } from "./sidebar/edge-toggle";
@@ -51,6 +52,8 @@ function MobileNav({ open, onOpenChange, onFind }: { open: boolean; onOpenChange
 const Find = lazy(() => import("./find/find"));
 
 export function AppShell() {
+  const { org } = useParams({ strict: false }) as { org?: string };
+  useLiveData(org);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sidebar") === "collapsed");
   const [finding, setFinding] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);

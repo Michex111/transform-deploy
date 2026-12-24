@@ -56,7 +56,7 @@ export function DataTable<T>({ columns, rows, getKey, loading, empty, onRowClick
         <thead>
           <tr className="border-b border-line text-muted">
             {columns.map((c) => (
-              <th key={c.id} className={cn("h-10 px-3 font-normal", c.className)} aria-sort={sort?.id === c.id ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+              <th key={c.id} className={cn("h-10 px-2.5 font-normal xl:px-3", c.className)} aria-sort={sort?.id === c.id ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
                 {c.sort ? (
                   <button className="inline-flex items-center gap-1 hover:text-fg" onClick={() => setSort(sort?.id === c.id ? (sort.dir === 1 ? { id: c.id, dir: -1 } : null) : { id: c.id, dir: 1 })}>
                     {c.header}
@@ -73,13 +73,13 @@ export function DataTable<T>({ columns, rows, getKey, loading, empty, onRowClick
           {loading
             ? [0, 1, 2].map((i) => (
                 <tr key={i} className="border-b border-line last:border-0">
-                  {columns.map((c) => <td key={c.id} className="h-12 px-3"><Skeleton className="h-4 w-24" /></td>)}
+                  {columns.map((c) => <td key={c.id} className="h-12 px-2.5 xl:px-3"><Skeleton className="h-4 w-24" /></td>)}
                 </tr>
               ))
             : !error && shown.map((r) => (
                 <tr key={getKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} tabIndex={onRowClick && !rowHref ? 0 : undefined} onKeyDown={onRowClick && !rowHref ? onKey(r) : undefined} className={cn("border-b border-line last:border-0 focus-visible:outline-offset-[-2px]", onRowClick && "cursor-pointer hover:bg-hover/50")}>
                   {columns.map((c, i) => (
-                    <td key={c.id} className={cn("h-12 px-3", c.className)}>
+                    <td key={c.id} className={cn("h-12 px-2.5 py-1.5 xl:px-3", c.className)}>
                       {i === 0 && rowHref ? <NavLink href={rowHref(r)} onClick={(e) => e.stopPropagation()} className="block">{c.cell(r)}</NavLink> : c.cell(r)}
                     </td>
                   ))}

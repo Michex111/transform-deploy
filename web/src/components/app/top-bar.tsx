@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { crumbHrefs } from "@/lib/crumbs";
 import { paths } from "@/lib/paths";
 import { atLeast, useRole } from "@/lib/roles";
+import { hasPage } from "@/lib/service-type";
 import { serviceEnvLabel } from "@/lib/useServiceEnv";
 import type { CreateKind } from "@/features/create/create-sheets";
 import { Wordmark } from "./logo";
@@ -16,6 +17,9 @@ import { NavLink } from "./nav-link";
 import { ScopeSwitcher } from "./scope-switcher";
 
 const CreateSheets = lazy(() => import("@/features/create/create-sheets").then((m) => ({ default: m.CreateSheets })));
+
+/** A deployment's id is a UUID: its first block names it well enough in a path (the full one is in the tooltip and on the page). */
+const shortId = (id: string) => (id.length > 12 ? id.slice(0, 8) : id);
 
 /**
  * The 56px bar: sidebar toggle, then the scope breadcrumb (project / service switchers, each with a clear button that goes
@@ -32,30 +36,44 @@ export function TopBar({ collapsed, onShow, onOpenMobile }: { collapsed: boolean
   const [creating, setCreating] = useState<CreateKind>();
   const project = projects.find((p) => p.id === projectId);
   const env = envs.find((e) => e.id === se);
+  // A deleted service is not in the list any more, but its settings page still is (to restore it).
+  const gone = useServiceEnvs(org ?? "", se && envs.length && !env ? (projectId ?? "") : "", true).data?.find((e) => e.id === se);
   const go = (href: string) => router.history.push(href);
   const title = staticData?.title;
   useEffect(() => {
     document.title = title ? `${title} · Transform` : "Transform";
   }, [title]);
 
-  // Switching service keeps the section (logs stays logs); a deployment page goes back to its list.
-  const switchService = (id: string) => go(pathname.replace(/\/s\/[^/]+/, `/s/${id}`).replace(/(\/deployments)\/[^/]+.*$/, "$1"));
+  // Switching service keeps the section (logs stays logs), if the other service has it; a deployment page goes back to its list.
+  const switchService = (id: string) => {
+    const sub = (pathname.split(/\/s\/[^/]+\/?/)[1] ?? "").replace(/^deployments\/.*$/, "deployments");
+    const there = paths.service(org!, projectId!, id);
+    go(sub && hasPage(envs.find((e) => e.id === id)?.service_type, sub) ? `${there}/${sub}` : there);
+  };
 
+  const deep = staticData?.crumb === "deployment" || Array.isArray(staticData?.crumb);
+  const sep = (cls = "hidden @2xl:inline") => <span aria-hidden className={cn("shrink-0 text-faint", cls)}>/</span>;
+
+  // Three parts side by side, never on top of each other: the path, the title, the button. The outer two share the space
+  // equally, which centers the title; a path too long for its half pushes the title over instead of running under it. In a
+  // narrow bar (measured on the bar, not the window: the sidebar may be open) the title gives way first, then the project.
   return (
-    <header className="relative flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
+    <header className="@container h-14 shrink-0 border-b border-line">
+      <div className="flex h-full items-center gap-3 px-4">
+      <div className={cn("flex min-w-0 flex-1 items-center gap-2", !deep && (se ? "@4xl:min-w-fit" : "@2xl:min-w-fit"))}>
       {collapsed && (
         <Tooltip content="Open sidebar">
-          <Button variant="ghost" size="icon" aria-label="Open sidebar" onClick={onShow} className="hidden md:inline-flex">
+          <Button variant="ghost" size="icon" aria-label="Open sidebar" onClick={onShow} className="hidden shrink-0 md:inline-flex">
             <PanelLeft strokeWidth={1.5} />
           </Button>
         </Tooltip>
       )}
-      <Button variant="ghost" size="icon" aria-label="Open navigation" onClick={onOpenMobile} className="md:hidden"><Menu strokeWidth={1.5} /></Button>
-      <span className="hidden sm:inline md:hidden"><Wordmark /></span>
+      <Button variant="ghost" size="icon" aria-label="Open navigation" onClick={onOpenMobile} className="shrink-0 md:hidden"><Menu strokeWidth={1.5} /></Button>
+      {!projectId && <span className="hidden sm:inline md:hidden"><Wordmark /></span>}
       {org && projectId && (
         <>
-          <span className="hidden h-5 w-px bg-line md:block" />
-          <div className={se ? "hidden md:block" : undefined}>
+          {collapsed && <span className="hidden h-5 w-px shrink-0 bg-line md:block" />}
+          <div className={cn("min-w-0", se && "hidden @2xl:block")}>
           <ScopeSwitcher
             icon={<FolderGit2 strokeWidth={1.5} />}
             label={project ? project.display_name || project.full_name : "Project"}
@@ -70,10 +88,10 @@ export function TopBar({ collapsed, onShow, onOpenMobile }: { collapsed: boolean
       )}
       {org && projectId && se && (
         <>
-          <span aria-hidden className="hidden text-faint md:inline">/</span>
+          {sep()}
           <ScopeSwitcher
             icon={<Box strokeWidth={1.5} />}
-            label={env ? serviceEnvLabel(env) : "Service"}
+            label={env ? serviceEnvLabel(env) : gone ? `${serviceEnvLabel(gone)} (deleted)` : "Service"}
             placeholder="Find service…"
             items={envs.map((e) => ({ id: e.id, label: serviceEnvLabel(e), hint: e.service_type }))}
             currentId={se}
@@ -84,14 +102,14 @@ export function TopBar({ collapsed, onShow, onOpenMobile }: { collapsed: boolean
       )}
       {staticData?.crumb === "deployment" && org && projectId && se ? (
         <>
-          <span aria-hidden className="hidden text-faint md:inline">/</span>
-          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-muted md:flex">
-            <NavLink href={paths.deployments(org, projectId, se)} className="hover:text-fg">Deployments</NavLink>
-            <span aria-hidden>/</span>
-            {title === "Deployment" ? <span className="font-mono text-fg">{deploymentId}</span> : (
+          {sep("hidden @xl:inline")}
+          <nav aria-label="Breadcrumb" className="hidden shrink-0 items-center gap-2 text-muted @xl:flex">
+            <NavLink href={paths.deployments(org, projectId, se)} className="hidden hover:text-fg @4xl:inline">Deployments</NavLink>
+            <span aria-hidden className="hidden text-faint @4xl:inline">/</span>
+            {title === "Deployment" ? <span title={deploymentId} className="font-mono text-fg">{shortId(deploymentId ?? "")}</span> : (
               <>
-                <NavLink href={paths.deployment(org, projectId, se, deploymentId ?? "")} className="font-mono hover:text-fg">{deploymentId}</NavLink>
-                <span aria-hidden>/</span>
+                <NavLink href={paths.deployment(org, projectId, se, deploymentId ?? "")} title={deploymentId} className="font-mono hover:text-fg">{shortId(deploymentId ?? "")}</NavLink>
+                <span aria-hidden className="text-faint">/</span>
                 <span className="text-fg">{title}</span>
               </>
             )}
@@ -99,28 +117,27 @@ export function TopBar({ collapsed, onShow, onOpenMobile }: { collapsed: boolean
         </>
       ) : Array.isArray(staticData?.crumb) ? (
         <>
-          {projectId && <span aria-hidden className="hidden text-faint md:inline">/</span>}
-          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 md:flex">
+          {projectId && sep("hidden @xl:inline")}
+          <nav aria-label="Breadcrumb" className={cn("shrink-0 items-center gap-2 whitespace-nowrap", projectId ? "hidden @xl:flex" : "hidden sm:flex")}>
             {staticData.crumb.map((c, i, all) => {
               const last = i === all.length - 1;
               const href = org ? crumbHrefs(all, { org, projectId, se })[i] : undefined;
               const cls = last ? "font-medium tracking-[var(--tracking-ui)]" : "text-muted";
               return (
-                <span key={c} className="flex items-center gap-2">
-                  {i > 0 && <span aria-hidden className="text-faint">/</span>}
+                <span key={c} className={cn("items-center gap-2", last || !projectId ? "flex" : "hidden @4xl:flex")}>
+                  {i > 0 && <span aria-hidden className={cn("text-faint", projectId && "hidden @4xl:inline")}>/</span>}
                   {href && href !== pathname ? <NavLink href={href} className={cn(cls, "hover:text-fg hover:underline")}>{c}</NavLink> : <span aria-current={last ? "page" : undefined} className={cls}>{c}</span>}
                 </span>
               );
             })}
           </nav>
         </>
-      ) : (
-        <div className="pointer-events-none absolute inset-x-0 hidden justify-center md:flex">
-          <h2 className="font-medium tracking-[var(--tracking-ui)]">{staticData?.title}</h2>
-        </div>
-      )}
+      ) : null}
+      </div>
+      {!deep && title && <h2 className={cn("hidden shrink-0 whitespace-nowrap font-medium tracking-[var(--tracking-ui)]", se ? "@4xl:block" : projectId ? "@2xl:block" : "md:block")}>{title}</h2>}
+      <div className={cn("flex shrink-0 justify-end", !deep && "@2xl:min-w-fit @2xl:flex-1")}>
       {org && atLeast(role, "developer") && (
-        <div className="relative ml-auto">
+        <div className="relative">
           <DropMenu>
             <MenuTrigger asChild>
               <Button variant="secondary"><Plus strokeWidth={1.5} /><span className="max-sm:sr-only">Create New</span></Button>
@@ -138,6 +155,8 @@ export function TopBar({ collapsed, onShow, onOpenMobile }: { collapsed: boolean
           {org && creating && <Suspense fallback={null}><CreateSheets kind={creating} org={org} initial={{ projectId, se }} onClose={() => setCreating(undefined)} /></Suspense>}
         </div>
       )}
+      </div>
+      </div>
     </header>
   );
 }

@@ -6,7 +6,7 @@ import { useAccountMutations, useIdentities, useIdentityMutations, useInviteMuta
 import { useMe } from "@/api/hooks";
 import type { Identity, IdentityProvider, PersonalToken } from "@/api/types";
 import { EmptyState } from "@/components/app/empty-state";
-import { GitHubMark } from "@/components/app/logo";
+import { GitHubMark, GoogleMark } from "@/components/app/logo";
 import { NavLink } from "@/components/app/nav-link";
 import { PageHeader } from "@/components/app/page-header";
 import { Pill } from "@/components/app/pill";
@@ -117,7 +117,7 @@ export function AccountSettingsPage() {
 }
 
 const PROVIDER_LABEL: Record<IdentityProvider, string> = { github: "GitHub", google: "Google", email: "Email" };
-const ProviderIcon = ({ p }: { p: IdentityProvider }) => (p === "github" ? <GitHubMark className="size-4" /> : <Mail className="size-4" strokeWidth={1.5} />);
+const ProviderIcon = ({ p }: { p: IdentityProvider }) => (p === "github" ? <GitHubMark className="size-4" /> : p === "google" ? <GoogleMark className="size-4" /> : <Mail className="size-4" strokeWidth={1.5} />);
 
 export function AccountAuthenticationPage() {
   const q = useIdentities();

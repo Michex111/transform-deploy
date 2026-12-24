@@ -4072,7 +4072,7 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 | `service_env_id` | string (uuid) | yes |  |
 | `build_id` | string (uuid) | yes |  |
 | `push_id` | string (uuid), nullable |  |  |
-| `trigger` | `push` \| `manual` \| `rollback` \| `env_change` | yes |  |
+| `trigger` | `push` \| `manual` \| `rollback` \| `env_change` \| `scale` | yes |  |
 | `status` | `pending` \| `in_progress` \| `succeeded` \| `failed` \| `canceled` \| `superseded` \| `skipped` | yes |  |
 | `error` | string, nullable |  |  |
 | `sha` | string | yes |  |
@@ -4363,7 +4363,7 @@ Type: `viewer` \| `developer` \| `admin` \| `owner`
 |---|---|---|---|
 | `service` | string | yes |  |
 | `environment` | string | yes |  |
-| `outcome` | `build` \| `redeploy` \| `skip` | yes |  |
+| `outcome` | `build` \| `redeploy` \| `skip` \| `error` | yes | `error`: the service was not built or deployed; `reason` says why (for example a limit of the plan) |
 | `reason` | string | yes |  |
 | `build_id` | string (uuid), nullable |  |  |
 | `base_sha` | string, nullable |  | The commit the explanation was computed against |

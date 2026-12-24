@@ -1,12 +1,12 @@
 import { useParams, useRouter, useSearch } from "@tanstack/react-router";
-import { Check, ChevronDown, Hammer, ScrollText } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, Hammer, ScrollText } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useDeployments, useRuntimeLogs, usePushes } from "@/api/hooks";
 import { useInstances } from "@/api/service";
 import { Button } from "@/components/ui/button";
 import { CheckboxList } from "@/components/ui/checkbox-list";
 import { Input } from "@/components/ui/input";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuContent, MenuOption, MenuTrigger } from "@/components/ui/menu";
 import { cn } from "@/lib/cn";
 import { filtersSet, hasWindow, logQuery, RANGES, type LogSearch } from "@/lib/logfilters";
 import { rowLevel } from "@/lib/logs";
@@ -75,17 +75,15 @@ export function LogsPanel({ onBack }: { onBack: () => void }) {
 
       <Menu>
         <MenuTrigger asChild>
-          <button aria-label="Data source" className="mb-4 flex h-10 w-full items-center gap-2 rounded-md bg-surface px-3 text-left shadow-[0_0_0_1px_var(--ds-alpha-400)] hover:bg-hover">
-            <ScrollText className="size-4 text-muted" strokeWidth={1.5} />
+          <button aria-label="Data source" className="mb-4 flex h-10 w-full items-center gap-2.5 rounded-md bg-surface px-3 text-left shadow-[0_0_0_1px_var(--ds-alpha-400)] hover:bg-hover data-[state=open]:bg-hover">
+            <ScrollText className="size-4 shrink-0 text-muted" strokeWidth={1.5} />
             <span className="flex-1 font-medium">Runtime logs</span>
-            <ChevronDown className="size-4 text-muted" strokeWidth={1.5} />
+            <ChevronsUpDown className="size-4 shrink-0 text-muted" strokeWidth={1.5} />
           </button>
         </MenuTrigger>
-        <MenuContent align="start" className="w-64">
-          <MenuItem><span className="flex w-full items-start gap-2"><ScrollText className="mt-0.5 size-4" strokeWidth={1.5} /><span className="flex-1"><span className="block font-medium">Runtime logs</span><span className="block text-muted">What the service writes</span></span><Check className="mt-0.5 size-4" strokeWidth={1.5} /></span></MenuItem>
-          <MenuItem disabled={!buildTarget} onSelect={() => buildTarget && router.history.push(paths.deployment(org, projectId, se, buildTarget))}>
-            <span className="flex w-full items-start gap-2"><Hammer className="mt-0.5 size-4" strokeWidth={1.5} /><span className="flex-1"><span className="block font-medium">Build logs</span><span className="block text-muted">The latest deployment's build</span></span></span>
-          </MenuItem>
+        <MenuContent align="start" className="w-[max(var(--radix-dropdown-menu-trigger-width),18rem)] space-y-0.5">
+          <MenuOption checked icon={<ScrollText strokeWidth={1.5} />} title="Runtime logs" description="What the service writes" />
+          <MenuOption icon={<Hammer strokeWidth={1.5} />} title="Build logs" description={buildTarget ? "The latest build" : "Nothing has been built yet"} disabled={!buildTarget} onSelect={() => buildTarget && router.history.push(paths.deployment(org, projectId, se, buildTarget))} />
         </MenuContent>
       </Menu>
 

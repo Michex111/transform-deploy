@@ -79,7 +79,7 @@ describe("drives page", () => {
     expect(within(prod).getByText("/data")).toBeInTheDocument();
     const staging = main().getByText("· staging").closest("tr")!;
     expect(within(staging).getByText("Waiting for deletion")).toBeInTheDocument();
-    expect(within(staging).getByText(/^Deleted on /)).toBeInTheDocument();
+    expect(within(staging).getByText(/^Deletes on /)).toBeInTheDocument();
     expect(main().getByText("6 GB")).toBeInTheDocument();
     expect(main().getByText("4.5 GB")).toBeInTheDocument();
   });

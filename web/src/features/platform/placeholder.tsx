@@ -11,10 +11,10 @@ export function PlaceholderPage() {
   const sd = useMatches({ select: (ms) => ms[ms.length - 1]?.staticData });
   const title = (Array.isArray(sd?.crumb) ? sd.crumb[sd.crumb.length - 1] : undefined) ?? sd?.title ?? "Coming soon";
   return (
-    <div>
+    <div className="mx-auto max-w-6xl p-6">
       <PageHeader title={title} />
       <div className="rounded-md bg-surface shadow-card">
-        <EmptyState icon={<Hammer strokeWidth={1.5} />} title="Coming soon">This page is not built yet. It is planned in PLATFORM_PLAN.md.</EmptyState>
+        <EmptyState icon={<Hammer strokeWidth={1.5} />} title="Coming soon">This page is on its way.</EmptyState>
       </div>
     </div>
   );

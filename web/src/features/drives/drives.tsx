@@ -63,10 +63,10 @@ export function DrivesPage() {
         empty={<EmptyState icon={<HardDrive strokeWidth={1.5} />} title={all.length ? "No drives match" : "No Drives Yet"}>{all.length ? "Change the search or the status." : "A service gets a drive when run.disk is set in its transform.yaml."}</EmptyState>}
         columns={[
           { id: "svc", header: "Service", sort: (d) => d.service_name, cell: (d) => <span><span className="font-medium">{d.service_name}</span> <span className="text-muted">· {d.environment_name}</span><span className="block text-[13px] text-muted">{d.project_name}</span></span> },
-          { id: "use", header: "Used", sort: (d) => usedPct(d), className: "w-64", cell: (d) => <Meter label="" used={d.used_bytes ?? 0} cap={d.size_bytes ?? 0} format={binarySize} /> },
+          { id: "use", header: "Used", sort: (d) => usedPct(d), className: "w-64", cell: (d) => <Meter label="" name={`Disk of ${d.service_name} · ${d.environment_name}`} used={d.used_bytes ?? 0} cap={d.size_bytes ?? 0} format={binarySize} /> },
           { id: "mount", header: "Mount", cell: (d) => <span className="font-mono text-[13px]">{d.mount_path}</span> },
           { id: "host", header: "Host", cell: (d) => <span className="text-muted">{d.host ?? "—"}</span> },
-          { id: "status", header: "Status", sort: (d) => driveStatus(d), cell: (d) => <span className="flex flex-col items-start gap-1"><Pill className={TONE[driveStatus(d)]}>{DRIVE_STATUS_LABEL[driveStatus(d)]}</Pill>{d.delete_after && <span className="text-[13px] text-muted">Deleted on {new Date(d.delete_after).toLocaleDateString("en", { month: "short", day: "numeric" })}</span>}</span> },
+          { id: "status", header: "Status", sort: (d) => driveStatus(d), cell: (d) => <span className="flex flex-col items-start gap-1"><Pill className={TONE[driveStatus(d)]}>{DRIVE_STATUS_LABEL[driveStatus(d)]}</Pill>{d.delete_after && <span className="text-[13px] text-muted">{driveStatus(d) === "removed" ? "Deleted" : "Deletes"} on {new Date(d.delete_after).toLocaleDateString("en", { month: "short", day: "numeric" })}</span>}</span> },
         ]}
       />
     </div>

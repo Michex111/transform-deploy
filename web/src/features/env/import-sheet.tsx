@@ -46,7 +46,7 @@ export function ImportEnvSheet({ org, se, vars, onClose }: { org: string; se: st
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button disabled={!apply.length || save.isPending} onClick={() => void submit()}>{save.isPending ? "Applying…" : `Apply ${apply.length} change${apply.length === 1 ? "" : "s"}`}</Button>
+          <Button variant="primary" disabled={!apply.length || save.isPending} onClick={() => void submit()}>{save.isPending ? "Applying…" : `Apply ${apply.length} change${apply.length === 1 ? "" : "s"}`}</Button>
         </>
       }>
       <div className="space-y-4 pb-4">

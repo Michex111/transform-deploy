@@ -20,7 +20,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, i
           tabIndex={o.value === value ? 0 : -1}
           aria-label={iconOnly ? o.label : undefined}
           onClick={() => onChange(o.value)}
-          className={cn(cn("inline-flex h-7 items-center justify-center gap-1.5 rounded-[5px] px-2 text-[13px] [&_svg]:size-4", fill && "flex-1 px-1 text-xs"), o.value === value ? "bg-active text-fg" : "text-muted hover:text-fg")}
+          className={cn(cn("inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] px-2 text-[13px] [&_svg]:size-4", fill && "flex-1 px-1 text-xs"), o.value === value ? "bg-active text-fg" : "text-muted hover:text-fg")}
         >
           {o.icon}
           {!iconOnly && o.label}

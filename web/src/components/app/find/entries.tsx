@@ -4,6 +4,7 @@ import type { Me, Project, Role, ServiceEnv } from "@/api/types";
 import type { CommandEntry } from "@/components/ui/command";
 import { paths } from "@/lib/paths";
 import { atLeast } from "@/lib/roles";
+import { hasPage } from "@/lib/service-type";
 import { serviceEnvLabel } from "@/lib/useServiceEnv";
 import { navFor, scopeOf, type Scope } from "../sidebar/nav";
 import { PLATFORM_PANELS, panelRows } from "../sidebar/platform";
@@ -53,13 +54,13 @@ export function findEntries(c: FindCtx): CommandEntry[] {
     if (c.projectId && c.se) levels.push({ scope: "service", where: `${here} / ${env ? serviceEnvLabel(env) : "service"}`, ctx: { org, projectId: c.projectId, se: c.se } });
     // Where the person is comes first.
     levels.sort((a, b) => Number(b.scope === current) - Number(a.scope === current));
-    for (const l of levels) for (const n of navFor(l.scope, c.role)) page(n.href(l.ctx), n.label, l.where, n.icon, { searchOnly: l.scope !== current });
+    for (const l of levels) for (const n of navFor(l.scope, c.role, env?.service_type)) page(n.href(l.ctx), n.label, l.where, n.icon, { searchOnly: l.scope !== current });
 
     for (const l of levels) {
       if (l.scope === "project") continue;
       for (const spec of Object.values(PLATFORM_PANELS)) {
         if (spec.base === "store" || (spec.base === "org" && l.scope !== "org") || (spec.base === "service" && l.scope !== "service")) continue;
-        for (const r of panelRows(spec, l.ctx)) if (r.kind === "page") page(r.href, r.label === "Overview" ? `${spec.title} Overview` : r.label, `${l.where} / ${spec.title}`, SlidersHorizontal, { searchOnly: true });
+        for (const r of panelRows(spec, l.ctx, env?.service_type)) if (r.kind === "page") page(r.href, r.label === "Overview" ? `${spec.title} Overview` : r.label, `${l.where} / ${spec.title}`, SlidersHorizontal, { searchOnly: true });
       }
     }
 
@@ -71,13 +72,13 @@ export function findEntries(c: FindCtx): CommandEntry[] {
     if (c.projectId) settings(here, [["General", paths.projectSettings(org, c.projectId)], ["Environments", paths.projectEnvironments(org, c.projectId)], ["Deploy hooks", paths.projectHooks(org, c.projectId)]]);
     if (c.projectId && c.se) {
       const s = (p: "" | "runtime" | "environment" | "advanced") => paths.serviceSettings(org, c.projectId!, c.se!, p);
-      settings(`${here} / ${env?.service_name ?? "service"}`, [["General", s("")], ["Runtime", s("runtime")], ["Environment", s("environment")], ["Advanced", s("advanced")]]);
+      settings(`${here} / ${env?.service_name ?? "service"}`, [["General", s("")], ...(env?.service_type === "static" ? [] : [["Runtime", s("runtime")] as [string, string]]), ["Environment", s("environment")], ["Advanced", s("advanced")]]);
     }
 
     const card = (title: string, href: string, where: string, keywords = "") => page(href, title, `${where} / Settings`, Settings, { id: `card-${href}-${title}`, group: "Settings", keywords, searchOnly: true });
     for (const k of SETTINGS_CARDS.org) if (!k.admin || admin) card(k.title, k.page ? `/${org}/settings/${k.page}` : paths.orgSettings(org), orgName, k.keywords);
     if (c.projectId) for (const k of SETTINGS_CARDS.project) card(k.title, paths.projectSettings(org, c.projectId), here, k.keywords);
-    if (c.projectId && c.se) for (const k of SETTINGS_CARDS.service) card(k.title, paths.serviceSettings(org, c.projectId, c.se, k.page as "" | "runtime" | "environment" | "advanced"), `${here} / ${env?.service_name ?? "service"}`, k.keywords);
+    if (c.projectId && c.se) for (const k of SETTINGS_CARDS.service) if (hasPage(env?.service_type, `settings/${k.page}`)) card(k.title, paths.serviceSettings(org, c.projectId, c.se, k.page as "" | "runtime" | "environment" | "advanced"), `${here} / ${env?.service_name ?? "service"}`, k.keywords);
   }
 
   const onAccount = c.path.startsWith("/account");

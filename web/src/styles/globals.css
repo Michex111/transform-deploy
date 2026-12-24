@@ -86,6 +86,8 @@ main .grid > * { min-width: 0; }
 .td-tip[data-state="closed"] { animation: td-fade-out 75ms var(--td-ease) forwards; }
 .td-dialog[data-state="open"] { animation: td-zoom-in 200ms var(--td-ease-out); }
 .td-dialog[data-state="closed"] { animation: td-zoom-out 150ms var(--td-ease) forwards; }
+/* While a sheet is open its buttons are in the corner the toasts use: they sit above its footer. */
+body:has(.td-sheet[data-state="open"]) [data-sonner-toaster] { bottom: 96px !important; }
 .td-sheet[data-state="open"] { animation: td-slide-in-right 250ms var(--td-ease-sheet); }
 .td-sheet[data-state="closed"] { animation: td-slide-out-right 200ms var(--td-ease) forwards; }
 .td-sheet-left[data-state="open"] { animation: td-slide-in-left 250ms var(--td-ease-sheet); }

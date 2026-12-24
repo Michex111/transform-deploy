@@ -134,10 +134,14 @@ describe("cards", () => {
     expect(within(screen.getByRole("main")).getByRole("link", { name: "Metrics" })).toHaveAttribute("href", "/acme/p/p-1/s/se-1/observability/instances"); // the card, not the sidebar
   });
 
-  it("a static site has no instances", async () => {
+  it("a static site shows nothing about a process it does not have", async () => {
     openApp("/acme/p/p-1/s/se-2");
-    const inst = await screen.findByRole("region", { name: "Instances" });
-    expect(await within(inst).findByText(/no instances/)).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Domains" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Instances" })).not.toBeInTheDocument();
+    const metrics = screen.getByRole("link", { name: "Metrics" });
+    expect(metrics).toHaveAttribute("href", "/acme/p/p-1/s/se-2/observability");
+    expect(within(metrics).queryByText("CPU")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("main")).queryByRole("link", { name: /Logs/ })).not.toBeInTheDocument();
   });
 
   it("adds a domain from the card", async () => {

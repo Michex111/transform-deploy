@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The real client, not the mock control plane the other tests run against.
-vi.mock("@/api/mock", () => ({ MOCK: false, mockFetch: vi.fn() }));
+vi.mock("@/api/mock-flag", () => ({ MOCK: false, MOCK_SESSION_KEY: "mock_session" }));
 
 const { putFile, put, setCsrf } = await import("@/api/client");
 

@@ -679,3 +679,20 @@ gray 100 to 1000, bg 100 and 200 and the 8% rings already matched; gray-900 (40%
 blue-900, red-900 and the card shadow were corrected. The home page's type and spacing were measured against the spec (H1 64/64 at -3.84px,
 H2 56/60 at -3.36px, 40px pill buttons, 64px header, 160px sections, 1280px container): all equal. Not checked: Safari and Firefox, a real phone,
 and a screen reader pass. `API_REQUESTS.md` §6.12 now lists the control-plane work for phases 24 to 26.
+
+Polish pass (2026-12-24), after a scan of every page, menu and dialog in Chromium with scroll bars showing, long names, both themes and
+widths from 390 to 1920. Rules it left behind:
+- **The path bar** lays out path, title and button side by side (container queries on the bar), so nothing can overlap. A narrow bar drops
+  the title, then the project; deployment ids are shortened to their first block.
+- **Deploys show themselves.** The control plane makes a deployment only when its build is done, so `lib/releases.ts` turns pushes and
+  builds into rows ("Checking", "Queued", "Building", "Deploying", and failed or refused ones, which never become deployments).
+  `usePendingReleases` polls (2 s while one moves, 10 s otherwise) and `lib/live.ts` refetches what an event makes out of date. All
+  followers of the timeline share one event stream, reopened when the server ends it. `followDeploy` says when nothing was deployed and why.
+- **Create Deployment** ticks the service it was opened from and then opens the service that was deployed (`afterDeploy`).
+- **Static sites** show only what they have: `lib/service-type.ts` lists the container-only pages; the sidebar, its panels, Find, the
+  service switcher, deployment tabs and overview cards follow it. Environment variables are among them, because the control plane gives
+  them to neither a static build nor its files. An old link to such a page explains itself (`ContainerOnly`).
+- **Menus** rows grow with their content (`MenuOption` for a choice with an explanation); **tabs** never scroll vertically; the main
+  button of a sheet is always the primary one; loading is never shown as "none".
+- Observability / Disks is built, and Builds of the organization lists services. The mock deploys the way the server does
+  (`api/mock/pipeline.ts`).

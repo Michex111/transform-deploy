@@ -9,6 +9,7 @@ const QueryPage = lazyRouteComponent(() => import("./query"), "QueryPage");
 const BuildsPage = lazyRouteComponent(() => import("./resources"), "BuildsPage");
 const CachingPage = lazyRouteComponent(() => import("./resources"), "CachingPage");
 const DataTransferPage = lazyRouteComponent(() => import("./resources"), "DataTransferPage");
+const DisksPage = lazyRouteComponent(() => import("./disks"), "DisksPage");
 const EdgeRequestsPage = lazyRouteComponent(() => import("./resources"), "EdgeRequestsPage");
 const InstancesPage = lazyRouteComponent(() => import("./resources"), "InstancesPage");
 const ObservabilityOverview = lazyRouteComponent(() => import("./resources"), "ObservabilityOverview");
@@ -22,6 +23,7 @@ export const OBSERVABILITY_PAGES: Record<string, ComponentType> = {
   alerts: AlertsPage,
   services: ServicesPage,
   instances: InstancesPage,
+  disks: DisksPage,
   "edge-requests": EdgeRequestsPage,
   caching: CachingPage,
   "data-transfer": DataTransferPage,

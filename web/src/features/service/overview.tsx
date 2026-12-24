@@ -3,11 +3,12 @@ import { copyToast } from "@/lib/copy";
 import { useParams } from "@tanstack/react-router";
 import { Activity, AlertTriangle, ChevronDown, ChevronRight, Copy, Ellipsis, ExternalLink, Globe, Plus, Rocket, ScrollText, Undo2 } from "lucide-react";
 import { useState } from "react";
-import { useDeployments, useMetrics, useProject, usePushes } from "@/api/hooks";
+import { useDeployments, useMetrics, usePendingReleases, useProject, usePushes } from "@/api/hooks";
 import { ApiError } from "@/api/client";
 import { useDomains, useEnv, useEvents } from "@/api/org";
 import { useCreateDeployment, useInstances, useServiceSettings } from "@/api/service";
 import { SleepBanner } from "@/features/compute/sleep";
+import { PendingDot } from "@/features/deployments/pending";
 import { Avatar } from "@/components/app/avatar";
 import { Branch, Sha } from "@/components/app/commit-ref";
 import { EmptyState } from "@/components/app/empty-state";
@@ -33,7 +34,7 @@ import { binarySize, number, when } from "@/lib/format";
 import { avg, chartRows, last } from "@/lib/metrics";
 import { paths } from "@/lib/paths";
 import { atLeast, useRole } from "@/lib/roles";
-import { deploymentStatus, TRIGGER_LABEL } from "@/lib/status";
+import { deploymentStatus, triggerLabel } from "@/lib/status";
 import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
 import { RollbackSheet } from "./rollback-sheet";
 
@@ -68,22 +69,23 @@ function ConfigRow({ org, serviceEnvId }: { org: string; serviceEnvId: string })
   );
 }
 
-function MetricsCard({ org, projectId, se }: { org: string; projectId: string; se: string }) {
-  const series = useMetrics(org, se, ["requests", "cpu", "status_5xx"], 3600).data?.series ?? [];
+function MetricsCard({ org, projectId, se, isStatic }: { org: string; projectId: string; se: string; isStatic: boolean }) {
+  const q = useMetrics(org, se, ["requests", "cpu", "status_5xx"], 3600);
+  const series = q.data?.series ?? [];
   const row = (name: string, label: string, value: string, color?: string) => (
     <div key={name} className="grid grid-cols-[1fr_120px] items-center gap-4 py-2">
-      <div><div className="text-muted">{label}</div><div className="num font-medium">{value}</div></div>
+      <div><div className="text-muted">{label}</div><div className="num font-medium">{q.isLoading ? <Skeleton className="mt-1 h-4 w-14" /> : value}</div></div>
       <Sparkline data={chartRows(series, [name])} dataKey={name} color={color} />
     </div>
   );
   const get = (n: string) => series.find((s) => s.name === n);
   return (
-    <NavLink href={paths.metrics(org, projectId, se)} aria-label="Metrics" className="block rounded-md outline-offset-2">
+    <NavLink href={isStatic ? paths.serviceArea(org, projectId, se, "observability") : paths.metrics(org, projectId, se)} aria-label="Metrics" className="block rounded-md outline-offset-2">
       <Card className="h-full transition-colors hover:bg-hover">
         <CardHeader><CardTitle>Metrics</CardTitle><span className="text-muted">Last hour</span></CardHeader>
         <div className="divide-y divide-line px-4 pb-2">
           {row("requests", "Requests", avg(get("requests")) === undefined ? "—" : number(avg(get("requests"))!, "per_second"))}
-          {row("cpu", "CPU", last(get("cpu")) === undefined ? "—" : number(last(get("cpu"))!, "percent"))}
+          {!isStatic && row("cpu", "CPU", last(get("cpu")) === undefined ? "—" : number(last(get("cpu"))!, "percent"))}
           {row("status_5xx", "Server errors", avg(get("status_5xx")) === undefined ? "—" : number(avg(get("status_5xx"))!, "per_second"), "var(--ds-red-700)")}
         </div>
       </Card>
@@ -91,14 +93,14 @@ function MetricsCard({ org, projectId, se }: { org: string; projectId: string; s
   );
 }
 
-function InstancesCard({ org, se, isStatic, href }: { org: string; se: string; isStatic: boolean; href: string }) {
+function InstancesCard({ org, se, href }: { org: string; se: string; href: string }) {
   const q = useInstances(org, se);
   const d = q.data;
   return (
     <Card aria-label="Instances" role="region">
       <CardHeader><CardTitle>Instances</CardTitle><NavLink href={href} aria-label="Open Compute" className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg"><ChevronRight className="size-4" strokeWidth={1.5} /></NavLink></CardHeader>
       <div className="px-4 pb-4">
-        {q.isLoadingError ? <LoadError query={q} what="instances" /> : q.isLoading ? <Skeleton className="h-16" /> : isStatic ? <p className="text-muted">A static site is served from the edge. It has no instances.</p> : d && d.instances.length > 0 ? (
+        {q.isLoadingError ? <LoadError query={q} what="instances" /> : q.isLoading ? <Skeleton className="h-16" /> : d && d.instances.length > 0 ? (
           <>
             <div className="font-medium">{d.deployed} of {d.desired ?? d.deployed} running</div>
             <div className="text-muted">{d.instance_type} · {d.cpu} vCPU · {d.memory_bytes ? binarySize(d.memory_bytes) : "—"} each</div>
@@ -119,7 +121,7 @@ function InstancesCard({ org, se, isStatic, href }: { org: string; se: string; i
   );
 }
 
-function DomainsCard({ domains, canAdd, onAdd, href }: { href: string; domains: { id: string; hostname: string; verified: boolean; url?: string; kind: string }[]; canAdd: boolean; onAdd: () => void }) {
+function DomainsCard({ domains, loading, canAdd, onAdd, href }: { href: string; loading: boolean; domains: { id: string; hostname: string; verified: boolean; url?: string; kind: string }[]; canAdd: boolean; onAdd: () => void }) {
   return (
     <Card aria-label="Domains" role="region">
       <CardHeader>
@@ -137,7 +139,7 @@ function DomainsCard({ domains, canAdd, onAdd, href }: { href: string; domains: 
             {!d.verified && <Pill className="ml-auto text-amber">Unverified</Pill>}
           </li>
         ))}
-        {domains.length === 0 && <li className="py-2 text-muted">No domains yet.</li>}
+        {domains.length === 0 && <li className="py-2 text-muted">{loading ? <Skeleton className="h-4 w-2/3" /> : "No domains yet."}</li>}
       </ul>
     </Card>
   );
@@ -176,13 +178,13 @@ export function ServiceOverviewPage() {
   const deps = useDeployments(org, selected?.id);
   const pushes = usePushes(org, projectId).data;
   const project = useProject(org, projectId).data;
-  const domains = useDomains(org, selected?.id).data ?? [];
+  const domainsQ = useDomains(org, selected?.id);
+  const domains = domainsQ.data ?? [];
   const env = useEnv(org, selected?.id).data;
   const create = useCreateDeployment(org, selected?.id);
   const [rollingBack, setRollingBack] = useState(false);
   const [addingDomain, setAddingDomain] = useState(false);
 
-  if (missing) return <div className="mx-auto max-w-6xl p-6"><EmptyState icon={<Rocket />} title="Service not found">This service or environment no longer exists. Pick another from the switcher above.</EmptyState></div>;
 
   const list = deps.data ?? [];
   const current = list.find((d) => d.id === selected?.current_deployment_id);
@@ -192,8 +194,12 @@ export function ServiceOverviewPage() {
   const branch = project?.environments.find((e) => e.id === selected?.environment_id)?.branch ?? project?.project.default_branch ?? "main";
   const github = project && current ? `https://github.com/${project.project.full_name}/commit/${current.sha}` : undefined;
   const live = domains.filter((d) => d.verified && d.url);
+  const isStatic = selected?.service_type === "static"; // no process, so no logs, instances or CPU to show
+  const pending = usePendingReleases(org, projectId, selected, project ? branch : undefined, deps.data)[0];
+  const arriving = pending && (!list[0] || pending.push.received_at > list[0].created_at) ? pending : undefined;
+  if (missing) return <div className="mx-auto max-w-6xl p-6"><EmptyState icon={<Rocket />} title="Service not found">This service or environment no longer exists. Pick another from the switcher above.</EmptyState></div>;
   const developer = atLeast(role, "developer");
-  const stale = !!env && env.deployed_version != null && env.deployed_version < env.version;
+  const stale = selected?.service_type === "container" && !!env && env.deployed_version != null && env.deployed_version < env.version;
   const title = selected ? `${cap(selected.environment_name)} Deployment` : "Deployment";
 
   const redeploy = () => create.mutate({}, { onSuccess: () => toast.success("Redeploying with the current environment variables"), onError: (e) => toast.error(e instanceof ApiError ? (e.detail ?? e.title) : "Couldn't redeploy.") });
@@ -218,6 +224,13 @@ export function ServiceOverviewPage() {
         </div>
       )}
 
+      {arriving && (
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-surface px-4 py-3 shadow-card">
+          <PendingDot r={arriving} />
+          <span className="min-w-0 flex-1 truncate text-muted">{arriving.push.message}</span>
+          <NavLink href={paths.deployments(org, projectId, se)} className="hover:underline">View in Deployments</NavLink>
+        </div>
+      )}
       <section aria-label="Current deployment" className="mb-6 overflow-hidden rounded-md bg-surface shadow-card">
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2">
           <h2 className="font-semibold tracking-[var(--tracking-ui)]">{title}</h2>
@@ -233,7 +246,7 @@ export function ServiceOverviewPage() {
               <Menu>
                 <MenuTrigger asChild><Button variant="secondary" size="icon" aria-label="More actions"><Ellipsis strokeWidth={1.5} /></Button></MenuTrigger>
                 <MenuContent>
-                  <MenuItem asChild><NavLink href={paths.logs(org, projectId, se)}>View Logs <ScrollText strokeWidth={1.5} /></NavLink></MenuItem>
+                  {!isStatic && <MenuItem asChild><NavLink href={paths.logs(org, projectId, se)}>View Logs <ScrollText strokeWidth={1.5} /></NavLink></MenuItem>}
                   <MenuItem asChild><NavLink href={paths.deployment(org, projectId, se, current.id)}>View Deployment <Rocket strokeWidth={1.5} /></NavLink></MenuItem>
                   <MenuItem onSelect={() => void copyToast(current.sha, "Copied the commit SHA")}>Copy commit SHA <Copy strokeWidth={1.5} /></MenuItem>
                 </MenuContent>
@@ -250,8 +263,8 @@ export function ServiceOverviewPage() {
           <div className="grid gap-6 border-t border-line p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <PreviewTile caption={`${selected.service_name} · ${selected.service_type}`} />
             <div className="relative grid grid-cols-2 content-start gap-x-6 gap-y-5">
-              <NavLink href={paths.metrics(org, projectId, se)} aria-label="View metrics" className="absolute right-0 top-0 flex size-8 items-center justify-center rounded-full text-muted shadow-[0_0_0_1px_var(--ds-alpha-400)] hover:bg-hover hover:text-fg"><Activity className="size-4" strokeWidth={1.5} /></NavLink>
-              <KV label="Deployment"><NavLink href={paths.deployment(org, projectId, se, current.id)} className="font-mono text-[13px] hover:underline">{current.id}</NavLink></KV>
+              <NavLink href={isStatic ? paths.serviceArea(org, projectId, se, "observability") : paths.metrics(org, projectId, se)} aria-label="View metrics" className="absolute right-0 top-0 flex size-8 items-center justify-center rounded-full text-muted shadow-[0_0_0_1px_var(--ds-alpha-400)] hover:bg-hover hover:text-fg"><Activity className="size-4" strokeWidth={1.5} /></NavLink>
+              <KV label="Deployment"><NavLink href={paths.deployment(org, projectId, se, current.id)} title={current.id} className="block truncate pr-10 font-mono text-[13px] hover:underline">{current.id}</NavLink></KV>
               <div />
               <KV label="Domains">
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -267,7 +280,7 @@ export function ServiceOverviewPage() {
                 <div className="text-muted">Source</div>
                 <div className="mt-1 space-y-1 font-medium">
                   <div><Branch name={branch} /></div>
-                  <div className="flex min-w-0 items-center gap-2"><Sha sha={current.sha} /><span className="truncate font-sans font-normal text-muted">{push?.message ?? TRIGGER_LABEL[current.trigger]}</span></div>
+                  <div className="flex min-w-0 items-center gap-2"><Sha sha={current.sha} /><span className="truncate font-sans font-normal text-muted">{push?.message ?? triggerLabel(current.trigger)}</span></div>
                 </div>
               </div>
             </div>
@@ -280,16 +293,16 @@ export function ServiceOverviewPage() {
           <span>To update the {selected?.environment_name} deployment, push to <span className="font-mono text-fg">{branch}</span>.</span>
           <span className="flex gap-2">
             <Button asChild variant="secondary" size="sm"><NavLink href={paths.deployments(org, projectId, se)}><Rocket strokeWidth={1.5} /> Deployments</NavLink></Button>
-            <Button asChild variant="secondary" size="sm"><NavLink href={paths.logs(org, projectId, se)}><ScrollText strokeWidth={1.5} /> Logs</NavLink></Button>
+            {!isStatic && <Button asChild variant="secondary" size="sm"><NavLink href={paths.logs(org, projectId, se)}><ScrollText strokeWidth={1.5} /> Logs</NavLink></Button>}
           </span>
         </div>
       </section>
 
       {selected && (
         <div className="grid gap-4 md:grid-cols-2">
-          <MetricsCard org={org} projectId={projectId} se={selected.id} />
-          <InstancesCard org={org} se={selected.id} isStatic={selected.service_type === "static"} href={paths.compute(org, projectId, se)} />
-          <DomainsCard domains={domains} canAdd={atLeast(role, "admin")} onAdd={() => setAddingDomain(true)} href={paths.domains(org, projectId, se)} />
+          <MetricsCard org={org} projectId={projectId} se={selected.id} isStatic={isStatic} />
+          {!isStatic && <InstancesCard org={org} se={selected.id} href={paths.compute(org, projectId, se)} />}
+          <DomainsCard domains={domains} loading={!domainsQ.data && !domainsQ.isError} canAdd={atLeast(role, "admin")} onAdd={() => setAddingDomain(true)} href={paths.domains(org, projectId, se)} />
           <ActivityCard org={org} projectId={projectId} se={selected.id} />
         </div>
       )}

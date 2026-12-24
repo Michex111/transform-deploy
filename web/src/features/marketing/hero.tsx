@@ -171,10 +171,10 @@ export function Hero() {
       <GridBackdrop className="-z-10" />
       <Container className="flex min-h-[calc(100svh-64px)] flex-col pt-8 md:pt-12">
         <div className="mk-enter flex justify-center" style={enter(0)}>
-          <Link to="/docs/storage" className="group inline-flex h-8 items-center gap-2 rounded-full bg-bg/70 pl-1.5 pr-3 text-sm font-medium shadow-[0_0_0_1px_var(--ds-alpha-400)] backdrop-blur transition-colors duration-150 hover:bg-hover">
+          <Link to="/docs/storage" className="group inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-full bg-bg/70 pl-1.5 pr-3 text-sm font-medium shadow-[0_0_0_1px_var(--ds-alpha-400)] backdrop-blur transition-colors duration-150 hover:bg-hover">
             <span className="rounded-full bg-blue px-2 py-0.5 text-xs text-white">New</span>
             S3-compatible storage is here
-            <span className="inline-flex items-center text-muted">Read more <ChevronRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.5} /></span>
+            <span className="inline-flex items-center text-muted"><span className="max-sm:sr-only">Read more</span> <ChevronRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.5} /></span>
           </Link>
         </div>
 

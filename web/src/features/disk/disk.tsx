@@ -89,7 +89,7 @@ export function DiskPage() {
               tone="danger"
               title="Delete disk data"
               description="Remove the data now instead of waiting for the retention period. It is deleted from its host as soon as nothing uses it and cannot be brought back."
-              help={atLeast(role, "admin") ? "Only an admin can do this." : "This needs the admin role."}
+              help={atLeast(role, "admin") ? undefined : "This needs the admin role."}
               action={{ label: "Delete Data", disabled: !atLeast(role, "admin"), pending: del.isPending, onClick: () => setConfirm(true) }}
             />
           )}

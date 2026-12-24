@@ -1,6 +1,7 @@
 import { useParams } from "@tanstack/react-router";
 import { paths } from "@/lib/paths";
 import { atLeast, useRole } from "@/lib/roles";
+import { useServiceType } from "@/lib/service-type";
 import { NavLink } from "../../nav-link";
 import { PanelHeader } from "../panel";
 
@@ -55,13 +56,14 @@ export function ProjectSettingsPanel({ onBack }: { onBack: () => void }) {
 
 export function ServiceSettingsPanel({ onBack }: { onBack: () => void }) {
   const { org = "", projectId = "", se = "" } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string };
+  const type = useServiceType(org, projectId, se);
   return (
     <LinksPanel
       title="Settings"
       onBack={onBack}
       links={[
         { label: "General", href: paths.serviceSettings(org, projectId, se), exact: true },
-        { label: "Runtime", href: paths.serviceSettings(org, projectId, se, "runtime") },
+        ...(type === "container" ? [{ label: "Runtime", href: paths.serviceSettings(org, projectId, se, "runtime") }] : []),
         { label: "Environment", href: paths.serviceSettings(org, projectId, se, "environment") },
         { label: "Advanced", href: paths.serviceSettings(org, projectId, se, "advanced") },
       ]}

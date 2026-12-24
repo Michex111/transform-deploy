@@ -3503,7 +3503,7 @@ export interface components {
             /** Format: uuid */
             push_id?: string | null;
             /** @enum {string} */
-            trigger: "push" | "manual" | "rollback" | "env_change";
+            trigger: "push" | "manual" | "rollback" | "env_change" | "scale";
             /** @enum {string} */
             status: "pending" | "in_progress" | "succeeded" | "failed" | "canceled" | "superseded" | "skipped";
             error?: string | null;
@@ -3756,8 +3756,11 @@ export interface components {
         Decision: {
             service: string;
             environment: string;
-            /** @enum {string} */
-            outcome: "build" | "redeploy" | "skip";
+            /**
+             * @description `error`: the service was not built or deployed; `reason` says why (for example a limit of the plan)
+             * @enum {string}
+             */
+            outcome: "build" | "redeploy" | "skip" | "error";
             reason: string;
             /** Format: uuid */
             build_id?: string | null;

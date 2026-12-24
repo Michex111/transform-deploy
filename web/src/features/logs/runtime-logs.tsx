@@ -1,4 +1,5 @@
 import { isNotDeployed } from "@/api/client";
+import { ContainerOnly } from "@/components/app/container-only";
 import { LoadErrorCard } from "@/components/app/load-error";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { Activity, BarChart3, Download, Hammer, Pause, Play, RefreshCw, ScrollText, Search, SlidersHorizontal } from "lucide-react";
@@ -41,7 +42,9 @@ function Source({ href, icon, title, children }: { href: string; icon: ReactNode
  * Runtime logs. The filters live in the URL and are set from the sidebar's Logs panel (level, source, instance,
  * deployment, time range) and from the histogram; new lines stream in while Live is on, and older ones load on request.
  */
-export function RuntimeLogsPage() {
+export const RuntimeLogsPage = () => <ContainerOnly title="Runtime logs"><RuntimeLogsView /></ContainerOnly>;
+
+function RuntimeLogsView() {
   const { org = "", projectId = "", se = "", deploymentId } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string; deploymentId?: string };
   const search = useSearch({ strict: false }) as LogSearch;
   const set = useSetSearch();

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { mockFetch, resetMock } from "@/api/mock";
 import { db } from "@/api/mock/data";
@@ -193,10 +193,31 @@ describe("observability pages", () => {
     expect((await main().findAllByRole("row")).length).toBeGreaterThan(2);
   });
 
-  it("rows that wait for their phase still have a page", async () => {
+  it("Disks: the organization's, fullest first, and one service's own", async () => {
+    openApp("/acme/observability/disks");
+    await screen.findByRole("main");
+    const rows = () => main().getAllByRole("row").slice(1).map((r) => r.textContent);
+    expect(await main().findByText("· production")).toBeInTheDocument();
+    expect(rows()[0]).toMatch(/^api · production.*86%/);
+    expect(rows()[1]).toMatch(/^api · staging/);
+    cleanup();
     openApp("/acme/p/p-1/s/se-1/observability/disks");
     await screen.findByRole("main");
-    expect(await screen.findByText("Coming soon")).toBeInTheDocument();
+    expect(await main().findByText("· production")).toBeInTheDocument();
+    expect(main().queryByText("· staging")).not.toBeInTheDocument();
+  });
+
+  it("Builds and Instances of the organization lead to each service's own page", async () => {
+    const user = userEvent.setup();
+    const router = openApp("/acme/observability/builds");
+    await screen.findByRole("main");
+    await user.click(await main().findByText("web · production"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/acme/p/p-1/s/se-2/observability/builds"));
+    cleanup();
+    openApp("/acme/observability/instances");
+    await screen.findByRole("main");
+    expect(await main().findByText("api · production")).toBeInTheDocument();
+    await waitFor(() => expect(main().queryByText("web · production")).not.toBeInTheDocument()); // static: it has no instances
   });
 });
 

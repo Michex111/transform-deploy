@@ -43,7 +43,7 @@ function InviteSheet({ org, actor, onClose }: { org: string; actor: Role | undef
   }
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title="Add Team Member" description="They need to have signed in to Transform once."
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={!email.includes("@") || add.isPending} onClick={() => void submit()}>{add.isPending ? "Adding…" : "Add Member"}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!email.includes("@") || add.isPending} onClick={() => void submit()}>{add.isPending ? "Adding…" : "Add Member"}</Button></>}>
       <form className="space-y-5 pb-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <Field label="Email"><Input aria-label="Email" type="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></Field>
         <Field label="Role" hint="Viewers can read; developers can deploy; admins manage the organization; owners can also grant ownership.">
@@ -100,7 +100,7 @@ export function MembersPage() {
   return (
     <div className="mx-auto max-w-5xl p-6">
       <PageHeader title="Members" description="People in this organization and what they can do."
-        actions={canManage ? <Button onClick={() => set({ invite: "1" })}>Add Member</Button> : <Tooltip content="Only admins can add members"><span><Button disabled>Add Member</Button></span></Tooltip>} />
+        actions={canManage ? <Button variant="primary" onClick={() => set({ invite: "1" })}>Add Member</Button> : <Tooltip content="Only admins can add members"><span><Button disabled>Add Member</Button></span></Tooltip>} />
       <div className="mb-3 flex flex-wrap gap-2">
         <Input aria-label="Filter members" placeholder="Filter by name or email…" left={<Search strokeWidth={1.5} />} value={text} onChange={(e) => setText(e.target.value)} wrapperClassName="min-w-56 flex-1" />
         <Select label="Role" value={only} onChange={setOnly} className="min-w-36 justify-between" options={[{ value: "all", label: "All roles" }, ...ROLES.map((r) => ({ value: r, label: r[0]!.toUpperCase() + r.slice(1) }))]} />

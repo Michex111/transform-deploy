@@ -69,8 +69,8 @@ export function NotificationsBell() {
         </PopoverTrigger>
       </Tooltip>
       <PopoverContent side="top" align="start" className="w-[min(420px,calc(100vw-24px))]" aria-label="Notifications">
-        <div className="flex items-center justify-between gap-3 px-4">
-          <UnderlineTabs label="Notifications" value={tab} onChange={setTab} tabs={[{ value: "inbox", label: "Inbox" }, { value: "archive", label: "Archive" }]} />
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4">
+          <UnderlineTabs bare label="Notifications" value={tab} onChange={setTab} tabs={[{ value: "inbox", label: "Inbox" }, { value: "archive", label: "Archive" }]} />
           {tab === "inbox" && n.unread > 0 && <Button variant="ghost" size="sm" onClick={n.markAllRead}>Mark all as read</Button>}
         </div>
         <ul aria-label={tab === "inbox" ? "Inbox" : "Archive"} className="max-h-[420px] overflow-auto">

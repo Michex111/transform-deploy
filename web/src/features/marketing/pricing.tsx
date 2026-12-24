@@ -42,8 +42,8 @@ export function PricingPage() {
               <caption className="sr-only">Every plan limit, by plan</caption>
               <thead>
                 <tr>
-                  <th scope="col" className="sticky top-16 z-10 border-b border-line bg-bg p-3 font-medium text-muted">Feature</th>
-                  {PLANS.map((p) => <th key={p.id} scope="col" className="sticky top-16 z-10 border-b border-line bg-bg p-3 font-medium">{p.name}</th>)}
+                  <th scope="col" className="border-b md:sticky md:top-16 md:z-10 border-line bg-bg p-3 font-medium text-muted">Feature</th>
+                  {PLANS.map((p) => <th key={p.id} scope="col" className="border-b md:sticky md:top-16 md:z-10 border-line bg-bg p-3 font-medium">{p.name}</th>)}
                 </tr>
               </thead>
               {COMPARE.map((g) => (

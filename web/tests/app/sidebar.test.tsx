@@ -45,7 +45,7 @@ describe("sidebar", () => {
     await user.click(screen.getByRole("button", { name: "Back" }));
     expect(mainNav()).not.toHaveAttribute("inert");
     expect(panel()).toHaveAttribute("inert");
-    const logsRow = within(mainNav()).getByRole("link", { name: "Logs" });
+    const logsRow = await within(mainNav()).findByRole("link", { name: "Logs" });
     expect(logsRow).toHaveAttribute("aria-current", "page");
     expect(router.state.location.pathname).toBe("/acme/p/p-1/s/se-1/logs");
 

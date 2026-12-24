@@ -56,7 +56,7 @@ export function PauseCard({ org, projectId }: { org: string; projectId: string }
     mutationFn: async (action: "suspend" | "resume") => {
       for (const e of envs.filter((x) => !!x.suspended !== (action === "suspend"))) await post(`/api/v1/orgs/${encodeURIComponent(org)}/service-envs/${e.id}/${action}`);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["service-envs", org] }),
+    onSettled: () => Promise.all(["service-envs", "project", "instances", "events", "daemons"].map((k) => qc.invalidateQueries({ queryKey: [k, org] }))),
   });
   return (
     <>

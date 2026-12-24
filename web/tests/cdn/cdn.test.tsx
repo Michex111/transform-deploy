@@ -145,7 +145,7 @@ describe("mock cdn", () => {
 });
 
 describe("cdn pages", () => {
-  it("overview: traffic by router and host, three cards, the routing order", async () => {
+  it("overview: traffic by router and host, the cards, the routing order", async () => {
     const user = userEvent.setup();
     openApp(PATH);
     await screen.findByRole("main");
@@ -153,10 +153,10 @@ describe("cdn pages", () => {
     expect(await edge.findByText("edge-1")).toBeInTheDocument();
     await user.click(edge.getByRole("radio", { name: "Hosts" }));
     expect(await edge.findByText("api.acme.example")).toBeInTheDocument();
-    for (const t of ["CDN Requests", "CDN Caching", "Static assets"]) expect(await screen.findByRole("region", { name: t })).toBeInTheDocument();
+    for (const t of ["CDN Requests", "CDN Caching"]) expect(await screen.findByRole("region", { name: t })).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "CDN Caching" })).getByText("Hit Rate")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open CDN Requests in Observability" })).toHaveAttribute("href", expect.stringMatching(/\/observability\/edge-requests$/));
-    expect(within(screen.getByRole("region", { name: "Static assets" })).getByText(/has not served any files/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Static assets" })).not.toBeInTheDocument(); // a container serves no files
     await user.click(main().getByRole("button", { name: "View Routing Order" }));
     const items = within(await screen.findByRole("dialog")).getAllByRole("listitem").map((li) => li.textContent);
     const names = ["Firewall", "Redirects", "Routing Rules", "Cache", "Service"];

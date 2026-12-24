@@ -7,6 +7,7 @@ import { paths } from "@/lib/paths";
 import { NavLink } from "../nav-link";
 import { navFor, scopeOf, type NavItem, type PanelId } from "./nav";
 import { useRole } from "@/lib/roles";
+import { useServiceType } from "@/lib/service-type";
 import { OrgSettingsPanel, ProjectSettingsPanel, ServiceSettingsPanel } from "./panels/links-panel";
 import { PlatformPanel } from "./panels/platform-panel";
 import { LogsPanel, TracesPanel } from "./panels/lazy";
@@ -41,7 +42,10 @@ const rowCls = "flex h-9 items-center gap-3 rounded-md px-2 tracking-[var(--trac
 export function SidebarNav() {
   const params = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string };
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const pagePanel = useMatches({ select: (ms) => ms[ms.length - 1]?.staticData?.panel }) as PanelId | undefined;
+  const type = useServiceType(params.org, params.projectId, params.se);
+  const asked = useMatches({ select: (ms) => ms[ms.length - 1]?.staticData?.panel }) as PanelId | undefined;
+  // The filters of a page a static site does not have would filter nothing: the list stays.
+  const pagePanel = type === "static" && (asked === "logs" || asked === "traces") ? undefined : asked;
   const [trail, setTrail] = useState<PanelId[]>(pagePanel ? [pagePanel] : []); // the open panels, outermost first; empty = the root list
   const [shown, setShown] = useState<PanelId | undefined>(pagePanel); // keeps the panel rendered while it slides out
   const view = trail.length ? "panel" : "root";
@@ -55,7 +59,7 @@ export function SidebarNav() {
   const role = useRole(org);
   if (!org) return pathname.startsWith("/account") ? <AccountNav /> : null;
   const ctx = { org, projectId: params.projectId, se: params.se };
-  const items = navFor(scopeOf(ctx), role);
+  const items = navFor(scopeOf(ctx), role, type);
   const Panel = shown ? PANELS[shown] : undefined;
 
   const open = (it: NavItem) => {

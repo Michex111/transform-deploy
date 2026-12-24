@@ -2,6 +2,7 @@
 import type { Domain, EnvVar } from "../types";
 import { allDeployments, db, dep } from "./data";
 import { audit, needs } from "./org";
+import { startRelease } from "./pipeline";
 import { empty, json, problem, route } from "./router";
 
 const O = "/api/v1/orgs/{org}";
@@ -30,15 +31,9 @@ route("POST", `${O}/projects/{id}/deploy`, ({ p, body }) => {
   const { environment, force, sha, services } = (body ?? {}) as { environment?: string; force?: boolean; sha?: string; services?: string[] };
   const envs = (db.serviceEnvs[p[1]!] ?? []).filter((e) => e.environment_name === environment && (!services?.length || services.includes(e.service_name)));
   if (!environment || envs.length === 0) return problem(404, "Nothing to deploy", `No service of this project runs in "${environment ?? ""}"${services?.length ? ` with those names` : ""}.`);
-  const resolved = sha || envs[0]!.deployed_sha || "0000000000";
-  const n = allDeployments().length;
-  for (const e of envs) {
-    const d = dep(`d-${n + 1 + envs.indexOf(e)}`, e.id, `b-${n + 1 + envs.indexOf(e)}`, "in_progress", resolved, 0, 0, "manual");
-    d.force = !!force;
-    (db.deployments[e.id] ??= []).unshift(d);
-  }
+  const r = startRelease(p[1]!, environment, envs, { sha: sha || undefined, force });
   audit("project.deploy", "project", p[1]!, { environment, force: !!force });
-  return json({ push_id: `push-manual-${n + 1}`, sha: resolved }, 202);
+  return json({ push_id: r.push_id, sha: r.sha }, 202);
 });
 
 // -- domains -----------------------------------------------------------------------------------------------------------

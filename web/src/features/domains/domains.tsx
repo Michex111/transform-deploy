@@ -72,7 +72,7 @@ export function DomainsPage() {
 
   return (
     <div className="mx-auto max-w-4xl p-6">
-      <PageHeader title="Domains" description="The hostnames this service answers on." actions={admin && <Button onClick={() => setSheet({})}><Plus strokeWidth={1.5} /> Add Domain</Button>} />
+      <PageHeader title="Domains" description="The hostnames this service answers on." actions={admin && <Button variant="primary" onClick={() => setSheet({})}><Plus strokeWidth={1.5} /> Add Domain</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Input aria-label="Search domains" placeholder="Search any domain" value={search} onChange={(e) => setSearch(e.target.value)} left={<Search className="size-4 text-muted" strokeWidth={1.5} />} wrapperClassName="min-w-48 flex-1" />
         {siblings.length > 0 && <Select label="Environment" value={scope} onChange={setScope} options={[{ value: "here", label: "This environment" }, { value: "all", label: "All environments" }]} />}

@@ -2,6 +2,7 @@ import { Archive, Boxes, Braces, Cog, Cpu, Database, Eye, Gauge, Globe, HardDriv
 import type { Role } from "@/api/types";
 import { atLeast } from "@/lib/roles";
 import { paths } from "@/lib/paths";
+import type { ServiceType } from "@/lib/service-type";
 
 /** A sidebar panel a page can drill into (a `‹` back button, a title, page-specific controls). */
 export type PanelId = "logs" | "traces" | "org-settings" | "service-settings" | "project-settings" | "observability" | "firewall" | "cdn" | "sandboxes" | "store";
@@ -26,6 +27,8 @@ export interface NavItem {
   /** Hidden below this role (the API would refuse the page anyway). */
   minRole?: Role;
   exact?: boolean;
+  /** Shown only for services of this type: a static site has no process, so no logs, shell, disk… */
+  only?: ServiceType;
   href: (c: Required<Pick<NavCtx, "org">> & NavCtx) => string;
 }
 
@@ -54,22 +57,25 @@ export const NAV: NavItem[] = [
 
   { id: "service", label: "Overview", icon: LayoutDashboard, scope: "service", group: 0, exact: true, href: (c) => paths.service(c.org, c.projectId!, c.se!) },
   { id: "deployments", label: "Deployments", icon: Rocket, scope: "service", group: 0, href: (c) => paths.deployments(c.org, c.projectId!, c.se!) },
-  { id: "logs", label: "Logs", icon: ScrollText, scope: "service", group: 1, panel: "logs", href: (c) => paths.logs(c.org, c.projectId!, c.se!) },
-  { id: "traces", label: "Traces", icon: ListTree, scope: "service", group: 1, panel: "traces", href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "traces") },
+  { id: "logs", only: "container", label: "Logs", icon: ScrollText, scope: "service", group: 1, panel: "logs", href: (c) => paths.logs(c.org, c.projectId!, c.se!) },
+  { id: "traces", only: "container", label: "Traces", icon: ListTree, scope: "service", group: 1, panel: "traces", href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "traces") },
   { id: "analytics", label: "Analytics", icon: LineChart, scope: "service", group: 1, href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "analytics") },
   { id: "speed-insights", label: "Speed Insights", icon: Zap, scope: "service", group: 1, href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "speed-insights") },
   { id: "observability", label: "Observability", icon: Eye, scope: "service", group: 1, panel: "observability", href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "observability") },
   { id: "firewall", label: "Firewall", icon: Shield, scope: "service", group: 1, panel: "firewall", href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "firewall") },
   { id: "cdn", label: "CDN", icon: Network, scope: "service", group: 1, panel: "cdn", href: (c) => paths.serviceArea(c.org, c.projectId!, c.se!, "cdn") },
-  { id: "compute", label: "Compute", icon: Cpu, scope: "service", group: 2, href: (c) => paths.compute(c.org, c.projectId!, c.se!) },
-  { id: "disk", label: "Disk", icon: HardDrive, scope: "service", group: 2, href: (c) => paths.disk(c.org, c.projectId!, c.se!) },
-  { id: "shell", label: "Shell", icon: Terminal, scope: "service", group: 2, minRole: "developer", href: (c) => paths.shell(c.org, c.projectId!, c.se!) },
+  { id: "compute", only: "container", label: "Compute", icon: Cpu, scope: "service", group: 2, href: (c) => paths.compute(c.org, c.projectId!, c.se!) },
+  { id: "disk", only: "container", label: "Disk", icon: HardDrive, scope: "service", group: 2, href: (c) => paths.disk(c.org, c.projectId!, c.se!) },
+  { id: "shell", only: "container", label: "Shell", icon: Terminal, scope: "service", group: 2, minRole: "developer", href: (c) => paths.shell(c.org, c.projectId!, c.se!) },
   { id: "connect", label: "Connect", icon: Plug, scope: "service", group: 2, href: (c) => paths.connect(c.org, c.projectId!, c.se!) },
-  { id: "env", label: "Environment Variables", icon: Braces, scope: "service", group: 3, href: (c) => paths.env(c.org, c.projectId!, c.se!) },
+  { id: "env", only: "container", label: "Environment Variables", icon: Braces, scope: "service", group: 3, href: (c) => paths.env(c.org, c.projectId!, c.se!) },
   { id: "domains", label: "Domains", icon: Globe, scope: "service", group: 3, href: (c) => paths.domains(c.org, c.projectId!, c.se!) },
   { id: "service-settings", label: "Settings", icon: Settings, scope: "service", group: 4, panel: "service-settings", href: (c) => paths.serviceSettings(c.org, c.projectId!, c.se!) },
 ];
 
 export const scopeOf = (c: NavCtx): Scope => (c.se ? "service" : c.projectId ? "project" : "org");
-/** The items of a scope the role may see. (With no role yet, only the unrestricted ones.) */
-export const navFor = (scope: Scope, role?: Role) => NAV.filter((n) => n.scope === scope && (!n.minRole || atLeast(role, n.minRole)));
+/**
+ * The items of a scope the role may see. (With no role yet, only the unrestricted ones.) For a service, `type` leaves out
+ * what that type of service does not have; while it is unknown, only what every service has.
+ */
+export const navFor = (scope: Scope, role?: Role, type?: ServiceType) => NAV.filter((n) => n.scope === scope && (!n.minRole || atLeast(role, n.minRole)) && (!n.only || n.only === type));

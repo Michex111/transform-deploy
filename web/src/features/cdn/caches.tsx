@@ -14,7 +14,9 @@ import { DataTable } from "@/components/ui/data-table";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RadioCards } from "@/components/ui/radio-card";
+import { cn } from "@/lib/cn";
 import { bytes, number, when } from "@/lib/format";
+import { useServiceType } from "@/lib/service-type";
 import { CACHE_ORDER, LAYERS, PURGE_KINDS, purgeError, purgeText, splitList, type PurgeKind, type PurgeLayer } from "@/lib/cdn";
 import { Eraser } from "lucide-react";
 import { OrderSheet, RouteTabs, pct, useCdn, type Cdn } from "./shared";
@@ -38,6 +40,7 @@ function Header({ cdn, order }: { cdn: Cdn; order: () => void }) {
 
 function CacheCards({ cdn }: { cdn: Cdn }) {
   const s = useCdnSummary(cdn.org, cdn.se, cdn.range).data;
+  const isStatic = useServiceType(cdn.org, cdn.projectId, cdn.se) === "static";
   const card = (title: string, href: string, big: string, hint: string, series?: number[]) => (
     <Card role="region" aria-label={title}>
       <CardHeader><CardTitle>{title}</CardTitle><NavLink href={href} aria-label={`Open ${title} in Observability`} className="text-muted hover:text-fg"><ArrowUpRight className="size-4" strokeWidth={1.5} /></NavLink></CardHeader>
@@ -48,9 +51,9 @@ function CacheCards({ cdn }: { cdn: Cdn }) {
     </Card>
   );
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className={cn("grid gap-4", isStatic && "md:grid-cols-2")}>
       {card("Edge cache", cdn.obs("caching"), pct(s?.caching.hit_rate ?? 0), `hit rate · ${number(s?.caching.hits ?? 0)} hits, ${number(s?.caching.misses ?? 0)} misses`, s?.caching.hit_series)}
-      {card("Static site", cdn.obs("caching"), bytes(s?.static.bytes ?? 0), `served · ${number(s?.static.requests ?? 0)} file requests`, s?.static.series)}
+      {isStatic && card("Static site", cdn.obs("caching"), bytes(s?.static.bytes ?? 0), `served · ${number(s?.static.requests ?? 0)} file requests`, s?.static.series)}
     </div>
   );
 }

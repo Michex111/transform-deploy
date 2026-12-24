@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useProject, useProjects, useServiceEnvs } from "@/api/hooks";
+import type { ServiceEnv } from "@/api/types";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { serviceEnvLabel } from "@/lib/useServiceEnv";
@@ -8,14 +9,14 @@ import { serviceEnvLabel } from "@/lib/useServiceEnv";
  * "Where does this go?" for a create sheet: a project, and inside it a service environment (or just an environment).
  * Starts from the page the person is on, else the first project.
  */
-export function useScope(org: string, initial: { projectId?: string; se?: string }) {
+export function useScope(org: string, initial: { projectId?: string; se?: string }, only?: ServiceEnv["service_type"]) {
   const projects = useProjects(org).data ?? [];
   const [projectId, setProjectId] = useState(initial.projectId);
   const [seId, setSeId] = useState(initial.se);
   useEffect(() => {
     if (!projectId && projects[0]) setProjectId(projects[0].id);
   }, [projects, projectId]);
-  const envs = useServiceEnvs(org, projectId ?? "").data ?? [];
+  const envs = (useServiceEnvs(org, projectId ?? "").data ?? []).filter((e) => !only || e.service_type === only);
   useEffect(() => {
     if (envs.length && !envs.some((e) => e.id === seId)) setSeId(envs[0]!.id);
   }, [envs, seId]);

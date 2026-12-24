@@ -110,7 +110,8 @@ export function useDeployProject(org: string, projectId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (b: DeployProjectRequest) => post<DeployProjectResponse>(`${o(org)}/projects/${projectId}/deploy`, b),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["deployments"] }),
+    // What exists right away is the push; its builds and deployments follow (usePendingReleases watches for them).
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["pushes", org, projectId] }), qc.invalidateQueries({ queryKey: ["deployments", org] })]),
   });
 }
 

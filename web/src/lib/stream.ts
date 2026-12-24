@@ -47,18 +47,52 @@ export function parseNdjson<T>(text: string): T[] {
 }
 
 /**
- * Follow the org timeline live (server-sent events; each `event` carries one event, its id is the event id, so a
- * reconnect resumes without gaps). Without `after` only new events arrive. Returns a function that stops following.
+ * The org timeline as server-sent events; each `event` carries one event and its id is the event id, so a reconnect
+ * resumes without gaps. Only new events arrive. The server ends a stream after a couple of hours and says where it got
+ * to (`end`): it is opened again from there, so a dashboard left open all day stays live.
+ */
+function openTimeline(org: string, onEvent: (e: ApiEvent) => void): () => void {
+  if (MOCK) return fromMock((m) => m.mockFollowEvents([], onEvent));
+  let es: EventSource;
+  const open = (after?: number) => {
+    es = new EventSource(`/api/v1/orgs/${encodeURIComponent(org)}/events${after ? `?after=${after}` : ""}`);
+    es.addEventListener("event", (e) => onEvent(JSON.parse((e as MessageEvent<string>).data) as ApiEvent));
+    es.addEventListener("end", (e) => {
+      es.close();
+      open((JSON.parse((e as MessageEvent<string>).data || "{}") as { after?: number }).after);
+    });
+  };
+  open();
+  return () => es.close();
+}
+
+interface Follower {
+  kinds: string[];
+  project?: string;
+  onEvent: (e: ApiEvent) => void;
+}
+const timelines = new Map<string, { followers: Set<Follower>; stop: () => void }>();
+
+/**
+ * Follow the org timeline live. Everyone who follows an org shares one stream (a browser allows only a few connections to
+ * a site), and each hears the `kinds` (none means all) and the project it asked for. Returns a function that stops following.
  */
 export function followEvents(org: string, kinds: string[], onEvent: (e: ApiEvent) => void, project?: string): () => void {
-  if (MOCK) return fromMock((m) => m.mockFollowEvents(kinds, onEvent, project));
-  const u = new URLSearchParams();
-  if (project) u.append("project", project);
-  for (const k of kinds) u.append("kind", k);
-  const es = new EventSource(`/api/v1/orgs/${encodeURIComponent(org)}/events${u.size ? `?${u}` : ""}`);
-  es.addEventListener("event", (e) => onEvent(JSON.parse((e as MessageEvent<string>).data) as ApiEvent));
-  es.addEventListener("end", () => es.close());
-  return () => es.close();
+  let t = timelines.get(org);
+  if (!t) {
+    const followers = new Set<Follower>();
+    t = { followers, stop: openTimeline(org, (e) => [...followers].forEach((f) => (!f.kinds.length || f.kinds.includes(e.kind)) && (!f.project || f.project === e.project_id) && f.onEvent(e))) };
+    timelines.set(org, t);
+  }
+  const me: Follower = { kinds, project, onEvent };
+  t.followers.add(me);
+  return () => {
+    t.followers.delete(me);
+    if (t.followers.size === 0 && timelines.get(org) === t) {
+      t.stop();
+      timelines.delete(org);
+    }
+  };
 }
 
 /**

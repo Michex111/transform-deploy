@@ -88,10 +88,10 @@ function KeysBody({ s, st }: { s: Storage; st: BlobStore }) {
   const activeKeys = keys.filter((k) => k.status === "active").length;
   const info: [string, string][] = [["Endpoint", st.s3_endpoint], ["Bucket", st.id], ["Region", regionLabel(regions, st.region)]];
   return (
-    <div>
+    <div className="min-w-0">
       <dl className="mb-8 grid max-w-3xl gap-1 rounded-md bg-surface p-4 shadow-card" aria-label="S3 connection">
         {info.map(([k, v]) => (
-          <div key={k} className="flex items-center gap-2"><dt className="w-24 text-muted">{k}</dt><dd className="font-mono text-[13px]">{v}</dd>{k !== "Region" && <CopyButton value={v} label={`Copy ${k.toLowerCase()}`} />}</div>
+          <div key={k} className="flex items-center gap-2"><dt className="w-24 shrink-0 text-muted">{k}</dt><dd className="min-w-0 break-all font-mono text-[13px]">{v}</dd>{k !== "Region" && <CopyButton value={v} label={`Copy ${k.toLowerCase()}`} />}</div>
         ))}
         <p className="mt-1 text-[13px] text-muted">Path-style addressing. Any S3 client works with this endpoint and a key pair.</p>
       </dl>

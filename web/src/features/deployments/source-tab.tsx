@@ -9,7 +9,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bytes, when } from "@/lib/format";
-import { TRIGGER_LABEL } from "@/lib/status";
+import { triggerLabel } from "@/lib/status";
 import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
 
 const OUTCOME: Record<string, string> = { build: "Built", redeploy: "Redeployed", skip: "Skipped" };
@@ -29,7 +29,8 @@ export function DeploymentSourcePage() {
   const { org = "", projectId = "", se = "", deploymentId = "" } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string; deploymentId?: string };
   const d = useDeployment(org, deploymentId).data?.deployment;
   const build = useBuild(org, d?.build_id).data;
-  const push = usePushes(org, projectId).data?.get(d?.push_id ?? "");
+  const pushes = usePushes(org, projectId);
+  const push = pushes.data?.get(d?.push_id ?? "");
   const project = useProject(org, projectId).data;
   const { selected } = useSelectedServiceEnv(org, projectId, se);
   if (!d) return <div className="mx-auto max-w-5xl p-6"><Skeleton className="h-48" /></div>;
@@ -47,7 +48,7 @@ export function DeploymentSourcePage() {
         <div className="grid gap-5 px-4 pb-4 sm:grid-cols-2">
           <KV label="Commit"><span className="flex items-center gap-1"><Sha sha={d.sha} /><CopyButton value={d.sha} label="Copy commit SHA" /></span></KV>
           <KV label="Branch"><Branch name={branch} /></KV>
-          <div className="sm:col-span-2"><KV label="Message">{push?.message ?? <span className="font-normal text-muted">{TRIGGER_LABEL[d.trigger]}</span>}</KV></div>
+          <div className="sm:col-span-2"><KV label="Message">{push?.message ?? (d.push_id && pushes.isLoading ? <Skeleton className="h-5 w-56" /> : <span className="font-normal text-muted">{triggerLabel(d.trigger)}</span>)}</KV></div>
           {push && <KV label="Pushed by">{push.pusher}</KV>}
           {push && <KV label="Received">{when(push.received_at)}</KV>}
         </div>
@@ -56,8 +57,10 @@ export function DeploymentSourcePage() {
       <Card aria-label="Why this deployed" role="region">
         <CardHeader><CardTitle>Why this deployed</CardTitle></CardHeader>
         <div className="px-4 pb-4">
-          {!push ? (
-            <p className="text-muted">This deployment was not started by a push. Its trigger was <span className="text-fg">{TRIGGER_LABEL[d.trigger].toLowerCase()}</span>.</p>
+          {d.push_id && !push ? (
+            pushes.isLoading ? <Skeleton className="h-5 w-72" /> : <p className="text-muted">A push started this deployment. It is too old for what was decided about it to be listed here.</p>
+          ) : !push ? (
+            <p className="text-muted">This deployment was not started by a push. Its trigger was <span className="text-fg">{triggerLabel(d.trigger).toLowerCase()}</span>.</p>
           ) : decisions.length === 0 ? (
             <p className="text-muted">No decision was recorded for this service.</p>
           ) : (

@@ -66,10 +66,10 @@ function RuleEditor({ fw, id }: { fw: Fw; id: string }) {
             </div>
           </div>
           <div className="min-h-0 flex-1 overflow-auto px-6 py-5">
-            <div className="grid gap-5">
-              <div className="flex items-center gap-2 rounded-md bg-surface p-3 shadow-[0_0_0_1px_var(--ds-alpha-400)]">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+              <div className="flex flex-wrap items-center gap-2 rounded-md bg-surface p-3 shadow-[0_0_0_1px_var(--ds-alpha-400)]">
                 <Sparkles className="size-4 text-muted" strokeWidth={1.5} />
-                <Input aria-label="Describe the rule" disabled placeholder="Describe what you want to block or allow…" wrapperClassName="flex-1" />
+                <Input aria-label="Describe the rule" disabled placeholder="Describe what you want to block or allow…" wrapperClassName="min-w-0 flex-1" />
                 <Tooltip content="Not available yet"><span><Button variant="secondary" disabled>Generate Rule</Button></span></Tooltip>
               </div>
               <div className="flex items-center gap-3 text-muted"><span className="h-px flex-1 bg-line" />OR<span className="h-px flex-1 bg-line" /></div>
@@ -221,7 +221,7 @@ function ExecutionOrder({ open, onOpenChange }: { open: boolean; onOpenChange: (
             <span aria-hidden className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full bg-bg text-[13px] shadow-[0_0_0_1px_var(--ds-alpha-400)]">{i + 1}</span>
             <div>
               <div className="font-medium">{s.label}</div>
-              <div className="text-[13px] text-muted">{s.kind}</div>
+              {s.kind !== s.label && <div className="text-[13px] text-muted">{s.kind}</div>}
               <div className="mt-0.5 text-muted">{s.hint}</div>
             </div>
           </li>

@@ -67,7 +67,7 @@ export function useUpdateSettings(org: string, serviceEnvId: string | undefined)
     mutationFn: (b: { set?: Record<string, string>; unset?: string[] }) => api<{ settings: ServiceSettings; push_id?: string | null }>("PATCH", `${se(org, serviceEnvId!)}/settings`, b),
     onSuccess: (r) => {
       qc.setQueryData(["settings", org, serviceEnvId], r.settings);
-      return Promise.all([qc.invalidateQueries({ queryKey: ["deployments"] }), qc.invalidateQueries({ queryKey: ["instances", org] }), qc.invalidateQueries({ queryKey: ["events", org] })]);
+      return Promise.all([qc.invalidateQueries({ queryKey: ["pushes", org] }), qc.invalidateQueries({ queryKey: ["deployments"] }), qc.invalidateQueries({ queryKey: ["instances", org] }), qc.invalidateQueries({ queryKey: ["events", org] })]);
     },
   });
 }

@@ -4,7 +4,7 @@ import { copyToast } from "@/lib/copy";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { Copy, Ellipsis, ExternalLink, Rocket } from "lucide-react";
 import { useState } from "react";
-import { useDeployments, useProject, usePushes } from "@/api/hooks";
+import { useDeployments, usePendingReleases, useProject, usePushes } from "@/api/hooks";
 import { useOrgPlan } from "@/api/org";
 import type { Deployment } from "@/api/types";
 import { Avatar } from "@/components/app/avatar";
@@ -24,9 +24,10 @@ import { durationBetween, when } from "@/lib/format";
 import { paths } from "@/lib/paths";
 import { atLeast, useRole } from "@/lib/roles";
 import { csv, toCsv, useSetSearch } from "@/lib/search";
-import { deploymentStatus, TRIGGER_LABEL } from "@/lib/status";
+import { deploymentStatus, triggerLabel } from "@/lib/status";
 import { useSelectedServiceEnv } from "@/lib/useServiceEnv";
 import { useDeploymentActions, type DeploymentActions } from "./actions";
+import { BuildSheet, PendingRow } from "./pending";
 import { FilterPopover, SINCE_OPTIONS, STATUS_FACETS, TRIGGER_FACETS, type FilterPatch } from "./filter-popover";
 
 const PAGE = 20;
@@ -56,7 +57,12 @@ export function DeploymentsPage() {
   const since = String(search.since ?? "");
   const text = search.q ?? "";
   const all = q.data ?? [];
-  const branch = environments?.find((e) => e.id === selected?.environment_id)?.branch ?? "main";
+  const envBranch = environments?.find((e) => e.id === selected?.environment_id)?.branch;
+  const branch = envBranch ?? "main";
+  // Builds that are not deployments: still running, or ended without one. They show in the list like the rest.
+  const pending = usePendingReleases(org, projectId, selected, envBranch, q.data);
+  const [openBuild, setOpenBuild] = useState<string>();
+  const opened = pending.find((r) => r.id === openBuild);
   const push = (d: Deployment) => (d.push_id ? pushes?.get(d.push_id) : undefined);
   const branchOf = (d: Deployment) => push(d)?.ref.replace("refs/heads/", "") ?? branch;
   const authorOf = (d: Deployment) => push(d)?.pusher;
@@ -84,6 +90,13 @@ export function DeploymentsPage() {
     }
     return true;
   });
+  const PENDING_STATUS: Record<string, string> = { checking: "pending", queued: "pending", building: "in_progress", starting: "in_progress", failed: "failed", canceled: "canceled", refused: "failed" };
+  const pendingRows = pending.filter((r) =>
+    (!status.length || status.includes(PENDING_STATUS[r.state]!)) && (!trigger.length || trigger.includes(r.push.source === "manual" ? "manual" : "push")) &&
+    (!branchFilter.length || branchFilter.includes(r.push.ref.replace("refs/heads/", ""))) && (!authorFilter.length || authorFilter.includes(r.push.pusher)) &&
+    (!since || Date.now() - Date.parse(r.push.received_at) <= Number(since) * 86_400_000) &&
+    (!text || `${r.push.after_sha} ${r.push.message}`.toLowerCase().includes(text.toLowerCase())));
+  const list = [...rows.map((d) => ({ at: d.created_at, d })), ...pendingRows.map((r) => ({ at: r.push.received_at, r }))].sort((a, b) => b.at.localeCompare(a.at));
   const filtered = status.length > 0 || trigger.length > 0 || branchFilter.length > 0 || authorFilter.length > 0 || !!since || !!text;
   const onFilter = (p: FilterPatch) =>
     set({
@@ -129,12 +142,14 @@ export function DeploymentsPage() {
       <div className="overflow-hidden rounded-md bg-surface shadow-card">
         {q.isLoadingError ? <LoadErrorCard query={q} what="deployments" /> : q.isLoading || !selected ? (
           [0, 1, 2, 3, 4].map((i) => <div key={i} className="flex h-12 items-center gap-6 border-b border-line px-3 last:border-0"><Skeleton className="h-4 w-56" /><Skeleton className="h-4 w-24" /><Skeleton className="h-6 w-24 rounded-full" /><Skeleton className="ml-auto h-4 w-20" /></div>)
-        ) : rows.length === 0 ? (
+        ) : list.length === 0 ? (
           <EmptyState icon={<Rocket />} title={filtered ? "No deployments match" : "No deployments"} action={filtered ? <Button onClick={clearAll}>Clear filters</Button> : undefined}>
             {filtered ? "No deployment matches these filters." : "Push to a deploy branch to create the first one."}
           </EmptyState>
         ) : (
-          rows.map((d) => {
+          list.map((x) => {
+            if ("r" in x) return <PendingRow key={x.r.id} r={x.r} env={selected.environment_name} onOpen={() => setOpenBuild(x.r.id)} />;
+            const { d } = x;
             const isCurrent = d.id === selected.current_deployment_id;
             return (
               <Row key={d.id} d={d} href={paths.deployment(org, projectId, se, d.id)} current={isCurrent} env={selected.environment_name} branch={branchOf(d)} url={isCurrent ? url : undefined}
@@ -147,6 +162,7 @@ export function DeploymentsPage() {
       {more && <div className="mt-4 flex justify-center"><Button variant="secondary" disabled={q.isFetching} onClick={() => setLimit((l) => Math.min(MAX_PAGE, l + PAGE))}>{q.isFetching ? "Loading…" : "Load more"}</Button></div>}
       <p className="mt-4 text-muted">Deployments are kept as long as your plan's retention allows. Older ones are removed.</p>
 
+      {opened && <BuildSheet org={org} r={opened} developer={developer} onClose={() => setOpenBuild(undefined)} />}
       {creating && <DeploySheet org={org} initial={{ projectId, se }} onClose={() => setCreating(false)} />}
       <InfoDialog open={retention} onOpenChange={setRetention} title="Deployment Retention">
         {plan ? <>Deployment history is kept for <span className="font-medium text-fg">{plan.limits.event_retention_days < 0 ? "as long as the organization exists" : `${plan.limits.event_retention_days} days`}</span> on the {plan.name} plan. Older deployments are removed, along with their activity.</> : "Loading your plan…"}
@@ -162,12 +178,12 @@ function Row({ d, href, current, branch, env, message, pusher, actions, url }: {
   return (
     <div className="group relative flex h-12 items-center gap-6 border-b border-line px-3 last:border-0 hover:bg-hover/50">
       <NavLink href={href} className="absolute inset-0" aria-label={`Open deployment ${d.id}`} />
-      <div className="min-w-0 flex-1 truncate font-medium">{message ?? TRIGGER_LABEL[d.trigger]}</div>
+      <div className="min-w-0 flex-1 truncate font-medium">{message ?? triggerLabel(d.trigger)}</div>
       <div className="flex w-40 shrink-0 items-center gap-2"><StatusDot {...s} className="text-fg" /><span className="num text-muted">{dur}</span></div>
       <div className="hidden w-28 shrink-0 md:block"><Pill solid={current} className="capitalize">{env}</Pill></div>
-      <div className="hidden w-24 shrink-0 md:block"><Sha sha={d.sha} /></div>
-      <div className="hidden w-20 shrink-0 lg:block"><Branch name={branch} /></div>
-      <div className="flex w-28 shrink-0 items-center justify-end gap-2 whitespace-nowrap text-muted"><span>{when(d.created_at)}</span><span className="size-5 shrink-0">{pusher && <Avatar name={pusher} size={20} />}</span></div>
+      <div className="hidden w-24 shrink-0 items-center md:flex"><Sha sha={d.sha} /></div>
+      <div className="hidden w-20 shrink-0 items-center lg:flex"><Branch name={branch} /></div>
+      <div className="flex w-28 shrink-0 items-center justify-end gap-2 whitespace-nowrap text-muted"><span>{when(d.created_at)}</span><span className="flex size-5 shrink-0">{pusher && <Avatar name={pusher} size={20} />}</span></div>
       <RowMenu d={d} actions={actions} href={href} url={url} />
     </div>
   );

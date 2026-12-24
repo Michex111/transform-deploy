@@ -201,7 +201,7 @@ function seed() {
     ],
   };
   const logDrains: import("../types").LogDrain[] = [];
-  return { security, logDrains, protectionExtra: {} as Record<string, { trusted_ips: string[]; bypass: boolean }>, sharedEnv, secretValues, account, wakes, blob, sandbox, firewall: {} as Record<string, FwStore>, cdn: {} as Record<string, CdnStore>, web: {} as Record<string, WebStore>, notebooks, alerts, nextObsId: 100, org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
+  return { releases: [] as import("./pipeline").MockRelease[], security, logDrains, protectionExtra: {} as Record<string, { trusted_ips: string[]; bypass: boolean }>, sharedEnv, secretValues, account, wakes, blob, sandbox, firewall: {} as Record<string, FwStore>, cdn: {} as Record<string, CdnStore>, web: {} as Record<string, WebStore>, notebooks, alerts, nextObsId: 100, org, me, projects, disks, settingOverrides, serviceEnvs, deployments, env, environments, hooks, domainChecks: {} as Record<string, number>, messages, members, directory, installations, repos, domains, events, audit, plans, instanceTypes, planId: "team", nextEventId: events.length + 1, nextAuditId: 101 };
 }
 
 export type Db = ReturnType<typeof seed>;

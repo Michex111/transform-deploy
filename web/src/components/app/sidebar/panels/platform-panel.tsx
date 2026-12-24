@@ -1,6 +1,7 @@
 import { useParams } from "@tanstack/react-router";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useServiceType } from "@/lib/service-type";
 import { NavLink } from "../../nav-link";
 import type { PanelId } from "../nav";
 import { PanelHeader } from "../panel";
@@ -14,9 +15,10 @@ const rowCls = "flex h-9 items-center rounded-md pl-2.5 pr-2 tracking-[var(--tra
  */
 export function PlatformPanel({ id, onBack, onOpen }: { id: PanelId; onBack: () => void; onOpen?: (p: PanelId) => void }) {
   const { org = "", projectId, se, sid } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string; sid?: string };
+  const type = useServiceType(org, projectId, se);
   const spec = PLATFORM_PANELS[id];
   if (!spec) return null;
-  const rows = panelRows(spec, { org, projectId, se, sid });
+  const rows = panelRows(spec, { org, projectId, se, sid }, type);
   return (
     <div>
       <PanelHeader title={spec.title} onBack={onBack} />

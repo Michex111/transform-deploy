@@ -175,7 +175,7 @@ export function ImportPage() {
           <Field label="Repository address" hint={urlError ? <span role="alert" className="text-red">{urlError}</span> : "Paste a GitHub URL, or choose from the list below."}>
             <div className="flex gap-2">
               <Input aria-label="Repository address" className="font-mono" placeholder="https://github.com/owner/repo" wrapperClassName="flex-1" value={url} onChange={(e) => { setUrl(e.target.value); setUrlError(undefined); }} onKeyDown={(e) => e.key === "Enter" && pasteUrl()} />
-              <Button disabled={!url.trim() || !repos.data} onClick={pasteUrl}>Continue</Button>
+              <Button variant="primary" disabled={!url.trim() || !repos.data} onClick={pasteUrl}>Continue</Button>
             </div>
           </Field>
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">

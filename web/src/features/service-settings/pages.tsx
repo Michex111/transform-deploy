@@ -129,7 +129,7 @@ function Lifecycle({ org, se, confirm, setConfirm }: { org: string; se: import("
         tone="danger"
         title="Delete service"
         description="Stop the service and take it out of use. Pushes no longer deploy it. Its history is kept and an admin can restore it."
-        help={admin ? "Only an admin can do this." : "This needs the admin role."}
+        help={admin ? undefined : "This needs the admin role."}
         action={{ label: "Delete Service", disabled: !admin, pending: life.remove.isPending, onClick: () => setConfirm("delete") }}
       />
       <ConfirmDialog

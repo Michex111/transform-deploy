@@ -1,4 +1,5 @@
-import { allDeployments, buildOf, targetsOf, db, metrics, mockBuildLines, nextRuntimeLine, pushesFor, runtimeLinesBetween, type MockLogFilter } from "./data";
+import { allDeployments, targetsOf, db, metrics, mockBuildLines, nextRuntimeLine, runtimeLinesBetween, type MockLogFilter } from "./data";
+import { advance, buildsOfService, findBuild, pushes } from "./pipeline";
 
 import { MOCK_SESSION_KEY } from "../mock-flag";
 
@@ -56,9 +57,10 @@ route("GET", `${O}/projects/{id}`, ({ p }) => {
   const services = [...new Map(envs.map((e) => [e.service_id, { id: e.service_id, name: e.service_name, type: e.service_type, status: e.service_status }])).values()];
   return json({ project: pr, environments: db.environments[pr.id] ?? [], services });
 });
-route("GET", `${O}/projects/{id}/pushes`, ({ p }) => json({ items: pushesFor(p[1]!) }));
-route("GET", `${O}/projects/{id}/service-envs`, ({ p, q }) => json({ items: (db.serviceEnvs[p[1]!] ?? []).filter((e) => !e.deleted || q.get("include_deleted") === "true") }));
-route("GET", `${O}/service-envs/{id}/deployments`, ({ p, q }) => json({ items: (db.deployments[p[1]!] ?? []).slice(0, Number(q.get("limit") ?? 50)) }));
+route("GET", `${O}/projects/{id}/pushes`, ({ p }) => json({ items: pushes(p[1]!) }));
+route("GET", `${O}/services/{id}/builds`, ({ p }) => json({ items: buildsOfService(p[1]!) }));
+route("GET", `${O}/projects/{id}/service-envs`, ({ p, q }) => (advance(), json({ items: (db.serviceEnvs[p[1]!] ?? []).filter((e) => !e.deleted || q.get("include_deleted") === "true") })));
+route("GET", `${O}/service-envs/{id}/deployments`, ({ p, q }) => (advance(), json({ items: (db.deployments[p[1]!] ?? []).slice(0, Number(q.get("limit") ?? 50)) })));
 route("GET", `${O}/deployments/{id}`, ({ p }) => {
   const d = allDeployments().find((x) => x.id === p[1]);
   if (!d) return problem(404, "Deployment not found");
@@ -70,12 +72,12 @@ route("GET", `${O}/deployments/{id}`, ({ p }) => {
   return json({ deployment: d, targets: targetsOf(d), events });
 });
 route("GET", `${O}/builds/{id}/logs`, ({ p }) => {
-  const d = allDeployments().find((x) => x.build_id === p[1]);
-  return ndjson(mockBuildLines(p[1]!, d?.status === "failed", d?.status === "in_progress" ? 6 : 999));
+  const status = findBuild(p[1]!)?.build.status;
+  return ndjson(mockBuildLines(p[1]!, status === "failed", status === "running" ? 6 : status === "queued" ? 0 : 999));
 });
 route("GET", `${O}/builds/{id}`, ({ p }) => {
-  const d = allDeployments().find((x) => x.build_id === p[1]);
-  return d ? json(buildOf(d)) : problem(404, "Build not found");
+  const b = findBuild(p[1]!)?.build;
+  return b ? json(b) : problem(404, "Build not found");
 });
 const instancesOf = (seId: string) => (seId === "se-1" ? 2 : 1);
 function mockLogFilter(q: URLSearchParams): MockLogFilter {

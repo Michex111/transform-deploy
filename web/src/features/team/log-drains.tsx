@@ -35,7 +35,7 @@ function AddSheet({ org, projects, onClose, onMade }: { org: string; projects: P
   }
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title="Add Log Drain" description="Runtime log lines written from now on are sent to this address in batches, signed with a secret shown once."
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={!url.startsWith("https://") || create.isPending} onClick={() => void submit()}>{create.isPending ? "Adding…" : "Add Drain"}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!url.startsWith("https://") || create.isPending} onClick={() => void submit()}>{create.isPending ? "Adding…" : "Add Drain"}</Button></>}>
       <div className="space-y-5 pb-4">
         <Field label="Endpoint URL" hint='Receives POST {"lines":[…]} with an X-Transform-Signature header. Answer 2xx to accept a batch.'><Input aria-label="Endpoint URL" className="font-mono" placeholder="https://logs.example.com/ingest" value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
         <div>
@@ -58,7 +58,7 @@ function Body({ org }: { org: string }) {
   const names = (ids: string[]) => (ids.length ? projects.filter((p) => ids.includes(p.id)).map(projectName).join(", ") : "All projects");
   return (
     <>
-      <div className="flex justify-end"><Button disabled={(q.data?.length ?? 0) >= 5} onClick={() => setAdding(true)}><Plus strokeWidth={1.5} /> Add Drain</Button></div>
+      <div className="flex justify-end"><Button variant="primary" disabled={(q.data?.length ?? 0) >= 5} onClick={() => setAdding(true)}><Plus strokeWidth={1.5} /> Add Drain</Button></div>
       {secret && (
         <div className="rounded-md bg-amber/10 p-3">
           <p className="text-amber">Copy the signing secret now. It is not shown again.</p>

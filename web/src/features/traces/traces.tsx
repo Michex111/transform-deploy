@@ -1,3 +1,4 @@
+import { ContainerOnly } from "@/components/app/container-only";
 import { isMissing, LoadErrorCard } from "@/components/app/load-error";
 import { useRouter } from "@tanstack/react-router";
 import { ListTree, RefreshCw, Search, Settings2 } from "lucide-react";
@@ -125,8 +126,8 @@ function ConfigureSheet({ org, se, open, onOpenChange }: { org: string; se: stri
   );
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Configure Tracing" description="Send OpenTelemetry spans from your app and they show up here." footer={<Button variant="secondary" onClick={() => onOpenChange(false)}>Done</Button>}>
-      <div className="grid gap-6 py-2">
-        <div className="grid gap-2">{row("Endpoint", endpoint)}{row("Token", cfg?.token ?? "…")}</div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 py-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">{row("Endpoint", endpoint)}{row("Token", cfg?.token ?? "…")}</div>
         <Steps
           steps={[
             { title: "Install the OpenTelemetry SDK", children: <CodeTabs label="Install" tabs={[{ label: "Node", code: "npm i @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node @opentelemetry/exporter-trace-otlp-http" }, { label: "Python", code: "pip install opentelemetry-distro opentelemetry-exporter-otlp" }, { label: "Go", code: "go get go.opentelemetry.io/otel go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp" }]} /> },
@@ -139,7 +140,9 @@ function ConfigureSheet({ org, se, open, onOpenChange }: { org: string; se: stri
   );
 }
 
-export function TracesPage() {
+export const TracesPage = () => <ContainerOnly title="Traces"><TracesView /></ContainerOnly>;
+
+function TracesView() {
   const v = useTraceView();
   const [configure, setConfigure] = useState(false);
   const gates = rangeGates(usePlatformLimits(v.org).data?.limits);

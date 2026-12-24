@@ -3,6 +3,7 @@ import type { ServiceEnv } from "../types";
 import { allDeployments, buildOf, db, dep } from "./data";
 import { audit, needs } from "./org";
 import { limitsNow } from "./platform";
+import { findBuild } from "./pipeline";
 import { json, problem, route } from "./router";
 
 const O = "/api/v1/orgs/{org}/service-envs/{id}";
@@ -197,6 +198,12 @@ route("POST", "/api/v1/orgs/{org}/deployments/{id}/cancel", ({ p }) => {
 route("POST", "/api/v1/orgs/{org}/builds/{id}/cancel", ({ p }) => {
   const deny = needs("developer");
   if (deny) return deny;
+  const pending = findBuild(p[1]!);
+  if (pending?.item && !pending.item.deployment && (pending.build.status === "queued" || pending.build.status === "running")) {
+    pending.item.canceled = Date.now();
+    audit("build.cancel", "build", p[1]!);
+    return json(findBuild(p[1]!)!.build);
+  }
   const d = allDeployments().find((x) => x.build_id === p[1]);
   if (!d) return problem(404, "Build not found");
   if (d.status !== "pending" && d.status !== "in_progress") return problem(409, "Already finished", "This build has already finished, so there is nothing to stop.");

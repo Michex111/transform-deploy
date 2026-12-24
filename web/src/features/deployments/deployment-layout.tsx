@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PillTabs } from "@/components/ui/tabs";
 import { paths } from "@/lib/paths";
+import { useServiceType } from "@/lib/service-type";
 
 /** The frame of one deployment: a full-width tab strip (Deployment, Logs, Instances, Source) over the tab's page. */
 export function DeploymentLayout() {
   const { org = "", projectId = "", se = "", deploymentId = "" } = useParams({ strict: false }) as { org?: string; projectId?: string; se?: string; deploymentId?: string };
   const router = useRouter();
   const dq = useDeployment(org, deploymentId);
+  const isStatic = useServiceType(org, projectId, se) === "static"; // served as files: it writes no logs and runs nowhere
   const base = paths.deployment(org, projectId, se, deploymentId);
 
   return (
@@ -21,8 +23,7 @@ export function DeploymentLayout() {
       <div className="border-b border-line px-6 py-2">
         <PillTabs label="Deployment sections" tabs={[
           { label: "Deployment", href: base, exact: true },
-          { label: "Logs", href: paths.deploymentTab(org, projectId, se, deploymentId, "logs") },
-          { label: "Instances", href: paths.deploymentTab(org, projectId, se, deploymentId, "instances") },
+          ...(isStatic ? [] : [{ label: "Logs", href: paths.deploymentTab(org, projectId, se, deploymentId, "logs") }, { label: "Instances", href: paths.deploymentTab(org, projectId, se, deploymentId, "instances") }]),
           { label: "Source", href: paths.deploymentTab(org, projectId, se, deploymentId, "source") },
         ]} />
       </div>

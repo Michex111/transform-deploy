@@ -5,6 +5,7 @@ import { useDeployments } from "@/api/hooks";
 import { useObsQuery, type ObsSummary } from "@/api/observability";
 import type { EdgeGroup, EdgeGroupRow } from "@/api/platform";
 import { ChartCard } from "@/components/app/chart-card";
+import { ContainerOnly } from "@/components/app/container-only";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { PillCell, ResourceTable, type GroupBy } from "@/components/app/resource-table";
@@ -17,6 +18,7 @@ import type { Column } from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { number, shortSha, when, durationBetween } from "@/lib/format";
 import { paths } from "@/lib/paths";
+import { useServiceType, useStaticServices } from "@/lib/service-type";
 import type { QuerySpec } from "@/lib/observability";
 import { COLOR, axisOf, bucketRows, chartSeries, ObsToolbar, pct, serviceObs, total, useExplore, useObs, useObsScope, type ChartSpec } from "./shared";
 import { MetricsPage } from "@/features/metrics/metrics";
@@ -123,6 +125,8 @@ export function ServicesPage() {
 
 /** One route: its requests, errors and response times, and which hostnames asked for it. */
 export function RouteDetailPage() {
+  const at = useObsScope();
+  const type = useServiceType(at.org, at.projectId, at.se);
   const s = useObsScope();
   const router = useRouter();
   const path = typeof s.search.path === "string" ? s.search.path : String(s.search.path ?? "");
@@ -150,7 +154,7 @@ export function RouteDetailPage() {
         title={<span className="font-mono">{path || "—"}</span>}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={() => void router.history.push(`${paths.logs(s.org, s.projectId ?? "", s.se ?? "")}?q=${encodeURIComponent(path)}`)}>Logs</Button>
+            {type === "container" && <Button variant="secondary" onClick={() => void router.history.push(`${paths.logs(s.org, s.projectId ?? "", s.se ?? "")}?q=${encodeURIComponent(path)}`)}>Logs</Button>}
           </div>
         }
       />
@@ -292,10 +296,8 @@ export function BuildsPage() {
   const done = items.filter((d) => d.status === "succeeded").length;
   return (
     <div className="mx-auto max-w-6xl p-6">
-      <PageHeader title="Builds" description="Deployments of this service and how each one went." />
-      {s.scope === "org" ? (
-        <div className="rounded-md bg-surface shadow-card"><EmptyState icon={<Hammer strokeWidth={1.5} />} title="Pick a service">Builds are listed per service. Open a service in Observability to see its builds.</EmptyState></div>
-      ) : (
+      <PageHeader title="Builds" description={s.scope === "org" ? "Builds are listed per service. Open one to see its builds." : "Deployments of this service and how each one went."} />
+      {s.scope === "org" ? <BuildsByService /> : (
         <>
           <div className="mb-4"><StatStrip stats={[{ label: "Deployments", value: String(items.length) }, { label: "Succeeded", value: String(done) }, { label: "Failed", value: String(failed) }]} /></div>
           <ResourceTable
@@ -317,19 +319,30 @@ export function BuildsPage() {
   );
 }
 
+function BuildsByService() {
+  const o = useObs("service");
+  return (
+    <>
+      <ObsToolbar s={o} envs={o.q.data?.environments} />
+      <ServiceOrRouteTable rows={o.q.data?.groups ?? []} loading={o.q.isLoading} query={o.q} to="builds" />
+    </>
+  );
+}
+
 // -- Instances (the Phase 7 metrics) -----------------------------------------------------------------------------------------
 export function InstancesPage() {
   const s = useObsScope();
   if (s.scope === "org") return <InstancesByService />;
-  return <MetricsPage />;
+  return <ContainerOnly title="Instances"><MetricsPage /></ContainerOnly>;
 }
 function InstancesByService() {
   const o = useObs("service");
+  const isStatic = useStaticServices(o.org); // they have no instances to look into
   return (
     <div className="mx-auto max-w-6xl p-6">
       <PageHeader title="Instances" description="CPU, memory and restarts are per instance. Open a service to see them." />
       <ObsToolbar s={o} envs={o.q.data?.environments} />
-      <ServiceOrRouteTable rows={o.q.data?.groups ?? []} loading={o.q.isLoading} query={o.q} to="instances" />
+      <ServiceOrRouteTable rows={(o.q.data?.groups ?? []).filter((r) => !isStatic(r.ref ?? ""))} loading={o.q.isLoading} query={o.q} to="instances" />
     </div>
   );
 }

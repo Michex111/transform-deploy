@@ -14,6 +14,7 @@ export interface Preview {
 export interface ProjectSummary {
   project: Project;
   loading: boolean;
+  domainLoading: boolean;
   envs: ServiceEnv[];
   /** The production service the card speaks for. */
   prod?: ServiceEnv;
@@ -47,6 +48,7 @@ export function useProjectSummaries(org: string, projects: Project[]): ProjectSu
   const domainQs = useQueries({
     queries: prods.map((e, i) => ({ queryKey: ["domains", org, e?.id ?? `none-${i}`], enabled: !!e, queryFn: () => get<{ items: Domain[] }>(`${o(org)}/service-envs/${e!.id}/domains`).then((r) => r.items) })),
   });
+  const loadingOf = new Map(all.map((e, i) => [e.id, depQs[i]?.isLoading ?? true]));
   const latestOf = new Map(all.map((e, i) => [e.id, depQs[i]?.data?.[0]]));
 
   return projects.map((project, i) => {
@@ -63,7 +65,8 @@ export function useProjectSummaries(org: string, projects: Project[]): ProjectSu
     const times = [project.created_at, ...envs.map((e) => latestOf.get(e.id)?.created_at ?? "")].sort();
     return {
       project,
-      loading: envQs[i]?.isLoading ?? true,
+      loading: (envQs[i]?.isLoading ?? true) || (!!prod && !!loadingOf.get(prod.id)),
+      domainLoading: (envQs[i]?.isLoading ?? true) || (!!prod && (domainQs[i]?.isLoading ?? true)),
       envs,
       prod,
       latest,

@@ -90,7 +90,7 @@ describe("platform navigation", () => {
   });
 
   it("every area has a built page: none of them still says Coming soon", async () => {
-    for (const path of ["/acme/drives", "/acme/sandboxes/snapshots", "/acme/observability/notebooks", "/acme/p/p-1/daemons", "/acme/p/p-1/stores"]) {
+    for (const path of ["/acme/drives", "/acme/sandboxes/snapshots", "/acme/observability/notebooks", "/acme/observability/disks", "/acme/p/p-1/s/se-1/observability/disks", "/acme/p/p-1/daemons", "/acme/p/p-1/stores"]) {
       const { unmount } = render(<></>);
       unmount();
       const router = openApp(path);
@@ -104,7 +104,7 @@ describe("platform navigation", () => {
   it("a row without a page of its own says Coming soon", async () => {
     harness(() => <PlaceholderPage />);
     expect((await screen.findAllByText("Coming soon")).length).toBeGreaterThan(0);
-    expect(screen.getByText(/planned in PLATFORM_PLAN/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/PLATFORM_PLAN|\.md/); // our file names mean nothing to a customer
   });
 });
 

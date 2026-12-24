@@ -84,15 +84,17 @@ export function EnvPage() {
     .sort((a, b) => (order === "name" ? a.key.localeCompare(b.key) : b.updated_at.localeCompare(a.updated_at)));
   const stale = !!q.data && q.data.deployed_version != null && q.data.deployed_version < q.data.version;
 
+  const isStatic = selected?.service_type === "static";
+
   return (
     <div className="mx-auto max-w-4xl p-6">
       <PageHeader
         title="Environment Variables"
-        description="Passed to the service as it starts. Changing them restarts a running service with the new values."
-        actions={canEdit && (
+        description={isStatic ? "A static site is built from its repository and served as files, so variables set here do not reach it." : "Passed to the service as it starts. Changing them restarts a running service with the new values."}
+        actions={canEdit && !isStatic && (
           <>
             <Button variant="secondary" disabled={!selected || q.isLoading} onClick={() => setImporting(true)}>Import .env</Button>
-            <Button onClick={() => setSheet({})}><Plus strokeWidth={1.5} /> Add</Button>
+            <Button variant="primary" onClick={() => setSheet({})}><Plus strokeWidth={1.5} /> Add</Button>
           </>
         )}
       />

@@ -27,3 +27,12 @@ export function GitHubMark({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** The provider's letter mark, in the text color like the others beside it. */
+export function GoogleMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className={className} aria-hidden>
+      <path d="M19.8 6.6A9.5 9.5 0 1 0 21.5 12H12.5" />
+    </svg>
+  );
+}

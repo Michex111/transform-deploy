@@ -190,7 +190,7 @@ export function FirewallBots() {
           <div className="px-4 pb-4">
             <ChartCard title="Bot requests" data={(d?.series ?? []).map((s) => ({ t: s.t, bots: s.bots }))} series={[{ key: "bots", label: "Bots", color: "var(--ds-amber-700)", value: number(d?.bot_requests ?? 0) }]} yFormat={(n) => number(n)} {...axisOf(fw)} />
           </div>
-          <div className="grid gap-2 border-t border-line p-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-2 border-t border-line p-3 sm:grid-cols-3">
             {[["Bot Protection", BOT_LABEL[fw.draft?.bots.protection ?? "off"]], ["AI Bots", (fw.draft?.bots.ai ?? "allow")[0]!.toUpperCase() + (fw.draft?.bots.ai ?? "allow").slice(1)], ["Rules", botRules ? String(botRules) : "None"]].map(([k, v]) => (
               <button key={k} onClick={() => setCfg(true)} className="flex h-12 items-center justify-between rounded-md px-3 text-left shadow-[0_0_0_1px_var(--ds-alpha-400)] hover:bg-hover"><span>{k}</span><span className="text-muted">{v}</span></button>
             ))}

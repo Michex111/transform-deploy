@@ -98,7 +98,7 @@ function ProjectCard(props: ItemProps) {
             <span className="truncate font-semibold tracking-[var(--tracking-ui)]">{name(p)}</span>
             {favorite && <Star className="size-3.5 shrink-0 fill-amber text-amber" aria-label="Favorite" />}
           </div>
-          <div className="truncate text-muted">{s.domain ?? "No domain yet"}</div>
+          <div className="truncate text-muted">{s.domain ?? (s.domainLoading ? <Skeleton className="mt-0.5 h-4 w-32" /> : "No domain yet")}</div>
         </div>
         <ChecklistRing org={org} s={s} />
         <ProjectMenu {...props} />
@@ -132,7 +132,7 @@ function ProjectRow(props: ItemProps) {
       <NavLink href={paths.project(org, p.id)} aria-label={name(p)} className="absolute inset-0" />
       <Avatar project={p} size={28} />
       <span className="flex w-40 min-w-0 shrink-0 items-center gap-1.5 font-medium"><span className="truncate">{name(p)}</span>{favorite && <Star className="size-3.5 shrink-0 fill-amber text-amber" aria-label="Favorite" />}</span>
-      <span className="hidden min-w-0 flex-1 truncate text-muted xl:block">{s.domain ?? "No domain yet"}</span>
+      <span className="hidden min-w-0 flex-1 truncate text-muted xl:block">{s.domain ?? (s.domainLoading ? "" : "No domain yet")}</span>
       <span className="hidden min-w-0 flex-1 truncate text-muted md:block">{s.message ?? ""}</span>
       <span className="ml-auto flex shrink-0 items-center justify-end gap-3 text-muted">
         {s.latest && <StatusDot {...deploymentStatus(s.latest)} className="text-fg" />}
@@ -174,7 +174,7 @@ export function ProjectsPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const importButton = canImport ? <Button onClick={() => router.history.push(paths.importProject(org))}><Plus strokeWidth={1.5} /> Import Project</Button> : undefined;
+  const importButton = canImport ? <Button variant="primary" onClick={() => router.history.push(paths.importProject(org))}><Plus strokeWidth={1.5} /> Import Project</Button> : undefined;
   const item = (s: ProjectSummary) => ({ org, s, favorite: favorites.has(s.project.id), onFavorite: () => favorites.toggle(s.project.id) });
 
   return (
